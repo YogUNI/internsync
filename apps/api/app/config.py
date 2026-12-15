@@ -1,0 +1,48 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Runtime configuration loaded from environment / .env (docs/02 §6)."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # Supabase
+    supabase_url: str = ""
+    supabase_service_role_key: str = ""
+    supabase_jwks_url: str = ""
+    supabase_jwt_secret: str = ""
+    database_url: str = ""
+
+    # LLM
+    llm_provider: str = ""
+    llm_api_key: str = ""
+    llm_model_extract: str = ""
+    llm_model_dialog: str = ""
+    llm_daily_budget_usd: float = 2.0
+
+    # NER (optional)
+    ner_model_path: str = ""
+
+    # Email
+    email_api_key: str = ""
+    email_from: str = ""
+
+    # Operations
+    cron_shared_secret: str = ""
+    sentry_dsn: str = ""
+    allowed_origins: str = "http://localhost:3000"
+
+    @property
+    def allowed_origins_list(self) -> list[str]:
+        return [origin.strip() for origin in self.allowed_origins.split(",") if origin.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

@@ -30,7 +30,7 @@ Peta peran (usulan): Gogoy/Yoga = backend, AI, data, evaluasi; Mahardika = front
 **Hasil:** web berjalan di `localhost:3000`. **Verifikasi:** `pnpm --filter web build` sukses; font dan warna token terlihat.
 
 ### 0.3 Scaffold API (Yoga)
-1. `cd apps/api && uv init --package` (Python 3.12). Tambah: `uv add fastapi "uvicorn[standard]" pydantic pydantic-settings sqlalchemy asyncpg httpx tenacity structlog python-jose[cryptography] slowapi` dan dev: `uv add --dev pytest pytest-asyncio httpx ruff mypy`.
+1. `cd apps/api && uv init --app --no-package --python 3.12 --name internsync-api` (layout `app/`, bukan `src/`; selalu pakai `--python 3.12`). Tambah: `uv add fastapi "uvicorn[standard]" pydantic pydantic-settings sqlalchemy asyncpg httpx tenacity structlog "pyjwt[crypto]" slowapi` dan dev: `uv add --dev pytest pytest-asyncio httpx ruff mypy`.
 2. `app/main.py`: FastAPI, CORS dari `ALLOWED_ORIGINS`, router versi `/v1`, `/healthz`, `/readyz`.
 3. `app/config.py`: `Settings` (pydantic-settings) memuat env di `02` §6.
 4. Penangan galat global menghasilkan `application/problem+json` dengan `code` dan `request_id` (middleware).
