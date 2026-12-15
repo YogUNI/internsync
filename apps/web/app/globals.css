@@ -1,0 +1,122 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "../../../design/tokens.css";
+
+/* Tailwind v4: petakan token INTERNSYNC (design/tokens.css) ke utilitas.
+   Tidak ada warna di luar token; tidak ada mode gelap (docs/11 B7). */
+@theme inline {
+  /* palet resmi + turunan fungsional */
+  --color-navy: var(--navy);
+  --color-navy-2: var(--navy-2);
+  --color-blue: var(--blue);
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
+  --color-sky: var(--sky);
+  --color-cloud: var(--cloud);
+  --color-white: var(--white);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+
+  /* tipografi */
+  --font-head: var(--font-sora), system-ui, sans-serif;
+  --font-body: var(--font-public-sans), system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --font-sans: var(--font-public-sans), system-ui, sans-serif;
+
+  /* radius & bayangan dari token */
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
+  --radius-xl: var(--r-md);
+  --radius-2xl: var(--r-lg);
+  --radius-pill: var(--r-pill);
+  --shadow-card: var(--shadow-1);
+
+  /* alias semantik shadcn -> token (tanpa warna baru) */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+}
+
+:root {
+  --background: var(--cloud);
+  --foreground: var(--navy);
+  --card: var(--white);
+  --card-foreground: var(--navy);
+  --popover: var(--white);
+  --popover-foreground: var(--navy);
+  --primary: var(--action);
+  --primary-foreground: var(--white);
+  --secondary: var(--cloud);
+  --secondary-foreground: var(--navy);
+  --muted: var(--cloud);
+  --muted-foreground: var(--ink-muted);
+  --accent: var(--sky);
+  --accent-foreground: var(--navy);
+  --destructive: var(--danger);
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--blue);
+  --sidebar: var(--navy);
+  --sidebar-foreground: var(--white);
+  --sidebar-primary: var(--sky);
+  --sidebar-primary-foreground: var(--navy);
+  --sidebar-accent: var(--navy-2);
+  --sidebar-accent-foreground: var(--white);
+  --sidebar-border: var(--navy-2);
+  --sidebar-ring: var(--sky);
+  --chart-1: var(--blue);
+  --chart-2: var(--sky);
+  --chart-3: var(--navy);
+  --chart-4: var(--ink-muted);
+  --chart-5: var(--line);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-body;
+  }
+  body {
+    @apply bg-background text-foreground font-body;
+  }
+}
