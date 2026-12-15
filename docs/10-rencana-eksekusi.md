@@ -45,11 +45,11 @@ Peta peran (usulan): Gogoy/Yoga = backend, AI, data, evaluasi; Mahardika = front
 **Hasil:** paket dapat diimpor dari API. **Verifikasi:** `cd packages/ai && uv run pytest` lulus; `cd apps/api && uv run python -c "from internsync_ai.models import JobRequirements"` bekerja.
 
 ### 0.5 Supabase lokal
-1. `supabase init` (di root, buat `supabase/`); `supabase start` (butuh Docker).
-2. `supabase migration new init`; isi dengan `schema/001_init.sql`; `supabase db reset`.
-3. Buat `supabase/seed.sql` (lihat `04` §7). Bangkitkan tipe: `supabase gen types typescript --local > apps/web/lib/supabase/database.types.ts`.
-4. Catat URL lokal dan kunci anon/service di `.env.local` dan `.env` (jangan commit).
-**Hasil:** database lokal dengan seluruh tabel dan RLS. **Verifikasi:** `supabase db reset` tanpa galat; semua tabel ada di Studio; RLS aktif.
+1. `npx supabase@3.6.0 init` (di root; menulis `supabase/config.jsonc` v3 dengan `local_smtp`). Set `auth.site_url` ke `http://localhost:3000` dan `additional_redirect_urls` ke `http://localhost:3000/**`, lalu `npx supabase@3.6.0 start` (butuh Docker; pull image pertama lama).
+2. `npx supabase@3.6.0 migration new init`; isi dengan `schema/001_init.sql`; `npx supabase@3.6.0 db reset`.
+3. Buat `supabase/seed.sql` (lihat `04` §7). Bangkitkan tipe: `npx supabase@3.6.0 gen types typescript > apps/web/lib/supabase/database.types.ts` (tanpa `--local` di v3).
+4. Catat URL lokal dan kunci (`PUBLISHABLE_KEY` → `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SECRET_KEY` → `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET`, `JWKS_URL`) di `.env.local` dan `.env` (jangan commit).
+**Hasil:** database lokal dengan seluruh tabel dan RLS. **Verifikasi:** `supabase db reset` tanpa galat; semua tabel ada di Studio; RLS aktif; `curl http://127.0.0.1:54321/auth/v1/.well-known/jwks.json` mengembalikan kunci ES256.
 
 ### 0.6 CI (GitHub Actions)
 1. `.github/workflows/web.yml`: install pnpm, `lint`, `typecheck`, `test`, `build`.
@@ -78,8 +78,8 @@ Peta peran (usulan): Gogoy/Yoga = backend, AI, data, evaluasi; Mahardika = front
 1. Rute `/masuk`: formulir email (React Hook Form + Zod), `supabase.auth.signInWithOtp({ email, options: { emailRedirectTo } })`.
 2. Rute `/auth/callback` menukar kode menjadi sesi dan mengarahkan ke `/`.
 3. Keadaan "Cek emailmu" dengan tombol kirim ulang (jeda 60 detik), pesan galat ramah.
-4. Konfigurasi Supabase Auth lokal (`config.toml`: site_url, redirect URLs); gunakan Inbucket lokal untuk email uji.
-**Verifikasi:** E2E: masukkan email → ambil tautan dari Inbucket → sesi aktif → menuju Beranda.
+4. Konfigurasi Supabase Auth lokal (`supabase/config.jsonc`: site_url, redirect URLs); gunakan Mailpit lokal (`http://127.0.0.1:54324`) untuk email uji.
+**Verifikasi:** E2E: masukkan email → ambil tautan dari Mailpit → sesi aktif → menuju Beranda.
 
 ### 1.3 Shell aplikasi
 1. Layout `(app)`: bilah atas desktop dan bilah bawah mobile (tab Beranda, Papan, Latihan, Akun), area aman.
