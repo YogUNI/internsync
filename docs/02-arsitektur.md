@@ -32,7 +32,7 @@
 | Pilihan | Alasan | Alternatif ditolak |
 |---|---|---|
 | Next.js (App Router) + TypeScript strict | Standar industri, SSR/PWA, ekosistem besar, agen paling fasih | CRA/Vite SPA (SEO dan routing lebih manual) |
-| Tailwind CSS + token dari `design/` | Cepat, konsisten, token jadi satu sumber | CSS-in-JS (lebih berat) |
+| Tailwind CSS v4 + token dari `design/tokens.css` (dipetakan lewat `@theme inline` di `app/globals.css`) | Cepat, konsisten, token jadi satu sumber | CSS-in-JS (lebih berat) |
 | shadcn/ui (Radix) | Komponen aksesibel dan dapat dimodifikasi penuh | Library UI tertutup |
 | Lucide icons | Set ikon konsisten, tanpa emoji | Emoji sebagai ikon |
 | TanStack Query | Cache dan status permintaan engine | Redux (berlebihan) |
@@ -81,7 +81,7 @@ internsync/
 │  │  ├─ app/              # routes: (publik), (app)/beranda, hasil/[id], kelayakan/[id], peta/[id], papan, latihan, akun
 │  │  ├─ components/       # ui/ (shadcn), domain/ (FieldCard, EvidenceText, CriterionRow, TaskList, KanbanBoard, AvatarStage)
 │  │  ├─ lib/              # supabase/, api/ (generated), format.ts, a11y.ts
-│  │  └─ styles/           # tokens.css, globals.css
+│  │  └─ app/globals.css   # impor ../../../design/tokens.css + @theme inline (tanpa tailwind.config.ts)
 │  └─ api/
 │     ├─ app/
 │     │  ├─ main.py  deps.py  config.py
