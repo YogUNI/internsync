@@ -42,18 +42,20 @@ Bucket privat `posters`, jalur `posters/<user_id>/<uuid>.<ext>`. Unggah dengan s
 
 ## 6. Alur kerja migrasi (Supabase CLI)
 ```
-supabase init
+supabase init                          # menulis supabase/config.jsonc (CLI v3)
 supabase start                         # stack lokal (Docker)
 supabase migration new init            # lalu isi dari schema/001_init.sql
-supabase db reset                      # terapkan migrasi + seed lokal
-supabase gen types typescript --local > apps/web/lib/supabase/database.types.ts
+supabase db reset                      # terapkan migrasi + seed lokal (supabase/seed.sql)
+supabase gen types typescript > apps/web/lib/supabase/database.types.ts
 supabase link --project-ref <ref>      # sekali
-supabase db push                       # ke proyek jarak jauh
+supabase db push --yes --remote        # ke proyek jarak jauh (CLI v3)
 ```
 Aturan: satu perubahan skema = satu file migrasi baru; jangan edit migrasi yang sudah di-push. Setelah migrasi, regenerasi tipe TypeScript.
 
+Catatan CLI v3: `supabase init` menulis `supabase/config.jsonc` (kunci email lokal `local_smtp`, UI email Mailpit di `http://127.0.0.1:54324`); perintah DB default ke stack lokal dan `--remote` untuk proyek hosted; flag `--local` pada `gen types` sudah usang. Stack lokal menyajikan JWKS ES256 di `/auth/v1/.well-known/jwks.json` dan menerbitkan kunci baru `sb_publishable_…` / `sb_secret_…` (variabel env lama tetap dipakai, lihat `02` §6).
+
 ## 7. Seed lokal (`supabase/seed.sql`)
-Satu pengguna uji (dibuat lewat skrip), profil contoh, dua posting contoh, satu aplikasi dengan tugas. Jangan memakai data pribadi nyata.
+Satu pengguna uji (`uji@internsync.test`, kata sandi lokal `password123` — hanya untuk dev), profil contoh, dua posting contoh, satu aplikasi dengan dua tugas, satu consent pengingat. Jangan memakai data pribadi nyata.
 
 ## 8. Retensi dan privasi data
 - Poster: ≤ 1 jam. Teks lowongan mentah: tidak disimpan. Rekaman suara: tidak disimpan.

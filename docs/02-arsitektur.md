@@ -94,7 +94,7 @@ internsync/
 │  ├─ preprocess/  tier1_rules/  tier2_ner/  tier3_llm/  ocr/  normalize/  skills/  eligibility/  plan/  eval/
 ├─ ml/                     # train_ner.py, prepare_data.py, notebooks/
 ├─ eval/                   # golden/ (pointer), reports/, harness.py
-├─ supabase/               # migrations/, seed.sql, config.toml
+├─ supabase/               # migrations/, seed.sql, config.jsonc
 ├─ schema/                 # json schema, taxonomy, plan templates
 ├─ prompts/                # prompt LLM
 ├─ design/                 # tokens, referensi UI
@@ -105,8 +105,8 @@ internsync/
 ```
 
 ## 6. Variabel lingkungan
-**Web (`apps/web/.env.local`):** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_URL`.
-**API (`apps/api/.env`):** `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWKS_URL` (atau `SUPABASE_JWT_SECRET` untuk proyek lama), `DATABASE_URL`, `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL_EXTRACT`, `LLM_MODEL_DIALOG`, `LLM_DAILY_BUDGET_USD`, `NER_MODEL_PATH` (opsional), `EMAIL_API_KEY`, `EMAIL_FROM`, `CRON_SHARED_SECRET`, `SENTRY_DSN`, `ALLOWED_ORIGINS`.
+**Web (`apps/web/.env.local`):** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (berisi publishable key `sb_publishable_…`; nama variabel dipertahankan), `NEXT_PUBLIC_API_URL`.
+**API (`apps/api/.env`):** `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (berisi secret key `sb_secret_…`), `SUPABASE_JWKS_URL` (verifikasi ES256; berlaku untuk stack lokal dan proyek hosted baru) `SUPABASE_JWT_SECRET` (fallback legacy HS256), `DATABASE_URL`, `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL_EXTRACT`, `LLM_MODEL_DIALOG`, `LLM_DAILY_BUDGET_USD`, `NER_MODEL_PATH` (opsional), `EMAIL_API_KEY`, `EMAIL_FROM`, `CRON_SHARED_SECRET`, `SENTRY_DSN`, `ALLOWED_ORIGINS`.
 Sediakan `.env.example` tanpa nilai. Jangan commit rahasia.
 
 ## 7. Alur utama (ringkas; diagram di `13`)
