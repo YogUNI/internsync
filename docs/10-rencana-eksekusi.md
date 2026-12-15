@@ -21,10 +21,10 @@ Peta peran (usulan): Gogoy/Yoga = backend, AI, data, evaluasi; Mahardika = front
 **Hasil:** repo dengan struktur. **Verifikasi:** `git status` bersih setelah commit awal.
 
 ### 0.2 Scaffold web (Mahardika)
-1. `pnpm create next-app@latest apps/web --ts --tailwind --eslint --app --no-src-dir --import-alias "@/*"`.
+1. `pnpm create next-app@latest apps/web --ts --tailwind --eslint --app --no-src-dir --import-alias "@/*" --use-pnpm --no-agents-md` (Tailwind v4, tanpa `tailwind.config.ts`; `apps/web` harus bebas `.env.example` saat scaffold, atau pakai `--skip-install` lalu `pnpm install` dari root).
 2. Pasang: `pnpm --filter web add @supabase/supabase-js @supabase/ssr @tanstack/react-query react-hook-form zod @hookform/resolvers lucide-react motion clsx tailwind-merge` dan dev: `vitest @testing-library/react @testing-library/jest-dom @playwright/test @axe-core/playwright openapi-typescript`.
-3. Inisialisasi shadcn/ui (`pnpm dlx shadcn@latest init`), pilih gaya netral; kita menimpanya dengan token.
-4. Impor `design/tokens.css` ke `app/globals.css` (salin ke `apps/web/styles/tokens.css`), pasang `design/tailwind.preset.ts` di `tailwind.config.ts` sebagai `presets`.
+3. Inisialisasi shadcn/ui non-interaktif: `cd apps/web && pnpm dlx shadcn@latest init -b radix -p nova -y --no-monorepo`; timpa `app/globals.css` dengan token INTERNSYNC (hapus blok `.dark`; mode gelap tidak ada di MVP).
+4. `app/globals.css` mengimpor `design/tokens.css` langsung (`@import "../../../design/tokens.css"`) dan memetakannya lewat `@theme inline`. Jangan menyalin token dan jangan memakai `design/tailwind.preset.ts` (hanya rujukan lama).
 5. Muat font dengan `next/font/google`: Sora (600), Public Sans (400,500,600), IBM Plex Mono (400); `display: 'swap'`, subset `latin`.
 6. Halaman placeholder Beranda "INTERNSYNC". Skrip: `dev`, `build`, `lint`, `test`, `typecheck`.
 **Hasil:** web berjalan di `localhost:3000`. **Verifikasi:** `pnpm --filter web build` sukses; font dan warna token terlihat.

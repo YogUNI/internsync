@@ -1,6 +1,6 @@
 # 06 — UI/UX dan Desain Visual
 
-Referensi visual statis: `design/reference/ui-board.html` (buka di browser). Token: `design/tokens.css`, `design/tokens.json`, `design/tailwind.preset.ts`. **Ikuti token dan arah di dokumen ini, bukan salin piksel.**
+Referensi visual statis: `design/reference/ui-board.html` (buka di browser). Token: `design/tokens.css` (sumber tunggal, diimpor langsung oleh `apps/web/app/globals.css` dan dipetakan lewat `@theme inline`), `design/tokens.json`; `design/tailwind.preset.ts` hanya rujukan lama (Tailwind v4 tidak memakai `tailwind.config.ts`). **Ikuti token dan arah di dokumen ini, bukan salin piksel.**
 
 ## 1. Arah kreatif: "Lembar Bedah"
 Produk ini membedah dokumen: lowongan yang acak dibaca, ditandai, dan dijadikan daftar. Bahasa visualnya meminjam **dokumen yang dianotasi**: teks asli dengan sorotan Sky Blue, kutipan bergaya mono, garis tipis seperti kertas bergaris, penanda status di tepi (gutter), dan jalur (route) tenggat. Hasilnya terasa seperti alat kerja yang tenang dan tepercaya, bukan dashboard SaaS generik.
