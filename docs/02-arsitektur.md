@@ -90,7 +90,7 @@ internsync/
 │     │  ├─ services/      # extraction_service.py eligibility_service.py plan_service.py practice_service.py usage_service.py
 │     │  └─ db/            # session.py models.py
 │     └─ tests/
-├─ packages/ai/internsync_ai/
+├─ packages/ai/src/internsync_ai/
 │  ├─ preprocess/  tier1_rules/  tier2_ner/  tier3_llm/  ocr/  normalize/  skills/  eligibility/  plan/  eval/
 ├─ ml/                     # train_ner.py, prepare_data.py, notebooks/
 ├─ eval/                   # golden/ (pointer), reports/, harness.py

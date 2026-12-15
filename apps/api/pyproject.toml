@@ -8,6 +8,7 @@ dependencies = [
     "asyncpg>=0.32.0",
     "fastapi>=0.168.1",
     "httpx>=0.29.0",
+    "internsync-ai",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
     "pyjwt[crypto]>=2.15.1",
@@ -44,3 +45,6 @@ files = ["app", "tests"]
 testpaths = ["tests"]
 pythonpath = ["."]
 asyncio_mode = "auto"
+
+[tool.uv.sources]
+internsync-ai = { path = "../../packages/ai", editable = true }
