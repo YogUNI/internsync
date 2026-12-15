@@ -1,0 +1,16 @@
+sequenceDiagram
+  actor M as Mahasiswa
+  participant W as Web
+  participant A as Supabase Auth
+  participant E as Email
+  participant P as API
+  M->>W: masukkan email
+  W->>A: signInWithOtp
+  A->>E: kirim tautan masuk
+  E-->>M: email berisi tautan
+  M->>W: buka tautan di /auth/callback
+  W->>A: tukar kode menjadi sesi
+  A-->>W: sesi dan JWT
+  W->>P: panggilan engine dengan Bearer JWT
+  P->>P: verifikasi JWT lewat JWKS, ambil user id
+  P-->>W: respons

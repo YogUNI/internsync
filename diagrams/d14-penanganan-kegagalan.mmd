@@ -1,0 +1,9 @@
+flowchart TD
+  X1["Tautan tidak bisa dibuka"] --> R1["Minta pengguna menempel teks"]
+  X2["Penyedia AI gagal atau lambat"] --> R2["Formulir manual berisi hasil Tier 1 dan 2"]
+  X3["Keluaran AI tidak sesuai skema dua kali"] --> R3["Tandai perlu ditinjau, bidang kosong"]
+  X4["Kutipan tidak ada di sumber"] --> R4["Bidang ambigu atau dikosongkan"]
+  X5["Batas biaya harian tercapai"] --> R5["Jalankan Tier 1 dan 2 saja, pesan jelas"]
+  X6["Profil belum diisi"] --> R6["Arahkan ke onboarding, status perlu_verifikasi"]
+  X7["Database atau jaringan bermasalah"] --> R7["Simpan draf di browser, pesan ramah"]
+  X8["Mikrofon ditolak atau tidak ada suara"] --> R8["Tawarkan jawab dengan mengetik"]

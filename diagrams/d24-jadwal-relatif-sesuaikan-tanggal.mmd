@@ -1,0 +1,20 @@
+gantt
+  title Jadwal pelaksanaan (tanggal mulai contoh)
+  dateFormat YYYY-MM-DD
+  axisFormat %d %b
+  section Fondasi
+  Fase 0 repo dan tooling          :f0, 2026-12-07, 3d
+  Fase 1 autentikasi dan profil    :f1, after f0, 3d
+  Fase 2 sistem desain             :f2, 2026-12-08, 5d
+  section Engine
+  Fase 3 ekstraksi Jalur A         :f3, after f0, 7d
+  Fase 4 kelayakan                 :f4, after f3, 4d
+  Fase 5 peta, papan, pengingat    :f5, after f4, 5d
+  Fase 6 privasi dan keamanan      :f6, after f5, 3d
+  section Paralel
+  Fase 7 evaluasi dan Jalur B      :f7, 2026-12-10, 14d
+  Fase 10 bukti PKM-KI             :f10, 2026-12-07, 28d
+  section Tambahan
+  Fase 8 tahap 1 Ruang Latihan     :f8a, after f6, 5d
+  Fase 8 tahap 2 karakter 3D       :f8b, after f8a, 6d
+  Fase 9 pengerasan dan rilis      :f9, after f6, 4d

@@ -1,0 +1,20 @@
+flowchart TD
+  A["Beranda: tempel lowongan atau tautan"] --> B["Sistem membaca lowongan"]
+  B --> C["Lembar bedah: tinjau syarat dan kutipan"]
+  C --> D{"Ada yang keliru?"}
+  D -->|"ya"| E["Koreksi bidang"]
+  E --> C
+  D -->|"tidak"| F{"Sudah masuk akun?"}
+  F -->|"belum"| G["Masuk lewat tautan email"]
+  G --> H
+  F -->|"sudah"| H["Konfirmasi hasil menjadi posting"]
+  H --> I{"Profil sudah ada?"}
+  I -->|"belum"| J["Onboarding profil"]
+  J --> K
+  I -->|"sudah"| K["Hasil kelayakan"]
+  K --> L["Peta persiapan pribadi"]
+  L --> M["Papan lamaran"]
+  M --> N["Pengingat tenggat lewat email"]
+  L -.->|"opsional"| O["Tempel panduan kampus"]
+  O --> L
+  M -.->|"menjelang wawancara"| P["Ruang Latihan"]

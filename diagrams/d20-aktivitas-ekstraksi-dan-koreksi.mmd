@@ -1,0 +1,22 @@
+flowchart TD
+  subgraph Mahasiswa
+    A1["Tempel lowongan"] --> A2["Tinjau hasil"]
+    A2 --> A3{"Ada yang keliru?"}
+    A3 -->|"ya"| A4["Koreksi bidang"]
+    A4 --> A2
+    A3 -->|"tidak"| A5["Konfirmasi"]
+  end
+  subgraph Web
+    W1["Kirim ke API"] --> W2["Tampilkan hasil dengan kutipan"]
+  end
+  subgraph API
+    B1["Validasi input, cek cache"] --> B2{"Ada di cache?"}
+    B2 -->|"ya"| B5["Kembalikan hasil"]
+    B2 -->|"tidak"| B3["Jalankan pipeline"]
+    B3 --> B4["Validasi skema, simpan hasil"]
+    B4 --> B5
+    B6["Simpan sebagai posting dan catat koreksi"]
+  end
+  A1 --> W1 --> B1
+  B5 --> W2 --> A2
+  A5 --> B6

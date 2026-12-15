@@ -1,0 +1,80 @@
+# 05 — Kontrak API (FastAPI)
+
+Awalan `/v1`. OpenAPI otomatis di `/openapi.json`; klien TypeScript dibangkitkan dengan `openapi-typescript`. Semua respons JSON, UTF-8.
+
+## 1. Umum
+- **Auth:** `Authorization: Bearer <Supabase JWT>`. Pengecualian: `POST /v1/extractions` mode tamu (tanpa JWT, hasil tidak disimpan, batas laju lebih ketat) dan `GET /healthz`.
+- **Galat:** `application/problem+json`: `{type, title, status, code, detail, request_id}`. `code` stabil dan dipetakan ke teks Indonesia di klien.
+- **Kode galat:** `validation_error` 422, `unauthorized` 401, `forbidden` 403, `not_found` 404, `conflict` 409, `payload_too_large` 413, `rate_limited` 429, `link_unreadable` 422, `not_a_posting` 422, `llm_unavailable` 502, `budget_exhausted` 503 (jatuh ke Tier 1–2), `internal_error` 500.
+- **Idempotensi:** header `Idempotency-Key` untuk POST mahal (ekstraksi, sesi latihan).
+- **Laju:** tamu 5/jam/IP; masuk 30/jam/pengguna untuk ekstraksi; latihan 10 sesi/hari. **[Default, setel ulang]**
+- **Batas input:** teks ≤ 30.000 karakter, gambar ≤ 5 MB, tipe diverifikasi.
+
+## 2. Ekstraksi
+### `POST /v1/extractions`
+```json
+{ "doc_kind": "lowongan", "source_type": "text", "text": "PR Intern ...", "url": null, "image_path": null, "save": true }
+```
+Respons 200 (teks/tautan, sinkron) atau 202 (gambar, polling):
+```json
+{ "id": "uuid", "status": "needs_review", "pipeline_version": "r3+ner:none+llm:x+p:ab12",
+  "cost_usd": 0.0012, "latency_ms": 4200,
+  "result": {
+    "position": {"value": "PR Intern", "status": "ditemukan", "confidence": 0.97,
+                 "evidence": [{"quote": "PR Intern", "start": 0, "end": 9}]},
+    "min_semester": {"value": 5, "status": "ditemukan", "confidence": 0.95, "evidence": [{"quote": "semester 5 ke atas", "start": 41, "end": 59}]},
+    "deadline": {"value": null, "status": "tidak_disebutkan", "confidence": 1.0, "evidence": []}
+  } }
+```
+Skema lengkap: `schema/extraction.schema.json` (lowongan) dan `schema/guide.schema.json` (panduan).
+### `GET /v1/extractions/{id}`
+Status dan hasil. Untuk polling poster: `status` ∈ `queued|running|needs_review|failed`.
+### `POST /v1/extractions/{id}/confirm`
+```json
+{ "corrections": [ {"field": "deadline", "new_value": "2026-11-20"} ], "job_type": "mandiri" }
+```
+Membuat `postings` dan mencatat `extraction_corrections`. Respons `{ "posting_id": "uuid" }`.
+
+## 3. Kelayakan dan rencana
+### `POST /v1/postings/{id}/eligibility`
+Membaca profil (server), menjalankan mesin deterministik, menyimpan `eligibility_runs`.
+```json
+{ "overall": "perlu_verifikasi", "skill_score": 0.62, "engine_version": "e1",
+  "criteria": [
+    {"criterion": "min_semester", "kind": "hard", "status": "pass", "requirement": "semester 5 ke atas",
+     "profile_value": "6", "reason_code": "semester_ok", "action_code": null},
+    {"criterion": "document:portofolio", "kind": "hard", "status": "fail", "reason_code": "doc_missing", "action_code": "make_portfolio"} ],
+  "skill_breakdown": [{"skill": "canva", "weight": 0.5, "match": 1.0, "via": "exact"}] }
+```
+### `POST /v1/postings/{id}/plan`
+```json
+{ "job_type": "mandiri", "guide_extraction_id": null, "regenerate": false }
+```
+Membuat/memperbarui `applications` (bila belum ada) dan `tasks`. Respons: daftar tugas dengan `due_date`, `source`, `urgent`.
+
+## 4. Profil dan data
+- `GET /v1/me/export` → arsip JSON seluruh data pengguna.
+- `DELETE /v1/me` → hapus akun dan data (konfirmasi dilakukan di UI; API meminta header `X-Confirm-Delete: true`).
+CRUD profil, aplikasi, tugas, consent: langsung via Supabase (bukan endpoint FastAPI).
+
+## 5. Ruang Latihan
+### `POST /v1/practice/sessions`
+```json
+{ "scenario": "sidang", "style": "standar", "posting_id": null, "store_transcript": false }
+```
+→ `{ "session_id": "uuid", "persona": {"name": "Dosen penguji", "voice": "id-ID"}, "first_question": "…" }`
+### `POST /v1/practice/sessions/{id}/turns` (SSE)
+Masukan: `{ "transcript": "…", "metrics": {"wpm": 128, "pauses": 6, "fillers": 9, "duration_s": 42} }`.
+Aliran `text/event-stream`: event `token` (potongan teks pertanyaan), event `done` `{ "question": "…", "turn": 2, "finished": false }`.
+### `POST /v1/practice/sessions/{id}/finish`
+→ `{ "summary": {"tempo": {...}, "fillers": {...}, "pauses": {...}, "structure": {"score": 2, "of": 4, "notes": "…"}, "advice": "…"} }`
+
+## 6. Internal
+- `POST /internal/cron/reminders` (header `x-cron-secret`): memilih `reminders` jatuh tempo, mengirim email, menandai `sent_at`. Idempoten.
+- `GET /healthz`, `GET /readyz`.
+
+## 7. Aturan implementasi
+- Validasi dengan Pydantic v2; model di `apps/api/app/schemas/`.
+- Tidak ada rahasia atau data pribadi di log. Sertakan `request_id`.
+- Setiap pemanggilan LLM melewati `usage_service` (batas biaya dan pencatatan).
+- Tes kontrak: respons divalidasi terhadap skema JSON di `schema/`.

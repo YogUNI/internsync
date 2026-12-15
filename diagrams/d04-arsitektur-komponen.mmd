@@ -1,0 +1,26 @@
+flowchart TB
+  subgraph Klien["Browser"]
+    WEB["Next.js: UI, PWA"]
+  end
+  subgraph SB["Supabase (Singapura)"]
+    AUTH["Auth"]
+    PG[("Postgres + RLS")]
+    ST["Storage (poster sementara)"]
+    CRON["pg_cron"]
+  end
+  subgraph API["FastAPI (container)"]
+    R["Router + verifikasi JWT"]
+    SVC["Services: ekstraksi, kelayakan, rencana, latihan, biaya"]
+    AI["packages/ai: preprocess, Tier1, Tier2 NER, Tier3 LLM, kelayakan, plan"]
+  end
+  EXT1["Penyedia LLM"]
+  EXT2["Layanan email"]
+  WEB -->|"login"| AUTH
+  WEB -->|"CRUD di bawah RLS"| PG
+  WEB -->|"unggah poster"| ST
+  WEB -->|"engine: Bearer JWT"| R
+  R --> SVC --> AI
+  SVC -->|"service role"| PG
+  AI -->|"teks lowongan saja"| EXT1
+  CRON -->|"harian"| R
+  SVC --> EXT2

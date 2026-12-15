@@ -1,0 +1,67 @@
+# 04 — Database dan Supabase
+
+Skema lengkap: `schema/001_init.sql` (jadikan migrasi pertama). Dokumen ini menjelaskan alasan dan cara kerja.
+
+## 1. Prinsip
+- Semua data pengguna memakai `user_id` dan **RLS aktif**. Klien (anon key) hanya melihat miliknya sendiri.
+- Tabel hasil engine (`extractions`, `postings`, `eligibility_runs`, `practice_*`) **hanya ditulis oleh API** dengan service role. Klien hanya boleh membaca (dan memperbarui beberapa kolom aman seperti `postings.archived`).
+- **Tidak ada tabel kampus.** Nama universitas dan program studi adalah teks bebas di `profiles`.
+- Teks mentah lowongan tidak disimpan. `extractions.text_hash` dipakai untuk cache. `postings.source_text` hanya terisi bila ada persetujuan `store_posting_text`.
+- Hapus akun = hapus `auth.users` → semua tabel terhapus berjenjang (`on delete cascade`).
+
+## 2. Tabel
+| Tabel | Isi | Ditulis oleh |
+|---|---|---|
+| `profiles` | Profil akademik minimal (satu per pengguna) | Klien (RLS) |
+| `consents` | Riwayat persetujuan per tujuan dan versi kebijakan | Klien (insert) |
+| `extractions` | Satu kali proses baca dokumen (lowongan atau panduan), hasil JSON, versi pipeline, biaya, latensi | API |
+| `extraction_corrections` | Jejak koreksi pengguna per bidang | API |
+| `postings` | Lowongan terkonfirmasi beserta persyaratan | API |
+| `eligibility_runs` | Hasil kelayakan beserta snapshot profil dan versi mesin | API |
+| `applications` | Kartu di papan (status, catatan, tenggat) | Klien (RLS) |
+| `tasks` | Tugas persiapan (`source`: template, gap, guide, user) | Klien (RLS) dan API |
+| `reminders` | Jadwal pengingat H-7, H-3, H-1 | API/cron |
+| `practice_sessions`, `practice_turns` | Sesi latihan; transkrip hanya bila disetujui | API |
+| `llm_usage` | Pencatatan token dan biaya | API |
+| `feedback` | Umpan balik membantu/tidak | Klien (insert) |
+| `audit_logs` | Jejak tindakan tanpa data pribadi | API |
+
+## 3. Status dan transisi
+- `extractions.status`: `queued → running → needs_review → confirmed`; `running → failed`; `failed → queued` (ulang).
+- `applications.status`: `saved → preparing → ready → applied → interview → result`; `withdrawn` dari status mana pun sebelum `result`. Validasi di klien dan di trigger/CHECK sisi API.
+- `tasks.status`: `todo → doing → done`.
+
+## 4. Autentikasi
+- Supabase Auth, metode default: **magic link email** (tanpa kata sandi). Opsional: Google. **[Default]**
+- Next.js memakai `@supabase/ssr`. Sesi di cookie. Token (JWT) dikirim ke FastAPI sebagai `Authorization: Bearer`.
+- FastAPI memverifikasi JWT lewat JWKS proyek Supabase (atau secret lama), memeriksa `aud`, `exp`, dan mengambil `sub` sebagai `user_id`.
+- Pembuatan baris `profiles`: lewat trigger `auth.users` insert atau saat pertama kali membuka onboarding. **[Default]** saat onboarding (upsert).
+
+## 5. Storage
+Bucket privat `posters`, jalur `posters/<user_id>/<uuid>.<ext>`. Unggah dengan signed URL; API membaca dengan service role. Objek dihapus setelah analisis; cron membersihkan sisa > 1 jam. Batas: 5 MB, tipe `image/png|jpeg|webp`.
+
+## 6. Alur kerja migrasi (Supabase CLI)
+```
+supabase init
+supabase start                         # stack lokal (Docker)
+supabase migration new init            # lalu isi dari schema/001_init.sql
+supabase db reset                      # terapkan migrasi + seed lokal
+supabase gen types typescript --local > apps/web/lib/supabase/database.types.ts
+supabase link --project-ref <ref>      # sekali
+supabase db push                       # ke proyek jarak jauh
+```
+Aturan: satu perubahan skema = satu file migrasi baru; jangan edit migrasi yang sudah di-push. Setelah migrasi, regenerasi tipe TypeScript.
+
+## 7. Seed lokal (`supabase/seed.sql`)
+Satu pengguna uji (dibuat lewat skrip), profil contoh, dua posting contoh, satu aplikasi dengan tugas. Jangan memakai data pribadi nyata.
+
+## 8. Retensi dan privasi data
+- Poster: ≤ 1 jam. Teks lowongan mentah: tidak disimpan. Rekaman suara: tidak disimpan.
+- `llm_usage` dan `audit_logs`: tanpa data pribadi; simpan 90 hari lalu ringkas.
+- Backup: harian bawaan Supabase; uji pemulihan sebelum produksi. **[Cek paket Supabase yang dipakai]**
+
+## 9. Performa
+Indeks sudah ada pada kolom penyaring umum. Gunakan `select ... limit` dan paginasi untuk daftar. Pooler: pakai session pooler untuk FastAPI, atau transaction pooler dengan `statement_cache_size=0` (asyncpg).
+
+## 10. Hal yang diuji
+Tes RLS: pengguna A tidak bisa membaca/menulis data pengguna B pada setiap tabel (tes otomatis dengan dua JWT berbeda). Tes hapus akun: tidak ada baris tersisa. Tes cron pengingat: tidak ada pengiriman ganda (`unique (application_id, kind)`).

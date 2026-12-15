@@ -1,0 +1,10 @@
+stateDiagram-v2
+  [*] --> idle
+  idle --> asking: mulai sesi
+  asking --> waiting_for_user: pertanyaan selesai
+  waiting_for_user --> listening: mikrofon aktif
+  listening --> thinking: hening atau selesai menjawab
+  thinking --> asking: pertanyaan berikutnya
+  thinking --> finished: pertanyaan habis
+  listening --> waiting_for_user: tidak ada suara
+  finished --> [*]

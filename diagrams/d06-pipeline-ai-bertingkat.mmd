@@ -1,0 +1,14 @@
+flowchart TD
+  IN["Teks, tautan, atau poster"] --> PRE["Pra-pemrosesan: bersihkan, bahasa, segmen, redaksi PII, hash"]
+  PRE --> T1["Tier 1: aturan dan normalizer"]
+  T1 --> T2["Tier 2: NER fine-tune (bila aktif)"]
+  T2 --> Q{"Bidang inti terisi dan yakin?"}
+  Q -->|"ya"| V
+  Q -->|"tidak dan anggaran ada"| T3["Tier 3: LLM berskema untuk bidang sisa"]
+  Q -->|"tidak dan anggaran habis"| MAN["Tandai perlu ditinjau, isi manual"]
+  T3 --> VAL{"Skema valid?"}
+  VAL -->|"tidak, ulang 1x lalu gagal"| MAN
+  VAL -->|"ya"| V["Verifikasi kutipan ada di sumber"]
+  V --> MG["Merge dan normalisasi"]
+  MG --> OUT["Hasil terstruktur dengan bukti"]
+  MAN --> OUT

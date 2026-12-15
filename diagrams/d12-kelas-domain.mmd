@@ -1,0 +1,21 @@
+classDiagram
+  class Evidence { +string quote +int start +int end }
+  class Field~T~ { +T value +string status +float confidence +Evidence[] evidence }
+  class JobRequirements { +Field position +Field deadline +Field min_semester +Field min_gpa +Field required_documents +Field required_skills }
+  class ExtractionPipeline { +run(text) JobRequirements +tier1_rules(text) +tier2_ner(text) +tier3_llm(text, missing) }
+  class LLMClient { <<interface>> +extract(schema, vars) dict +chat(messages, stream) }
+  class Profile { +int semester +float gpa +string[] skills +string[] documents_owned }
+  class EligibilityEngine { <<service>> +evaluate(profile, req, weights) EligibilityResult }
+  class EligibilityResult { +string overall +CriterionResult[] criteria +float skill_score +string engine_version }
+  class CriterionResult { +string criterion +string kind +string status +string reason_code +string action_code }
+  class PlanGenerator { <<service>> +generate(posting, eligibility, templates, guide, user_tasks) Task[] }
+  class Task { +string title +date due_date +string status +string source }
+  Field --> Evidence
+  JobRequirements --> Field
+  ExtractionPipeline --> JobRequirements
+  ExtractionPipeline ..> LLMClient : tier 3 saja
+  EligibilityEngine --> EligibilityResult
+  EligibilityEngine ..> Profile
+  EligibilityEngine ..> JobRequirements
+  EligibilityResult --> CriterionResult
+  PlanGenerator --> Task

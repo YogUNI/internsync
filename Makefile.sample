@@ -1,0 +1,9 @@
+# Salin menjadi Makefile pada Fase 0 dan sesuaikan.
+.PHONY: dev test lint eval-smoke eval-full db-reset types
+dev:        ; pnpm --filter web dev & cd apps/api && uv run uvicorn app.main:app --reload
+test:       ; pnpm --filter web test && cd apps/api && uv run pytest && cd ../../packages/ai && uv run pytest
+lint:       ; pnpm --filter web lint && cd apps/api && uv run ruff check . && uv run mypy app
+eval-smoke: ; cd eval && uv run python harness.py --set smoke
+eval-full:  ; cd eval && uv run python harness.py --set golden
+db-reset:   ; supabase db reset
+types:      ; supabase gen types typescript --local > apps/web/lib/supabase/database.types.ts

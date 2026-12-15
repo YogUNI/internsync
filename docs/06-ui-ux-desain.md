@@ -1,0 +1,136 @@
+# 06 — UI/UX dan Desain Visual
+
+Referensi visual statis: `design/reference/ui-board.html` (buka di browser). Token: `design/tokens.css`, `design/tokens.json`, `design/tailwind.preset.ts`. **Ikuti token dan arah di dokumen ini, bukan salin piksel.**
+
+## 1. Arah kreatif: "Lembar Bedah"
+Produk ini membedah dokumen: lowongan yang acak dibaca, ditandai, dan dijadikan daftar. Bahasa visualnya meminjam **dokumen yang dianotasi**: teks asli dengan sorotan Sky Blue, kutipan bergaya mono, garis tipis seperti kertas bergaris, penanda status di tepi (gutter), dan jalur (route) tenggat. Hasilnya terasa seperti alat kerja yang tenang dan tepercaya, bukan dashboard SaaS generik.
+
+**Tiga tanda tangan visual**
+1. **Teks yang disorot.** Di lembar bedah, kutipan dalam lowongan disorot dan terhubung dengan kartu syarat di sebelahnya (hover/fokus menyorot keduanya).
+2. **Jalur tenggat.** Peta persiapan digambar sebagai jalur horizontal dengan tonggak-tonggak yang dihitung mundur dari tenggat, bukan daftar centang biasa.
+3. **Panggung latihan.** Ruang Latihan berupa panggung Deep Navy dengan karakter penguji sebagai satu-satunya titik fokus.
+
+## 2. Anti "AI slop" (dilarang)
+- Gradien ungu/biru-ungu, blob, glassmorphism, neon, bayangan berlebihan.
+- Emoji sebagai ikon (gunakan Lucide). Ilustrasi stok orang tersenyum menatap laptop.
+- Hero tengah dengan tiga kartu fitur berikon identik. Semua serba tengah dan simetris.
+- Sapaan "Welcome back 👋", kata "magic", "seamless", "revolusioner", "powered by AI" sebagai judul.
+- Teks abu-abu kecil kontras rendah. Tombol tanpa label jelas.
+- Menambah warna di luar token. Font selain tiga di bawah.
+- Angka atau grafik tanpa makna (data hias).
+
+## 3. Warna
+| Token | Hex | Peran |
+|---|---|---|
+| `navy` | #102A56 | Teks utama, judul, nav aktif, panggung latihan, panel merek |
+| `blue` | #2878F0 | Progres, ikon aktif, mikrofon, aksen non-teks |
+| `action` | #1F63D6 | **Fill tombol yang membawa teks putih** (Digital Blue asli 4,2:1 di bawah AA; varian ini 5,5:1) |
+| `sky` | #8ECDF5 | Sorotan kutipan, indikator, aksen di atas navy |
+| `cloud` | #EAF4FF | Latar kanvas dan kartu sekunder |
+| `white` | #FFFFFF | Permukaan kartu dan form |
+| `ink-muted` | #4A5B7A | Teks sekunder (7:1 di putih) |
+| `line` | #D3E3F7 | Garis dan batas |
+| `ok/warn/danger` + `*-bg` | lihat token | Status; **selalu** disertai ikon dan teks |
+Kontras yang dijamin: navy di putih 14,6:1; muted di putih 7:1; putih di `action` 5,5:1; sky di navy 8,7:1.
+
+## 4. Tipografi
+- **Sora 600** untuk judul dan angka penting. **Public Sans 400/500/600** untuk isi. **IBM Plex Mono 400** untuk kutipan sumber dan kode.
+- Skala: 12 / 14 / 16 / 18 / 22 / 28 / 40. Teks isi minimum 16 px di mobile, 14 px untuk keterangan sekunder (tidak lebih kecil dari 12 px).
+- Line-height isi 1,5; judul 1,2–1,3. Panjang baris maksimum 70 karakter. Kata Indonesia panjang: izinkan `overflow-wrap:anywhere` pada kartu sempit.
+- Muat font via `next/font` (Google Fonts), `display: swap`, subset latin.
+
+## 5. Ruang dan bentuk
+Dasar 4 px (4/8/12/16/20/24/32/40/48). Radius 10 (kontrol), 14 (kartu), 20 (panel besar). Garis 1 px `line`; bayangan hanya `shadow-card` untuk kartu mengambang dan `shadow-float` untuk kartu contoh di panel merek. Target sentuh ≥ 44 px.
+
+## 6. Layout
+- Breakpoint: 640 / 768 / 1024 / 1280. Kontainer maks 1200 px, grid 12 kolom di desktop.
+- **Shell aplikasi:** desktop = bilah atas (logo, tautan Beranda/Papan/Latihan, avatar). Mobile = bilah bawah 4 tab (Beranda, Papan, Latihan, Akun) dengan area aman (safe-area).
+- Asimetri yang disengaja: panel merek Deep Navy 40% + ruang kerja 60% di landing; lembar bedah 55/45.
+- Hindari semua serba tengah. Judul rata kiri, ruang putih yang tegas.
+
+## 7. Layar (spesifikasi)
+Setiap layar wajib punya keadaan: memuat (skeleton), kosong, galat, dan berhasil.
+
+### S0 Beranda dan landing (tamu dan masuk)
+Desktop: panel kiri navy (logo, judul besar "Tempel lowongan, kami bacakan syaratnya.", satu kalimat pendukung, kartu contoh hasil miring 2° dengan bayangan float). Panel kanan Cloud: bilah nav, judul kerja, kotak tempel besar (label "Lowongan"), tombol "Baca lowongan" (`action`), tautan "atau unggah poster", daftar "Lamaran terakhir" (maks 2). Mobile: panel navy diringkas menjadi header; kotak tempel di atas lipatan.
+Mikro-interaksi: saat menekan tombol, tombol menjadi "Membaca…" dengan progres tipis; hasil muncul dengan sorotan menyapu (lihat §9).
+
+### S1 Onboarding profil (3 langkah, boleh dilewati)
+Langkah 1 program studi dan semester; 2 keterampilan (input tag dengan saran dari taksonomi); 3 dokumen yang dimiliki (centang). Satu pertanyaan per layar di mobile, progres "1 dari 3". Salinan: "Isi seperlunya. Makin lengkap, makin tepat hasilnya."
+
+### S2 Lembar bedah (hasil ekstraksi)
+Desktop 55/45. Kiri: judul posisi, teks lowongan dengan sorotan `--hl` pada setiap kutipan (komponen `EvidenceText`). Kanan: kartu bidang (`FieldCard`): label kecil, nilai tebal, kutipan mono, chip status (ikon+teks: "ditemukan", "periksa", "belum disebutkan"). Fokus/hover pada kartu menegaskan sorotan di teks (`--hl-strong`), dan sebaliknya. Edit di tempat (klik nilai → input). Tombol utama lengket di bawah: "Konfirmasi hasil". Mobile: tab "Syarat | Teks", kartu penuh lebar.
+Keadaan khusus: bidang "Belum disebutkan" memakai garis putus-putus dan teks "Tidak ada di lowongan. Isi sendiri bila kamu tahu."
+
+### S3 Kelayakan
+Pita ringkasan di atas (banner Cloud dengan tepi kiri 6 px `blue`): "Hampir memenuhi" + satu kalimat. Di bawahnya **ledger** kriteria: gutter kiri berisi ikon status (✓ ok, ✗ danger, ! warn, ? unknown) lalu judul kriteria, alasan satu baris, dan tindakan lanjutan sebagai tautan ("Mulai dari templat portofolio"). Rincian skor keterampilan dalam akordeon "Bagaimana ini dihitung?" (menampilkan aturan dan bobot). CTA: "Lihat peta persiapan".
+
+### S4 Peta persiapan
+Atas: bilah progres Digital Blue "2 dari 5 selesai" + chip posisi. Desktop: **jalur horizontal** dengan tonggak (lingkaran) berlabel tanggal, dari hari ini sampai tenggat; tonggak lewat tanggal berwarna warn. Di bawahnya daftar tugas (centang, judul, tanggal, chip "Mendesak"). Mobile: jalur vertikal. Kartu "Punya panduan magang dari kampusmu?" dengan tombol "Tempel panduan" (opsional, penjelasan: hanya kamu yang menempelkannya; kami tidak menghubungi kampusmu). Tugas dari panduan diberi label "dari panduan yang kamu tempel".
+
+### S5 Papan lamaran
+Desktop: kolom per status (Tersimpan, Persiapan, Siap, Dilamar, Wawancara, Hasil) dengan kartu yang dapat diseret dan **juga** dapat dipindah lewat menu (aksesibilitas keyboard). Mobile: chip status di atas, daftar kartu. Kartu: posisi, organisasi, tenggat (warn bila ≤ 3 hari), bilah progres tugas. Tombol "+ Tempel lowongan baru".
+
+### S6 Latihan: pilih situasi
+Tiga kartu pilihan (Wawancara magang, Sidang tugas akhir, Presentasi singkat) dengan ikon Lucide (briefcase, graduation-cap, presentation). Segmen "Gaya penguji: Ramah | Standar | Tegas". Opsi "Gunakan lowongan ini" bila datang dari posting. Catatan privasi satu baris. Tombol "Mulai latihan".
+
+### S7 Latihan: sesi
+Panggung Deep Navy (gradien navy-2 → navy). Karakter di tengah, lencana status (Mengajukan pertanyaan, Mendengarkan, Berpikir), pengukur level suara, bubble pertanyaan, timer. Kontrol bawah: Jeda, mikrofon besar `blue` dengan cincin, Selesai. Desktop: panel kanan "Transkrip langsung" dan "Umpan balik langsung" (tempo, kata pengisi, jeda). Mobile: transkrip dalam bottom sheet. Detail di `07`.
+
+### S8 Rangkuman latihan
+Kartu metrik dengan bilah (tempo, kata pengisi, jeda, struktur jawaban), kartu "Saran" (satu hal paling berdampak), tombol "Ulangi dengan pertanyaan baru" dan "Ganti situasi". Catatan: angka adalah cara menyampaikan, bukan penilaian pribadi.
+
+### S9 Akun, data, dan privasi
+Kartu navy "Data yang dikirim ke AI" (teks lowongan dan, bila latihan, teks jawaban; profil tidak pernah). Saklar: Pengingat tenggat, Simpan teks lowongan, Simpan transkrip latihan (mati bawaan). Tombol "Ekspor data saya" dan "Hapus akun" (konfirmasi ulang dua langkah).
+
+### S10 Masuk
+Satu kolom email, tombol "Kirim tautan masuk", penjelasan "Kami kirim tautan ke emailmu. Tanpa kata sandi." Keadaan "Cek emailmu" dengan kirim ulang (jeda 60 detik).
+
+### S11 Bantuan, 404, galat
+Pesan manusiawi dan tindakan jelas ("Lowongan ini tidak bisa dibuka. Tempel teksnya saja, ya.").
+
+## 8. Komponen domain (di `apps/web/components/domain/`)
+| Komponen | Catatan |
+|---|---|
+| `PasteBox` | Textarea besar, penghitung karakter, drag-drop poster, validasi panjang |
+| `EvidenceText` | Merender teks dengan rentang sorotan (`start/end`), mengirim hover/fokus ke `FieldCard`, mendukung navigasi keyboard antar-sorotan |
+| `FieldCard` | label, nilai, kutipan, `StatusChip`, edit di tempat, tombol "Salin" |
+| `StatusChip` | ikon + teks, varian ok/warn/danger/neutral |
+| `CriterionRow` | gutter status, alasan, `ActionLink` |
+| `EligibilityBanner` | status keseluruhan, tepi kiri 6 px |
+| `RouteTimeline` | jalur tenggat horizontal/vertikal, tonggak, "hari ini" |
+| `TaskItem` | centang besar (≥ 44 px), tanggal, chip mendesak, label sumber |
+| `KanbanBoard`/`BoardList` | seret + menu pindah, kartu aplikasi |
+| `ConsentDialog`, `DataFlowNote` | persetujuan dan penjelasan data |
+| `AvatarStage` | kanvas karakter, status, `LevelMeter`, bubble |
+| `MetricBar` | label, nilai, bilah, penjelasan |
+| `EmptyState`, `ErrorState`, `Skeleton`, `Toast` | semua keadaan |
+
+## 9. Gerak
+Sorotan menyapu kiri-ke-kanan 400 ms ease-out saat hasil tampil (satu kali). Kartu muncul bertahap 50 ms. Tombol memakai transisi warna 120 ms. Karakter: kedip acak 3–6 detik, anggukan halus saat mendengarkan. **Hormati `prefers-reduced-motion`** (tanpa sapuan dan anggukan, status tetap lewat teks).
+
+## 10. Ikonografi dan visual
+Lucide 20 px, stroke 1,75. Logo: kotak bulat navy dengan glif sinkron (panah melingkar) berwarna Sky. Ilustrasi hanya motif geometris dokumen/jalur dalam palet; tanpa foto stok. Karakter penguji: lihat `07`.
+
+## 11. Teks antarmuka (bahasa Indonesia)
+Nada: tenang, jelas, sapaan "kamu", kalimat pendek, tanpa jargon AI. Tanggal "20 Nov 2026". Desimal koma ("3,45"). Contoh:
+| Situasi | Teks |
+|---|---|
+| Bidang tidak ada | "Belum disebutkan di lowongan" |
+| Keyakinan rendah | "Kami kurang yakin soal bagian ini. Cek dan perbaiki bila perlu." |
+| Tautan gagal | "Lowongan ini tidak bisa dibuka. Tempel teksnya saja, ya." |
+| AI gagal | "Pembacaan otomatis sedang bermasalah. Kamu bisa mengisi manual dulu." |
+| Batas biaya | "Pembacaan otomatis penuh untuk hari ini. Coba lagi besok, atau isi manual." |
+| Kelayakan | "Hampir memenuhi: 1 hal perlu disiapkan" |
+| Disclaimer | "Hasil ini alat bantu. Aturan resmi perusahaan dan kampusmu tetap yang berlaku." |
+| Panduan ditempel | "Dari panduan yang kamu tempel" |
+Status: `ditemukan`, `periksa`, `belum disebutkan`; kelayakan: `Memenuhi`, `Belum memenuhi`, `Perlu dicek`.
+
+## 12. Aksesibilitas (target WCAG 2.2 AA)
+Status tidak hanya warna; kontras sesuai tabel; fokus terlihat (`--focus`); semua alur bisa dengan keyboard (termasuk papan tanpa seret); `aria-live` untuk hasil ekstraksi dan status sesi latihan; label formulir; target ≥ 44 px; tahan zoom teks 200%; `prefers-reduced-motion`; teks alternatif untuk karakter ("Karakter penguji virtual, status: mendengarkan"); transkrip tersedia untuk semua audio.
+
+## 13. Kinerja UI
+LCP ≤ 2,5 s; JS awal minimal (muat Three.js hanya di rute latihan dengan `dynamic import`); gambar dioptimalkan; font subset; skeleton untuk setiap panggilan engine.
+
+## 14. Checklist peninjauan desain
+Token saja, tanpa warna tambahan · setiap layar punya empat keadaan · status = ikon + teks · satu aksi utama per layar · mobile diuji di 360 px · tidak ada daftar larangan §2 yang terlanggar · teks antarmuka sesuai §11.

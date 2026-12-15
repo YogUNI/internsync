@@ -1,0 +1,62 @@
+# 11 — Pertanyaan Terbuka dan Titik Lemah (untuk dibrainstorm)
+
+Setiap butir punya **Default** yang boleh dipakai agen agar kerja tetap jalan. Tim memutuskan lewat diskusi; catat hasilnya sebagai ADR di `docs/adr/`. Kolom "Blokir" menunjukkan fase yang terdampak.
+
+## A. Titik lemah strategis (harus punya jawaban di proposal)
+| # | Pertanyaan | Mengapa penting | Opsi | Default |
+|---|---|---|---|---|
+| A1 | "Kenapa tidak pakai chatbot umum saja?" | Juri pasti bertanya | Jawaban berbasis bukti: hasil konsisten dan bisa diaudit, kutipan sumber, kelayakan deterministik, pelacakan tenggat, privasi (profil tak dikirim ke AI) | **Tambahkan kelompok pembanding "chatbot umum" di uji pengguna** (waktu, kesalahan, kepuasan) dan laporkan jujur |
+| A2 | Kebaruan di tengah banyak platform serupa | KI menilai keunikan dan kekhususan | Sudut: kelayakan yang dapat dijelaskan + kutipan + peta persiapan pribadi + Ruang Latihan lokal berbahasa Indonesia | Tulis tabel pembanding bersumber di Bab 2 |
+| A3 | Tanpa kampus, bagaimana menjamin akurasi aturan kampus? | Risiko klaim berlebihan | Tidak menjamin: label "dari panduan yang kamu tempel", disclaimer | Pakai Default |
+| A4 | Potensi produk/hilirisasi tanpa kampus (bobot 10) | Perlu narasi dampak ekonomi | Gratis untuk mahasiswa + paket premium Ruang Latihan; kemitraan opsional kelak; sponsor | **Putuskan sebelum proposal final** |
+| A5 | Risiko cakupan (MVP + Latihan 3D) untuk skema KI | Produk harus berfungsi saat seleksi | Potong Latihan tahap 2–3 bila mepet | Inti F0–F6 wajib; Latihan tahap 1 bila sempat |
+
+## B. Produk dan alur
+| # | Pertanyaan | Opsi | Default | Blokir |
+|---|---|---|---|---|
+| B1 | Input utama: teks atau poster? Lowongan mahasiswa sering berupa gambar di Instagram | Naikkan poster ke wajib; uji di Fase 3 | Poster = SHOULD, tetapi uji dini model multimodal pada 20 poster | F3 |
+| B2 | Tautan Instagram/LinkedIn butuh login | Minta tempel teks/poster; jangan coba menembus login | Pesan ramah | F3 |
+| B3 | Mode tamu menyimpan hasil? | Tidak / sesi saja | Tidak disimpan di server | F3 |
+| B4 | Cache ekstraksi anonim lintas pengguna? | Per pengguna / anonim berdasarkan hash | Per pengguna (aman) | F3 |
+| B5 | Panduan kampus: teks saja atau juga PDF? | Teks MVP; PDF kemudian | Teks | F5 |
+| B6 | Cakupan pengguna: S1 saja atau D3/D4? Lowongan bahasa Inggris? | Semua jenjang, Indonesia dan Inggris | Semua jenjang | F3 |
+| B7 | Perlu mode gelap? | Tidak (palet tetap) | Tidak di MVP | F2 |
+| B8 | Pilihan jurusan: teks bebas atau daftar? | Teks bebas + saran taksonomi | Teks bebas + saran | F1 |
+
+## C. Teknis
+| # | Pertanyaan | Opsi | Default | Blokir |
+|---|---|---|---|---|
+| C1 | Penyedia dan model LLM, anggaran API | 2–3 kandidat multimodal; pilih lewat golden set | Pilih setelah 7.4; batas harian rendah | F3, F7 |
+| C2 | Hosting API | Fly.io `sin` / Render Singapura / Railway | Fly.io `sin` | F9 |
+| C3 | Metode masuk | Magic link / Google / keduanya | Magic link | F1 |
+| C4 | Pengingat: pg_cron+pg_net atau GitHub Actions terjadwal | Keduanya valid | pg_cron | F5 |
+| C5 | Penyedia email | Resend / Brevo | Resend, domain pengirim perlu diatur | F5 |
+| C6 | OCR vs multimodal untuk poster | Uji 50 poster | Multimodal bila F1 lebih baik dan biaya wajar | F3/F7 |
+| C7 | Embedding keterampilan: perlu? | Mulai alias saja; embedding bila perlu | Mulai alias, tambah embedding setelah 7.6 | F4 |
+| C8 | Jalur B (NER) perlu dilanjutkan bila Jalur A sudah baik? | Ya sebagai bukti rekayasa; atau berhenti | Lanjut bila waktu ada, jika tidak catat sebagai pengembangan lanjutan | F7 |
+| C9 | ORM server: SQLAlchemy atau supabase-py? | SQLAlchemy async | SQLAlchemy | F0 |
+
+## D. Ruang Latihan
+| # | Pertanyaan | Opsi | Default |
+|---|---|---|---|
+| D1 | ASR | Web Speech API / ASR server (faster-whisper atau API) | Web Speech untuk tahap 1; ukur WER |
+| D2 | TTS | Browser / cloud id-ID | Browser tahap 1, cloud tahap 2 |
+| D3 | Sumber dan lisensi model VRM; tingkat realisme | VRoid Studio / model berlisensi | VRoid Studio semi-realistis; tulis ADR lisensi |
+| D4 | Perlu reaksi adaptif (tahap 3)? | Ya/tidak | Opsional, setelah tahap 2 stabil |
+| D5 | Penyimpanan transkrip | Tidak / opsional | Tidak, opsional dengan persetujuan |
+| D6 | Dukungan browser | Chrome/Edge saja / luas | Chrome/Edge; sisanya mode ketik |
+
+## E. Hukum, administrasi, dan PKM
+| # | Pertanyaan | Default |
+|---|---|---|
+| E1 | Kebijakan privasi dan kepatuhan UU PDP: konsultasi siapa? | Dosen pendamping; tinjau sebelum rilis publik |
+| E2 | Ketentuan situs sumber lowongan untuk golden set | Hanya data publik, simpan tautan, patuhi ToS |
+| E3 | Dosen pendamping (NUPTK, kuota 10 tim) | **[WAJIB DIISI]** |
+| E4 | Tanggal batas unggah internal dan eksternal; tanggal keputusan KI atau turun ke KC | **[WAJIB DIISI]** |
+| E5 | Tafsir "pelaksanaan luring" untuk produk software, format bukti logbook | Tanyakan dosen pendamping dan panitia |
+| E6 | Nama produk dan judul proposal (maks 20 kata, tanpa akronim tidak baku) | "INTERNSYNC" sebagai nama produk; cek bentrok merek |
+| E7 | Anggota ke-5 dan pembagian peran final | Tim 4 orang cukup (3–5) |
+| E8 | Satu mahasiswa hanya satu proposal PKM | Pastikan seluruh anggota tidak terdaftar di proposal lain |
+
+## F. Cara menjawab
+Untuk tiap butir: diskusikan 15 menit, putuskan, tulis ADR 5 baris (konteks, opsi, keputusan, alasan, tanggal), perbarui dokumen terkait. Agen tidak boleh memutuskan butir kategori A dan E sendiri.

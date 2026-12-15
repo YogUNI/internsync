@@ -1,0 +1,14 @@
+flowchart TD
+  A["Kumpulkan lowongan publik"] --> B["Catat metadata"]
+  B --> C["Bagi per organisasi"]
+  C --> G1["Golden set: dua pelabel terpisah"]
+  C --> T1["Data latih: pra-label LLM"]
+  G1 --> G2["Hitung kappa"]
+  G2 --> G3{"Kappa cukup?"}
+  G3 -->|"tidak"| G4["Perbaiki pedoman, latih ulang pelabel"]
+  G4 --> G1
+  G3 -->|"ya"| G5["Adjudikasi selisih"]
+  G5 --> G6["Kunci golden set (hash)"]
+  T1 --> T2["Koreksi manusia"]
+  T2 --> T3["Audit acak 10 persen"]
+  T3 --> T4["Siap fine-tune"]

@@ -1,0 +1,24 @@
+# Templat tugas persiapan. due_date = tenggat lamaran - lead_time_days.
+version: 1
+templates:
+  common:
+    - {key: cek_syarat, title: Cek ulang syarat lowongan, description: Pastikan syarat sudah kamu periksa di sumber resmi., lead_time_days: 14}
+    - {key: perbarui_profil, title: Perbarui profil dan keterampilan, lead_time_days: 12}
+    - {key: siapkan_cv, title: Rapikan CV, description: Sesuaikan dengan posisi yang dilamar., lead_time_days: 7}
+    - {key: surat_lamaran, title: Tulis surat lamaran atau motivation letter, lead_time_days: 5}
+    - {key: kirim_lamaran, title: Kirim lamaran, description: Kirim sebelum tenggat. Simpan bukti pengiriman., lead_time_days: 1}
+  mandiri:
+    - {key: cek_ketentuan_kampus, title: Cek ketentuan magang di kampusmu, description: Cari tahu sendiri apakah ada surat pengantar atau persetujuan yang dibutuhkan. Kamu juga bisa menempel panduan kampus di sini., lead_time_days: 21}
+  wajib_kuliah:
+    - {key: cek_ketentuan_kampus, title: Cek ketentuan magang wajib di kampusmu, lead_time_days: 28}
+    - {key: surat_pengantar, title: Urus surat pengantar atau dokumen yang diminta kampus, lead_time_days: 21}
+  program_resmi:
+    - {key: akun_portal, title: Siapkan akun di portal pendaftaran program, lead_time_days: 14}
+  tidak_jelas: []
+gap_actions:        # tugas otomatis dari kriteria yang gagal
+  document:portofolio: {title: Susun portofolio, description: Mulai dari templat portofolio., lead_time_days: 10}
+  document:cv: {title: Susun CV, lead_time_days: 8}
+  document:transkrip: {title: Siapkan transkrip nilai, lead_time_days: 7}
+  document:surat_pengantar: {title: Siapkan surat pengantar, lead_time_days: 14}
+  skill_missing: {title: Pelajari keterampilan yang diminta, lead_time_days: 14}
+urgent_within_days: 3

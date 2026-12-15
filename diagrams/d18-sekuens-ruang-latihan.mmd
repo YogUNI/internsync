@@ -1,0 +1,25 @@
+sequenceDiagram
+  actor M as Mahasiswa
+  participant W as Web (ASR, TTS, avatar)
+  participant A as API
+  participant L as Penyedia LLM
+  M->>W: pilih situasi dan gaya
+  W->>A: POST /practice/sessions
+  A->>L: persona dan bank pertanyaan
+  L-->>A: pertanyaan pertama
+  A-->>W: session_id dan pertanyaan
+  W-->>M: karakter bertanya (TTS, gerak bibir)
+  loop 3 pertanyaan inti
+    M->>W: menjawab dengan suara
+    W->>W: ASR jadi teks, hitung tempo, jeda, kata pengisi
+    W->>A: POST /turns (teks dan metrik)
+    A->>L: riwayat singkat dan jawaban
+    L-->>A: pertanyaan berikutnya (stream)
+    A-->>W: token dan done
+    W-->>M: karakter bertanya lagi
+  end
+  W->>A: POST /finish
+  A->>L: rubrik struktur jawaban
+  L-->>A: JSON rubrik
+  A-->>W: rangkuman
+  W-->>M: tempo, jeda, kata pengisi, struktur, saran

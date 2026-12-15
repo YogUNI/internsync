@@ -1,0 +1,9 @@
+stateDiagram-v2
+  [*] --> queued
+  queued --> running: mulai
+  running --> needs_review: selesai
+  running --> failed: galat
+  failed --> queued: ulangi
+  needs_review --> needs_review: koreksi
+  needs_review --> confirmed: konfirmasi
+  confirmed --> [*]

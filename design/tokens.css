@@ -1,0 +1,35 @@
+/* INTERNSYNC design tokens: satu-satunya sumber warna dan skala. Impor di globals.css */
+:root{
+  /* palet resmi */
+  --navy:#102A56;        /* Deep Navy: teks, judul, panggung gelap */
+  --blue:#2878F0;        /* Digital Blue: aksen non-teks (progres, ikon, mikrofon) */
+  --sky:#8ECDF5;         /* Sky Blue: sorotan, aksen, indikator */
+  --cloud:#EAF4FF;       /* Cloud Blue: latar kartu dan kanvas */
+  --white:#FFFFFF;
+  /* turunan fungsional */
+  --action:#1F63D6;      /* Digital Blue lebih gelap untuk fill yang membawa teks putih (kontras 5,5:1) */
+  --action-hover:#1A56BC;
+  --ink:var(--navy);
+  --ink-muted:#4A5B7A;   /* teks sekunder, kontras 7:1 di putih */
+  --line:#D3E3F7;
+  --line-strong:#B8CFEE;
+  --hl:rgba(142,205,245,.45);          /* sorotan kutipan */
+  --hl-strong:rgba(142,205,245,.75);
+  --navy-2:#183A75;                    /* gradien panggung */
+  /* status (selalu bersama ikon dan teks) */
+  --ok:#13795B;  --ok-bg:#DDF4EA;
+  --warn:#8A5A00; --warn-bg:#FCEFD2;
+  --danger:#B3321F; --danger-bg:#FBE3DE;
+  /* tipografi */
+  --font-head:'Sora',system-ui,sans-serif;
+  --font-body:'Public Sans',system-ui,sans-serif;
+  --font-mono:'IBM Plex Mono',ui-monospace,monospace;
+  /* skala */
+  --r-sm:10px; --r-md:14px; --r-lg:20px; --r-pill:999px;
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px; --sp-8:32px; --sp-10:40px; --sp-12:48px;
+  --shadow-1:0 1px 2px rgba(16,42,86,.08),0 6px 16px rgba(16,42,86,.06);
+  --shadow-float:0 16px 32px rgba(16,42,86,.22);
+  --focus:0 0 0 3px var(--sky),0 0 0 5px var(--navy);
+  --tap:44px; /* target sentuh minimum */
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

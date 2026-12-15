@@ -1,0 +1,14 @@
+flowchart TD
+  IN["Posting terkonfirmasi + profil"] --> H["Nilai syarat mutlak: semester, jurusan, IPK, dokumen"]
+  H --> R["Hasil per syarat: pass, fail, unknown"]
+  R --> F{"Ada fail?"}
+  F -->|"ya"| BL["belum_layak"]
+  F -->|"tidak"| U{"Ada unknown?"}
+  U -->|"ya"| PV["perlu_verifikasi"]
+  U -->|"tidak"| LY["layak"]
+  IN --> SK["Kecocokan keterampilan: exact, alias, embedding"]
+  SK --> SC["Skor terbobot dengan rincian"]
+  BL --> EX["Alasan dan tindakan lanjutan"]
+  PV --> EX
+  LY --> EX
+  SC --> EX

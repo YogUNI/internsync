@@ -1,0 +1,11 @@
+flowchart TD
+  IN["Posting, kelayakan, templat, langkah panduan (opsional), tugas pengguna"] --> A["Pilih templat umum + templat sesuai jenis magang"]
+  A --> B["Tambah tugas dari kriteria yang gagal"]
+  B --> C["Tambah langkah dari panduan yang ditempel"]
+  C --> D["Hitung tanggal: tenggat dikurangi lead time"]
+  D --> E{"Tanggal kurang dari hari ini + 3?"}
+  E -->|"ya"| F["Tandai mendesak"]
+  E -->|"tidak"| G["Tugas normal"]
+  F --> H["Simpan tugas, pertahankan tugas pengguna dan yang selesai"]
+  G --> H
+  H --> I["Tampilkan di jalur tenggat dan buat jadwal pengingat"]

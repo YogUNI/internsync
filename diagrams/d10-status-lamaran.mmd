@@ -1,0 +1,14 @@
+stateDiagram-v2
+  [*] --> saved
+  saved --> preparing
+  preparing --> ready
+  ready --> applied
+  applied --> interview
+  interview --> result
+  saved --> withdrawn
+  preparing --> withdrawn
+  ready --> withdrawn
+  applied --> withdrawn
+  interview --> withdrawn
+  result --> [*]
+  withdrawn --> [*]

@@ -1,0 +1,7 @@
+flowchart LR
+  M["Mahasiswa"] -->|"lowongan, profil, koreksi, jawaban latihan"| S(("INTERNSYNC"))
+  S -->|"syarat, kelayakan, tugas, rangkuman"| M
+  S -->|"hanya teks lowongan dan teks jawaban"| LLM["Penyedia model AI"]
+  LLM -->|"hasil terstruktur, pertanyaan"| S
+  S -->|"pengingat tenggat"| E["Layanan email"]
+  S -.->|"membaca halaman yang diberikan pengguna"| W["Halaman lowongan publik"]

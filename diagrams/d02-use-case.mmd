@@ -1,0 +1,26 @@
+flowchart LR
+  M(["Mahasiswa"])
+  subgraph SYS["INTERNSYNC"]
+    U1["Tempel lowongan"]
+    U2["Tinjau dan koreksi hasil"]
+    U3["Cek kelayakan"]
+    U4["Lihat peta persiapan"]
+    U5["Tempel panduan kampus (opsional)"]
+    U6["Kelola papan lamaran dan pengingat"]
+    U7["Atur profil dan persetujuan data"]
+    U8["Latihan wawancara atau sidang"]
+  end
+  AI(["Penyedia AI"])
+  EM(["Layanan email"])
+  M --> U1
+  M --> U2
+  M --> U3
+  M --> U4
+  M --> U5
+  M --> U6
+  M --> U7
+  M --> U8
+  U1 -.-> AI
+  U5 -.-> AI
+  U8 -.-> AI
+  U6 -.-> EM

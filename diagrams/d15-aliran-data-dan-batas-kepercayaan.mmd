@@ -1,0 +1,18 @@
+flowchart LR
+  subgraph B["Browser pengguna"]
+    UI["UI, mikrofon (suara diproses di perangkat)"]
+  end
+  subgraph S["Server dan Supabase"]
+    API["API"]
+    DB[("Database")]
+  end
+  subgraph T["Pihak ketiga"]
+    LLM["Penyedia LLM"]
+    MAIL["Layanan email"]
+  end
+  UI -->|"teks lowongan, teks jawaban latihan"| API
+  UI -->|"profil, papan, tugas (RLS)"| DB
+  API -->|"hasil, kelayakan (service role)"| DB
+  API -->|"hanya teks lowongan dan teks jawaban, PII dihapus"| LLM
+  API -->|"alamat email dan teks pengingat"| MAIL
+  DB -. "profil tidak pernah ke LLM" .-> LLM

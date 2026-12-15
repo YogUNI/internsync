@@ -1,0 +1,105 @@
+erDiagram
+  USERS ||--o| PROFILES : memiliki
+  USERS ||--o{ CONSENTS : memberi
+  USERS ||--o{ EXTRACTIONS : menjalankan
+  EXTRACTIONS ||--o{ EXTRACTION_CORRECTIONS : dikoreksi
+  EXTRACTIONS ||--o| POSTINGS : menjadi
+  USERS ||--o{ POSTINGS : menyimpan
+  POSTINGS ||--o{ ELIGIBILITY_RUNS : dinilai
+  POSTINGS ||--o| APPLICATIONS : dilamar
+  APPLICATIONS ||--o{ TASKS : memiliki
+  APPLICATIONS ||--o{ REMINDERS : dijadwalkan
+  USERS ||--o{ PRACTICE_SESSIONS : berlatih
+  PRACTICE_SESSIONS ||--o{ PRACTICE_TURNS : berisi
+  USERS ||--o{ FEEDBACK : memberi
+  USERS {
+    uuid id PK
+    string email
+  }
+  PROFILES {
+    uuid user_id PK
+    string university_name
+    string program_name
+    int semester
+    numeric gpa
+    string_array skills
+    string_array documents_owned
+  }
+  CONSENTS {
+    uuid id PK
+    uuid user_id FK
+    string purpose
+    boolean granted
+  }
+  EXTRACTIONS {
+    uuid id PK
+    uuid user_id FK
+    string doc_kind
+    string text_hash
+    string status
+    string pipeline_version
+    jsonb result
+    numeric cost_usd
+  }
+  EXTRACTION_CORRECTIONS {
+    uuid id PK
+    uuid extraction_id FK
+    string field
+    jsonb new_value
+  }
+  POSTINGS {
+    uuid id PK
+    uuid user_id FK
+    uuid extraction_id FK
+    string title
+    string job_type
+    jsonb requirements
+    date deadline
+  }
+  ELIGIBILITY_RUNS {
+    uuid id PK
+    uuid posting_id FK
+    jsonb profile_snapshot
+    jsonb result
+    string engine_version
+  }
+  APPLICATIONS {
+    uuid id PK
+    uuid posting_id FK
+    string status
+    date deadline
+  }
+  TASKS {
+    uuid id PK
+    uuid application_id FK
+    string title
+    date due_date
+    string status
+    string source
+  }
+  REMINDERS {
+    uuid id PK
+    uuid application_id FK
+    string kind
+    date send_on
+    timestamp sent_at
+  }
+  PRACTICE_SESSIONS {
+    uuid id PK
+    uuid user_id FK
+    string scenario
+    string style
+    jsonb summary
+  }
+  PRACTICE_TURNS {
+    uuid id PK
+    uuid session_id FK
+    int turn_index
+    string role
+  }
+  FEEDBACK {
+    uuid id PK
+    uuid user_id FK
+    string target_type
+    boolean helpful
+  }

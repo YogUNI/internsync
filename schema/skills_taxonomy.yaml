@@ -1,0 +1,29 @@
+# Taksonomi keterampilan: kunci kanonik, alias, kategori. Perluas bersama data nyata.
+version: 1
+skills:
+  - {key: excel, aliases: [ms excel, microsoft excel, spreadsheet, excel dasar], category: tools}
+  - {key: word, aliases: [ms word, microsoft word], category: tools}
+  - {key: powerpoint, aliases: [ms powerpoint, ppt, presentasi powerpoint], category: tools}
+  - {key: canva, aliases: [desain canva], category: desain}
+  - {key: figma, aliases: [ui design figma], category: desain}
+  - {key: photoshop, aliases: [adobe photoshop], category: desain}
+  - {key: copywriting, aliases: [penulisan konten, content writing, menulis konten], category: komunikasi}
+  - {key: media relations, aliases: [hubungan media, relasi media, media relation], category: pr}
+  - {key: social media management, aliases: [manajemen media sosial, social media, pengelolaan media sosial], category: pemasaran}
+  - {key: event management, aliases: [manajemen acara, penyelenggaraan acara, kepanitiaan], category: pr}
+  - {key: public speaking, aliases: [berbicara di depan umum, presentasi, mc], category: komunikasi}
+  - {key: seo, aliases: [search engine optimization], category: pemasaran}
+  - {key: data analysis, aliases: [analisis data, analitik data], category: data}
+  - {key: sql, aliases: [mysql, postgresql, query database], category: data}
+  - {key: python, aliases: [pemrograman python], category: pemrograman}
+  - {key: javascript, aliases: [js, pemrograman javascript], category: pemrograman}
+  - {key: project management, aliases: [manajemen proyek], category: manajemen}
+  - {key: bahasa inggris, aliases: [english, english proficiency, toefl, ielts], category: bahasa}
+  - {key: kerja tim, aliases: [teamwork, kolaborasi, team player], category: soft}
+  - {key: komunikasi, aliases: [communication skill, kemampuan komunikasi], category: soft}
+majors:   # rumpun dan alias jurusan untuk pencocokan
+  - {key: ilmu komunikasi, aliases: [komunikasi, public relations, hubungan masyarakat, jurnalistik, broadcasting], group: sosial}
+  - {key: teknik informatika, aliases: [informatika, ilmu komputer, sistem informasi, teknologi informasi], group: teknologi}
+  - {key: manajemen, aliases: [bisnis, administrasi bisnis, manajemen bisnis], group: ekonomi}
+  - {key: akuntansi, aliases: [akuntan], group: ekonomi}
+  - {key: desain komunikasi visual, aliases: [dkv, desain grafis], group: desain}

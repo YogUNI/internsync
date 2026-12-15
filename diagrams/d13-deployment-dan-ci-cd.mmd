@@ -1,0 +1,18 @@
+flowchart LR
+  DEV["Laptop tim + agen (Antigravity, Hermes)"] --> GH["GitHub: cabang per tugas, PR kecil"]
+  GH --> CI["GitHub Actions: lint, tipe, tes, eval smoke"]
+  CI -->|"main"| STG["Staging"]
+  CI -->|"tag"| PRD["Produksi"]
+  subgraph PRD2["Produksi (Singapura)"]
+    V["Vercel: web"]
+    F["Fly.io atau Render: API container"]
+    S["Supabase: Postgres, Auth, Storage"]
+  end
+  PRD --> V
+  PRD --> F
+  F --> S
+  V --> S
+  F --> SEN["Sentry"]
+  V --> SEN
+  F --> LLM["Penyedia LLM"]
+  F --> MAIL["Layanan email"]

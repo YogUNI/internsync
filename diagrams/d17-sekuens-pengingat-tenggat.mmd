@@ -1,0 +1,13 @@
+sequenceDiagram
+  participant C as pg_cron
+  participant A as API internal
+  participant D as Database
+  participant E as Layanan email
+  C->>A: POST /internal/cron/reminders (x-cron-secret)
+  A->>D: pilih reminders jatuh tempo, aplikasi belum applied, consent aktif
+  loop untuk tiap pengingat
+    A->>E: kirim email
+    E-->>A: hasil
+    A->>D: set sent_at atau simpan error
+  end
+  A-->>C: 200

@@ -1,0 +1,21 @@
+sequenceDiagram
+  actor M as Mahasiswa
+  participant W as Web
+  participant A as API
+  participant P as Paket AI
+  participant L as Penyedia LLM
+  participant D as Database
+  M->>W: tempel lowongan
+  W->>A: POST /v1/extractions
+  A->>A: validasi, SSRF-guard, cek cache hash
+  A->>P: jalankan pipeline
+  P->>P: Tier 1 aturan, Tier 2 NER
+  opt ada bidang kosong atau yakin rendah
+    P->>L: teks lowongan dan bidang yang kosong
+    L-->>P: JSON berskema
+  end
+  P->>P: validasi skema dan kutipan, merge, normalisasi
+  P-->>A: hasil dan versi pipeline
+  A->>D: simpan extractions dan llm_usage
+  A-->>W: hasil dengan bukti
+  W-->>M: lembar bedah

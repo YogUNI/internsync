@@ -1,0 +1,662 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "internsync/extraction.schema.json",
+  "title": "JobRequirements",
+  "description": "Hasil ekstraksi lowongan. Bidang tak ditemukan: value null dan status tidak_disebutkan. min_semester boleh 'akhir'.",
+  "type": "object",
+  "$defs": {
+    "Evidence": {
+      "type": "object",
+      "required": [
+        "quote"
+      ],
+      "properties": {
+        "quote": {
+          "type": "string"
+        },
+        "start": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "end": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    }
+  },
+  "required": [
+    "position",
+    "company",
+    "deadline",
+    "min_semester",
+    "accepted_majors",
+    "min_gpa",
+    "required_documents",
+    "required_skills"
+  ],
+  "properties": {
+    "position": {
+      "type": "object",
+      "required": [
+        "value",
+        "status",
+        "confidence",
+        "evidence"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "enum": [
+            "ditemukan",
+            "tidak_disebutkan",
+            "ambigu"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        }
+      }
+    },
+    "company": {
+      "type": "object",
+      "required": [
+        "value",
+        "status",
+        "confidence",
+        "evidence"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "enum": [
+            "ditemukan",
+            "tidak_disebutkan",
+            "ambigu"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        }
+      }
+    },
+    "field_area": {
+      "type": "object",
+      "required": [
+        "value",
+        "status",
+        "confidence",
+        "evidence"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "enum": [
+            "ditemukan",
+            "tidak_disebutkan",
+            "ambigu"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        }
+      }
+    },
+    "location": {
+      "type": "object",
+      "required": [
+        "value",
+        "status",
+        "confidence",
+        "evidence"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "enum": [
+            "ditemukan",
+            "tidak_disebutkan",
+            "ambigu"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        }
+      }
+    },
+    "work_mode": {
+      "type": "object",
+      "required": [
+        "value",
+        "status",
+        "confidence",
+        "evidence"
+      ],
+      "properties": {
+        "value": {
+          "enum": [
+            "onsite",
+            "hybrid",
+            "remote",
+            null
+          ]
+        },
+        "status": {
+          "enum": [
+            "ditemukan",
+            "tidak_disebutkan",
+            "ambigu"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        }
+      }
+    },
+    "duration_months": {
+      "type": "object",
+      "required": [
+        "value",
+        "status",
+        "confidence",
+        "evidence"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "status": {
+          "enum": [
+            "ditemukan",
+            "tidak_disebutkan",
+            "ambigu"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        }
+      }
+    },
+    "start_date": {
+      "type": "object",
+      "required": [
+        "value",
+        "status",
+        "confidence",
+        "evidence"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "status": {
+          "enum": [
+            "ditemukan",
+            "tidak_disebutkan",
+            "ambigu"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        }
+      }
+    },
+    "deadline": {
+      "type": "object",
+      "required": [
+        "value",
+        "status",
+        "confidence",
+        "evidence"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "status": {
+          "enum": [
+            "ditemukan",
+            "tidak_disebutkan",
+            "ambigu"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        }
+      }
+    },
+    "min_semester": {
+      "type": "object",
+      "required": [
+        "value",
+        "status",
+        "confidence",
+        "evidence"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "integer",
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "enum": [
+            "ditemukan",
+            "tidak_disebutkan",
+            "ambigu"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        }
+      }
+    },
+    "accepted_majors": {
+      "type": "object",
+      "required": [
+        "value",
+        "status",
+        "confidence",
+        "evidence"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "status": {
+          "enum": [
+            "ditemukan",
+            "tidak_disebutkan",
+            "ambigu"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        }
+      }
+    },
+    "min_gpa": {
+      "type": "object",
+      "required": [
+        "value",
+        "status",
+        "confidence",
+        "evidence"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "status": {
+          "enum": [
+            "ditemukan",
+            "tidak_disebutkan",
+            "ambigu"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        }
+      }
+    },
+    "required_documents": {
+      "type": "object",
+      "required": [
+        "value",
+        "status",
+        "confidence",
+        "evidence"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "status": {
+          "enum": [
+            "ditemukan",
+            "tidak_disebutkan",
+            "ambigu"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        }
+      }
+    },
+    "required_skills": {
+      "type": "object",
+      "required": [
+        "value",
+        "status",
+        "confidence",
+        "evidence"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "status": {
+          "enum": [
+            "ditemukan",
+            "tidak_disebutkan",
+            "ambigu"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        }
+      }
+    },
+    "preferred_skills": {
+      "type": "object",
+      "required": [
+        "value",
+        "status",
+        "confidence",
+        "evidence"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "status": {
+          "enum": [
+            "ditemukan",
+            "tidak_disebutkan",
+            "ambigu"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        }
+      }
+    },
+    "program_type": {
+      "type": "object",
+      "required": [
+        "value",
+        "status",
+        "confidence",
+        "evidence"
+      ],
+      "properties": {
+        "value": {
+          "enum": [
+            "mandiri",
+            "wajib_kuliah",
+            "program_resmi",
+            "tidak_jelas",
+            null
+          ]
+        },
+        "status": {
+          "enum": [
+            "ditemukan",
+            "tidak_disebutkan",
+            "ambigu"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        }
+      }
+    },
+    "benefits": {
+      "type": "object",
+      "required": [
+        "value",
+        "status",
+        "confidence",
+        "evidence"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "status": {
+          "enum": [
+            "ditemukan",
+            "tidak_disebutkan",
+            "ambigu"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        }
+      }
+    },
+    "contact": {
+      "type": "object",
+      "required": [
+        "value",
+        "status",
+        "confidence",
+        "evidence"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "enum": [
+            "ditemukan",
+            "tidak_disebutkan",
+            "ambigu"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,9 @@
+flowchart LR
+  G["Golden set terkunci (hash)"] --> P["Pipeline versi tertentu"]
+  P --> H["Harness: bandingkan dengan label"]
+  H --> M["Metrik: F1, halusinasi, biaya, latensi"]
+  M --> R["Laporan berversi"]
+  R --> D{"Lolos ambang?"}
+  D -->|"ya"| U["Pakai jalur ini"]
+  D -->|"tidak"| F["Perbaiki atau ganti jalur"]
+  F --> P

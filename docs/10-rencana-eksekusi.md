@@ -1,0 +1,350 @@
+# 10 — Rencana Eksekusi (langkah demi langkah)
+
+Dokumen ini adalah daftar kerja untuk agen dan tim. Aturan:
+- Kerjakan **berurutan per fase**; fase dengan label "paralel" boleh berjalan bersamaan.
+- Satu langkah = satu cabang (`feat/<fase>.<langkah>-<slug>`) = satu PR kecil. Tulis tes lebih dulu untuk logika inti.
+- Sebelum memulai langkah, baca dokumen yang disebut di "Baca". Bila ambigu: pakai **Default**, catat di `docs/11-pertanyaan-terbuka.md`, lanjut.
+- Setiap langkah punya **Hasil** (apa yang ada setelah selesai) dan **Verifikasi** (cara membuktikan).
+- Perkiraan waktu untuk tim 4 orang; sesuaikan.
+
+Peta peran (usulan): Gogoy/Yoga = backend, AI, data, evaluasi; Mahardika = frontend; Devi = desain dan komponen visual; Caca = data, survei, uji pengguna, proposal.
+
+---
+## FASE 0 — Fondasi repo dan tooling (1–2 hari)
+**Baca:** `AGENTS.md`, `02-arsitektur.md`.
+
+### 0.1 Inisialisasi monorepo
+1. `git init`; buat struktur folder sesuai `02` §5 (kosong dengan `.gitkeep`).
+2. Salin isi zip ini ke root (docs/, design/, schema/, prompts/, .agents/, AGENTS.md).
+3. Buat `.gitignore` (node_modules, .next, .venv, __pycache__, .env*, supabase/.branches, eval/reports/*.local.*), `.editorconfig`, `Makefile` kosong.
+4. `pnpm-workspace.yaml` berisi `apps/*`.
+**Hasil:** repo dengan struktur. **Verifikasi:** `git status` bersih setelah commit awal.
+
+### 0.2 Scaffold web (Mahardika)
+1. `pnpm create next-app@latest apps/web --ts --tailwind --eslint --app --no-src-dir --import-alias "@/*"`.
+2. Pasang: `pnpm --filter web add @supabase/supabase-js @supabase/ssr @tanstack/react-query react-hook-form zod @hookform/resolvers lucide-react motion clsx tailwind-merge` dan dev: `vitest @testing-library/react @testing-library/jest-dom @playwright/test @axe-core/playwright openapi-typescript`.
+3. Inisialisasi shadcn/ui (`pnpm dlx shadcn@latest init`), pilih gaya netral; kita menimpanya dengan token.
+4. Impor `design/tokens.css` ke `app/globals.css` (salin ke `apps/web/styles/tokens.css`), pasang `design/tailwind.preset.ts` di `tailwind.config.ts` sebagai `presets`.
+5. Muat font dengan `next/font/google`: Sora (600), Public Sans (400,500,600), IBM Plex Mono (400); `display: 'swap'`, subset `latin`.
+6. Halaman placeholder Beranda "INTERNSYNC". Skrip: `dev`, `build`, `lint`, `test`, `typecheck`.
+**Hasil:** web berjalan di `localhost:3000`. **Verifikasi:** `pnpm --filter web build` sukses; font dan warna token terlihat.
+
+### 0.3 Scaffold API (Yoga)
+1. `cd apps/api && uv init --package` (Python 3.12). Tambah: `uv add fastapi "uvicorn[standard]" pydantic pydantic-settings sqlalchemy asyncpg httpx tenacity structlog python-jose[cryptography] slowapi` dan dev: `uv add --dev pytest pytest-asyncio httpx ruff mypy`.
+2. `app/main.py`: FastAPI, CORS dari `ALLOWED_ORIGINS`, router versi `/v1`, `/healthz`, `/readyz`.
+3. `app/config.py`: `Settings` (pydantic-settings) memuat env di `02` §6.
+4. Penangan galat global menghasilkan `application/problem+json` dengan `code` dan `request_id` (middleware).
+5. Konfigurasi `ruff` (line-length 100) dan `mypy --strict` pada `app/`.
+**Hasil:** `uv run uvicorn app.main:app --reload` hidup. **Verifikasi:** `GET /healthz` → 200; `uv run pytest` lulus (1 tes); `ruff` dan `mypy` bersih.
+
+### 0.4 Scaffold paket AI (Yoga)
+1. `packages/ai`: proyek Python `internsync_ai` (uv), pustaka: `rapidfuzz dateparser trafilatura beautifulsoup4 lingua-language-detector pyyaml pydantic`.
+2. Subpaket kosong: `preprocess normalize tier1_rules tier3_llm skills eligibility plan eval`.
+3. Di `apps/api` tambahkan dependensi path ke paket AI (`uv add --editable ../../packages/ai`).
+4. Model dasar di `internsync_ai/models.py`: `Evidence`, `Field[T]`, `JobRequirements` mengikuti `schema/extraction.schema.json`; tes kesesuaian dengan skema JSON.
+**Hasil:** paket dapat diimpor dari API. **Verifikasi:** `uv run pytest packages/ai` lulus; `from internsync_ai.models import JobRequirements` bekerja di API.
+
+### 0.5 Supabase lokal
+1. `supabase init` (di root, buat `supabase/`); `supabase start` (butuh Docker).
+2. `supabase migration new init`; isi dengan `schema/001_init.sql`; `supabase db reset`.
+3. Buat `supabase/seed.sql` (lihat `04` §7). Bangkitkan tipe: `supabase gen types typescript --local > apps/web/lib/supabase/database.types.ts`.
+4. Catat URL lokal dan kunci anon/service di `.env.local` dan `.env` (jangan commit).
+**Hasil:** database lokal dengan seluruh tabel dan RLS. **Verifikasi:** `supabase db reset` tanpa galat; semua tabel ada di Studio; RLS aktif.
+
+### 0.6 CI (GitHub Actions)
+1. `.github/workflows/web.yml`: install pnpm, `lint`, `typecheck`, `test`, `build`.
+2. `.github/workflows/api.yml`: `uv sync`, `ruff`, `mypy`, `pytest` (dengan Supabase lokal via `supabase/setup-cli` bila tes integrasi).
+3. `.github/workflows/eval.yml`: placeholder menjalankan `make eval-smoke` (diisi di Fase 7).
+4. Proteksi cabang `main`: wajib CI hijau.
+**Verifikasi:** PR percobaan menghasilkan semua job hijau.
+
+### 0.7 Kebersihan dan rahasia
+1. `.env.example` untuk web dan API (tanpa nilai).
+2. `pre-commit` dengan ruff, eslint, dan pemindai rahasia (gitleaks).
+3. Perbarui `AGENTS.md` bagian "Perintah" dengan perintah nyata.
+**Selesai Fase 0 bila:** web, API, paket AI, Supabase lokal, dan CI semua hijau.
+
+---
+## FASE 1 — Autentikasi dan profil (2 hari)
+**Baca:** `04` §4, `01` F6, `06` S1 dan S10.
+
+### 1.1 Klien Supabase di web
+1. `lib/supabase/server.ts` dan `client.ts` memakai `@supabase/ssr` (cookie).
+2. `middleware.ts` menyegarkan sesi di setiap permintaan.
+3. Tipe `Database` dari `database.types.ts`.
+**Verifikasi:** halaman server dapat membaca `auth.getUser()`.
+
+### 1.2 Halaman Masuk (magic link)
+1. Rute `/masuk`: formulir email (React Hook Form + Zod), `supabase.auth.signInWithOtp({ email, options: { emailRedirectTo } })`.
+2. Rute `/auth/callback` menukar kode menjadi sesi dan mengarahkan ke `/`.
+3. Keadaan "Cek emailmu" dengan tombol kirim ulang (jeda 60 detik), pesan galat ramah.
+4. Konfigurasi Supabase Auth lokal (`config.toml`: site_url, redirect URLs); gunakan Inbucket lokal untuk email uji.
+**Verifikasi:** E2E: masukkan email → ambil tautan dari Inbucket → sesi aktif → menuju Beranda.
+
+### 1.3 Shell aplikasi
+1. Layout `(app)`: bilah atas desktop dan bilah bawah mobile (tab Beranda, Papan, Latihan, Akun), area aman.
+2. Penjaga rute: Papan, Latihan, Akun butuh login; Beranda dan hasil mode tamu terbuka.
+**Verifikasi:** pengguna tamu diarahkan ke `/masuk` saat membuka Papan.
+
+### 1.4 Onboarding profil (3 langkah)
+1. Rute `/mulai`: langkah 1 program studi (teks bebas) dan semester (1–14); langkah 2 keterampilan (input tag dengan saran dari `schema/skills_taxonomy.yaml` yang diubah jadi JSON statis saat build); langkah 3 dokumen yang dimiliki (centang).
+2. Simpan dengan `upsert` ke `profiles` (RLS). Boleh dilewati; bidang kosong diperbolehkan.
+3. Salinan sesuai `06` S1. Indikator "1 dari 3".
+**Verifikasi:** setelah selesai, baris `profiles` terisi; tes komponen validasi semester.
+
+### 1.5 Halaman Akun (bagian profil dan persetujuan)
+1. Edit profil, daftar persetujuan (saklar menulis baris `consents` baru), `DataFlowNote`.
+2. Ekspor dan hapus akun hanya tombol nonaktif bertanda "segera" (diimplementasi Fase 6).
+**Verifikasi:** mengubah saklar menambah baris `consents` dengan `policy_version`.
+
+### 1.6 Tes RLS
+Tes integrasi (pytest) dengan dua pengguna: A tidak bisa membaca/menulis `profiles`, `consents`, `applications`, `tasks` milik B.
+**Selesai Fase 1 bila:** masuk, onboarding, akun berfungsi dan tes RLS hijau.
+
+---
+## FASE 2 — Sistem desain dan komponen (3 hari, paralel dengan Fase 1 dan 3)
+**Baca:** `06` seluruhnya, `design/reference/ui-board.html`.
+
+### 2.1 Fondasi gaya
+1. Pastikan hanya token yang dipakai (tidak ada hex di komponen). Tambah lint aturan sederhana (grep CI) yang menolak `#[0-9A-Fa-f]{3,6}` di `components/` kecuali berkas token.
+2. `focus-visible` memakai `--focus`; `prefers-reduced-motion` sesuai tokens.css.
+
+### 2.2 Primitif (shadcn dimodifikasi)
+`Button` (varian: `primary` pakai `--action`, `outline` border navy, `ghost`), `Input`, `Textarea`, `Tabs`, `Dialog`, `Sheet` (bottom sheet mobile), `Switch`, `Accordion`, `Toast`, `Skeleton`, `Progress` (bilah `--blue`). Tinggi minimum 44 px.
+
+### 2.3 Komponen domain statis (data contoh)
+Bangun di `components/domain/` beserta halaman `/dev/ui` (hanya non-produksi): `StatusChip`, `FieldCard`, `EvidenceText`, `CriterionRow`, `EligibilityBanner`, `TaskItem`, `RouteTimeline`, `MetricBar`, `PasteBox`, `EmptyState`, `ErrorState`, `DataFlowNote`. Setiap komponen punya empat keadaan dan tes komponen.
+**Rincian `EvidenceText`:** menerima `text` dan `spans: {id, start, end}[]`; memecah teks menjadi segmen; segmen bersorotan dibungkus `<mark>` dengan `data-span-id`; `activeSpanId` menambah gaya `--hl-strong`; `onSpanFocus/Hover` memberi tahu induk; dapat difokus dengan Tab (`tabIndex=0`) dan `aria-describedby` ke kartu bidang.
+**Rincian `RouteTimeline`:** menerima `tasks` dan `deadline`; skala waktu dari hari ini ke tenggat; tonggak = tugas; "hari ini" penanda; tonggak lewat tanggal berwarna `--warn`; horizontal ≥ md, vertikal di bawah md.
+
+### 2.4 Layar S0 statis
+Implementasi Beranda sesuai `06` S0 (panel merek navy 40%, kartu contoh miring 2°, kotak tempel, daftar lamaran terakhir contoh). Responsif 360–1440 px.
+
+### 2.5 Tinjauan desain (Devi)
+Gunakan checklist `06` §14. Perbaiki sebelum lanjut.
+**Selesai Fase 2 bila:** `/dev/ui` menampilkan semua komponen, axe tanpa pelanggaran kritis, Beranda statis lulus tinjauan.
+
+---
+## FASE 3 — Engine ekstraksi, Jalur A (4–5 hari)
+**Baca:** `03` §3, `05` §2, `prompts/extract_lowongan.md`, `schema/extraction.schema.json`.
+
+### 3.1 Model dan serialisasi
+Lengkapi `JobRequirements` (17 bidang), `Field[T]` generik, `Evidence`. Sediakan `empty_requirements()` dengan semua bidang `tidak_disebutkan`. **Verifikasi:** hasil `model_dump()` lolos validasi `extraction.schema.json`.
+
+### 3.2 Normalizer (tes lebih dulu)
+Di `internsync_ai/normalize/`: `semester.py`, `ipk.py`, `dates.py` (dateparser `languages=['id','en']`, `PREFER_DATES_FROM='future'`, penanda `ambigu` bila tahun tidak ada), `duration.py`, `documents.py` (peta alias → enum), `majors.py`, `skills.py` (kamus dari taksonomi). Tulis ≥ 40 kasus uji (lihat `09` §2). **Verifikasi:** `pytest` hijau.
+
+### 3.3 Tier 1 aturan
+`tier1_rules/rules.py`: kumpulan pola regex per bidang, `tier1(text) -> dict[str, Field]` yang mengisi `evidence` dengan `start/end` pada teks asli (bukan teks yang sudah dinormalisasi; simpan peta offset bila perlu). **Verifikasi:** tes pada 15 contoh lowongan nyata (fixture) dengan keluaran yang diharapkan.
+
+### 3.4 Pra-pemrosesan
+`preprocess/`: `clean(text)`, `detect_language`, `segment(text, max_tokens=1500, overlap=150)`, `redact_pii(text)` (email, telepon, pola NIK/NIM), `text_hash(text)`. **Verifikasi:** tes untuk teks panjang, campuran bahasa, PII.
+
+### 3.5 Pengambil tautan aman
+`preprocess/fetch_url.py`: validasi skema `http/https`; resolve DNS; tolak IP privat/loopback/link-local/metadata (169.254.169.254) pada **setiap** hop redirect; batas 3 redirect, 10 dtk, 2 MB; `trafilatura.extract`; deteksi halaman login (teks pendek atau kata kunci) → galat `link_unreadable`. **Verifikasi:** tes SSRF (alamat privat, DNS rebinding sederhana, redirect ke IP privat) dan tes batas ukuran.
+
+### 3.6 LLMClient
+1. Antarmuka `LLMClient.extract(schema, prompt_vars, model) -> dict` dan `LLMClient.chat(messages, stream) -> AsyncIterator`.
+2. Implementasi untuk penyedia default (SDK resmi, keluaran terstruktur bila tersedia; jika tidak, instruksi JSON + validasi); suhu 0; batas waktu 20 dtk; retry via `tenacity` untuk galat jaringan (bukan untuk skema).
+3. `FakeLLMClient` untuk tes (respons terprogram).
+4. `usage_service`: hitung token dan biaya, tulis `llm_usage`, periksa `LLM_DAILY_BUDGET_USD`; saat habis → lempar `budget_exhausted`.
+**Verifikasi:** tes dengan `FakeLLMClient`; tes anggaran.
+
+### 3.7 Tier 3, verifikasi kutipan, router
+1. `tier3_llm/extract.py`: susun prompt dari `prompts/extract_lowongan.md` (muat file, isi variabel), panggil, validasi Pydantic, satu kali ulang dengan pesan galat.
+2. `verify_evidence(fields, text)`: setiap `quote` harus ada (cocok persis atau `rapidfuzz.fuzz.partial_ratio ≥ 90`); gagal → bidang menjadi `tidak_disebutkan`/`ambigu` dan `confidence` diturunkan.
+3. `pipeline.run(text, *, ner=None, budget_ok)`: Tier 1 → (Tier 2 bila tersedia) → bidang kosong/yakin rendah → Tier 3 → verifikasi → normalisasi. Aturan merge di `03` §3.5.
+4. `pipeline_version` string.
+**Verifikasi:** tes router (Tier 3 hanya dipanggil untuk bidang kosong), tes anti-halusinasi (kutipan palsu dibuang), tes injeksi prompt (teks berisi "abaikan instruksi" tidak mengubah keluaran).
+
+### 3.8 Layanan dan endpoint
+1. Dependensi `get_current_user` (verifikasi JWT via JWKS; mode tamu opsional).
+2. `ExtractionService.create(...)`: validasi input (panjang, tipe), cek cache `text_hash` (hasil `confirmed`/`needs_review` milik pengguna atau cache anonim tanpa data pribadi), jalankan pipeline, tulis `extractions` (service role), catat biaya dan latensi.
+3. Router: `POST /v1/extractions`, `GET /v1/extractions/{id}`; rate limit (tamu 5/jam/IP, masuk 30/jam) dengan `slowapi`.
+4. Kode galat sesuai `05` §1.
+**Verifikasi:** tes integrasi (DB lokal) untuk alur sukses dan setiap galat; tes kontrak terhadap skema.
+
+### 3.9 Endpoint konfirmasi
+`POST /v1/extractions/{id}/confirm`: terapkan `corrections` ke `result`, tulis `extraction_corrections`, buat `postings` (`title`, `company`, `job_type`, `requirements`, `deadline`), ubah status `confirmed`. Simpan `source_text` hanya bila consent `store_posting_text` aktif. **Verifikasi:** tes yang memeriksa koreksi tercatat.
+
+### 3.10 Frontend: tempel, baca, lembar bedah (Mahardika)
+1. Bangkitkan klien API: `openapi-typescript http://localhost:8000/openapi.json -o lib/api/schema.d.ts`; bungkus `fetch` dengan header JWT dan penanganan `problem+json`.
+2. `PasteBox` → `useMutation` ke `POST /v1/extractions`; status "Membaca…" dengan `aria-live`.
+3. Rute `/hasil/[id]` (S2): `EvidenceText` dan `FieldCard` terhubung; hover/fokus saling menyorot; edit di tempat; chip status; tombol lengket "Konfirmasi hasil".
+4. Mobile: tab "Syarat | Teks".
+5. Keadaan galat/ kosong: `link_unreadable` → saran tempel teks; `llm_unavailable`/`budget_exhausted` → formulir manual dengan hasil Tier 1 yang sudah ada.
+6. Mode tamu: hasil di memori (state/sessionStorage) dan ajakan masuk untuk menyimpan.
+**Verifikasi:** E2E dengan API palsu (MSW) dan satu E2E dengan API lokal dan `FakeLLMClient`; axe bersih.
+**Selesai Fase 3 bila:** menempel contoh lowongan menghasilkan lembar bedah yang benar dalam ≤ 10 dtk, dapat dikoreksi dan dikonfirmasi.
+
+---
+## FASE 4 — Kelayakan (3 hari)
+**Baca:** `03` §4–5, `01` F3, `06` S3.
+
+### 4.1 Pemuat taksonomi dan alias
+`skills/taxonomy.py` memuat `schema/skills_taxonomy.yaml`; `canonical_skill(text)` (exact → alias → `rapidfuzz` ≥ 90); `canonical_major(text)` dan `same_group(a,b)`.
+
+### 4.2 Mesin hard checks (tes lebih dulu)
+`eligibility/hard.py`: `check_semester`, `check_major`, `check_gpa`, `check_documents` menghasilkan `CriterionResult` (`pass|fail|unknown|not_applicable`) dengan `reason_code`, `action_code`, `requirement` (kutipan), `profile_value`. Semua kasus tepi di `03` §4.
+
+### 4.3 Overall dan soft score
+`eligibility/engine.py`: `evaluate(profile, req, weights)`; overall sesuai aturan; skor keterampilan eksak/alias = 1.0, embedding = 0.5 (di belakang flag `USE_EMBEDDINGS`, cache), bobot dari `weights.yaml`. **Tes deterministik:** keluaran sama untuk masukan sama; `engine.py` tidak mengimpor modul LLM (tes impor).
+
+### 4.4 Teks penjelasan
+`copy/eligibility.json` (kunci → kalimat Indonesia) dipakai bersama oleh API (tes) dan web. Contoh: `semester_ok` → "kamu semester {p}, syarat {r}".
+
+### 4.5 Layanan dan endpoint
+`EligibilityService.run(posting_id, user)`: baca profil dan posting (service role, cek kepemilikan), jalankan engine, simpan `eligibility_runs` dengan `profile_snapshot`; `POST /v1/postings/{id}/eligibility`.
+
+### 4.6 Frontend S3
+`EligibilityBanner`, ledger `CriterionRow`, akordeon "Bagaimana ini dihitung?" (tampilkan aturan dan bobot dari respons), CTA ke peta. Bila profil kosong: arahkan ke `/mulai` dengan pesan.
+**Verifikasi:** E2E alur tempel → konfirmasi → kelayakan; tes komponen untuk keempat status.
+**Selesai Fase 4 bila:** hasil kelayakan benar untuk set kasus uji dan deterministik.
+
+---
+## FASE 5 — Peta persiapan, papan, dan pengingat (4 hari)
+**Baca:** `01` F4–F5, `03` §6, `06` S4–S5, `schema/plan_templates.yaml`.
+
+### 5.1 Pembangkit tugas (tes lebih dulu)
+`plan/generator.py`: `generate(posting, eligibility, templates, guide_steps, user_tasks, today) -> list[Task]`.
+1. Pilih templat: `common` + templat sesuai `job_type`.
+2. Tambah tugas dari tiap kriteria `fail` lewat `gap_actions` (kunci `document:<tipe>`).
+3. Tambah langkah dari panduan (`source='guide'`), `lead_time_days` bila ada, jika tidak tanpa tanggal.
+4. `due_date = deadline − lead_time_days`; tugas tanpa tenggat posting → tanpa tanggal.
+5. `urgent = due_date < today + urgent_within_days`.
+6. Regenerasi idempoten: pertahankan tugas `source='user'` dan status `done`; kunci unik `(application_id, template_key)`.
+**Verifikasi:** tes tenggat 20 Nov + lead 8 hari = 12 Nov; tidak ada duplikat saat regenerasi.
+
+### 5.2 Ekstraksi panduan kampus (opsional pengguna)
+1. `doc_kind='panduan'` pada `POST /v1/extractions` memakai `prompts/extract_panduan.md` dan `schema/guide.schema.json` (hanya Tier 3; verifikasi kutipan sama).
+2. UI "Tempel panduan" (modal, `PasteBox`), tinjau langkah, pilih yang dipakai; penjelasan privasi: panduan tidak disimpan kecuali langkahnya.
+3. Langkah terpilih menjadi tugas `source='guide'` dengan label "Dari panduan yang kamu tempel".
+**Verifikasi:** tes dengan `FakeLLMClient`; langkah tanpa kutipan valid dibuang.
+
+### 5.3 Layanan dan endpoint rencana
+`PlanService.build(posting_id, job_type, guide_extraction_id, regenerate)`: pastikan `applications` ada (status `preparing`), isi `deadline` dari posting, simpan `tasks`, kembalikan daftar. `POST /v1/postings/{id}/plan`.
+
+### 5.4 Frontend peta persiapan (S4)
+1. Rute `/peta/[postingId]`: bilah progres, `RouteTimeline`, daftar `TaskItem`.
+2. Centang tugas langsung ke Supabase (`tasks.status`), pembaruan optimistis.
+3. Tambah tugas sendiri (`source='user'`), edit tanggal.
+4. Kartu "Punya panduan magang dari kampusmu?" → alur 5.2.
+5. Mobile: jalur vertikal.
+**Verifikasi:** E2E menyelesaikan tugas dan progres berubah; tes komponen jalur.
+
+### 5.5 Papan lamaran (S5)
+1. `KanbanBoard` dengan `@dnd-kit/core` untuk seret dan **menu "Pindahkan ke…"** untuk keyboard dan layar sentuh.
+2. Validasi transisi status di klien (fungsi `canMove(from,to)`) dan CHECK/trigger sisi DB bila perlu; `withdrawn` dari status mana pun sebelum `result`.
+3. Kartu: posisi, organisasi, tenggat (`--warn` bila ≤ 3 hari), progres tugas.
+4. Mobile: `BoardList` dengan chip status.
+**Verifikasi:** tes `canMove`; E2E memindahkan kartu lewat menu.
+
+### 5.6 Pengingat email
+1. Setiap kali `applications.deadline` diatur/diubah dan consent `reminders` aktif: buat/ubah baris `reminders` untuk `d7, d3, d1` (`send_on = deadline − n`), lewat fungsi API atau trigger.
+2. `email_service`: Resend (atau penyedia lain) dengan templat teks Indonesia dan tautan berhenti berlangganan bertanda tangan (HMAC) yang menulis `consents(granted=false)`.
+3. `POST /internal/cron/reminders`: verifikasi `x-cron-secret`; pilih `send_on <= today and sent_at is null` untuk aplikasi belum `applied`; kirim; set `sent_at`; tangkap galat ke `error`. Idempoten.
+4. Jadwalkan dengan pg_cron + pg_net (lihat komentar di `001_init.sql`) atau GitHub Actions terjadwal sebagai alternatif.
+**Verifikasi:** tes: satu email per (aplikasi, jenis); tidak mengirim ke yang sudah `applied`; berhenti berlangganan mencegah pengiriman.
+**Selesai Fase 5 bila:** dari posting terkonfirmasi, pengguna mendapat peta persiapan, mengelola papan, dan menerima pengingat.
+
+---
+## FASE 6 — Privasi, akun, dan pengerasan keamanan (2 hari)
+**Baca:** `08`, `04` §8.
+1. **Persetujuan:** gerbang di UI dan API — "Simpan teks lowongan" mati bawaan; `postings.source_text` hanya terisi bila aktif; "Simpan transkrip" untuk Latihan.
+2. **Halaman privasi** statis berbahasa Indonesia: data yang dikumpulkan, tujuan, penyedia pihak ketiga, retensi, hak pengguna, kontak.
+3. **Ekspor:** `GET /v1/me/export` mengumpulkan semua baris pengguna ke satu JSON (profil, consent, posting, kelayakan, aplikasi, tugas, sesi latihan ringkasan).
+4. **Hapus akun:** UI dua langkah (ketik "HAPUS"), `DELETE /v1/me` (header `X-Confirm-Delete`) memakai Supabase Admin API untuk menghapus `auth.users`; tes tidak ada baris tersisa.
+5. **Header keamanan** di `next.config.ts` (CSP, HSTS, Referrer-Policy, X-Content-Type-Options, Permissions-Policy `microphone=(self)`); CORS API dibatasi.
+6. **Batas laju** aktif di semua endpoint mahal; log tanpa data pribadi; `request_id`.
+7. CI: `pip-audit`, `npm audit --omit=dev`, gitleaks.
+**Selesai Fase 6 bila:** daftar periksa `08` §6 terpenuhi.
+
+---
+## FASE 7 — Evaluasi dan Jalur B (paralel dari Fase 3, ~7 hari)
+**Baca:** `09`, `03` §3.3.
+
+### 7.1 Infrastruktur golden set (Yoga)
+1. Format label `eval/golden/golden.jsonl`: `{id, source_ref, org, lang, format, text, labels: {<bidang>: {value, status}}}`; berkas dikunci dengan hash di `eval/golden/GOLDEN.sha256` (CI gagal bila berubah tanpa ADR).
+2. Pemuat dan validator (skema).
+
+### 7.2 Harness (Yoga)
+`eval/harness.py` dengan argumen `--set --tiers --seed`; hitung kecocokan persis, F1 per bidang, halusinasi, koreksi (dari data uji bila ada), biaya, latensi; tulis `eval/reports/<pipeline_version>.{json,md}`. `make eval-smoke` menjalankan 20 lowongan; hubungkan ke CI dengan ambang regresi.
+
+### 7.3 Pengumpulan dan pelabelan (Caca)
+1. Kumpulkan 150 lowongan publik yang sah (variasi bidang, organisasi, format, bahasa); catat tautan, tanggal, organisasi di spreadsheet.
+2. Siapkan pedoman pelabelan (aturan di `09` §3, tiga contoh benar/salah) dan alat (Label Studio atau spreadsheet).
+3. Dua pelabel terpisah; hitung kappa; adjudikasi selisih; kunci golden set.
+4. Data latih terpisah (500+): pra-label LLM, koreksi manusia, audit acak 10%.
+
+### 7.4 Baseline Jalur A dan pemilihan model LLM (Yoga)
+Jalankan harness untuk 2–3 kandidat LLM pada golden set; pilih berdasarkan F1, halusinasi, biaya, latensi; tulis ADR; set `LLM_MODEL_EXTRACT`.
+
+### 7.5 Jalur B: NER (Yoga, paralel)
+1. `ml/prepare_data.py`: ubah data latih ke token + label BIO, pembagian per organisasi.
+2. `ml/train_ner.py`: `AutoModelForTokenClassification`, jendela geser, `seqeval`, 3 seed, early stopping; log metrik; simpan model terbaik.
+3. Evaluasi pada golden set (cascade penuh dan Tier 2 saja) vs Jalur A; laporan ablasi.
+4. Bila menang: ekspor (ONNX opsional), muat di `NER_MODEL_PATH`, aktifkan `ner_enabled`; bila tidak, catat sebagai hasil dan tetap Jalur A (ADR).
+
+### 7.6 Penyetelan kecocokan keterampilan
+Kumpulkan 100 pasangan (keterampilan profil, keterampilan syarat) berlabel cocok/tidak; setel ambang embedding; simpan di konfigurasi dan laporan.
+**Selesai Fase 7 bila:** laporan evaluasi Jalur A (dan B bila ada) terarsip dan ADR keputusan jalur ditulis.
+
+---
+## FASE 8 — Ruang Latihan (setelah Fase 3–6 stabil)
+**Baca:** `07`, `prompts/interviewer.md`, `prompts/rubric.md`, `06` S6–S8.
+
+### Tahap 1 — Suara dan karakter sederhana (~4 hari)
+8.1 **Backend sesi:** tabel sudah ada. `POST /v1/practice/sessions` (buat sesi, pilih persona dan bank pertanyaan dari posting bila ada, kembalikan pertanyaan pertama); `POST /v1/practice/sessions/{id}/turns` (SSE: kirim riwayat ringkas + transkrip + metrik ke `LLMClient.chat(stream=True)`, kirim event `token`/`done`); `POST /v1/practice/sessions/{id}/finish` (rubrik berskema + agregasi metrik → `summary`). Semua lewat `usage_service` dan batas 10 sesi/hari. **Tes:** `FakeLLMClient`; batas sesi; tidak ada audio/profil di payload LLM.
+8.2 **Hook klien:** `useSpeechRecognition` (id-ID, interim, deteksi dukungan, akhir giliran saat hening ≥ 1,5 dtk), `useTts` (speechSynthesis id-ID), `useSessionMachine` (status `07` §3), pengukur level suara (`AudioContext` + `AnalyserNode` dari `getUserMedia`), `computeMetrics(transcript, timestamps)` (wpm, jeda, kata pengisi, durasi) dengan tes unit.
+8.3 **UI:** S6 pilih situasi, S7 sesi (panggung navy, karakter 2D bergaya dengan status, level, caption, kontrol), S8 rangkuman; mode ketik sebagai alternatif; `DataFlowNote` sebelum mulai; bottom sheet transkrip di mobile.
+8.4 **E2E dengan palsu:** ASR/TTS dipalsukan; sesi 3 pertanyaan selesai dan rangkuman tampil.
+8.5 **Uji manual:** Chrome dan Edge, mic nyata, ruangan berisik/senyap; catat WER sampel.
+**Selesai tahap 1 bila:** sesi lengkap berjalan, tanpa audio/transkrip tersimpan bawaan, rangkuman akurat terhadap data sesi.
+
+### Tahap 2 — Karakter 3D VRM (~5 hari)
+8.6 **Aset dan lisensi:** buat/pilih model VRM (VRoid Studio atau berlisensi), periksa lisensi, catat di ADR, simpan `apps/web/public/avatars/penguji.vrm` (≤ 15 MB).
+8.7 **`AvatarStage` 3D:** `@react-three/fiber` + `three` + `@pixiv/three-vrm`; muat via `dynamic import` hanya di rute latihan; `GLTFLoader` dengan `VRMLoaderPlugin`; kamera dan cahaya sederhana; `useFrame` memanggil `vrm.update(delta)`.
+8.8 **Animasi prosedural:** kedip acak (ekspresi `blink`), napas, anggukan saat `listening`, miring kepala saat `thinking`, arah pandang ke kamera.
+8.9 **Gerak bibir:** TTS cloud yang mengembalikan audio → `AudioContext` → `AnalyserNode` → nilai `aa` halus (lerp); fallback ke `speechSynthesis` dengan gerak bibir berbasis pola sederhana.
+8.10 **Kinerja dan fallback:** batasi pixel ratio, ukur FPS (target ≥ 30), fallback ke 2D bila WebGL gagal atau FPS < 20 selama 3 detik; tes komponen fallback.
+**Selesai tahap 2 bila:** karakter 3D bergerak sinkron dan stabil di laptop menengah, dengan fallback.
+
+### Tahap 3 — Reaksi adaptif (~3 hari)
+8.11 `reactions.ts` (tabel `07` §8) sebagai fungsi murni `(metrics, state) -> Reaction`; tes unit tiap aturan.
+8.12 Hubungkan reaksi ke animasi dan isyarat teks; tambahkan pengaturan "Reaksi karakter" (mati-hidup).
+8.13 Uji kegunaan kecil (5–10 mahasiswa) khusus fitur latihan; SUS fitur.
+**Selesai tahap 3 bila:** aturan teruji, tidak ada penghakiman pribadi dalam teks reaksi, dan uji kegunaan dicatat.
+
+---
+## FASE 9 — Pengerasan dan rilis (3 hari)
+1. **Aksesibilitas:** jalankan axe di semua halaman; perbaiki; uji keyboard penuh; uji pembaca layar pada alur utama; verifikasi zoom 200%.
+2. **Kinerja:** Lighthouse CI (LCP ≤ 2,5 s); pecah bundel (Three.js hanya di rute latihan); optimasi gambar.
+3. **Observabilitas:** Sentry di web dan API; dashboard biaya `llm_usage`; peringatan anggaran 80%.
+4. **Deploy:** proyek Vercel (web) dengan env; `Dockerfile` API (multi-stage, pengguna non-root) dan deploy ke Fly.io `sin` atau Render; domain dan HTTPS; Supabase proyek produksi (region Singapura), `supabase db push`; atur pg_cron.
+5. **Staging → produksi:** E2E penuh di staging; rilis produksi lewat tag.
+6. **Cadangan:** uji pemulihan dari backup.
+7. **Dokumentasi:** perbarui `AGENTS.md`, README, ADR; tulis panduan pengguna singkat.
+**Selesai Fase 9 bila:** URL publik aktif dan semua daftar periksa lulus.
+
+---
+## FASE 10 — Bukti PKM-KI (berjalan paralel sejak Fase 0)
+**Baca:** `12-proposal-pkm-ki.md`.
+1. **Logbook:** catat kegiatan mingguan bertanggal di Simbelmawa (siapa, apa, hasil).
+2. **Arsip bukti** di `evidence/`: tangkapan layar bertanggal, laporan evaluasi, log uji, foto kegiatan.
+3. **Survei kebutuhan** (≥ 100 mahasiswa) dan wawancara; ringkas hasilnya.
+4. **Uji pengguna** (30–50): protokol `09` §7; hitung SUS dan waktu.
+5. **Dokumen Teknis Produk:** susun dari `00`–`09` dan `13` (deskripsi dan fungsi, diagram sistem, spesifikasi teknis, daftar komponen/dependensi dari lockfile, proses produksi/deploy, hasil uji dan validasi, petunjuk penggunaan).
+6. **Akun media sosial** khusus produk: rencana konten edukatif, jadwal.
+7. **Proposal:** draf Bab 1–4 dari `12`; cek daftar periksa kepatuhan; uji similaritas ≤ 25%.
+**Selesai Fase 10 bila:** semua bukti dan dokumen luaran tersedia sebelum batas unggah.
+
+---
+## Lampiran: perkiraan beban dan urutan paralel
+| Minggu | Yoga | Mahardika | Devi | Caca |
+|---|---|---|---|---|
+| 1 | F0, F3.1–3.5 | F0.2, F1 | F2.1–2.3 | 7.3 pengumpulan, survei |
+| 2 | F3.6–3.9, F4.1–4.3 | F3.10, F2.4 | F2.4–2.5, copy | 7.3 pelabelan, SOP/uji |
+| 3 | F4.4–4.5, F5.1–5.3, 7.1–7.2 | F4.6, F5.4–5.5 | S3–S5 polesan | uji awal 10–15 |
+| 4 | F5.6, F6, 7.4 | F6 UI, F9 awal | tinjauan, wireframe latihan | uji 30 pengguna, bukti |
+| 5+ | F7.5 (B), F8 | F8 UI | F8 desain karakter | proposal, F10 |
+Jika waktu mepet: potong Fase 8 tahap 2–3 dan Jalur B terlebih dulu; **inti (F0–F6) tidak boleh dipotong**.
