@@ -1,0 +1,1 @@
+"""INTERNSYNC API application package."""

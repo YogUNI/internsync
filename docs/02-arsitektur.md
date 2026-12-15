@@ -50,6 +50,7 @@
 | SQLAlchemy 2 async + asyncpg | Akses Postgres Supabase dari server (gunakan session pooler atau `statement_cache_size=0` bila memakai transaction pooler) |
 | uv (manajer paket), ruff, mypy, pytest | Cepat dan standar |
 | httpx, tenacity | Klien HTTP dan retry |
+| PyJWT[crypto] | Verifikasi JWT Supabase: JWKS (ES256, hosted) atau secret HS256 (lokal) |
 | structlog | Log terstruktur tanpa data pribadi |
 | `dateparser` | Parsing tanggal Indonesia dan Inggris |
 | `rapidfuzz` | Pencocokan alias dan kutipan (fuzzy) |
