@@ -1,0 +1,21 @@
+name: eval
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  eval-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: eval-smoke (placeholder sampai Fase 7)
+        run: |
+          if [ -f eval/harness.py ]; then
+            make eval-smoke
+          else
+            echo "eval/harness.py belum ada (Fase 7); eval-smoke dilewati."
+          fi

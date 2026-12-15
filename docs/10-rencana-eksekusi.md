@@ -52,10 +52,10 @@ Peta peran (usulan): Gogoy/Yoga = backend, AI, data, evaluasi; Mahardika = front
 **Hasil:** database lokal dengan seluruh tabel dan RLS. **Verifikasi:** `supabase db reset` tanpa galat; semua tabel ada di Studio; RLS aktif; `curl http://127.0.0.1:54321/auth/v1/.well-known/jwks.json` mengembalikan kunci ES256.
 
 ### 0.6 CI (GitHub Actions)
-1. `.github/workflows/web.yml`: install pnpm, `lint`, `typecheck`, `test`, `build`.
-2. `.github/workflows/api.yml`: `uv sync`, `ruff`, `mypy`, `pytest` (dengan Supabase lokal via `supabase/setup-cli` bila tes integrasi).
-3. `.github/workflows/eval.yml`: placeholder menjalankan `make eval-smoke` (diisi di Fase 7).
-4. Proteksi cabang `main`: wajib CI hijau.
+1. `.github/workflows/web.yml`: `actions/checkout@v7`, `pnpm/setup@v3` (`runtime: node@22`, pnpm dari `packageManager`, `require-lockfile: true`), lalu `lint`, `typecheck`, `test`, `build`.
+2. `.github/workflows/api.yml`: job `api` (`uv sync --frozen`, `ruff`, `mypy app`, `pytest`) dan job `ai` (`uv sync --frozen`, `ruff`, `mypy src`, `pytest`) dengan `astral-sh/setup-uv@v10` (uv 0.12.16). Tes integrasi dengan Supabase lokal via `supabase/setup-cli@v3` ditambahkan saat tes RLS ada (Fase 1.6).
+3. `.github/workflows/eval.yml`: placeholder kondisional — menjalankan `make eval-smoke` bila `eval/harness.py` ada; selain itu mencetak pesan (diisi di Fase 7).
+4. Proteksi cabang `main`: wajib CI hijau (status check `web`, `api`, `ai`, `eval-smoke`).
 **Verifikasi:** PR percobaan menghasilkan semua job hijau.
 
 ### 0.7 Kebersihan dan rahasia
