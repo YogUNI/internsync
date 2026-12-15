@@ -1,0 +1,49 @@
+[project]
+name = "internsync-ai"
+version = "0.1.0"
+description = "INTERNSYNC AI: extraction pipeline, normalizers, eligibility and plan generators"
+readme = "README.md"
+authors = [
+    { name = "YogUNI", email = "gustiyoga878@gmail.com" }
+]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "beautifulsoup4>=4.15.0",
+    "dateparser>=1.5.1",
+    "lingua-language-detector>=2.2.0",
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.5",
+    "rapidfuzz>=3.14.7",
+    "trafilatura>=2.4.0",
+]
+
+[project.scripts]
+
+[build-system]
+requires = ["uv_build>=0.12.16,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "jsonschema>=4.26.0",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+files = ["src", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

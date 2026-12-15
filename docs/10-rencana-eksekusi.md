@@ -38,11 +38,11 @@ Peta peran (usulan): Gogoy/Yoga = backend, AI, data, evaluasi; Mahardika = front
 **Hasil:** `uv run uvicorn app.main:app --reload` hidup. **Verifikasi:** `GET /healthz` → 200; `uv run pytest` lulus (1 tes); `ruff` dan `mypy` bersih.
 
 ### 0.4 Scaffold paket AI (Yoga)
-1. `packages/ai`: proyek Python `internsync_ai` (uv), pustaka: `rapidfuzz dateparser trafilatura beautifulsoup4 lingua-language-detector pyyaml pydantic`.
+1. `cd packages/ai && uv init --package --python 3.12 --name internsync-ai --vcs none` (layout `src/internsync_ai/`; kosongkan `[project.scripts]`). Tambah: `uv add rapidfuzz dateparser trafilatura beautifulsoup4 lingua-language-detector pyyaml pydantic` dan dev: `uv add --dev pytest ruff mypy jsonschema`.
 2. Subpaket kosong: `preprocess normalize tier1_rules tier3_llm skills eligibility plan eval`.
-3. Di `apps/api` tambahkan dependensi path ke paket AI (`uv add --editable ../../packages/ai`).
-4. Model dasar di `internsync_ai/models.py`: `Evidence`, `Field[T]`, `JobRequirements` mengikuti `schema/extraction.schema.json`; tes kesesuaian dengan skema JSON.
-**Hasil:** paket dapat diimpor dari API. **Verifikasi:** `uv run pytest packages/ai` lulus; `from internsync_ai.models import JobRequirements` bekerja di API.
+3. Di `apps/api` tambahkan dependensi path ke paket AI (`cd apps/api && uv add --editable ../../packages/ai`).
+4. Model dasar di `internsync_ai/models.py`: `Evidence`, `Field[T]`, `JobRequirements` (17 bidang) mengikuti `schema/extraction.schema.json`, plus `empty_requirements()`; tes kesesuaian dengan skema JSON memakai `jsonschema`.
+**Hasil:** paket dapat diimpor dari API. **Verifikasi:** `cd packages/ai && uv run pytest` lulus; `cd apps/api && uv run python -c "from internsync_ai.models import JobRequirements"` bekerja.
 
 ### 0.5 Supabase lokal
 1. `supabase init` (di root, buat `supabase/`); `supabase start` (butuh Docker).
