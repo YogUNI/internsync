@@ -55,7 +55,7 @@ Peta peran (usulan): Gogoy/Yoga = backend, AI, data, evaluasi; Mahardika = front
 1. `.github/workflows/web.yml`: `actions/checkout@v7`, `pnpm/setup@v3` (`runtime: node@22`, pnpm dari `packageManager`, `require-lockfile: true`), lalu `lint`, `typecheck`, `test`, `build`.
 2. `.github/workflows/api.yml`: job `api` (`uv sync --frozen`, `ruff`, `mypy app`, `pytest`) dan job `ai` (`uv sync --frozen`, `ruff`, `mypy src`, `pytest`) dengan `astral-sh/setup-uv@v10.4.2` (uv 0.12.16; tidak ada tag mengambang `v10`). Tes integrasi dengan Supabase lokal via `supabase/setup-cli@v3` ditambahkan saat tes RLS ada (Fase 1.6).
 3. `.github/workflows/eval.yml`: placeholder kondisional — menjalankan `make eval-smoke` bila `eval/harness.py` ada; selain itu mencetak pesan (diisi di Fase 7).
-4. Proteksi cabang `main`: wajib CI hijau (status check `web`, `api`, `ai`, `eval-smoke`).
+4. Proteksi cabang `main`: wajib CI hijau (status check `web`, `api`, `ai`, `eval-smoke`). Sudah disetel 2026-12-15: `strict: true`, force-push dan hapus cabang diblokir, admin tidak dipaksa.
 **Verifikasi:** PR percobaan menghasilkan semua job hijau.
 
 ### 0.7 Kebersihan dan rahasia
