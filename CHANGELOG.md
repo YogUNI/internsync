@@ -14,3 +14,4 @@ Format: tanggal — tingkat (A/B/C) — ringkasan — dokumen terdampak.
 - 2026-12-16 — A — Fase 1.3: shell aplikasi `(app)` (header desktop, tab bar mobile), penjaga rute `requireUser` + `safeNextPath`, `/beranda` terbuka untuk tamu — `docs/10`.
 - 2026-12-16 — B — Fase 1.4: onboarding `/mulai` 3 langkah (studi, keterampilan, dokumen), `upsert profiles` via RLS, saran skill dari `skills.json` hasil generator, normalisasi & validasi semester — `docs/10`.
 - 2026-12-16 — B — Fase 1.5: halaman Akun (edit profil, 3 saklar persetujuan append-only `policy_version=v1`, `DataFlowNote`, tombol ekspor/hapus nonaktif) — `docs/10`.
+- 2026-12-16 — A — Fase 1.6: tes RLS dua pengguna (`apps/api/tests/integration/test_rls.py`) untuk `profiles`, `consents`, `applications`, `tasks`; job CI `rls` dengan Supabase lokal — `docs/10`, `.github/workflows/api.yml`.

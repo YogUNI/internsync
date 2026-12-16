@@ -101,7 +101,10 @@ Peta peran (usulan): Gogoy/Yoga = backend, AI, data, evaluasi; Mahardika = front
 **Verifikasi:** unit `lib/consents.test.ts` (default false, baris terbaru menang, purpose tak dikenal diabaikan) + `buildProfilePayload`; E2E: tamu `/akun` → `/masuk?next=%2Fakun` → magic link → prefill `Sistem Informasi | 4` → ubah semester 5 & skill → toggle "Simpan teks lowongan" (f→t) dan "Pengingat tenggat" (t→f) → baris `consents` baru `policy_version=v1`; tombol ekspor/hapus nonaktif.
 
 ### 1.6 Tes RLS
-Tes integrasi (pytest) dengan dua pengguna: A tidak bisa membaca/menulis `profiles`, `consents`, `applications`, `tasks` milik B.
+Tes integrasi `apps/api/tests/integration/test_rls.py` (pytest) dengan dua pengguna yang dibuat lewat Admin API + login password: A tidak bisa membaca/menulis `profiles`, `consents`, `applications`, `tasks` milik B (select lintas pengguna kosong, insert dengan `user_id` orang lain → 403, update baris orang lain → 0 baris, status milik A tidak berubah).
+Jalankan lokal: `npx supabase start`, lalu export `SUPABASE_URL`/`SUPABASE_ANON_KEY`/`SUPABASE_SERVICE_ROLE_KEY` dari `supabase status -o env`; tanpa ketiganya tes di-skip sehingga job `api` tetap hijau.
+CI job `rls` (`.github/workflows/api.yml`): `supabase/setup-cli@v3` → `supabase start` + `db reset` → `pytest tests/integration -q`.
+**Verifikasi:** `uv run pytest -q` dengan env = 8 passed; tanpa env = 5 passed, 3 skipped; job CI `rls` hijau.
 **Selesai Fase 1 bila:** masuk, onboarding, akun berfungsi dan tes RLS hijau.
 
 ---
