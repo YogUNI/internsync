@@ -16,4 +16,5 @@ Format: tanggal — tingkat (A/B/C) — ringkasan — dokumen terdampak.
 - 2026-12-16 — B — Fase 1.5: halaman Akun (edit profil, 3 saklar persetujuan append-only `policy_version=v1`, `DataFlowNote`, tombol ekspor/hapus nonaktif) — `docs/10`.
 - 2026-12-16 — A — Fase 1.6: tes RLS dua pengguna (`apps/api/tests/integration/test_rls.py`) untuk `profiles`, `consents`, `applications`, `tasks`; job CI `rls` dengan Supabase lokal — `docs/10`, `.github/workflows/api.yml`.
 - 2026-12-16 — A — Fase 2.1: `check:tokens` menolak hex di web (CI + make), cincin fokus global `--focus`, verifikasi `prefers-reduced-motion` — `docs/10`.
-- 2026-12-16 — B — Fase 2.2: primitif shadcn bertoken (`Button`, `Input`, `Textarea`, `Tabs`, `Dialog`, `Sheet` bottom, `Switch`, `Accordion`, `Skeleton`, `Progress`, `Toast` sendiri), semua target ≥44 px, halaman contoh `/gaya` — `docs/10`.
+- 2026-12-16 — B — Fase 2.2: primitif shadcn bertoken (`Button`, `Input`, `Textarea`, `Tabs`, `Dialog`, `Sheet` bottom, `Switch`, `Accordion`, `Skeleton`, `Progress`, `Toast` sendiri), semua target ≥44 px, halaman contoh `/dev/ui` — `docs/10`.
+- 2026-12-16 — B — Fase 2.3: komponen domain (chip, kartu bidang, sorotan bukti, kriteria, banner, tugas, timeline, metrik, tempel, keadaan kosong/galat), tes komponen jsdom, demo `/dev/ui` — `docs/10`, `docs/adr/0006-jsdom-untuk-tes-komponen.md`.
