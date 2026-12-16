@@ -59,10 +59,11 @@ Peta peran (usulan): Gogoy/Yoga = backend, AI, data, evaluasi; Mahardika = front
 **Verifikasi:** PR percobaan menghasilkan semua job hijau.
 
 ### 0.7 Kebersihan dan rahasia
-1. `.env.example` untuk web dan API (tanpa nilai).
-2. `pre-commit` dengan ruff, eslint, dan pemindai rahasia (gitleaks).
+1. `.env.example` untuk web dan API (tanpa nilai) — sudah ada; API memuat `SUPABASE_JWT_SECRET`.
+2. `pre-commit` dengan ruff (apps/api, packages/ai), eslint (apps/web), dan gitleaks (`gitleaks git --pre-commit --staged --redact`). Di Windows: unduh biner gitleaks ke `%USERPROFILE%\bin`, pasang `pre-commit` lewat `uv tool install pre-commit`, lalu `pre-commit install`.
 3. Perbarui `AGENTS.md` bagian "Perintah" dengan perintah nyata.
-**Selesai Fase 0 bila:** web, API, paket AI, Supabase lokal, dan CI semua hijau.
+4. `apps/api/Dockerfile` (multi-stage, non-root) dan `docker-compose.yml` (api, healthcheck `/healthz`).
+**Selesai Fase 0 bila:** web, API, paket AI, Supabase lokal, CI, dan image API semua hijau.
 
 ---
 ## FASE 1 — Autentikasi dan profil (2 hari)

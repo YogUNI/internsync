@@ -15,8 +15,8 @@ INTERNSYNC membantu mahasiswa Indonesia menyiapkan lamaran magang: menempel lowo
 ## Peta repo (target)
 `apps/web` Next.js · `apps/api` FastAPI · `packages/ai` pipeline AI · `ml/` pelatihan (tidak masuk produksi) · `eval/` harness dan laporan · `supabase/` migrasi dan konfigurasi · `docs/` spesifikasi · `design/` token dan referensi UI · `.agents/` rules, skills, workflows.
 
-## Perintah (diisi saat Fase 0 selesai)
-`pnpm dev` · `pnpm test` · `pnpm lint` · `uv run pytest` (di `apps/api`) · `supabase start` · `make eval-smoke`.
+## Perintah
+`pnpm install` · `pnpm --filter web dev` · `pnpm --filter web test` · `pnpm --filter web lint` · `pnpm --filter web typecheck` · `cd apps/api && uv run uvicorn app.main:app --reload` · `cd apps/api && uv run pytest` · `cd packages/ai && uv run pytest` · `npx supabase@3.6.0 start` · `npx supabase@3.6.0 db reset` · `docker compose up --build api` · `pre-commit run --all-files` · `make eval-smoke` (aktif di Fase 7).
 
 ## Cara bekerja
 - Baca `docs/10-rencana-eksekusi.md`; kerjakan satu langkah, satu cabang, satu PR kecil. Tulis tes lebih dulu untuk logika inti.
