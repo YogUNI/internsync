@@ -52,7 +52,7 @@ jobs:
           supabase start
           supabase db reset
       - name: Export Supabase env
-        run: supabase status -o env >> "$GITHUB_ENV"
+        run: supabase status -o env | sed -E 's/^([A-Z0-9_]+)="(.*)"$/\1=\2/' >> "$GITHUB_ENV"
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.12.16"
