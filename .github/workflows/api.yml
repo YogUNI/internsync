@@ -39,3 +39,31 @@ jobs:
       - run: uv run ruff check .
       - run: uv run mypy src
       - run: uv run pytest -q
+
+  rls:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.6.0
+      - name: Start Supabase and reset database
+        run: |
+          supabase start
+          supabase db reset
+      - name: Export Supabase env
+        run: supabase status -o env >> "$GITHUB_ENV"
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.12.16"
+          enable-cache: true
+      - name: Install API deps
+        working-directory: apps/api
+        run: uv sync --frozen
+      - name: Cross-user RLS tests
+        working-directory: apps/api
+        env:
+          SUPABASE_URL: ${{ env.API_URL }}
+          SUPABASE_ANON_KEY: ${{ env.ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
+        run: uv run pytest tests/integration -q
