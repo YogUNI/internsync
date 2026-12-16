@@ -37,7 +37,7 @@ Prioritas: **M** = wajib MVP, **S** = sebaiknya, **C** = bisa. Format penerimaan
 
 ## F6 Profil, akun, dan privasi (M)
 Profil bertahap: wajib hanya program studi (teks bebas), semester, keterampilan; IPK opsional. Dokumen dimiliki berupa centang. Persetujuan per tujuan (pengingat, simpan teks lowongan, simpan transkrip latihan). Ekspor data (JSON) dan hapus akun dengan konfirmasi ulang. Panel "Data apa yang dikirim ke AI".
-**Mode tamu:** boleh mencoba F1 dan F2 tanpa akun; hasil tidak disimpan di server. **[Default]**
+**Mode tamu:** boleh mencoba F1 dan F2 tanpa akun. Hasil dikembalikan sebagai **tiket ekstraksi** (JWT HS256, kedaluwarsa 60 menit) yang disimpan di `sessionStorage` browser; **tidak ada baris database** untuk tamu. Saat pengguna masuk lalu menekan "Konfirmasi hasil", tiket dikirim ke `POST /v1/extractions/confirm` dan barulah `extractions`, `extraction_corrections`, dan `postings` dibuat. Poster/gambar memerlukan akun. Detail: ADR 0005. **[Default]**
 
 ## F7 Ruang Latihan (tambahan, S)
 Detail di `07-ruang-latihan.md`. Ringkas: pilih situasi (wawancara magang, sidang tugas akhir, presentasi), pilih gaya penguji (ramah, standar, tegas), sesi suara dengan karakter yang mendengarkan dan bertanya lanjutan, rangkuman cara menyampaikan (tempo, jeda, kata pengisi, struktur jawaban). Penilaian hanya soal cara menyampaikan dan struktur jawaban, tidak menilai kepribadian. Rekaman tidak disimpan.

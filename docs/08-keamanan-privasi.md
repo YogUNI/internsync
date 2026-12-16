@@ -10,7 +10,7 @@
 | Poster | Publik/campuran | Hapus ≤ 1 jam |
 
 ## 2. Prinsip
-Minimisasi data · profil tidak pernah ke penyedia AI · tidak ada unggahan CV/transkrip di MVP · persetujuan per tujuan dan dapat dicabut · transparansi ("Data apa yang dikirim ke AI") · penghapusan akun menyeluruh.
+Minimisasi data · profil tidak pernah ke penyedia AI · tidak ada unggahan CV/transkrip di MVP · persetujuan per tujuan dan dapat dicabut · transparansi ("Data apa yang dikirim ke AI") · tiket tamu hanya di browser (kedaluwarsa 60 menit, tanpa baris server; ADR 0005) · penghapusan akun menyeluruh.
 
 ## 3. Kontrol teknis
 - **Auth/otorisasi:** Supabase Auth; JWT diverifikasi di API (JWKS); RLS di semua tabel pengguna; service role hanya di server.

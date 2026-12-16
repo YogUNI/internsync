@@ -84,7 +84,7 @@ def evaluate(profile: Profile, req: JobRequirements, weights: Weights) -> Eligib
 - **Hard:** `min_semester` (profil `semester` ≥ syarat; `akhir` butuh `semester ≥ profil.semester_akhir` atau pengguna menyatakan tingkat akhir), `accepted_majors` (cocok lewat alias dan rumpun, `rapidfuzz` ≥ 88), `min_gpa`, `required_documents` (`fail` hanya bila pengguna menyatakan belum punya).
 - Status tiap kriteria: `pass | fail | unknown | not_applicable`. Data profil kosong atau syarat tak disebutkan → `unknown`.
 - **Overall:** ada `fail` → `belum_layak`; tanpa `fail` tetapi ada `unknown` → `perlu_verifikasi`; selain itu `layak`.
-- **Soft (keterampilan):** `1.0` cocok persis atau alias, `0.5` mirip semantik (embedding ≥ ambang, default 0.82, disetel pada pasangan berlabel), `0` lainnya. `skor = Σ w_i s_i / Σ w_i`; bobot awal: wajib 0.5, nilai tambah 0.2, minat bidang 0.2, pengalaman 0.1 **[divalidasi pakar]**. Selalu tampil dengan rincian.
+- **Soft (keterampilan):** `1.0` cocok persis atau alias, `0.5` mirip semantik (embedding ≥ ambang, default 0.82, disetel pada pasangan berlabel), `0` lainnya. `skor = Σ w_i s_i / Σ w_i`; bobot awal: wajib 0.5, nilai tambah 0.2, minat bidang 0.2 **[divalidasi pakar]** (bobot `pengalaman` dihapus karena profil MVP tidak punya field itu; ditambahkan lagi hanya lewat ADR). Selalu tampil dengan rincian.
 - Setiap `reason_code` dan `action_code` dipetakan ke satu sumber templat kalimat Indonesia (`apps/web/lib/copy/eligibility.ts` dan salinan di paket AI untuk tes).
 - **Kasus tepi wajib diuji:** semester akhir vs angka, IPK tanpa skala, jurusan campuran, dua jurusan diterima, dokumen opsional, tenggat lewat, profil kosong, bidang bertentangan antartier.
 

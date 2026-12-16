@@ -5,6 +5,7 @@ Skema lengkap: `schema/001_init.sql` (jadikan migrasi pertama). Dokumen ini menj
 ## 1. Prinsip
 - Semua data pengguna memakai `user_id` dan **RLS aktif**. Klien (anon key) hanya melihat miliknya sendiri.
 - Tabel hasil engine (`extractions`, `postings`, `eligibility_runs`, `practice_*`) **hanya ditulis oleh API** dengan service role. Klien hanya boleh membaca (dan memperbarui beberapa kolom aman seperti `postings.archived`).
+- **Mode tamu tidak menulis baris apa pun** (ADR 0005): hasil dikembalikan sebagai tiket JWT dan baris `extractions` baru dibuat saat konfirmasi setelah login. `extractions.user_id` **NOT NULL**.
 - **Tidak ada tabel kampus.** Nama universitas dan program studi adalah teks bebas di `profiles`.
 - Teks mentah lowongan tidak disimpan. `extractions.text_hash` dipakai untuk cache. `postings.source_text` hanya terisi bila ada persetujuan `store_posting_text`.
 - Hapus akun = hapus `auth.users` → semua tabel terhapus berjenjang (`on delete cascade`).

@@ -35,7 +35,7 @@ create index on public.consents (user_id, purpose, created_at desc);
 -- ===== Ekstraksi, posting, kelayakan =====
 create table public.extractions (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid references auth.users(id) on delete cascade,   -- null untuk mode tamu (tidak disimpan)
+  user_id uuid not null references auth.users(id) on delete cascade,   -- tamu tidak menulis baris (ADR 0005)
   doc_kind text not null default 'lowongan' check (doc_kind in ('lowongan','panduan')),
   source_type text not null check (source_type in ('text','url','image')),
   source_ref text,                                  -- tautan, bila ada
@@ -50,6 +50,7 @@ create table public.extractions (
 );
 create index on public.extractions (user_id, created_at desc);
 create index on public.extractions (text_hash);
+create index on public.extractions (user_id, text_hash);   -- cache per pengguna (ADR 0005)
 
 create table public.extraction_corrections (
   id uuid primary key default gen_random_uuid(),

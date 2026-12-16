@@ -34,6 +34,12 @@ Status dan hasil. Untuk polling poster: `status` ∈ `queued|running|needs_revie
 { "corrections": [ {"field": "deadline", "new_value": "2026-11-20"} ], "job_type": "mandiri" }
 ```
 Membuat `postings` dan mencatat `extraction_corrections`. Respons `{ "posting_id": "uuid" }`.
+### `POST /v1/extractions/confirm` (khusus tamu)
+Tanpa akun, `POST /v1/extractions` mengembalikan `ticket` (JWT HS256 `aud="guest-extraction"`, kedaluwarsa 60 menit, maks 64 KB) alih-alih `id`; tidak ada baris database. Setelah pengguna masuk, klien mengirim:
+```json
+{ "ticket": "<jwt>", "corrections": [ { "field": "deadline", "new_value": "2026-11-20" } ], "job_type": "mandiri" }
+```
+Server memverifikasi Bearer JWT Supabase + tiket, menerapkan koreksi, memvalidasi ulang terhadap `schema/extraction.schema.json`, lalu menulis `extractions` (`confirmed`, `user_id` NOT NULL), `extraction_corrections`, dan `postings` dalam satu transaksi. Respons `{ "posting_id": "uuid" }`. Tiket palsu/kedaluwarsa → `unauthorized`/`validation_error`.
 
 ## 3. Kelayakan dan rencana
 ### `POST /v1/postings/{id}/eligibility`
