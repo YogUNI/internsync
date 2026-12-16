@@ -40,6 +40,7 @@
   --radius-2xl: var(--r-lg);
   --radius-pill: var(--r-pill);
   --shadow-card: var(--shadow-1);
+  --shadow-focus: var(--focus);
 
   /* alias semantik shadcn -> token (tanpa warna baru) */
   --color-background: var(--background);
@@ -118,5 +119,19 @@
   }
   body {
     @apply bg-background text-foreground font-body;
+  }
+  /* Satu cincin fokus untuk semua kontrol, memakai token --focus (docs/10 2.1). */
+  :where(
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [role="switch"],
+    [tabindex]
+  ):focus-visible {
+    outline: none;
+    box-shadow: var(--focus);
   }
 }

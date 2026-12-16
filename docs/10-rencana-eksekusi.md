@@ -112,8 +112,10 @@ CI job `rls` (`.github/workflows/api.yml`): `supabase/setup-cli@v3` → `supabas
 **Baca:** `06` seluruhnya, `design/reference/ui-board.html`.
 
 ### 2.1 Fondasi gaya
-1. Pastikan hanya token yang dipakai (tidak ada hex di komponen). Tambah lint aturan sederhana (grep CI) yang menolak `#[0-9A-Fa-f]{3,6}` di `components/` kecuali berkas token.
-2. `focus-visible` memakai `--focus`; `prefers-reduced-motion` sesuai tokens.css.
+1. `pnpm --filter web check:tokens` (`apps/web/scripts/check-tokens.mjs`) menolak warna hex di `app/`, `components/`, `lib/` (`.ts/.tsx/.js/.jsx/.mjs/.css`); dijalankan di job CI `web` dan `make lint`.
+2. Cincin fokus global di `globals.css`: `:where(a, button, input, select, textarea, summary, [role="switch"], [tabindex]):focus-visible { outline: none; box-shadow: var(--focus) }`; token `--shadow-focus` dipetakan dari `--focus`, utilitas fokus ad-hoc di form dihapus.
+3. `prefers-reduced-motion` sudah global di `design/tokens.css` (animasi & transisi dimatikan); tidak ada aturan tambahan.
+**Verifikasi:** `check-tokens` OK; fixture berisi `#ff0000` → exit 1 (fixture dihapus); Playwright: Tab ke `#email` dan tombol submit → `box-shadow: rgb(142,205,245) 0 0 0 3px, rgb(16,42,86) 0 0 0 5px`, `outline-style: none`; konteks `reducedMotion: "reduce"` → `transition-duration: 0s`, `animation-name: none`.
 
 ### 2.2 Primitif (shadcn dimodifikasi)
 `Button` (varian: `primary` pakai `--action`, `outline` border navy, `ghost`), `Input`, `Textarea`, `Tabs`, `Dialog`, `Sheet` (bottom sheet mobile), `Switch`, `Accordion`, `Toast`, `Skeleton`, `Progress` (bilah `--blue`). Tinggi minimum 44 px.

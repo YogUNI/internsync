@@ -163,7 +163,7 @@ export function AkunForm({
             value={programName}
             onChange={(event) => setProgramName(event.target.value)}
             maxLength={120}
-            className="h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink outline-none focus-visible:border-blue focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
+            className="h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink"
           />
         </div>
 
@@ -175,7 +175,7 @@ export function AkunForm({
             id="semester"
             value={semester}
             onChange={(event) => setSemester(event.target.value)}
-            className="h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink outline-none focus-visible:border-blue focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
+            className="h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink"
           >
             <option value="">{copy.profile.semesterEmpty}</option>
             {SEMESTERS.map((value) => (
@@ -195,7 +195,7 @@ export function AkunForm({
             value={skillsText}
             onChange={(event) => setSkillsText(event.target.value)}
             placeholder="figma, copywriting"
-            className="h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink outline-none focus-visible:border-blue focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
+            className="h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink"
           />
           <p className="font-body text-xs text-ink-muted">{copy.profile.skillsHint}</p>
         </div>

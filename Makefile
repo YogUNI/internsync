@@ -18,6 +18,7 @@ test:
 
 lint:
 	pnpm --filter web lint
+	pnpm --filter web check:tokens
 	cd apps/api && uv run ruff check . && uv run mypy app
 	cd packages/ai && uv run ruff check .
 
