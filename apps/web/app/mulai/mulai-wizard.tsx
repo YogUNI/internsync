@@ -149,7 +149,7 @@ export function MulaiWizard({
                 onChange={(event) => setProgramName(event.target.value)}
                 maxLength={120}
                 placeholder={copy.study.programPlaceholder}
-                className="h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink outline-none focus-visible:border-blue focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
+                className="h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink"
               />
             </div>
 
@@ -165,7 +165,7 @@ export function MulaiWizard({
                 name="semester"
                 value={semester}
                 onChange={(event) => setSemester(event.target.value)}
-                className="h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink outline-none focus-visible:border-blue focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
+                className="h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink"
               >
                 <option value="">{copy.study.semesterEmpty}</option>
                 {SEMESTERS.map((value) => (
@@ -238,7 +238,7 @@ export function MulaiWizard({
                     }
                   }}
                   placeholder={copy.skills.inputPlaceholder}
-                  className="h-11 min-w-0 flex-1 rounded-sm border border-line bg-white px-3 font-body text-base text-ink outline-none focus-visible:border-blue focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
+                  className="h-11 min-w-0 flex-1 rounded-sm border border-line bg-white px-3 font-body text-base text-ink"
                 />
                 <button
                   type="button"

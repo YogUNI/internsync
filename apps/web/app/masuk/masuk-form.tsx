@@ -114,7 +114,7 @@ export function MasukForm() {
           autoComplete="email"
           inputMode="email"
           placeholder={authCopy.emailPlaceholder}
-          className="min-h-11 rounded-sm border border-line bg-white px-3 font-body text-base text-navy outline-none focus-visible:shadow-[var(--focus)]"
+          className="min-h-11 rounded-sm border border-line bg-white px-3 font-body text-base text-navy"
           aria-invalid={errors.email ? true : undefined}
           aria-describedby={errors.email ? "email-error" : undefined}
           {...register("email")}
