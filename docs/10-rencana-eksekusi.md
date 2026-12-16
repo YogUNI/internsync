@@ -118,7 +118,13 @@ CI job `rls` (`.github/workflows/api.yml`): `supabase/setup-cli@v3` → `supabas
 **Verifikasi:** `check-tokens` OK; fixture berisi `#ff0000` → exit 1 (fixture dihapus); Playwright: Tab ke `#email` dan tombol submit → `box-shadow: rgb(142,205,245) 0 0 0 3px, rgb(16,42,86) 0 0 0 5px`, `outline-style: none`; konteks `reducedMotion: "reduce"` → `transition-duration: 0s`, `animation-name: none`.
 
 ### 2.2 Primitif (shadcn dimodifikasi)
-`Button` (varian: `primary` pakai `--action`, `outline` border navy, `ghost`), `Input`, `Textarea`, `Tabs`, `Dialog`, `Sheet` (bottom sheet mobile), `Switch`, `Accordion`, `Toast`, `Skeleton`, `Progress` (bilah `--blue`). Tinggi minimum 44 px.
+`apps/web/components/ui/` dari CLI shadcn (registry radix-nova), lalu disesuaikan token:
+1. `Button`: varian `primary` (`bg-action`/`hover:bg-action-hover`), `outline` (border navy), `ghost`, `destructive`, `link`; ukuran `default` 44 px, `sm` 44 px, `lg` 48 px, `icon` 44×44. Tidak ada ring bawaan—cincin fokus dari aturan global `--focus`.
+2. `Input` tinggi 44 px, `Textarea` min 112 px, `Switch` area sentuh 44×48 dengan track 24×44 (thumb 20 px), `Tabs` trigger 44 px, `Accordion` trigger min 44 px, `Progress` track `bg-line` + indikator `bg-blue`, `Skeleton` `bg-cloud`.
+3. `Dialog` overlay `bg-navy/40`, panel putih border `line`, maks 448 px, tombol tutup 44 px; `Sheet` default `side="bottom"` (max 85vh, sudut atas membulat, `safe-area-inset-bottom`), varian kiri/kanan/atas tetap ada.
+4. `Toast`: implementasi sendiri (`components/ui/toast.tsx`, `ToastProvider` di root layout, `role="status"`, 4 detik) — bukan sonner, agar tidak menambah dependensi baru (tidak perlu ADR).
+5. Halaman contoh `/dev/ui` hanya ikut bila build dengan `INTERNSYNC_DEV_UI=1`; build biasa (CI/produksi) menghasilkan 404. Halaman ini memuat semua primitif untuk verifikasi terukur; `akun` memakai `Switch` yang sama.
+**Verifikasi (Playwright, computed style):** build `INTERNSYNC_DEV_UI=1`: tinggi `btn-*`, `input`, `switch`, `tab`, `accordion`, `dialog-open` = 44,0 px; `textarea` 112 px; `btn-primary` `rgb(31,99,214)`; border outline `rgb(16,42,86)`; skeleton `rgb(234,244,255)`; indikator progress `rgb(40,120,240)` dengan transform −40% (60% terisi); track switch `rgb(31,99,214)` → `rgb(184,207,238)`; dialog 448×101; sheet menempel bawah (bottom 844 pada viewport 390×844, lebar 390); toast, akordeon, tab, dan cincin fokus tombol lolos. Build tanpa flag: `/dev/ui` → 404, `/masuk` → 200.
 
 ### 2.3 Komponen domain statis (data contoh)
 Bangun di `components/domain/` beserta halaman `/dev/ui` (hanya non-produksi): `StatusChip`, `FieldCard`, `EvidenceText`, `CriterionRow`, `EligibilityBanner`, `TaskItem`, `RouteTimeline`, `MetricBar`, `PasteBox`, `EmptyState`, `ErrorState`, `DataFlowNote`. Setiap komponen punya empat keadaan dan tes komponen.

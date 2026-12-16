@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { IBM_Plex_Mono, Public_Sans, Sora } from "next/font/google";
+
+import { ToastProvider } from "@/components/ui/toast";
+
 import "./globals.css";
 
 const sora = Sora({
@@ -36,7 +39,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       lang="id"
       className={`${sora.variable} ${publicSans.variable} ${plexMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <ToastProvider>{children}</ToastProvider>
+      </body>
     </html>
   );
 }
