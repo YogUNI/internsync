@@ -9,6 +9,18 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
+import { FileText } from "lucide-react";
+import { CriterionRow } from "@/components/domain/criterion-row";
+import { EligibilityBanner } from "@/components/domain/eligibility-banner";
+import { EmptyState } from "@/components/domain/empty-state";
+import { ErrorState } from "@/components/domain/error-state";
+import { EvidenceText } from "@/components/domain/evidence-text";
+import { FieldCard } from "@/components/domain/field-card";
+import { MetricBar } from "@/components/domain/metric-bar";
+import { PasteBox } from "@/components/domain/paste-box";
+import { RouteTimeline } from "@/components/domain/route-timeline";
+import { StatusChip } from "@/components/domain/status-chip";
+import { TaskItem } from "@/components/domain/task-item";
 import {
   Dialog,
   DialogContent,
@@ -48,8 +60,25 @@ function Section({
   );
 }
 
+const EVIDENCE_TEXT =
+  "Kandidat minimal semester 5 dan IPK minimal 3,00. Portofolio wajib dilampirkan.";
+const EVIDENCE_HIGHLIGHTS = [
+  {
+    id: "semester",
+    start: EVIDENCE_TEXT.indexOf("semester 5"),
+    end: EVIDENCE_TEXT.indexOf("semester 5") + "semester 5".length,
+  },
+  {
+    id: "ipk",
+    start: EVIDENCE_TEXT.indexOf("IPK"),
+    end: EVIDENCE_TEXT.indexOf("IPK") + "IPK minimal 3,00".length,
+  },
+];
+
 export default function GayaPage() {
   const [reminder, setReminder] = useState(true);
+  const [taskChecked, setTaskChecked] = useState(false);
+  const [pasteText, setPasteText] = useState("");
   const { show } = useToast();
 
   return (
@@ -209,6 +238,119 @@ export default function GayaPage() {
         <div className="flex flex-col gap-3">
           <Skeleton data-testid="skeleton" className="h-6 w-48" />
           <Progress data-testid="progress" value={60} aria-label="Progres" />
+        </div>
+      </Section>
+
+      <Section title="Chip status">
+        <div className="flex flex-wrap gap-2">
+          <StatusChip tone="ok" />
+          <StatusChip tone="warn" />
+          <StatusChip tone="danger" />
+          <StatusChip tone="neutral" />
+        </div>
+      </Section>
+
+      <Section title="Kartu bidang">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FieldCard
+            label="Minimal semester"
+            value="Semester 5"
+            tone="ok"
+            quote="Mahasiswa minimal semester 5"
+            onEdit={() => show("Mode ubah bidang belum aktif.")}
+          />
+          <FieldCard
+            label="IPK minimal"
+            value="Tidak disebutkan"
+            tone="neutral"
+          />
+        </div>
+      </Section>
+
+      <Section title="Teks bukti">
+        <EvidenceText
+          text={EVIDENCE_TEXT}
+          highlights={EVIDENCE_HIGHLIGHTS}
+          activeId="semester"
+        />
+      </Section>
+
+      <Section title="Baris kriteria">
+        <div className="rounded-lg border border-line bg-white px-4">
+          <CriterionRow
+            tone="ok"
+            title="Semester"
+            reason="Semester 6 memenuhi minimal semester 5."
+          />
+          <CriterionRow
+            tone="danger"
+            title="IPK"
+            reason="IPK 2,90 kurang 0,10 dari syarat 3,00."
+            action={{ label: "Lihat cara menaikkan", href: "/beranda" }}
+          />
+        </div>
+      </Section>
+
+      <Section title="Banner kelayakan">
+        <EligibilityBanner
+          tone="warn"
+          title="Hampir layak"
+          description="Satu syarat perlu dibereskan sebelum melamar."
+        />
+      </Section>
+
+      <Section title="Tugas">
+        <div className="rounded-lg border border-line bg-white px-4">
+          <TaskItem
+            title="Perbarui CV"
+            due="H-3 · 19 Des"
+            urgent
+            source="template"
+            checked={taskChecked}
+            onCheckedChange={setTaskChecked}
+          />
+          <TaskItem
+            title="Minta surat pengantar"
+            due="H-7 · 23 Des"
+            source="gap"
+            checked={false}
+            onCheckedChange={() => show("Tugas kedua belum aktif.")}
+          />
+        </div>
+      </Section>
+
+      <Section title="Jalur tenggat">
+        <RouteTimeline
+          items={[
+            { key: "today", label: "Hari ini", date: "16 Des", state: "now" },
+            { key: "h7", label: "Siapkan berkas", date: "19 Des", state: "next" },
+            { key: "send", label: "Kirim lamaran", date: "23 Des", state: "next" },
+          ]}
+        />
+      </Section>
+
+      <Section title="Bilah metrik">
+        <div className="flex flex-col gap-4">
+          <MetricBar label="Tempo bicara" value={72} display="142 kata/menit" hint="Ideal 120–160." />
+          <MetricBar label="Kata pengisi" value={18} display="3 kali" hint="Kurangi kata pengisi." />
+        </div>
+      </Section>
+
+      <Section title="Tempel lowongan">
+        <PasteBox value={pasteText} onChange={setPasteText} maxLength={200} />
+      </Section>
+
+      <Section title="Keadaan kosong dan galat">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <EmptyState
+            icon={FileText}
+            title="Belum ada lamaran"
+            description="Tempel lowongan pertama untuk mulai menyusun peta persiapan."
+          />
+          <ErrorState
+            title="Lowongan tidak bisa dibuka"
+            description="Tempel teksnya saja, ya. Kami bantu bacakan syaratnya."
+          />
         </div>
       </Section>
     </main>

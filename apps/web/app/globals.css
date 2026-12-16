@@ -25,6 +25,8 @@
   --color-warn-bg: var(--warn-bg);
   --color-danger: var(--danger);
   --color-danger-bg: var(--danger-bg);
+  --color-hl: var(--hl);
+  --color-hl-strong: var(--hl-strong);
 
   /* tipografi */
   --font-head: var(--font-sora), system-ui, sans-serif;
