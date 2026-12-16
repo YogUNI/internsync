@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { normalizeSkills, semesterError } from "./schema";
+import { buildProfilePayload, normalizeSkills, semesterError } from "./schema";
 
 describe("semesterError", () => {
   it("allows empty, 1, and 14", () => {
@@ -28,5 +28,38 @@ describe("normalizeSkills", () => {
   it("caps the number of skills", () => {
     const values = Array.from({ length: 25 }, (_, i) => `skill-${i}`);
     expect(normalizeSkills(values, 20)).toHaveLength(20);
+  });
+});
+describe("buildProfilePayload", () => {
+  it("trims empty values to null and normalizes skills", () => {
+    expect(
+      buildProfilePayload({
+        programName: "  Ilmu Komunikasi  ",
+        semester: "6",
+        skills: [" Figma ", "figma", "Copy Writing"],
+        documents: ["cv"],
+      }),
+    ).toEqual({
+      program_name: "Ilmu Komunikasi",
+      semester: 6,
+      skills: ["figma", "copy writing"],
+      documents_owned: ["cv"],
+    });
+  });
+
+  it("keeps blank optional fields as null", () => {
+    expect(
+      buildProfilePayload({
+        programName: "   ",
+        semester: "",
+        skills: [],
+        documents: [],
+      }),
+    ).toEqual({
+      program_name: null,
+      semester: null,
+      skills: [],
+      documents_owned: [],
+    });
   });
 });
