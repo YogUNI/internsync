@@ -95,9 +95,10 @@ Peta peran (usulan): Gogoy/Yoga = backend, AI, data, evaluasi; Mahardika = front
 **Verifikasi:** unit `apps/web/lib/profile/schema.test.ts` (semester 0/15/1.5/abc ditolak, 1/14/kosong diterima; skill dinormalisasi & dibatasi 20); E2E: tamu `/mulai` → `/masuk?next=%2Fmulai` → magic link → isi 3 langkah → `/beranda`; baris `profiles` = `Sistem Informasi | 4 | {copywriting,canva,figma,fotografi} | {cv,portofolio}`.
 
 ### 1.5 Halaman Akun (bagian profil dan persetujuan)
-1. Edit profil, daftar persetujuan (saklar menulis baris `consents` baru), `DataFlowNote`.
-2. Ekspor dan hapus akun hanya tombol nonaktif bertanda "segera" (diimplementasi Fase 6).
-**Verifikasi:** mengubah saklar menambah baris `consents` dengan `policy_version`.
+1. `/akun` (dijaga `requireUser`): form profil (program studi, semester, keterampilan dipisah koma, 8 dokumen) dengan prefill; simpan `upsert profiles` + notifikasi "Profil tersimpan."
+2. Tiga saklar persetujuan (`role="switch"`): setiap perubahan menulis baris **baru** `consents` (`purpose`, `policy_version = "v1"` dari `lib/consents.ts`, `granted`); riwayat append-only, status terakhir per tujuan yang ditampilkan. `DataFlowNote` navy menjelaskan data yang dikirim ke AI dan bahwa profil tidak pernah dikirim.
+3. Ekspor dan hapus akun hanya tombol nonaktif bertanda "Segera" (Fase 6).
+**Verifikasi:** unit `lib/consents.test.ts` (default false, baris terbaru menang, purpose tak dikenal diabaikan) + `buildProfilePayload`; E2E: tamu `/akun` → `/masuk?next=%2Fakun` → magic link → prefill `Sistem Informasi | 4` → ubah semester 5 & skill → toggle "Simpan teks lowongan" (f→t) dan "Pengingat tenggat" (t→f) → baris `consents` baru `policy_version=v1`; tombol ekspor/hapus nonaktif.
 
 ### 1.6 Tes RLS
 Tes integrasi (pytest) dengan dua pengguna: A tidak bisa membaca/menulis `profiles`, `consents`, `applications`, `tasks` milik B.

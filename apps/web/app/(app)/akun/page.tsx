@@ -1,19 +1,42 @@
 import { Suspense } from "react";
 
 import { requireUser } from "@/lib/auth/require-user";
+import { latestConsents } from "@/lib/consents";
+import { createClient } from "@/lib/supabase/server";
+
+import { AkunForm } from "./akun-form";
 
 async function AkunContent() {
   const user = await requireUser("/akun");
 
+  const supabase = await createClient();
+  const [profileResult, consentResult] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("program_name, semester, skills, documents_owned")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("consents")
+      .select("purpose, granted, created_at")
+      .order("created_at", { ascending: false })
+      .limit(50),
+  ]);
+
+  const profile = profileResult.data;
+
   return (
-    <section className="flex flex-col gap-4">
-      <p className="font-mono text-xs tracking-wide text-ink-muted">Akun</p>
-      <h1 className="font-head text-3xl text-navy">Akun dan privasi</h1>
-      <p className="max-w-xl font-body text-base text-ink-muted">
-        Masuk sebagai {user.email}. Profil, persetujuan, ekspor, dan hapus akun
-        menyusul di Fase 1.5 dan 6.
-      </p>
-    </section>
+    <AkunForm
+      userId={user.id}
+      email={user.email ?? "akun ini"}
+      initial={{
+        programName: profile?.program_name ?? "",
+        semester: profile?.semester ? String(profile.semester) : "",
+        skills: profile?.skills ?? [],
+        documents: profile?.documents_owned ?? [],
+      }}
+      initialConsents={latestConsents(consentResult.data ?? [])}
+    />
   );
 }
 

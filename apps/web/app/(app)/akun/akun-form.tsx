@@ -1,0 +1,311 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+
+import { DataFlowNote } from "@/components/domain/data-flow-note";
+import {
+  CONSENT_PURPOSES,
+  POLICY_VERSION,
+  type ConsentPurpose,
+} from "@/lib/consents";
+import { accountCopy as copy } from "@/lib/copy/account";
+import { DOCUMENT_OPTIONS } from "@/lib/data/documents";
+import {
+  buildProfilePayload,
+  semesterError,
+  type ProfilePayload,
+} from "@/lib/profile/schema";
+import { createClient } from "@/lib/supabase/client";
+
+const SEMESTERS = Array.from({ length: 14 }, (_, index) => String(index + 1));
+
+function toggleValue(values: string[], value: string): string[] {
+  return values.includes(value)
+    ? values.filter((item) => item !== value)
+    : [...values, value];
+}
+
+function ConsentSwitch({
+  checked,
+  disabled,
+  label,
+  onToggle,
+}: {
+  checked: boolean;
+  disabled: boolean;
+  label: string;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onToggle}
+      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-pill transition-colors ${
+        checked ? "bg-action" : "bg-line-strong"
+      } disabled:opacity-60`}
+    >
+      <span
+        className={`size-5 rounded-pill bg-white transition-transform ${
+          checked ? "translate-x-6" : "translate-x-1"
+        }`}
+      />
+    </button>
+  );
+}
+
+export function AkunForm({
+  userId,
+  email,
+  initial,
+  initialConsents,
+}: {
+  userId: string;
+  email: string;
+  initial: {
+    programName: string;
+    semester: string;
+    skills: string[];
+    documents: string[];
+  };
+  initialConsents: Record<ConsentPurpose, boolean>;
+}) {
+  const [programName, setProgramName] = useState(initial.programName);
+  const [semester, setSemester] = useState(initial.semester);
+  const [skillsText, setSkillsText] = useState(initial.skills.join(", "));
+  const [documents, setDocuments] = useState(initial.documents);
+  const [consents, setConsents] = useState(initialConsents);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [savingConsent, setSavingConsent] = useState<ConsentPurpose | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const semesterMessage = semesterError(semester);
+    if (semesterMessage) {
+      setError(semesterMessage);
+      setNotice(null);
+      return;
+    }
+
+    setSavingProfile(true);
+    setError(null);
+    setNotice(null);
+
+    const payload: ProfilePayload = buildProfilePayload({
+      programName,
+      semester,
+      skills: skillsText.split(","),
+      documents,
+    });
+
+    const supabase = createClient();
+    const { error: saveError } = await supabase
+      .from("profiles")
+      .upsert({ user_id: userId, ...payload }, { onConflict: "user_id" });
+
+    setSavingProfile(false);
+    if (saveError) {
+      setError(copy.errors.profile);
+      return;
+    }
+    setSkillsText(payload.skills.join(", "));
+    setNotice(copy.profile.saved);
+  }
+
+  async function toggleConsent(purpose: ConsentPurpose) {
+    const next = !consents[purpose];
+    setSavingConsent(purpose);
+    setError(null);
+
+    const supabase = createClient();
+    const { error: saveError } = await supabase.from("consents").insert({
+      user_id: userId,
+      purpose,
+      policy_version: POLICY_VERSION,
+      granted: next,
+    });
+
+    setSavingConsent(null);
+    if (saveError) {
+      setError(copy.errors.consent);
+      return;
+    }
+    setConsents((current) => ({ ...current, [purpose]: next }));
+  }
+
+  return (
+    <div className="flex w-full max-w-2xl flex-col gap-8">
+      <header className="flex flex-col gap-2">
+        <p className="font-mono text-xs tracking-wide text-ink-muted">
+          {copy.eyebrow}
+        </p>
+        <h1 className="font-head text-3xl text-navy">{copy.title}</h1>
+        <p className="font-body text-sm text-ink-muted">{copy.intro(email)}</p>
+      </header>
+
+      <form onSubmit={saveProfile} className="flex flex-col gap-4" noValidate>
+        <div className="flex flex-col gap-1">
+          <h2 className="font-head text-xl text-navy">{copy.profile.heading}</h2>
+          <p className="font-body text-sm text-ink-muted">{copy.profile.hint}</p>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="program" className="font-body text-sm font-medium text-ink">
+            {copy.profile.programLabel}
+          </label>
+          <input
+            id="program"
+            value={programName}
+            onChange={(event) => setProgramName(event.target.value)}
+            maxLength={120}
+            className="h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink outline-none focus-visible:border-blue focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
+          />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="semester" className="font-body text-sm font-medium text-ink">
+            {copy.profile.semesterLabel}
+          </label>
+          <select
+            id="semester"
+            value={semester}
+            onChange={(event) => setSemester(event.target.value)}
+            className="h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink outline-none focus-visible:border-blue focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
+          >
+            <option value="">{copy.profile.semesterEmpty}</option>
+            {SEMESTERS.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="skills" className="font-body text-sm font-medium text-ink">
+            {copy.profile.skillsLabel}
+          </label>
+          <input
+            id="skills"
+            value={skillsText}
+            onChange={(event) => setSkillsText(event.target.value)}
+            placeholder="figma, copywriting"
+            className="h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink outline-none focus-visible:border-blue focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
+          />
+          <p className="font-body text-xs text-ink-muted">{copy.profile.skillsHint}</p>
+        </div>
+
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 font-body text-sm font-medium text-ink">
+            {copy.profile.documentsLabel}
+          </legend>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {DOCUMENT_OPTIONS.map((option) => (
+              <label
+                key={option.value}
+                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-sm border border-line px-3 font-body text-sm text-ink has-checked:border-blue has-checked:bg-cloud"
+              >
+                <input
+                  type="checkbox"
+                  checked={documents.includes(option.value)}
+                  onChange={() => setDocuments(toggleValue(documents, option.value))}
+                  className="size-4 accent-blue"
+                />
+                {option.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <div className="flex items-center gap-3">
+          <button
+            type="submit"
+            disabled={savingProfile}
+            className="flex min-h-11 items-center rounded-sm bg-action px-5 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover disabled:opacity-60"
+          >
+            {savingProfile ? copy.profile.saving : copy.profile.save}
+          </button>
+          {notice ? (
+            <p role="status" className="font-body text-sm text-ok">
+              {notice}
+            </p>
+          ) : null}
+        </div>
+      </form>
+
+      <section className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 className="font-head text-xl text-navy">{copy.consents.heading}</h2>
+          <p className="font-body text-sm text-ink-muted">{copy.consents.hint}</p>
+        </div>
+
+        <ul className="flex flex-col divide-y divide-line rounded-lg border border-line">
+          {CONSENT_PURPOSES.map((purpose) => {
+            const item = copy.consents.items[purpose];
+            return (
+              <li
+                key={purpose}
+                className="flex items-start justify-between gap-4 p-4"
+              >
+                <div className="flex flex-col gap-0.5">
+                  <p className="font-body text-sm font-semibold text-ink">
+                    {item.label}
+                  </p>
+                  <p className="font-body text-sm text-ink-muted">
+                    {item.description}
+                  </p>
+                </div>
+                <ConsentSwitch
+                  checked={consents[purpose]}
+                  disabled={savingConsent === purpose}
+                  label={item.label}
+                  onToggle={() => toggleConsent(purpose)}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <DataFlowNote />
+
+      <section className="flex flex-col gap-3">
+        <h2 className="font-head text-xl text-navy">{copy.danger.heading}</h2>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled
+            className="flex min-h-11 items-center gap-2 rounded-sm border border-line px-4 font-body text-sm font-semibold text-ink-muted disabled:opacity-70"
+          >
+            {copy.danger.export}
+            <span className="rounded-pill bg-cloud px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-ink-muted">
+              {copy.danger.soon}
+            </span>
+          </button>
+          <button
+            type="button"
+            disabled
+            className="flex min-h-11 items-center gap-2 rounded-sm border border-danger px-4 font-body text-sm font-semibold text-danger disabled:opacity-70"
+          >
+            {copy.danger.delete}
+            <span className="rounded-pill bg-danger-bg px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-danger">
+              {copy.danger.soon}
+            </span>
+          </button>
+        </div>
+        <p className="font-body text-xs text-ink-muted">{copy.danger.hint}</p>
+      </section>
+
+      {error ? (
+        <p role="alert" className="font-body text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}

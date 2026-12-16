@@ -27,3 +27,24 @@ export function normalizeSkills(values: string[], limit = 20): string[] {
 
   return result;
 }
+
+export type ProfilePayload = {
+  program_name: string | null;
+  semester: number | null;
+  skills: string[];
+  documents_owned: string[];
+};
+
+export function buildProfilePayload(input: {
+  programName: string;
+  semester: string;
+  skills: string[];
+  documents: string[];
+}): ProfilePayload {
+  return {
+    program_name: input.programName.trim() || null,
+    semester: input.semester.trim() === "" ? null : Number(input.semester),
+    skills: normalizeSkills(input.skills),
+    documents_owned: input.documents,
+  };
+}
