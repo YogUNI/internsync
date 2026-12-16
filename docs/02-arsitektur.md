@@ -82,6 +82,7 @@ internsync/
 │  │  ├─ app/              # routes: (publik), (app)/beranda, hasil/[id], kelayakan/[id], peta/[id], papan, latihan, akun
 │  │  ├─ components/       # ui/ (shadcn), domain/ (FieldCard, EvidenceText, CriterionRow, TaskList, KanbanBoard, AvatarStage)
 │  │  ├─ lib/              # supabase/, api/ (generated), format.ts, a11y.ts
+│  │  ├─ proxy.ts          # refresh sesi Supabase (Next 16, pengganti middleware.ts)
 │  │  └─ app/globals.css   # impor ../../../design/tokens.css + @theme inline (tanpa tailwind.config.ts)
 │  └─ api/
 │     ├─ app/

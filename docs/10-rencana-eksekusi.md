@@ -70,10 +70,10 @@ Peta peran (usulan): Gogoy/Yoga = backend, AI, data, evaluasi; Mahardika = front
 **Baca:** `04` §4, `01` F6, `06` S1 dan S10.
 
 ### 1.1 Klien Supabase di web
-1. `lib/supabase/server.ts` dan `client.ts` memakai `@supabase/ssr` (cookie).
-2. `middleware.ts` menyegarkan sesi di setiap permintaan.
-3. Tipe `Database` dari `database.types.ts`.
-**Verifikasi:** halaman server dapat membaca `auth.getUser()`.
+1. `lib/supabase/server.ts` (Server Components/Actions/Route Handlers) dan `client.ts` (browser, satu instance per tab) memakai `@supabase/ssr` (cookie); `lib/env.ts` memvalidasi env publik.
+2. `proxy.ts` (Next 16 menggantikan `middleware.ts` yang deprecated) menyegarkan sesi di setiap permintaan; matcher mengecualikan aset statis.
+3. Tipe `Database` dari `lib/supabase/database.types.ts`; data dinamis dibungkus `<Suspense>` + `await connection()` supaya `next build` tidak membutuhkan Supabase hidup.
+**Verifikasi:** `pnpm --filter web build` lulus dengan dan tanpa env Supabase; `/masuk` merender status tamu (`auth.getUser()` null) tanpa error.
 
 ### 1.2 Halaman Masuk (magic link)
 1. Rute `/masuk`: formulir email (React Hook Form + Zod), `supabase.auth.signInWithOtp({ email, options: { emailRedirectTo } })`.
