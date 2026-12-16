@@ -76,11 +76,11 @@ Peta peran (usulan): Gogoy/Yoga = backend, AI, data, evaluasi; Mahardika = front
 **Verifikasi:** `pnpm --filter web build` lulus dengan dan tanpa env Supabase; `/masuk` merender status tamu (`auth.getUser()` null) tanpa error.
 
 ### 1.2 Halaman Masuk (magic link)
-1. Rute `/masuk`: formulir email (React Hook Form + Zod), `supabase.auth.signInWithOtp({ email, options: { emailRedirectTo } })`.
-2. Rute `/auth/callback` menukar kode menjadi sesi dan mengarahkan ke `/`.
-3. Keadaan "Cek emailmu" dengan tombol kirim ulang (jeda 60 detik), pesan galat ramah.
-4. Konfigurasi Supabase Auth lokal (`supabase/config.jsonc`: site_url, redirect URLs); gunakan Mailpit lokal (`http://127.0.0.1:54324`) untuk email uji.
-**Verifikasi:** E2E: masukkan email → ambil tautan dari Mailpit → sesi aktif → menuju Beranda.
+1. Rute `/masuk`: formulir email (React Hook Form + Zod, skema `lib/auth/email.ts`, salinan di `lib/copy/auth.ts`), `supabase.auth.signInWithOtp({ email, options: { emailRedirectTo } })` dengan `emailRedirectTo = `${origin}/auth/callback``.
+2. Rute `/auth/callback` (route handler) menukar `code` menjadi sesi lewat `exchangeCodeForSession`; `next` divalidasi agar hanya path internal (`/…`, bukan `//…`); gagal → `/masuk?error=link_tidak_valid`.
+3. Keadaan "Cek emailmu" dengan tombol kirim ulang (jeda 60 detik), tombol ganti email, dan pesan galat ramah; status diumumkan lewat `role="alert"`.
+4. Konfigurasi Supabase Auth lokal (`supabase/config.jsonc`: `site_url`, `additional_redirect_urls`); Mailpit lokal (`http://127.0.0.1:54324`) menerima email uji; seed mengisi kolom token GoTrue dengan string kosong (bukan NULL).
+**Verifikasi:** E2E Playwright (Edge): isi email → "Cek emailmu" → ambil tautan dari Mailpit API → klik tautan → redirect ke `/` → cookie sesi `sb-<ref>-auth-token` ada; kode tidak valid → `/masuk?error=link_tidak_valid` dan pesan tampil.
 
 ### 1.3 Shell aplikasi
 1. Layout `(app)`: bilah atas desktop dan bilah bawah mobile (tab Beranda, Papan, Latihan, Akun), area aman.

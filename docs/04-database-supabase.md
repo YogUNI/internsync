@@ -56,7 +56,7 @@ Aturan: satu perubahan skema = satu file migrasi baru; jangan edit migrasi yang 
 Catatan CLI v3: `supabase init` menulis `supabase/config.jsonc` (kunci email lokal `local_smtp`, UI email Mailpit di `http://127.0.0.1:54324`); perintah DB default ke stack lokal dan `--remote` untuk proyek hosted; flag `--local` pada `gen types` sudah usang. Stack lokal menyajikan JWKS ES256 di `/auth/v1/.well-known/jwks.json` dan menerbitkan kunci baru `sb_publishable_…` / `sb_secret_…` (variabel env lama tetap dipakai, lihat `02` §6).
 
 ## 7. Seed lokal (`supabase/seed.sql`)
-Satu pengguna uji (`uji@internsync.test`, kata sandi lokal `password123` — hanya untuk dev), profil contoh, dua posting contoh, satu aplikasi dengan dua tugas, satu consent pengingat. Jangan memakai data pribadi nyata.
+Satu pengguna uji (`uji@internsync.test`, kata sandi lokal `password123` — hanya untuk dev), profil contoh, dua posting contoh, satu aplikasi dengan dua tugas, satu consent pengingat. Jangan memakai data pribadi nyata. Kolom token GoTrue (`confirmation_token`, `recovery_token`, `email_change_token_new`, `email_change`) wajib diisi string kosong, bukan NULL — GoTrue memindainya sebagai string dan mengembalikan 500 saat OTP bila NULL.
 
 ## 8. Retensi dan privasi data
 - Poster: ≤ 1 jam. Teks lowongan mentah: tidak disimpan. Rekaman suara: tidak disimpan.
