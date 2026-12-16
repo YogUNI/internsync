@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 
 import { DataFlowNote } from "@/components/domain/data-flow-note";
+import { Switch } from "@/components/ui/switch";
 import {
   CONSENT_PURPOSES,
   POLICY_VERSION,
@@ -23,38 +24,6 @@ function toggleValue(values: string[], value: string): string[] {
   return values.includes(value)
     ? values.filter((item) => item !== value)
     : [...values, value];
-}
-
-function ConsentSwitch({
-  checked,
-  disabled,
-  label,
-  onToggle,
-}: {
-  checked: boolean;
-  disabled: boolean;
-  label: string;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      onClick={onToggle}
-      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-pill transition-colors ${
-        checked ? "bg-action" : "bg-line-strong"
-      } disabled:opacity-60`}
-    >
-      <span
-        className={`size-5 rounded-pill bg-white transition-transform ${
-          checked ? "translate-x-6" : "translate-x-1"
-        }`}
-      />
-    </button>
-  );
 }
 
 export function AkunForm({
@@ -260,11 +229,11 @@ export function AkunForm({
                     {item.description}
                   </p>
                 </div>
-                <ConsentSwitch
+                <Switch
                   checked={consents[purpose]}
                   disabled={savingConsent === purpose}
-                  label={item.label}
-                  onToggle={() => toggleConsent(purpose)}
+                  aria-label={item.label}
+                  onCheckedChange={() => toggleConsent(purpose)}
                 />
               </li>
             );
