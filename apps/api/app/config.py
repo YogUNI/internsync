@@ -35,6 +35,7 @@ class Settings(BaseSettings):
 
     # Operations
     cron_shared_secret: str = ""
+    guest_ticket_secret: str = ""
     sentry_dsn: str = ""
     allowed_origins: str = "http://localhost:3000"
 

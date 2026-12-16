@@ -16,8 +16,8 @@ Setiap butir punya **Default** yang boleh dipakai agen agar kerja tetap jalan. T
 |---|---|---|---|---|
 | B1 | Input utama: teks atau poster? Lowongan mahasiswa sering berupa gambar di Instagram | Naikkan poster ke wajib; uji di Fase 3 | Poster = SHOULD, tetapi uji dini model multimodal pada 20 poster | F3 |
 | B2 | Tautan Instagram/LinkedIn butuh login | Minta tempel teks/poster; jangan coba menembus login | Pesan ramah | F3 |
-| B3 | Mode tamu menyimpan hasil? | Tidak / sesi saja | Tidak disimpan di server | F3 |
-| B4 | Cache ekstraksi anonim lintas pengguna? | Per pengguna / anonim berdasarkan hash | Per pengguna (aman) | F3 |
+| B3 | Mode tamu menyimpan hasil? | Tidak / sesi saja | **Diputuskan (ADR 0005):** tiket JWT stateless di browser, 60 menit; tamu tidak menulis baris DB | F3 |
+| B4 | Cache ekstraksi anonim lintas pengguna? | Per pengguna / anonim berdasarkan hash | **Diputuskan (ADR 0005):** per pengguna (`user_id + text_hash`); tamu tanpa cache | F3 |
 | B5 | Panduan kampus: teks saja atau juga PDF? | Teks MVP; PDF kemudian | Teks | F5 |
 | B6 | Cakupan pengguna: S1 saja atau D3/D4? Lowongan bahasa Inggris? | Semua jenjang, Indonesia dan Inggris | Semua jenjang | F3 |
 | B7 | Perlu mode gelap? | Tidak (palet tetap) | Tidak di MVP | F2 |

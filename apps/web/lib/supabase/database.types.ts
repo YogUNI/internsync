@@ -113,14 +113,14 @@ isOneToOne: false
                   ]
                 },"extractions": {
                   Row: {
-                    "cost_usd": number,"created_at": string,"doc_kind": string,"error_code": string | null,"id": string,"latency_ms": number | null,"pipeline_version": string,"result": Json | null,"source_ref": string | null,"source_type": string,"status": string,"text_hash": string,"user_id": string | null
+                    "cost_usd": number,"created_at": string,"doc_kind": string,"error_code": string | null,"id": string,"latency_ms": number | null,"pipeline_version": string,"result": Json | null,"source_ref": string | null,"source_type": string,"status": string,"text_hash": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cost_usd"?: number,"created_at"?: string,"doc_kind"?: string,"error_code"?: string | null,"id"?: string,"latency_ms"?: number | null,"pipeline_version": string,"result"?: Json | null,"source_ref"?: string | null,"source_type": string,"status": string,"text_hash": string,"user_id"?: string | null
+                    "cost_usd"?: number,"created_at"?: string,"doc_kind"?: string,"error_code"?: string | null,"id"?: string,"latency_ms"?: number | null,"pipeline_version": string,"result"?: Json | null,"source_ref"?: string | null,"source_type": string,"status": string,"text_hash": string,"user_id": string
                   }
                   Update: {
-                    "cost_usd"?: number,"created_at"?: string,"doc_kind"?: string,"error_code"?: string | null,"id"?: string,"latency_ms"?: number | null,"pipeline_version"?: string,"result"?: Json | null,"source_ref"?: string | null,"source_type"?: string,"status"?: string,"text_hash"?: string,"user_id"?: string | null
+                    "cost_usd"?: number,"created_at"?: string,"doc_kind"?: string,"error_code"?: string | null,"id"?: string,"latency_ms"?: number | null,"pipeline_version"?: string,"result"?: Json | null,"source_ref"?: string | null,"source_type"?: string,"status"?: string,"text_hash"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
