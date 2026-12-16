@@ -89,10 +89,10 @@ Peta peran (usulan): Gogoy/Yoga = backend, AI, data, evaluasi; Mahardika = front
 **Verifikasi:** E2E Playwright viewport 390×844: tamu `/beranda` melihat status mode tamu + tab bar; tamu `/papan` → `/masuk?next=%2Fpapan`; setelah magic link → `/papan`, avatar tampil, tab Papan aktif.
 
 ### 1.4 Onboarding profil (3 langkah)
-1. Rute `/mulai`: langkah 1 program studi (teks bebas) dan semester (1–14); langkah 2 keterampilan (input tag dengan saran dari `schema/skills_taxonomy.yaml` yang diubah jadi JSON statis saat build); langkah 3 dokumen yang dimiliki (centang).
-2. Simpan dengan `upsert` ke `profiles` (RLS). Boleh dilewati; bidang kosong diperbolehkan.
-3. Salinan sesuai `06` S1. Indikator "1 dari 3".
-**Verifikasi:** setelah selesai, baris `profiles` terisi; tes komponen validasi semester.
+1. Rute `/mulai` (dijaga `requireUser("/mulai")`): langkah 1 program studi (teks bebas, maks 120) dan semester 1–14 (boleh "Belum tahu"); langkah 2 keterampilan (chip dari `apps/web/lib/data/skills.json` + input bebas, maks 20, dinormalisasi huruf kecil & dedupe); langkah 3 dokumen yang dimiliki (8 centang).
+2. `apps/web/lib/data/skills.json` dihasilkan dari `schema/skills_taxonomy.yaml` dengan `cd packages/ai && uv run python ../../apps/web/scripts/generate-skills.py` (dijalankan manual; belum masuk build). Simpan lewat `upsert` klien ke `profiles` (RLS `profiles_own`), prefill dari baris yang ada, "Lewati dulu" menuju `/beranda`, galat simpan di `role="alert"`.
+3. Salinan `apps/web/lib/copy/onboarding.ts`, indikator "Langkah n dari 3", target sentuh 44 px, warna hanya token.
+**Verifikasi:** unit `apps/web/lib/profile/schema.test.ts` (semester 0/15/1.5/abc ditolak, 1/14/kosong diterima; skill dinormalisasi & dibatasi 20); E2E: tamu `/mulai` → `/masuk?next=%2Fmulai` → magic link → isi 3 langkah → `/beranda`; baris `profiles` = `Sistem Informasi | 4 | {copywriting,canva,figma,fotografi} | {cv,portofolio}`.
 
 ### 1.5 Halaman Akun (bagian profil dan persetujuan)
 1. Edit profil, daftar persetujuan (saklar menulis baris `consents` baru), `DataFlowNote`.
