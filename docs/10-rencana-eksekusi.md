@@ -80,12 +80,13 @@ Peta peran (usulan): Gogoy/Yoga = backend, AI, data, evaluasi; Mahardika = front
 2. Rute `/auth/callback` (route handler) menukar `code` menjadi sesi lewat `exchangeCodeForSession`; `next` divalidasi agar hanya path internal (`/…`, bukan `//…`); gagal → `/masuk?error=link_tidak_valid`.
 3. Keadaan "Cek emailmu" dengan tombol kirim ulang (jeda 60 detik), tombol ganti email, dan pesan galat ramah; status diumumkan lewat `role="alert"`.
 4. Konfigurasi Supabase Auth lokal (`supabase/config.jsonc`: `site_url`, `additional_redirect_urls`); Mailpit lokal (`http://127.0.0.1:54324`) menerima email uji; seed mengisi kolom token GoTrue dengan string kosong (bukan NULL).
-**Verifikasi:** E2E Playwright (Edge): isi email → "Cek emailmu" → ambil tautan dari Mailpit API → klik tautan → redirect ke `/` → cookie sesi `sb-<ref>-auth-token` ada; kode tidak valid → `/masuk?error=link_tidak_valid` dan pesan tampil.
+**Verifikasi:** E2E Playwright (Edge): isi email → "Cek emailmu" → ambil tautan dari Mailpit API → klik tautan → redirect ke `/` (hanya terjadi bila exchange sukses) → cookie alur PKCE terlihat; kode tidak valid → `/masuk?error=link_tidak_valid` dan pesan tampil.
 
 ### 1.3 Shell aplikasi
-1. Layout `(app)`: bilah atas desktop dan bilah bawah mobile (tab Beranda, Papan, Latihan, Akun), area aman.
-2. Penjaga rute: Papan, Latihan, Akun butuh login; Beranda dan hasil mode tamu terbuka.
-**Verifikasi:** pengguna tamu diarahkan ke `/masuk` saat membuka Papan.
+1. Grup rute `app/(app)` dengan layout shell: header desktop (logo, Beranda/Papan/Latihan, avatar atau tombol Masuk), tab bar mobile 4 tab dengan safe-area, konten maks 1200 px.
+2. `/beranda` terbuka untuk tamu (menampilkan ajakan masuk); `/papan`, `/latihan`, `/akun` memakai `requireUser(next)` → redirect `/masuk?next=…`. `next` divalidasi `safeNextPath` dan diteruskan lewat `emailRedirectTo` + `/auth/callback`.
+3. Saat dev gunakan satu hostname (`http://localhost:3000`, sama dengan `auth.site_url`); jangan mencampur `127.0.0.1` karena cookie sesi terikat host.
+**Verifikasi:** E2E Playwright viewport 390×844: tamu `/beranda` melihat status mode tamu + tab bar; tamu `/papan` → `/masuk?next=%2Fpapan`; setelah magic link → `/papan`, avatar tampil, tab Papan aktif.
 
 ### 1.4 Onboarding profil (3 langkah)
 1. Rute `/mulai`: langkah 1 program studi (teks bebas) dan semester (1–14); langkah 2 keterampilan (input tag dengan saran dari `schema/skills_taxonomy.yaml` yang diubah jadi JSON statis saat build); langkah 3 dokumen yang dimiliki (centang).

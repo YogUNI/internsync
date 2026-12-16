@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { emailSchema, type EmailForm } from "@/lib/auth/email";
+import { safeNextPath } from "@/lib/auth/next-path";
 import { authCopy } from "@/lib/copy/auth";
 import { createClient } from "@/lib/supabase/client";
 
@@ -17,6 +18,7 @@ export function MasukForm() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const searchParams = useSearchParams();
+  const nextPath = safeNextPath(searchParams.get("next"));
   const linkError =
     searchParams.get("error") === "link_tidak_valid"
       ? authCopy.errors.linkInvalid
@@ -46,7 +48,7 @@ export function MasukForm() {
     const { error: signInError } = await supabase.auth.signInWithOtp({
       email,
       options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
       },
     });
     setSending(false);
