@@ -175,7 +175,13 @@ Sudah dibangun di 0.4 (`packages/ai/src/internsync_ai/models.py`): `JobRequireme
 **Verifikasi:** 15 fixture di `tests/fixtures/tier1_postings.py` (PR, social media, data, finance, desain, konten, HR, event, marketing, IT, tutor, admin, UI/UX, bisnis, lowongan kosong) + tes invarian: setiap kutipan bukti harus sama dengan `text[start:end]`; total `pytest` 155 passed (34 tes Tier 1), `ruff`/`mypy` bersih.
 
 ### 3.4 Pra-pemrosesan
-`preprocess/`: `clean(text)`, `detect_language`, `segment(text, max_tokens=1500, overlap=150)`, `redact_pii(text)` (email, telepon, pola NIK/NIM), `text_hash(text)`. **Verifikasi:** tes untuk teks panjang, campuran bahasa, PII.
+`packages/ai/src/internsync_ai/preprocess/`:
+1. `clean.py` — NFKC, CRLF→LF, hapus zero-width & NBSP, strip HTML sadar-blok (`<p>/<li>/<br>` jadi baris baru, tag inline tidak memecah kalimat), spasi dirapatkan, maksimal satu baris kosong; teks dengan simbol `<`/`>` biasa tidak dianggap HTML.
+2. `language.py` — `detect_language()` memakai lingua (Indonesia + Inggris): deteksi per kalimat (≥4 kata) untuk menandai `mixed`, lalu fallback skor keyakinan; <3 kata → `unknown`.
+3. `segment.py` — `segment(text, max_tokens=1500, overlap=150)` memotong per kata dengan tumpang tindih 150 kata; menolak `max_tokens<=0` atau `overlap>=max_tokens`.
+4. `pii.py` — `redact_pii()` mengganti NIM berlabel (`NIM: 2023123456`), email, telepon `+62/62/08`, dan NIK 16 digit dengan `[NIM]/[EMAIL]/[TELEPON]/[NIK]`; angka biasa (semester 5, IPK 3,25, tahun 2026) tidak disentuh; idempoten.
+5. `hash.py` — `text_hash()` = SHA-256 dari teks yang sudah dibersihkan + casefold + spasi dirapatkan, sehingga perbedaan spasi/huruf/HTML tidak mengubah kunci cache.
+**Verifikasi:** 32 tes baru (`test_clean`, `test_language`, `test_segment`, `test_pii`, `test_hash`); total `pytest` paket ai 187 passed; `ruff` & `mypy` bersih.
 
 ### 3.5 Pengambil tautan aman
 `preprocess/fetch_url.py`: validasi skema `http/https`; resolve DNS; tolak IP privat/loopback/link-local/metadata (169.254.169.254) pada **setiap** hop redirect; batas 3 redirect, 10 dtk, 2 MB; `trafilatura.extract`; deteksi halaman login (teks pendek atau kata kunci) → galat `link_unreadable`. **Verifikasi:** tes SSRF (alamat privat, DNS rebinding sederhana, redirect ke IP privat) dan tes batas ukuran.
