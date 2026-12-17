@@ -184,7 +184,13 @@ Sudah dibangun di 0.4 (`packages/ai/src/internsync_ai/models.py`): `JobRequireme
 **Verifikasi:** 32 tes baru (`test_clean`, `test_language`, `test_segment`, `test_pii`, `test_hash`); total `pytest` paket ai 187 passed; `ruff` & `mypy` bersih.
 
 ### 3.5 Pengambil tautan aman
-`preprocess/fetch_url.py`: validasi skema `http/https`; resolve DNS; tolak IP privat/loopback/link-local/metadata (169.254.169.254) pada **setiap** hop redirect; batas 3 redirect, 10 dtk, 2 MB; `trafilatura.extract`; deteksi halaman login (teks pendek atau kata kunci) → galat `link_unreadable`. **Verifikasi:** tes SSRF (alamat privat, DNS rebinding sederhana, redirect ke IP privat) dan tes batas ukuran.
+`packages/ai/src/internsync_ai/preprocess/fetch_url.py` memakai `httpx` (`follow_redirects=False`, ADR 0007) dan `trafilatura`:
+1. Skema hanya `http/https`, kredensial di URL ditolak; IP literal diperiksa langsung, hostname di-resolve dan **setiap** alamat harus `is_global` (privat, loopback, link-local, reserved, multicast, unspecified ditolak) — divalidasi ulang pada **setiap** hop redirect.
+2. Redirect ditangani manual: maksimum 3, `Location` relatif di-resolve; melebihi batas → gagal. Streaming dibatasi 2 MB dan total waktu 10 dtk.
+3. Ekstraksi `trafilatura.extract(favor_precision=True)`; teks < 200 karakter, kosong, atau mengandung penanda login (`sign in/login/masuk/captcha/password` di 300 karakter awal) → gagal.
+4. Semua kegagalan memakai `code="link_unreadable"` (docs/05) dengan `reason` internal: `invalid_url`, `blocked_address`, `dns_error`, `too_many_redirects`, `too_large`, `timeout`, `http_error`, `network_error`, `empty`, `too_short`, `login_page`.
+5. Catatan keamanan: validasi dilakukan pada resolusi DNS, bukan pengikatan soket (TOCTOU); DNS produksi harus terkendali — dicatat di ADR 0007.
+**Verifikasi:** 17 tes (`tests/test_fetch_url.py`) memakai `httpx.MockTransport`: tolak `127.0.0.1`/`10.0.0.5`/`169.254.169.254`/`::1` tanpa request, hostname yang resolve ke IP privat, redirect ke IP privat (hanya 1 request), batas redirect, dokumen >2 MB, timeout, 404, DNS gagal, halaman login, dan ekstraksi artikel sukses; total `pytest` paket ai 204 passed; `ruff`/`mypy` bersih.
 
 ### 3.6 LLMClient
 1. Antarmuka `LLMClient.extract(schema, prompt_vars, model) -> dict` dan `LLMClient.chat(messages, stream) -> AsyncIterator`.
