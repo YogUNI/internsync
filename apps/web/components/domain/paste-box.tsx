@@ -9,6 +9,7 @@ export function PasteBox({
   placeholder = "Tempel teks lowongan di sini…",
   error,
   id = "paste-box",
+  label = "Teks lowongan",
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -16,13 +17,14 @@ export function PasteBox({
   placeholder?: string;
   error?: string | null;
   id?: string;
+  label?: string;
 }) {
   const overLimit = value.length > maxLength;
 
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="font-body text-sm font-medium text-ink">
-        Teks lowongan
+        {label}
       </label>
       <Textarea
         id={id}
