@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 from pydantic import Field as PydanticField
 
 FieldStatus = Literal["ditemukan", "tidak_disebutkan", "ambigu"]
@@ -21,6 +21,18 @@ class Evidence(BaseModel):
     quote: str
     start: int | None = None
     end: int | None = None
+
+    @model_validator(mode="after")
+    def _check_quote_and_offsets(self) -> Evidence:
+        if not self.quote.strip():
+            raise ValueError("quote tidak boleh kosong")
+        if (
+            self.start is not None
+            and self.end is not None
+            and self.end <= self.start
+        ):
+            raise ValueError("end harus lebih besar dari start")
+        return self
 
 
 class Field[T](BaseModel):
