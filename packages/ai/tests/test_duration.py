@@ -17,6 +17,7 @@ from internsync_ai.normalize.duration import parse_duration
         ("12 hari", 0.4, False),
         ("1 tahun", 12.0, False),
         ("3 bulan - 6 bulan", 3.0, True),
+        ("3–6 bulan", 3.0, True),
         ("2 semester", 12.0, True),
         ("satu semester", 6.0, True),
     ],

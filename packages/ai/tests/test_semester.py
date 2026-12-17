@@ -18,6 +18,7 @@ from internsync_ai.normalize.semester import parse_min_semester
         ("Semester 4+", 4),
         ("Semester 5-7", 5),
         ("semester 6 - 8 diperbolehkan", 6),
+        ("Semester 5–7", 5),
         ("Mahasiswa semester akhir", "akhir"),
         ("Diutamakan mahasiswa tingkat akhir", "akhir"),
         ("Semester V", 5),
