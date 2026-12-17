@@ -24,3 +24,4 @@ Format: tanggal — tingkat (A/B/C) — ringkasan — dokumen terdampak.
 - 2026-12-16 — B — Fase 3.2: normalizer semester/IPK/tanggal/durasi/dokumen + pencocokan jurusan & keterampilan dari taksonomi, 112 kasus uji baru (termasuk rentang en-dash dan alias KHS) — `docs/10`.
 - 2026-12-16 — A — Fase 3.3: Tier 1 regex per bidang dengan offset bukti asli, normalizer terhubung, 15 fixture lowongan + 34 tes — `docs/10`.
 - 2026-12-16 — A — Fase 3.4: pra-pemrosesan (clean HTML/Unicode, deteksi bahasa id/en/mixed, segmentasi 1500/150, redaksi PII, hash cache) + 32 tes — `docs/10`.
+- 2026-12-17 — A — CI `rls`: hapus `supabase db reset` setelah `start` (restart container balapan → `EADDRINUSE:54324`) — `docs/10`, `.github/workflows/api.yml`.
