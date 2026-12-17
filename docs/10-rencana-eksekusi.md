@@ -167,7 +167,12 @@ Sudah dibangun di 0.4 (`packages/ai/src/internsync_ai/models.py`): `JobRequireme
 **Verifikasi:** `cd packages/ai && uv run pytest -q` → 121 passed (112 kasus normalizer/taksonomi baru); `ruff` & `mypy` bersih.
 
 ### 3.3 Tier 1 aturan
-`tier1_rules/rules.py`: kumpulan pola regex per bidang, `tier1(text) -> dict[str, Field]` yang mengisi `evidence` dengan `start/end` pada teks asli (bukan teks yang sudah dinormalisasi; simpan peta offset bila perlu). **Verifikasi:** tes pada 15 contoh lowongan nyata (fixture) dengan keluaran yang diharapkan.
+`packages/ai/src/internsync_ai/tier1_rules/rules.py`:
+1. `tier1_requirements(text, *, today=None) -> JobRequirements` dan `tier1(...) -> dict[str, Field]` (selalu 17 kunci; bidang tanpa bukti `tidak_disebutkan`). Offsets bukti menunjuk teks asli (bukan teks normalisasi), dan `today` membuat tanggal deterministik saat diuji.
+2. Bidang berlabel: `Posisi/Jabatan/Lowongan`, `Perusahaan/Nama Perusahaan`, `Lokasi/Penempatan`, `Bidang/Departemen/Divisi` (fallback nama badan hukum `PT/CV` dengan kata berhuruf besar), `Batas akhir/Deadline/Tenggat/Ditutup`, `Mulai/Start/Awal magang`.
+3. Normalizer terhubung: semester, IPK, tanggal (status `ambigu` bila tahun tidak ada), durasi (termasuk rentang, status `ambigu`), jurusan (baris berisi `jurusan/prodi`), dokumen (baris berisi `dokumen/lampirkan/berkas/kirim/persyaratan`), keterampilan wajib vs diutamakan (`diutamakan/nilai plus/preferred` dipisah; baris lain dengan `menguasai/mahir/kemampuan/skill` jadi wajib), mode kerja (`hybrid` > `remote/wfh/daring` > `onsite/wfo`), tipe program (`wajib_kuliah`/`program_resmi`/`mandiri`), kontak (email/telepon).
+4. Tidak ditebak di Tier 1: `benefits`, posisi tanpa label, dan perusahaan tanpa label/PT-CV; bidang itu diserahkan ke Tier 3.
+**Verifikasi:** 15 fixture di `tests/fixtures/tier1_postings.py` (PR, social media, data, finance, desain, konten, HR, event, marketing, IT, tutor, admin, UI/UX, bisnis, lowongan kosong) + tes invarian: setiap kutipan bukti harus sama dengan `text[start:end]`; total `pytest` 155 passed (34 tes Tier 1), `ruff`/`mypy` bersih.
 
 ### 3.4 Pra-pemrosesan
 `preprocess/`: `clean(text)`, `detect_language`, `segment(text, max_tokens=1500, overlap=150)`, `redact_pii(text)` (email, telepon, pola NIK/NIM), `text_hash(text)`. **Verifikasi:** tes untuk teks panjang, campuran bahasa, PII.
