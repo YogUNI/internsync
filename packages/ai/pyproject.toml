@@ -15,6 +15,7 @@ dependencies = [
     "pydantic>=2.14.4",
     "pyyaml>=6.0.5",
     "rapidfuzz>=3.14.7",
+    "tenacity>=9.2.1",
     "trafilatura>=2.4.0",
 ]
 
@@ -29,6 +30,7 @@ dev = [
     "jsonschema>=4.26.0",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
     "ruff>=0.17.7",
 ]
 
@@ -48,3 +50,5 @@ files = ["src", "tests"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

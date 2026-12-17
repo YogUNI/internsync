@@ -21,6 +21,7 @@ class Settings(BaseSettings):
 
     # LLM
     llm_provider: str = ""
+    llm_base_url: str = "https://api.openai.com/v1"
     llm_api_key: str = ""
     llm_model_extract: str = ""
     llm_model_dialog: str = ""

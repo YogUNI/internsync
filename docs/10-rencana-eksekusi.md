@@ -193,11 +193,14 @@ Sudah dibangun di 0.4 (`packages/ai/src/internsync_ai/models.py`): `JobRequireme
 **Verifikasi:** 17 tes (`tests/test_fetch_url.py`) memakai `httpx.MockTransport`: tolak `127.0.0.1`/`10.0.0.5`/`169.254.169.254`/`::1` tanpa request, hostname yang resolve ke IP privat, redirect ke IP privat (hanya 1 request), batas redirect, dokumen >2 MB, timeout, 404, DNS gagal, halaman login, dan ekstraksi artikel sukses; total `pytest` paket ai 204 passed; `ruff`/`mypy` bersih.
 
 ### 3.6 LLMClient
-1. Antarmuka `LLMClient.extract(schema, prompt_vars, model) -> dict` dan `LLMClient.chat(messages, stream) -> AsyncIterator`.
-2. Implementasi untuk penyedia default (SDK resmi, keluaran terstruktur bila tersedia; jika tidak, instruksi JSON + validasi); suhu 0; batas waktu 20 dtk; retry via `tenacity` untuk galat jaringan (bukan untuk skema).
-3. `FakeLLMClient` untuk tes (respons terprogram).
-4. `usage_service`: hitung token dan biaya, tulis `llm_usage`, periksa `LLM_DAILY_BUDGET_USD`; saat habis → lempar `budget_exhausted`.
-**Verifikasi:** tes dengan `FakeLLMClient`; tes anggaran.
+`packages/ai/src/internsync_ai/llm/`:
+1. `types.py` — `LLMClient` Protocol (`extract(schema, prompt_vars, model)` dan `chat(messages, model)`), `LLMResult(text, model, input_tokens, output_tokens)`.
+2. `openai_compatible.py` — `OpenAICompatibleClient` untuk penyedia bergaya OpenAI (`/chat/completions`): `temperature=0`, model dari konfigurasi (tidak di-hardcode), `response_format=json_object` untuk ekstraksi, timeout 20 dtk, streaming SSE (`stream_chat`). Retry hanya untuk `TransportError/Timeout` dan status 429/5xx via **tenacity** (ADR 0008), maks 3 percobaan; 4xx lain langsung `LLMResponseError`, kegagalan akhir `LLMUnavailable`.
+3. `fake.py` — `FakeLLMClient` (antrean respons + rekaman panggilan) untuk tes pipeline.
+4. `pricing.py` + `usage.py` — `Price` (USD/1 jt token), `cost_usd`, `UsageService` dengan `UsageStore` (API mengisi tabel `llm_usage`), `ensure_budget()` → `BudgetExhausted`, `remaining_usd()`, `UnknownModelPrice` bila model tak punya harga.
+5. Konfigurasi env: `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL_EXTRACT`, `LLM_MODEL_DIALOG`, `LLM_DAILY_BUDGET_USD` (`.env.example` + `Settings`).
+6. **Belum dikerjakan (butuh kunci/penyedia nyata):** uji integrasi ke API penyedia; render prompt & validasi skema ada di 3.7; penulisan `llm_usage` ke DB di 3.8.
+**Verifikasi:** 12 tes baru (`test_llm_client`, `test_llm_usage`) memakai `httpx.MockTransport`: payload `temperature: 0` + `response_format`, header Bearer, model override, retry 500→200 (2 panggilan), 400 tanpa retry, 503 berulang → `LLMUnavailable`, body rusak → `LLMResponseError`, SSE `Halo`+` dunia`, biaya 0,00045 USD untuk 1000/500 token, budget habis, harga model tak dikenal, fake client; total `pytest` paket ai 216 passed; `ruff`/`mypy` bersih.
 
 ### 3.7 Tier 3, verifikasi kutipan, router
 1. `tier3_llm/extract.py`: susun prompt dari `prompts/extract_lowongan.md` (muat file, isi variabel), panggil, validasi Pydantic, satu kali ulang dengan pesan galat.
