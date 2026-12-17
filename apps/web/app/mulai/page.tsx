@@ -33,7 +33,7 @@ async function MulaiContent() {
 export default function MulaiPage() {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-8 px-4 py-8 sm:px-6">
-      <Link href="/beranda" className="flex w-fit items-center gap-2">
+      <Link href="/beranda" className="flex min-h-11 w-fit items-center gap-2">
         <span className="flex size-8 items-center justify-center rounded-sm bg-navy">
           <RefreshCw
             className="size-4 text-sky"
