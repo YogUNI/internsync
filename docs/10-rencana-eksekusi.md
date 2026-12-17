@@ -134,7 +134,12 @@ Demo di `/dev/ui` memuat semua komponen dengan data contoh (interaktif: centang 
 **Rincian `RouteTimeline`:** menerima `items: {key,label,date,state}[]` dengan `state` `done/now/next` dan `orientation` vertikal/horizontal. Penurunan otomatis dari `tasks` + `deadline` (skala waktu, warna `--warn` untuk tonggak lewat) dikerjakan di Fase 5 saat data papan tersedia; di 2.3 komponen tetap statis dengan data contoh.
 
 ### 2.4 Layar S0 statis
-Implementasi Beranda sesuai `06` S0 (panel merek navy 40%, kartu contoh miring 2°, kotak tempel, daftar lamaran terakhir contoh). Responsif 360–1440 px.
+`app/page.tsx` (server) + `app/_components/s0-workbench.tsx` (klien) mengikuti `06` S0:
+1. Desktop `lg:grid-cols-[40%_60%]`: panel merek `bg-navy` 40% berisi logo, eyebrow mono, judul 40 px, satu kalimat pendukung, dan kartu contoh putih `rotate-2` + `shadow-float` (chip "Layak", tiga baris syarat, kutipan `bg-hl`).
+2. Panel Cloud: nav ringkas (Beranda/Papan/Latihan + tombol Masuk; tautan teks disembunyikan di bawah `sm`), judul kerja, `PasteBox` label "Lowongan" (min 160 px, minimal 40 karakter), tombol "Baca lowongan" 44 px, tautan "atau unggah poster", lalu "Lamaran terakhir" dengan `EmptyState`.
+3. Mikro-interaksi: tombol berubah "Membaca…" + bilah progres tipis 900 ms, lalu toast "Ekstraksi otomatis menyusul di Fase 3" (endpoint nyata di Fase 3); unggah poster juga toast "segera hadir". Mobile: panel navy jadi header ringkas (paragraf pendukung & kartu contoh disembunyikan), kotak tempel tetap di atas lipatan.
+4. `--shadow-float` dipetakan ke utilitas lewat alias `--elevation-float` (menghindari referensi melingkar), dan `PasteBox` menerima prop `label`.
+**Verifikasi (Playwright):** 1280×900: panel 0,4000 lebar, `bg-navy` `rgb(16,42,86)`, judul 40 px, kartu `rotate: 2deg` + `box-shadow` ada, tanpa overflow; kotak tempel bawah 434 px, tinggi 160 px; tombol disabled saat kosong → enabled setelah teks → "Membaca…" → toast `role=status`. 360×800: `scrollWidth` 360/360 (tanpa overflow), header 268 px, kartu contoh tersembunyi, kotak tempel di 547 px (di atas lipatan).
 
 ### 2.5 Tinjauan desain (Devi)
 Gunakan checklist `06` §14. Perbaiki sebelum lanjut.
