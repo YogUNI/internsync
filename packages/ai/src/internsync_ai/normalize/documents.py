@@ -9,7 +9,15 @@ from .text import fold
 ALIASES: dict[str, tuple[str, ...]] = {
     "cv": ("cv", "curriculum vitae", "resume", "daftar riwayat hidup"),
     "portofolio": ("portofolio", "portfolio", "contoh karya"),
-    "transkrip": ("transkrip", "transkrip nilai", "transcript", "transcript of records"),
+    "transkrip": (
+        "transkrip",
+        "transkrip nilai",
+        "transkrip akademik",
+        "transcript",
+        "transcript of records",
+        "khs",
+        "kartu hasil studi",
+    ),
     "surat_pengantar": (
         "surat pengantar",
         "surat pengantar magang",

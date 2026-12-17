@@ -11,7 +11,7 @@ _DAYS_PER_MONTH = 30.44
 
 _RANGE = re.compile(
     r"(\d{1,2}(?:[.,]\d{1,2})?)\s*"
-    r"(?:bulan|months?|minggu|weeks?|tahun|years?)?\s*-\s*"
+    r"(?:bulan|months?|minggu|weeks?|tahun|years?)?\s*[-–—]\s*"
     r"(\d{1,2}(?:[.,]\d{1,2})?)\s*"
     r"(bulan|months?|minggu|weeks?|tahun|years?)",
     re.IGNORECASE,

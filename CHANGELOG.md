@@ -21,4 +21,4 @@ Format: tanggal — tingkat (A/B/C) — ringkasan — dokumen terdampak.
 - 2026-12-16 — B — Fase 2.4: layar S0 (panel merek 40 %, kartu contoh miring 2°, kotak tempel + keadaan "Membaca…", lamaran terakhir kosong) responsif 360–1280 px — `docs/10`.
 - 2026-12-16 — A — Fase 2.5: tinjauan desain (axe 0 pelanggaran di 5 rute; teks 11→12 px; logo/avatar 36→44 px) — `docs/10`.
 - 2026-12-16 — A — Fase 3.1: penguatan model ekstraksi (validator `Evidence`, independence `empty_requirements`, round-trip JSON vs skema) — `docs/10`.
-- 2026-12-16 — B — Fase 3.2: normalizer semester/IPK/tanggal/durasi/dokumen + pencocokan jurusan & keterampilan dari taksonomi, 108 kasus uji baru — `docs/10`.
+- 2026-12-16 — B — Fase 3.2: normalizer semester/IPK/tanggal/durasi/dokumen + pencocokan jurusan & keterampilan dari taksonomi, 112 kasus uji baru (termasuk rentang en-dash dan alias KHS) — `docs/10`.

@@ -158,13 +158,13 @@ Sudah dibangun di 0.4 (`packages/ai/src/internsync_ai/models.py`): `JobRequireme
 
 ### 3.2 Normalizer (tes lebih dulu)
 `packages/ai/src/internsync_ai/normalize/`:
-1. `semester.py` — `parse_min_semester()` mengembalikan `Field` dengan kutipan+offset asli: pola `minimal/min./min` + `semester/sem`, `ke atas/keatas/+`, rentang (`5-7` → 5, confidence 0,9), angka Romawi (`V`–`XIV`), `tingkat/semester akhir` → `"akhir"`, `semester 5` polos (confidence 0,7), dan negasi `tanpa batas semester` → `tidak_disebutkan`; nilai di luar 1–14 tidak ditebak.
+1. `semester.py` — `parse_min_semester()` mengembalikan `Field` dengan kutipan+offset asli: pola `minimal/min./min` + `semester/sem`, `ke atas/keatas/+`, rentang (`5-7`, `5–7` → 5, confidence 0,9), angka Romawi (`V`–`XIV`), `tingkat/semester akhir` → `"akhir"`, `semester 5` polos (confidence 0,7), dan negasi `tanpa batas semester` → `tidak_disebutkan`; nilai di luar 1–14 tidak ditebak.
 2. `ipk.py` — `parse_min_gpa()` menerima koma/titik, `≥/>=/>/di atas`, `IPK 3` (bulat), `3,5 dari 4`, `3,00/4,00`; IPK pertama dipakai bila ada dua; skala selain 4 atau nilai >4 → `ambigu` (confidence 0,5); `tanpa batas IPK`/`tidak dipersyaratkan` → `tidak_disebutkan`.
 3. `dates.py` — `dateparser` (`languages=["id","en"]`, `DATE_ORDER=DMY`, `PREFER_DATES_FROM=future`, `RELATIVE_BASE` dari `today`), tanggal numerik 2 digit ditangani manual (`20/11/26` → 2026-11-20, bukan 2126), tanggal tanpa tahun digeser ke depan + `ambiguous=True`, tanggal mustahil (`31 Februari`) → `None`.
-4. `duration.py` — `bulan/months`, `minggu/weeks`, `hari/days`, `tahun/years`, `semester` (≈6 bulan, ambigu), rentang (`3-6 bulan` / `3 bulan - 6 bulan`) memakai batas bawah + `ambiguous=True`; hasil dibulatkan 1 desimal.
-5. `documents.py` — 8 enum dengan peta alias (mis. `curriculum vitae`→`cv`, `transcript of records`→`transkrip`); `extract_documents()` memindai batas kata, mempertahankan urutan kemunculan, dedupe; `surat lamaran`/`cover letter` **tidak** dipetakan (tidak menebak).
+4. `duration.py` — `bulan/months`, `minggu/weeks`, `hari/days`, `tahun/years`, `semester` (≈6 bulan, ambigu), rentang (`3-6 bulan`, `3 bulan - 6 bulan`, `3–6 bulan`) memakai batas bawah + `ambiguous=True`; hasil dibulatkan 1 desimal.
+5. `documents.py` — 8 enum dengan peta alias (mis. `curriculum vitae`→`cv`, `transcript of records`/`KHS`/`transkrip akademik`→`transkrip`); `extract_documents()` memindai batas kata, mempertahankan urutan kemunculan, dedupe; `surat lamaran`/`cover letter` **tidak** dipetakan (tidak menebak).
 6. `majors.py`/`skills.py` — memuat `schema/skills_taxonomy.yaml` lewat `internsync_ai/taxonomy.py` (bisa dioverride `INTERNSYNC_SCHEMA_DIR`), alias persis lalu fuzzy (`token_set_ratio` ≥88 jurusan, ≥90 keterampilan), `extract_majors/skills()` memakai batas kata dan urutan kemunculan.
-**Verifikasi:** `cd packages/ai && uv run pytest -q` → 117 passed (108 kasus normalizer/taksonomi baru); `ruff` & `mypy` bersih.
+**Verifikasi:** `cd packages/ai && uv run pytest -q` → 121 passed (112 kasus normalizer/taksonomi baru); `ruff` & `mypy` bersih.
 
 ### 3.3 Tier 1 aturan
 `tier1_rules/rules.py`: kumpulan pola regex per bidang, `tier1(text) -> dict[str, Field]` yang mengisi `evidence` dengan `start/end` pada teks asli (bukan teks yang sudah dinormalisasi; simpan peta offset bila perlu). **Verifikasi:** tes pada 15 contoh lowongan nyata (fixture) dengan keluaran yang diharapkan.

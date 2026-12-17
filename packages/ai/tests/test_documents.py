@@ -17,6 +17,8 @@ from internsync_ai.normalize.documents import extract_documents, normalize_docum
         ("portfolio", "portofolio"),
         ("Transkrip Nilai", "transkrip"),
         ("transcript of records", "transkrip"),
+        ("KHS", "transkrip"),
+        ("transkrip akademik", "transkrip"),
         ("Surat Pengantar", "surat_pengantar"),
         ("surat rekomendasi", "surat_rekomendasi"),
         ("Recommendation Letter", "surat_rekomendasi"),

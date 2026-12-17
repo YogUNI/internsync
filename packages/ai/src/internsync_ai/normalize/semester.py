@@ -29,7 +29,7 @@ _NEGATION = re.compile(
 _AKHIR = re.compile(
     r"(mahasiswa\s+)?(tingkat|semester)\s+akhir", re.IGNORECASE
 )
-_RANGE = re.compile(r"semester\s*(\d{1,2})\s*-\s*(\d{1,2})", re.IGNORECASE)
+_RANGE = re.compile(r"semester\s*(\d{1,2})\s*[-–—]\s*(\d{1,2})", re.IGNORECASE)
 _KE_ATAS = re.compile(
     r"semester\s*(\d{1,2})\s*(ke\s*atas|keatas|\+)", re.IGNORECASE
 )
