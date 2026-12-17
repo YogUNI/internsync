@@ -16,7 +16,7 @@ export function AppHeader({ email }: { email: string | null }) {
   return (
     <header className="sticky top-0 z-10 border-b border-line bg-white">
       <div className="mx-auto flex h-14 w-full max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-6">
-        <Link href="/beranda" className="flex items-center gap-2">
+        <Link href="/beranda" className="flex min-h-11 items-center gap-2">
           <span className="flex size-8 items-center justify-center rounded-sm bg-navy">
             <RefreshCw
               className="size-4 text-sky"
@@ -53,7 +53,7 @@ export function AppHeader({ email }: { email: string | null }) {
           <Link
             href="/akun"
             aria-label="Akun"
-            className="flex size-9 items-center justify-center rounded-pill bg-navy font-head text-sm text-white"
+            className="flex size-11 items-center justify-center rounded-pill bg-navy font-head text-sm text-white"
           >
             {email.slice(0, 1).toUpperCase()}
           </Link>

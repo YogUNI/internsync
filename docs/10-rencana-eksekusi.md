@@ -142,7 +142,10 @@ Demo di `/dev/ui` memuat semua komponen dengan data contoh (interaktif: centang 
 **Verifikasi (Playwright):** 1280×900: panel 0,4000 lebar, `bg-navy` `rgb(16,42,86)`, judul 40 px, kartu `rotate: 2deg` + `box-shadow` ada, tanpa overflow; kotak tempel bawah 434 px, tinggi 160 px; tombol disabled saat kosong → enabled setelah teks → "Membaca…" → toast `role=status`. 360×800: `scrollWidth` 360/360 (tanpa overflow), header 268 px, kartu contoh tersembunyi, kotak tempel di 547 px (di atas lipatan).
 
 ### 2.5 Tinjauan desain (Devi)
-Gunakan checklist `06` §14. Perbaiki sebelum lanjut.
+Checklist `06` §14 dijalankan dengan axe-core Playwright (tag `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`) pada `/`, `/masuk`, `/beranda`, `/mulai`, `/dev/ui`, ditambah pengukuran otomatis teks <12 px dan target interaktif <44 px di Beranda, serta audit manual butir checklist.
+1. **Temuan awal:** teks mono 11 px di kartu contoh (di bawah batas 12 px) dan dua target 36 px (tautan logo Beranda dan avatar header `(app)`; tautan logo `/mulai` juga 36 px).
+2. **Perbaikan:** teks kartu contoh → `text-xs` (12 px); tautan logo (Beranda, `/mulai`, header `(app)`) diberi `min-h-11`; avatar header `size-9` → `size-11`. Tidak ada perubahan warna/token.
+3. **Hasil akhir:** axe 0 pelanggaran di lima rute; Beranda tanpa teks <12 px dan tanpa target <44 px. Token-only dijaga `check:tokens`; status selalu ikon+teks; satu aksi utama per layar ("Baca lowongan"); mobile diuji 360 px; tidak ada gradien/emoji/blob/glassmorphism (larangan §2); salinan Indonesia sapaan "kamu".
 **Selesai Fase 2 bila:** `/dev/ui` menampilkan semua komponen, axe tanpa pelanggaran kritis, Beranda statis lulus tinjauan.
 
 ---

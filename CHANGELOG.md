@@ -19,3 +19,4 @@ Format: tanggal — tingkat (A/B/C) — ringkasan — dokumen terdampak.
 - 2026-12-16 — B — Fase 2.2: primitif shadcn bertoken (`Button`, `Input`, `Textarea`, `Tabs`, `Dialog`, `Sheet` bottom, `Switch`, `Accordion`, `Skeleton`, `Progress`, `Toast` sendiri), semua target ≥44 px, halaman contoh `/dev/ui` — `docs/10`.
 - 2026-12-16 — B — Fase 2.3: komponen domain (chip, kartu bidang, sorotan bukti, kriteria, banner, tugas, timeline, metrik, tempel, keadaan kosong/galat), tes komponen jsdom, demo `/dev/ui` — `docs/10`, `docs/adr/0006-jsdom-untuk-tes-komponen.md`.
 - 2026-12-16 — B — Fase 2.4: layar S0 (panel merek 40 %, kartu contoh miring 2°, kotak tempel + keadaan "Membaca…", lamaran terakhir kosong) responsif 360–1280 px — `docs/10`.
+- 2026-12-16 — A — Fase 2.5: tinjauan desain (axe 0 pelanggaran di 5 rute; teks 11→12 px; logo/avatar 36→44 px) — `docs/10`.

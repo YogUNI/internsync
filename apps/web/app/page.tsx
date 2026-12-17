@@ -20,7 +20,7 @@ export default function Home() {
         data-testid="brand-panel"
         className="flex flex-col gap-8 bg-navy px-5 pt-6 pb-10 text-white sm:px-8 lg:min-h-dvh lg:justify-between lg:px-12 lg:py-12"
       >
-        <Link href="/" className="flex w-fit items-center gap-2">
+        <Link href="/" className="flex min-h-11 w-fit items-center gap-2">
           <span className="flex size-9 items-center justify-center rounded-sm bg-white/10">
             <RefreshCw
               className="size-5 text-sky"
@@ -51,7 +51,7 @@ export default function Home() {
           >
             <header className="flex items-start justify-between gap-3">
               <div>
-                <p className="font-mono text-[11px] tracking-wide text-ink-muted">
+                <p className="font-mono text-xs tracking-wide text-ink-muted">
                   PR Intern · PT Contoh Komunikasi
                 </p>
                 <h2 className="font-head text-lg leading-tight">
