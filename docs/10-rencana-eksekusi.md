@@ -153,7 +153,8 @@ Checklist `06` §14 dijalankan dengan axe-core Playwright (tag `wcag2a`, `wcag2a
 **Baca:** `03` §3, `05` §2, `prompts/extract_lowongan.md`, `schema/extraction.schema.json`.
 
 ### 3.1 Model dan serialisasi
-Lengkapi `JobRequirements` (17 bidang), `Field[T]` generik, `Evidence`. Sediakan `empty_requirements()` dengan semua bidang `tidak_disebutkan`. **Verifikasi:** hasil `model_dump()` lolos validasi `extraction.schema.json`.
+Sudah dibangun di 0.4 (`packages/ai/src/internsync_ai/models.py`): `JobRequirements` 17 bidang berurutan sesuai skema, `Field[T]` generik (value/status/confidence/evidence), `Evidence`, `empty_requirements()`. Di 3.1 ditambahkan penguatan: validator `Evidence` menolak kutipan kosong dan offset terbalik (`end <= start`), `default_factory` terbukti tidak berbagi objek antar instance, dan uji round-trip JSON (`model_dump_json` → `model_validate_json`) yang tetap lolos `extraction.schema.json`.
+**Verifikasi:** `cd packages/ai && uv run pytest -q` → 9 passed; `ruff`/`mypy` bersih; `list(model_dump())` sama dengan urutan 17 properti skema.
 
 ### 3.2 Normalizer (tes lebih dulu)
 Di `internsync_ai/normalize/`: `semester.py`, `ipk.py`, `dates.py` (dateparser `languages=['id','en']`, `PREFER_DATES_FROM='future'`, penanda `ambigu` bila tahun tidak ada), `duration.py`, `documents.py` (peta alias → enum), `majors.py`, `skills.py` (kamus dari taksonomi). Tulis ≥ 40 kasus uji (lihat `09` §2). **Verifikasi:** `pytest` hijau.

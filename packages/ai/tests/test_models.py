@@ -88,3 +88,41 @@ def test_invalid_status_and_enum_are_rejected() -> None:
 def test_confidence_is_bounded() -> None:
     with pytest.raises(ValidationError):
         Field(value="x", status="ditemukan", confidence=1.5)
+
+
+def test_evidence_rejects_empty_quote_and_reversed_offsets() -> None:
+    with pytest.raises(ValidationError):
+        Evidence(quote="   ")
+    with pytest.raises(ValidationError):
+        Evidence(quote="semester 5", start=10, end=10)
+    with pytest.raises(ValidationError):
+        Evidence(quote="semester 5", start=12, end=4)
+
+
+def test_empty_requirements_instances_are_independent() -> None:
+    first = empty_requirements()
+    second = empty_requirements()
+    first.required_skills.evidence.append(Evidence(quote="x"))
+
+    assert second.required_skills.evidence == []
+    assert first.position is not second.position
+
+
+def test_json_round_trip_keeps_all_fields_and_schema(
+    validator: Draft202012Validator,
+) -> None:
+    original = JobRequirements(
+        position=Field(value="PR Intern", status="ditemukan", confidence=0.9),
+        required_documents=Field(
+            value=["cv", "portofolio"],
+            status="ditemukan",
+            confidence=0.85,
+            evidence=[Evidence(quote="CV dan portofolio", start=0, end=17)],
+        ),
+    )
+    payload = original.model_dump_json()
+    dumped = json.loads(payload)
+
+    assert list(dumped) == list(JOB_REQUIREMENT_FIELDS)
+    assert list(validator.iter_errors(dumped)) == []
+    assert JobRequirements.model_validate_json(payload) == original
