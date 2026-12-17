@@ -1,0 +1,77 @@
+"""Tier 1 extraction tests over 15 fixtures (docs/10 3.3)."""
+
+from __future__ import annotations
+
+from datetime import date
+
+import pytest
+
+from internsync_ai.models import JOB_REQUIREMENT_FIELDS
+from internsync_ai.tier1_rules.rules import tier1, tier1_requirements
+from tests.fixtures.tier1_postings import POSTINGS
+
+TODAY = date(2026, 12, 16)
+
+
+@pytest.mark.parametrize("posting", POSTINGS, ids=[str(p["name"]) for p in POSTINGS])
+def test_expected_fields(posting: dict[str, object]) -> None:
+    text = str(posting["text"])
+    fields = tier1(text, today=TODAY)
+
+    for name, expected in dict(posting["expected"]).items():
+        field = fields[name]
+        assert field.value == expected, (posting["name"], name, field.value)
+        assert field.status in ("ditemukan", "ambigu")
+        assert field.evidence, (posting["name"], name)
+
+    for name in posting.get("missing", []):
+        field = fields[name]
+        assert field.value is None, (posting["name"], name, field.value)
+        assert field.status == "tidak_disebutkan"
+
+    for name in posting.get("ambiguous", []):
+        assert fields[name].status == "ambigu", (posting["name"], name)
+
+
+@pytest.mark.parametrize("posting", POSTINGS, ids=[str(p["name"]) for p in POSTINGS])
+def test_evidence_offsets_match_source(posting: dict[str, object]) -> None:
+    text = str(posting["text"])
+    fields = tier1(text, today=TODAY)
+
+    assert list(fields) == list(JOB_REQUIREMENT_FIELDS)
+    for name, field in fields.items():
+        for evidence in field.evidence:
+            assert evidence.start is not None and evidence.end is not None
+            assert text[evidence.start : evidence.end] == evidence.quote, (
+                posting["name"],
+                name,
+                evidence,
+            )
+
+
+def test_empty_text_returns_all_missing() -> None:
+    requirements = tier1_requirements("", today=TODAY)
+    for name in JOB_REQUIREMENT_FIELDS:
+        field = getattr(requirements, name)
+        assert field.value is None
+        assert field.status == "tidak_disebutkan"
+        assert field.evidence == []
+
+
+def test_preferred_skills_not_mixed_into_required() -> None:
+    text = "Menguasai Figma.\nDiutamakan Canva."
+    fields = tier1(text, today=TODAY)
+    assert fields["required_skills"].value == ["figma"]
+    assert fields["preferred_skills"].value == ["canva"]
+
+
+def test_company_falls_back_to_legal_name() -> None:
+    text = "Kami PT Maju Bersama membuka magang."
+    fields = tier1(text, today=TODAY)
+    assert fields["company"].value == "PT Maju Bersama"
+
+
+def test_ambiguous_deadline_is_flagged() -> None:
+    fields = tier1("Batas akhir: 20 Des", today=TODAY)
+    assert fields["deadline"].status == "ambigu"
+    assert fields["deadline"].value == "2026-12-20"

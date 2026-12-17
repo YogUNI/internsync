@@ -22,3 +22,4 @@ Format: tanggal — tingkat (A/B/C) — ringkasan — dokumen terdampak.
 - 2026-12-16 — A — Fase 2.5: tinjauan desain (axe 0 pelanggaran di 5 rute; teks 11→12 px; logo/avatar 36→44 px) — `docs/10`.
 - 2026-12-16 — A — Fase 3.1: penguatan model ekstraksi (validator `Evidence`, independence `empty_requirements`, round-trip JSON vs skema) — `docs/10`.
 - 2026-12-16 — B — Fase 3.2: normalizer semester/IPK/tanggal/durasi/dokumen + pencocokan jurusan & keterampilan dari taksonomi, 112 kasus uji baru (termasuk rentang en-dash dan alias KHS) — `docs/10`.
+- 2026-12-16 — A — Fase 3.3: Tier 1 regex per bidang dengan offset bukti asli, normalizer terhubung, 15 fixture lowongan + 34 tes — `docs/10`.
