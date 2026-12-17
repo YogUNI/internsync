@@ -47,10 +47,8 @@ jobs:
       - uses: supabase/setup-cli@v3
         with:
           version: 3.6.0
-      - name: Start Supabase and reset database
-        run: |
-          supabase start
-          supabase db reset
+      - name: Start Supabase
+        run: supabase start
       - name: Export Supabase env
         run: supabase status -o env | sed -E 's/^([A-Z0-9_]+)="(.*)"$/\1=\2/' >> "$GITHUB_ENV"
       - uses: astral-sh/setup-uv@v10.4.2
