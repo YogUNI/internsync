@@ -31,15 +31,19 @@ Skema lengkap: `schema/extraction.schema.json` (lowongan) dan `schema/guide.sche
 Status dan hasil. Untuk polling poster: `status` ∈ `queued|running|needs_review|failed`.
 ### `POST /v1/extractions/{id}/confirm`
 ```json
-{ "corrections": [ {"field": "deadline", "new_value": "2026-11-20"} ], "job_type": "mandiri" }
+{ "corrections": [ { "field": "deadline", "new_value": "2026-11-20" } ], "job_type": "mandiri",
+  "source_text": "PR Intern ..." }
 ```
-Membuat `postings` dan mencatat `extraction_corrections`. Respons `{ "posting_id": "uuid" }`.
+Membuat `postings` dan mencatat `extraction_corrections`; status ekstraksi menjadi `confirmed`. Respons `{ "posting_id": "uuid" }`. Sudah dikonfirmasi → `409 conflict`; bukan milik pengguna → `404 not_found`.
+- `source_text` **opsional**: hanya disimpan ke `postings.source_text` bila consent `store_posting_text` terakhir bernilai `true` **dan** hash teks cocok dengan ekstraksi (`text_hash`); teks yang tidak cocok → `422 validation_error`. Tanpa consent, teks diabaikan (tidak disimpan).
+- Nilai koreksi divalidasi terhadap tipe bidang di `schema/extraction.schema.json` (bidang tak dikenal, tipe salah, atau `deadline`/`start_date` bukan `YYYY-MM-DD` → `422 validation_error`).
+
 ### `POST /v1/extractions/confirm` (khusus tamu)
-Tanpa akun, `POST /v1/extractions` mengembalikan `ticket` (JWT HS256 `aud="guest-extraction"`, kedaluwarsa 60 menit, maks 64 KB) alih-alih `id`; tidak ada baris database. Setelah pengguna masuk, klien mengirim:
+Tanpa akun, `POST /v1/extractions` mengembalikan `ticket` (JWT HS256 `aud="guest-extraction"`, kedaluwarsa 60 menit, maks 64 KB, memuat hasil ekstraksi + `text_hash` + `pipeline_version`) alih-alih `id`; tidak ada baris database. Setelah pengguna masuk, klien mengirim:
 ```json
 { "ticket": "<jwt>", "corrections": [ { "field": "deadline", "new_value": "2026-11-20" } ], "job_type": "mandiri" }
 ```
-Server memverifikasi Bearer JWT Supabase + tiket, menerapkan koreksi, memvalidasi ulang terhadap `schema/extraction.schema.json`, lalu menulis `extractions` (`confirmed`, `user_id` NOT NULL), `extraction_corrections`, dan `postings` dalam satu transaksi. Respons `{ "posting_id": "uuid" }`. Tiket palsu/kedaluwarsa → `unauthorized`/`validation_error`.
+Server memverifikasi Bearer JWT Supabase (tiket tamu sebagai Bearer → `401`, harus pengguna sungguhan) + tiket, menerapkan koreksi, memvalidasi ulang terhadap `schema/extraction.schema.json`, lalu menulis `extractions` (`confirmed`, `user_id` NOT NULL), `extraction_corrections`, dan `postings` dalam satu transaksi (fungsi Postgres `confirm_extraction`, migrasi `20261217120000`). Respons `{ "posting_id": "uuid" }`. Tiket palsu/kedaluwarsa → `unauthorized`; tiket lama tanpa `text_hash` → `validation_error`.
 
 ## 3. Kelayakan dan rencana
 ### `POST /v1/postings/{id}/eligibility`

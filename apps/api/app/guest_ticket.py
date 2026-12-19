@@ -50,7 +50,15 @@ class GuestTickets:
     def remaining(self, ip: str) -> int:
         return max(0, self.limit_per_hour - len(self._recent(ip)))
 
-    def encode(self, result: dict[str, Any], pipeline_version: str) -> str:
+    def encode(
+        self,
+        result: dict[str, Any],
+        pipeline_version: str,
+        *,
+        text_hash: str = "",
+        source_type: str = "text",
+        doc_kind: str = "lowongan",
+    ) -> str:
         now = int(time.time())
         claims: dict[str, Any] = {
             "aud": AUDIENCE,
@@ -61,6 +69,9 @@ class GuestTickets:
                 "result": result,
                 "pipeline_version": pipeline_version,
                 "status": "needs_review",
+                "text_hash": text_hash,
+                "source_type": source_type,
+                "doc_kind": doc_kind,
             },
         }
         return jwt.encode(claims, self.secret, algorithm="HS256")

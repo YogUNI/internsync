@@ -63,6 +63,18 @@ class SupabaseAdmin:
         rows = await self.select(table, params=params, limit=1)
         return rows[0] if rows else None
 
+    async def rpc(self, fn: str, params: dict[str, Any]) -> Any:
+        """Call a Postgres function; raises `SupabaseError` with the DB message."""
+        response = await self._client.post(f"/rpc/{fn}", json=params)
+        if response.status_code >= 400:
+            try:
+                body = response.json()
+            except ValueError:
+                body = {}
+            message = str(body.get("message") or f"rpc {fn} gagal: {response.status_code}")
+            raise SupabaseError(message)
+        return response.json()
+
 
 def user_scoped_client(settings: Settings, access_token: str) -> httpx.AsyncClient:
     """A client that acts *as the user*; RLS decides what is visible (docs/08 §4)."""

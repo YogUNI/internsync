@@ -3,21 +3,25 @@
 from __future__ import annotations
 
 import uuid
-from typing import Annotated, cast
+from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Header, Request, Response
 
+from app.confirm_service import ConfirmService
 from app.deps import CurrentUser
 from app.errors import ProblemError
 from app.extraction_service import ExtractionService, normalize_source_text
 from app.guest_ticket import GuestTickets
 from app.ratelimit import USER_EXTRACTION_LIMIT, limiter
 from app.schemas.extraction import (
+    ConfirmRequest,
+    ConfirmResponse,
     ExtractionAccepted,
     ExtractionDetail,
     ExtractionRef,
     ExtractionRequest,
     ExtractionStored,
+    GuestConfirmRequest,
 )
 
 router = APIRouter(tags=["extractions"])
@@ -36,6 +40,24 @@ def _tickets(request: Request) -> GuestTickets:
     if not isinstance(tickets, GuestTickets):
         raise ProblemError(503, "internal_error", "Service unavailable", "Tiket tamu belum siap.")
     return tickets
+
+
+def _confirm_service(request: Request) -> ConfirmService:
+    service = getattr(request.app.state, "confirm_service", None)
+    if service is None or not callable(getattr(service, "confirm_user", None)):
+        raise ProblemError(503, "internal_error", "Service unavailable", "Layanan belum siap.")
+    return cast("ConfirmService", service)
+
+
+def _require_user(principal: Any) -> uuid.UUID:
+    """Confirming needs a real account: guests sign in first (docs/05 §2)."""
+    if principal.is_guest:
+        raise ProblemError(
+            401, "unauthorized", "Unauthorized", "Masuk dulu untuk menyimpan lowongan."
+        )
+    if principal.user_id is None:  # pragma: no cover - guarded by the dependency
+        raise ProblemError(401, "unauthorized", "Unauthorized", "Token tanpa subjek.")
+    return uuid.UUID(str(principal.user_id))
 
 
 def _client_ip(request: Request) -> str:
@@ -80,6 +102,7 @@ async def create_extraction(
         from internsync_ai.preprocess.hash import text_hash
 
         text = normalize_source_text(payload)
+        digest = text_hash(text)
         tickets = _tickets(request)
         ip = _client_ip(request)
         if not tickets.take_slot(ip):
@@ -87,12 +110,18 @@ async def create_extraction(
                 429, "rate_limited", "Too many requests", "Tamu dibatasi 5 ekstraksi per jam."
             )
         outcome = await service.create(
-            payload, user_id=None, source_text=text, text_hash=text_hash(text)
+            payload, user_id=None, source_text=text, text_hash=digest
         )
         remaining = tickets.remaining(ip)
         response.headers["x-guest-remaining"] = str(remaining)
         return ExtractionRef(
-            ticket=tickets.encode(outcome.result, outcome.pipeline_version),
+            ticket=tickets.encode(
+                outcome.result,
+                outcome.pipeline_version,
+                text_hash=digest,
+                source_type=payload.source_type,
+                doc_kind=payload.doc_kind,
+            ),
             pipeline_version=outcome.pipeline_version,
             cost_usd=outcome.cost_usd,
             latency_ms=outcome.latency_ms,
@@ -135,3 +164,47 @@ async def get_extraction(
         raise ProblemError(404, "not_found", "Not found", "Ekstraksi tidak ditemukan.")
     row = ExtractionStored.model_validate(stored)
     return ExtractionDetail(extraction=row, eligibility_allowed=row.status == "confirmed")
+
+
+_CONFIRM_RESPONSES: dict[int | str, dict[str, str]] = {
+    200: {"description": "Posting dibuat dari ekstraksi terkonfirmasi"},
+    401: {"description": "unauthorized (tamu harus masuk dulu)"},
+    404: {"description": "not_found"},
+    409: {"description": "conflict (sudah dikonfirmasi)"},
+    422: {"description": "validation_error"},
+}
+
+
+@router.post(
+    "/extractions/confirm",
+    response_model=ConfirmResponse,
+    responses=_CONFIRM_RESPONSES,
+)
+async def confirm_guest_extraction(
+    request: Request,
+    payload: GuestConfirmRequest,
+    principal: CurrentUser,
+) -> ConfirmResponse:
+    """Tamu menyimpan hasil: verifikasi Bearer JWT Supabase + tiket (docs/05 §2)."""
+    user_id = _require_user(principal)
+    posting_id = await _confirm_service(request).confirm_guest(user_id, payload)
+    return ConfirmResponse(posting_id=posting_id)
+
+
+@router.post(
+    "/extractions/{extraction_id}/confirm",
+    response_model=ConfirmResponse,
+    responses=_CONFIRM_RESPONSES,
+)
+async def confirm_extraction(
+    extraction_id: uuid.UUID,
+    request: Request,
+    payload: ConfirmRequest,
+    principal: CurrentUser,
+) -> ConfirmResponse:
+    """Terapkan koreksi, catat `extraction_corrections`, buat `postings`."""
+    user_id = _require_user(principal)
+    posting_id = await _confirm_service(request).confirm_user(
+        extraction_id, user_id, payload
+    )
+    return ConfirmResponse(posting_id=posting_id)
