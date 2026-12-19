@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from slowapi.errors import RateLimitExceeded
 
 from app.config import get_settings
+from app.confirm_service import ConfirmService
 from app.db import SupabaseAdmin
 from app.errors import register_exception_handlers
 from app.extraction_service import ExtractionService
@@ -30,11 +31,14 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     usage = build_usage_service(settings)
     client = build_llm_client(settings)
 
+    tickets: GuestTickets | None = None
     if settings.guest_ticket_secret:
-        app.state.guest_tickets = GuestTickets(secret=settings.guest_ticket_secret)
+        tickets = GuestTickets(secret=settings.guest_ticket_secret)
+        app.state.guest_tickets = tickets
     app.state.extraction_service = ExtractionService(
         settings=settings, admin=admin, client=client, usage=usage
     )
+    app.state.confirm_service = ConfirmService(admin=admin, tickets=tickets)
     try:
         yield
     finally:

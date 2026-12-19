@@ -70,3 +70,27 @@ class ExtractionDetail(BaseModel):
     eligibility_allowed: bool = Field(
         default=False, description="True hanya bila status sudah `confirmed`."
     )
+
+
+JobType = Literal["mandiri", "wajib_kuliah", "program_resmi", "tidak_jelas"]
+
+
+class Correction(BaseModel):
+    field: str = Field(min_length=1)
+    new_value: Any = None
+
+
+class ConfirmRequest(BaseModel):
+    corrections: list[Correction] = Field(default_factory=list, max_length=17)
+    job_type: JobType = "tidak_jelas"
+    # Opsional: hanya disimpan ke postings.source_text bila consent
+    # `store_posting_text` aktif dan hash-nya cocok dengan teks yang diekstrak.
+    source_text: str | None = Field(default=None, max_length=MAX_TEXT_CHARS)
+
+
+class GuestConfirmRequest(ConfirmRequest):
+    ticket: str = Field(min_length=10)
+
+
+class ConfirmResponse(BaseModel):
+    posting_id: UUID
