@@ -1,0 +1,84 @@
+"""Supabase access for the API: service-role table CRUD and per-user clients."""
+
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+import httpx
+
+from app.config import Settings
+
+
+class SupabaseError(RuntimeError):
+    pass
+
+
+class SupabaseAdmin:
+    """Service-role REST client. Never exposes rows to the browser (docs/08 §3)."""
+
+    def __init__(self, settings: Settings) -> None:
+        self._url = settings.supabase_url.rstrip("/")
+        self._key = settings.supabase_service_role_key
+        self._client = httpx.AsyncClient(
+            base_url=f"{self._url}/rest/v1",
+            headers={
+                "apikey": self._key,
+                "Authorization": f"Bearer {self._key}",
+                "Content-Type": "application/json",
+            },
+            timeout=20,
+        )
+
+    async def aclose(self) -> None:
+        await self._client.aclose()
+
+    async def insert(self, table: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        response = await self._client.post(
+            f"/{table}", json=rows, headers={"Prefer": "return=representation"}
+        )
+        if response.status_code >= 400:
+            raise SupabaseError(f"{table} insert gagal: {response.status_code}")
+        return list(response.json())
+
+    async def select(
+        self,
+        table: str,
+        *,
+        params: dict[str, str],
+        limit: int | None = None,
+    ) -> list[dict[str, Any]]:
+        query = dict(params)
+        query["select"] = query.get("select", "*")
+        if limit is not None:
+            query["limit"] = str(limit)
+        response = await self._client.get(f"/{table}", params=query)
+        if response.status_code >= 400:
+            raise SupabaseError(f"{table} select gagal: {response.status_code}")
+        return list(response.json())
+
+    async def select_one(
+        self, table: str, *, params: dict[str, str]
+    ) -> dict[str, Any] | None:
+        rows = await self.select(table, params=params, limit=1)
+        return rows[0] if rows else None
+
+
+def user_scoped_client(settings: Settings, access_token: str) -> httpx.AsyncClient:
+    """A client that acts *as the user*; RLS decides what is visible (docs/08 §4)."""
+    return httpx.AsyncClient(
+        base_url=f"{settings.supabase_url.rstrip('/')}/rest/v1",
+        headers={
+            "apikey": settings.supabase_service_role_key,
+            "Authorization": f"Bearer {access_token}",
+            "Prefer": "return=representation",
+        },
+        timeout=20,
+    )
+
+
+def uuid_or_none(value: Any) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(str(value))
+    except (TypeError, ValueError):
+        return None

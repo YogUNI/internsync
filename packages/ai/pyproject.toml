@@ -21,6 +21,10 @@ dependencies = [
 
 [project.scripts]
 
+[tool.uv.build-backend]
+module-name = "internsync_ai"
+module-root = "src"
+
 [build-system]
 requires = ["uv_build>=0.12.16,<0.13.0"]
 build-backend = "uv_build"

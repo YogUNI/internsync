@@ -1,0 +1,72 @@
+"""Request and response models for the extraction endpoints (docs/05 §2)."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Any, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, Field, field_validator
+
+MAX_TEXT_CHARS = 30_000
+
+
+class ExtractionRequest(BaseModel):
+    doc_kind: Literal["lowongan", "panduan"] = "lowongan"
+    source_type: Literal["text", "url", "image"] = "text"
+    text: str = ""
+    url: str | None = None
+    image_path: str | None = None
+    save: bool = True
+
+    @field_validator("text")
+    @classmethod
+    def _length(cls, value: str) -> str:
+        if len(value) > MAX_TEXT_CHARS:
+            raise ValueError("teks melebihi 30.000 karakter")
+        return value
+
+
+class ExtractionAccepted(BaseModel):
+    id: uuid.UUID
+    status: Literal["queued", "running", "needs_review", "confirmed", "failed"]
+    pipeline_version: str
+    cost_usd: float = 0.0
+    latency_ms: int | None = None
+    result: dict[str, Any] | None = None
+
+
+class ExtractionRef(BaseModel):
+    """Same shape, but for a guest: a signed ticket instead of a database id."""
+
+    ticket: str
+    status: Literal["needs_review"] = "needs_review"
+    pipeline_version: str
+    cost_usd: float = 0.0
+    latency_ms: int | None = None
+    result: dict[str, Any] | None = None
+    guest_remaining: int | None = None
+
+
+class ExtractionStored(BaseModel):
+    id: UUID
+    user_id: UUID | None
+    doc_kind: str
+    source_type: str
+    source_ref: str | None
+    text_hash: str
+    status: str
+    pipeline_version: str
+    result: dict[str, Any] | None
+    cost_usd: float
+    latency_ms: int | None
+    error_code: str | None
+    created_at: datetime
+
+
+class ExtractionDetail(BaseModel):
+    extraction: ExtractionStored
+    eligibility_allowed: bool = Field(
+        default=False, description="True hanya bila status sudah `confirmed`."
+    )

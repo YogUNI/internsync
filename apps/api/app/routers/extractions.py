@@ -1,0 +1,137 @@
+"""Extraction endpoints: POST /v1/extractions, GET /v1/extractions/{id} (docs/05 §2)."""
+
+from __future__ import annotations
+
+import uuid
+from typing import Annotated, cast
+
+from fastapi import APIRouter, Header, Request, Response
+
+from app.deps import CurrentUser
+from app.errors import ProblemError
+from app.extraction_service import ExtractionService, normalize_source_text
+from app.guest_ticket import GuestTickets
+from app.ratelimit import USER_EXTRACTION_LIMIT, limiter
+from app.schemas.extraction import (
+    ExtractionAccepted,
+    ExtractionDetail,
+    ExtractionRef,
+    ExtractionRequest,
+    ExtractionStored,
+)
+
+router = APIRouter(tags=["extractions"])
+
+
+def _service(request: Request) -> ExtractionService:
+    """The service is created in the lifespan; tests may inject a stand-in."""
+    service = getattr(request.app.state, "extraction_service", None)
+    if service is None or not callable(getattr(service, "create", None)):
+        raise ProblemError(503, "internal_error", "Service unavailable", "Layanan belum siap.")
+    return cast("ExtractionService", service)
+
+
+def _tickets(request: Request) -> GuestTickets:
+    tickets = getattr(request.app.state, "guest_tickets", None)
+    if not isinstance(tickets, GuestTickets):
+        raise ProblemError(503, "internal_error", "Service unavailable", "Tiket tamu belum siap.")
+    return tickets
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+@router.post(
+    "/extractions",
+    response_model=ExtractionAccepted | ExtractionRef,
+    responses={
+        200: {"description": "Ekstraksi selesai (pengguna) atau tiket tamu diterbitkan"},
+        401: {"description": "unauthorized"},
+        413: {"description": "payload_too_large"},
+        422: {"description": "validation_error, not_a_posting, link_unreadable"},
+        429: {"description": "rate_limited"},
+        502: {"description": "llm_unavailable"},
+        503: {"description": "budget_exhausted"},
+    },
+)
+@limiter.limit(USER_EXTRACTION_LIMIT)
+async def create_extraction(
+    request: Request,
+    payload: ExtractionRequest,
+    response: Response,
+    principal: CurrentUser,
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+) -> ExtractionAccepted | ExtractionRef:
+    """Text/URL is processed synchronously; images (202/polling) are not enabled yet."""
+    del idempotency_key
+
+    if payload.source_type == "image":
+        raise ProblemError(
+            422, "validation_error", "Validation error", "Ekstraksi gambar belum tersedia."
+        )
+
+    service = _service(request)
+
+    if principal.is_guest:
+        from internsync_ai.preprocess.hash import text_hash
+
+        text = normalize_source_text(payload)
+        tickets = _tickets(request)
+        ip = _client_ip(request)
+        if not tickets.take_slot(ip):
+            raise ProblemError(
+                429, "rate_limited", "Too many requests", "Tamu dibatasi 5 ekstraksi per jam."
+            )
+        outcome = await service.create(
+            payload, user_id=None, source_text=text, text_hash=text_hash(text)
+        )
+        remaining = tickets.remaining(ip)
+        response.headers["x-guest-remaining"] = str(remaining)
+        return ExtractionRef(
+            ticket=tickets.encode(outcome.result, outcome.pipeline_version),
+            pipeline_version=outcome.pipeline_version,
+            cost_usd=outcome.cost_usd,
+            latency_ms=outcome.latency_ms,
+            result=outcome.result,
+            guest_remaining=remaining,
+        )
+
+    if principal.user_id is None:  # pragma: no cover - guarded by the dependency
+        raise ProblemError(401, "unauthorized", "Unauthorized", "Token tanpa subjek.")
+
+    outcome = await service.create(payload, user_id=principal.user_id)
+    return ExtractionAccepted(
+        id=outcome.id,
+        status=outcome.status,  # type: ignore[arg-type]
+        pipeline_version=outcome.pipeline_version,
+        cost_usd=outcome.cost_usd,
+        latency_ms=outcome.latency_ms,
+        result=outcome.result,
+    )
+
+
+@router.get(
+    "/extractions/{extraction_id}",
+    response_model=ExtractionDetail,
+    responses={403: {"description": "forbidden (tamu)"}, 404: {"description": "not_found"}},
+)
+async def get_extraction(
+    extraction_id: uuid.UUID,
+    request: Request,
+    principal: CurrentUser,
+) -> ExtractionDetail:
+    """A user's own extraction; guests carry a ticket instead of an id."""
+    if principal.is_guest:
+        raise ProblemError(403, "forbidden", "Forbidden", "Tamu tidak punya riwayat.")
+    if principal.user_id is None:  # pragma: no cover - guarded by the dependency
+        raise ProblemError(401, "unauthorized", "Unauthorized", "Token tanpa subjek.")
+
+    stored = await _service(request).fetch(extraction_id, principal.user_id)
+    if stored is None:
+        raise ProblemError(404, "not_found", "Not found", "Ekstraksi tidak ditemukan.")
+    row = ExtractionStored.model_validate(stored)
+    return ExtractionDetail(extraction=row, eligibility_allowed=row.status == "confirmed")
