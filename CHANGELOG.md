@@ -27,3 +27,4 @@ Format: tanggal — tingkat (A/B/C) — ringkasan — dokumen terdampak.
 - 2026-12-17 — A — CI `rls`: hapus `supabase db reset` setelah `start` (restart container balapan → `EADDRINUSE:54324`) — `docs/10`, `.github/workflows/api.yml`.
 - 2026-12-17 — A — Fase 3.5: pengambil tautan aman (anti-SSRF per hop, maks 3 redirect/10 dtk/2 MB, trafilatura, deteksi login, `link_unreadable`) + 17 tes; httpx untuk paket AI (ADR 0007) — `docs/10`.
 - 2026-12-17 — A — Fase 3.6: klien LLM (protokol, OpenAI-compatible, retry tenacity ADR 0008, streaming), FakeLLMClient, harga & anggaran harian; env `LLM_BASE_URL` — `docs/10`, `apps/api/.env.example`.
+- 2026-12-17 — A — Fase 3.7: Tier 3 (render prompt, validasi Pydantic, retry sekali), `verify_evidence` (kutipan persis/fuzzy ≥90), router Tier 1→Tier 3 + merge numerik, normalisasi nilai Tier 3, 23 tes — `docs/10`.
