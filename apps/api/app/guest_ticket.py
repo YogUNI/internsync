@@ -1,0 +1,80 @@
+"""Guest access: stateless ticket + in-memory hourly slot counter (ADR 0005)."""
+
+from __future__ import annotations
+
+import time
+import uuid
+from collections import defaultdict
+from dataclasses import dataclass, field
+from typing import Any
+
+import jwt
+
+from app.errors import ProblemError
+
+AUDIENCE = "guest-extraction"
+TICKET_TTL_MINUTES = 60
+GUEST_LIMIT_PER_HOUR = 5
+MAX_PAYLOAD_BYTES = 64 * 1024
+
+
+@dataclass
+class GuestTickets:
+    """Signs extraction results and counts usage per IP.
+
+    The ticket is stateless (no DB row, ADR 0005). The counter lives in memory,
+    exact for a single process; the multi-worker caveat is noted in docs/11.
+    """
+
+    secret: str
+    limit_per_hour: int = GUEST_LIMIT_PER_HOUR
+    _hits: dict[str, list[float]] = field(default_factory=lambda: defaultdict(list))
+
+    def __post_init__(self) -> None:
+        if not self.secret:
+            raise ValueError("GUEST_TICKET_SECRET belum diisi")
+
+    def _recent(self, ip: str) -> list[float]:
+        cutoff = time.time() - 3600
+        kept = [stamp for stamp in self._hits[ip] if stamp > cutoff]
+        self._hits[ip] = kept
+        return kept
+
+    def take_slot(self, ip: str) -> bool:
+        recent = self._recent(ip)
+        if len(recent) >= self.limit_per_hour:
+            return False
+        recent.append(time.time())
+        return True
+
+    def remaining(self, ip: str) -> int:
+        return max(0, self.limit_per_hour - len(self._recent(ip)))
+
+    def encode(self, result: dict[str, Any], pipeline_version: str) -> str:
+        now = int(time.time())
+        claims: dict[str, Any] = {
+            "aud": AUDIENCE,
+            "iat": now,
+            "exp": now + TICKET_TTL_MINUTES * 60,
+            "jti": uuid.uuid4().hex,
+            "ticket": {
+                "result": result,
+                "pipeline_version": pipeline_version,
+                "status": "needs_review",
+            },
+        }
+        return jwt.encode(claims, self.secret, algorithm="HS256")
+
+    def decode(self, token: str) -> dict[str, Any]:
+        try:
+            claims = jwt.decode(token, self.secret, algorithms=["HS256"], audience=AUDIENCE)
+        except jwt.ExpiredSignatureError as exc:
+            raise ProblemError(
+                401, "unauthorized", "Unauthorized", "Tiket kedaluwarsa."
+            ) from exc
+        except jwt.PyJWTError as exc:
+            raise ProblemError(401, "unauthorized", "Unauthorized", "Tiket tidak valid.") from exc
+        payload = claims.get("ticket") or {}
+        if not isinstance(payload, dict) or "result" not in payload:
+            raise ProblemError(422, "validation_error", "Validation error", "Isi tiket kosong.")
+        return payload

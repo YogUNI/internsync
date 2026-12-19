@@ -24,34 +24,41 @@ def test_cost_math() -> None:
     assert cost_usd(price, 1000, 500) == pytest.approx(0.00045)
 
 
-def test_usage_records_cost_and_remaining() -> None:
+async def test_usage_records_cost_and_remaining() -> None:
     store = InMemoryUsageStore()
-    service = UsageService(
-        store, daily_budget_usd=2.0, prices={"m": Price(1.0, 2.0)}
-    )
-    record = service.record(
+    service = UsageService(store, daily_budget_usd=2.0, prices={"m": Price(1.0, 2.0)})
+    record = await service.record(
         LLMResult(text="{}", model="m", input_tokens=1_000_000, output_tokens=0)
     )
     assert record.cost_usd == pytest.approx(1.0)
-    assert service.remaining_usd() == pytest.approx(1.0)
+    assert await service.remaining_usd() == pytest.approx(1.0)
+    assert len(store.records) == 1
 
 
-def test_budget_exhausted_after_spend() -> None:
+async def test_budget_exhausted_after_spend() -> None:
     store = InMemoryUsageStore()
-    service = UsageService(
-        store, daily_budget_usd=2.0, prices={"m": Price(1.0, 2.0)}
+    service = UsageService(store, daily_budget_usd=2.0, prices={"m": Price(1.0, 2.0)})
+    await service.ensure_budget()
+    await service.record(
+        LLMResult(text="{}", model="m", input_tokens=1_000_000, output_tokens=500_000)
     )
-    service.ensure_budget()
-    service.record(LLMResult(text="{}", model="m", input_tokens=1_000_000, output_tokens=500_000))
     with pytest.raises(BudgetExhausted) as excinfo:
-        service.ensure_budget()
+        await service.ensure_budget()
     assert excinfo.value.code == "budget_exhausted"
 
 
-def test_unknown_model_has_no_price() -> None:
+async def test_budget_exhausted_when_already_spent_today() -> None:
+    store = InMemoryUsageStore(spent_usd=2.5)
+    service = UsageService(store, daily_budget_usd=2.0, prices={"m": Price(1.0, 2.0)})
+    assert await service.remaining_usd() == 0.0
+    with pytest.raises(BudgetExhausted):
+        await service.ensure_budget()
+
+
+async def test_unknown_model_has_no_price() -> None:
     service = UsageService(InMemoryUsageStore(), daily_budget_usd=1.0, prices={})
     with pytest.raises(UnknownModelPrice):
-        service.record(LLMResult(text="{}", model="tidak-dikenal"))
+        await service.record(LLMResult(text="{}", model="tidak-dikenal"))
 
 
 async def test_fake_client_returns_queued_results_and_records_calls() -> None:

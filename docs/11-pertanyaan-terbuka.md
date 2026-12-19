@@ -35,6 +35,8 @@ Setiap butir punya **Default** yang boleh dipakai agen agar kerja tetap jalan. T
 | C7 | Embedding keterampilan: perlu? | Mulai alias saja; embedding bila perlu | Mulai alias, tambah embedding setelah 7.6 | F4 |
 | C8 | Jalur B (NER) perlu dilanjutkan bila Jalur A sudah baik? | Ya sebagai bukti rekayasa; atau berhenti | Lanjut bila waktu ada, jika tidak catat sebagai pengembangan lanjutan | F7 |
 | C9 | ORM server: SQLAlchemy atau supabase-py? | SQLAlchemy async | SQLAlchemy | F0 |
+| C10 | Pembatas laju multi-worker (3.8): penyimpanan memori atau Redis? | Memori (satu proses) / Redis via `RATE_LIMIT_STORAGE_URI` | Memori di dev; **produksi wajib Redis** (ADR 0009) — penghitung slot tamu 5/jam/IP di `GuestTickets` masih di memori dan hanya akurat satu proses | F9 |
+| C11 | Port lokal Supabase bentrok dengan rentang port Windows yang dikecualikan (54293–54392)? | Remap port di `supabase/config.jsonc` (tidak di-commit) atau jalankan `net stop winnat` sebagai admin | Remap sementara saat dev lokal; CI tidak terpengaruh | — |
 
 ## D. Ruang Latihan
 | # | Pertanyaan | Opsi | Default |

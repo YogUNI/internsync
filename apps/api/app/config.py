@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     guest_ticket_secret: str = ""
     sentry_dsn: str = ""
     allowed_origins: str = "http://localhost:3000"
+    rate_limit_storage_uri: str = ""
+    llm_hourly_limit: int = 30
 
     @property
     def allowed_origins_list(self) -> list[str]:

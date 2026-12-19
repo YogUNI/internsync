@@ -11,10 +11,11 @@ def test_healthz() -> None:
     assert response.json() == {"status": "ok"}
 
 
-def test_readyz() -> None:
+def test_readyz_is_degraded_without_lifespan() -> None:
+    """Lifespan never ran here, so nothing is wired yet — and that is reported."""
     response = client.get("/readyz")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json() == {"status": "degraded"}
 
 
 def test_not_found_returns_problem_json() -> None:
@@ -44,3 +45,17 @@ def test_cors_allows_configured_origin() -> None:
     )
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == "http://localhost:3000"
+
+
+def test_lifespan_wires_services() -> None:
+    """Inside the lifespan the API is ready and the router state exists."""
+    from app.main import create_app
+
+    live_app = create_app()
+    with TestClient(live_app) as live:
+        assert live.get("/readyz").json() == {"status": "ok"}
+        assert live_app.state.extraction_service is not None
+        assert live_app.state.limiter is not None
+
+    # Outside the lifespan requests still answer without crashing.
+    assert client.get("/healthz").status_code == 200

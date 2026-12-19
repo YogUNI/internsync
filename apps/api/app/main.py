@@ -1,10 +1,54 @@
-from fastapi import FastAPI
+"""FastAPI application factory: routers, rate limiting, service wiring (docs/02 §4)."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from slowapi.errors import RateLimitExceeded
 
 from app.config import get_settings
+from app.db import SupabaseAdmin
 from app.errors import register_exception_handlers
+from app.extraction_service import ExtractionService
+from app.guest_ticket import GuestTickets
 from app.middleware import RequestIdMiddleware
+from app.providers import build_llm_client, build_usage_service
+from app.ratelimit import limiter, rate_limit_handler
 from app.routers import api_router
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings = get_settings()
+    admin: SupabaseAdmin | None = None
+    if settings.supabase_url and settings.supabase_service_role_key:
+        admin = SupabaseAdmin(settings)
+
+    usage = build_usage_service(settings)
+    client = build_llm_client(settings)
+
+    if settings.guest_ticket_secret:
+        app.state.guest_tickets = GuestTickets(secret=settings.guest_ticket_secret)
+    app.state.extraction_service = ExtractionService(
+        settings=settings, admin=admin, client=client, usage=usage
+    )
+    try:
+        yield
+    finally:
+        await _aclose(usage)
+        await _aclose(admin)
+
+
+async def _aclose(resource: object | None) -> None:
+    close = getattr(resource, "close", None) or getattr(resource, "aclose", None)
+    if close is None:
+        return
+    result = close()
+    if hasattr(result, "__await__"):
+        await result
 
 
 def create_app() -> FastAPI:
@@ -13,7 +57,12 @@ def create_app() -> FastAPI:
         title="INTERNSYNC API",
         version="0.1.0",
         openapi_url="/openapi.json",
+        lifespan=_lifespan,
     )
+    app.state.settings = settings
+
+    app.state.limiter = limiter
+    app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
 
     app.add_middleware(
         CORSMiddleware,
@@ -39,8 +88,9 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     @app.get("/readyz", tags=["ops"])
-    async def readyz() -> dict[str, str]:
-        return {"status": "ok"}
+    async def readyz(request: Request) -> dict[str, str]:
+        service = getattr(request.app.state, "extraction_service", None)
+        return {"status": "ok" if service is not None else "degraded"}
 
     return app
 

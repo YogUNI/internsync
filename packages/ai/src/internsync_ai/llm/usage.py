@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from .errors import BudgetExhausted, UnknownModelPrice
 from .pricing import DEFAULT_PRICES, Price, cost_usd
@@ -18,22 +18,26 @@ class UsageRecord:
     cost_usd: float
 
 
+@runtime_checkable
 class UsageStore(Protocol):
-    """Persistence boundary; the API implements it with `llm_usage`."""
+    """Async persistence boundary; the API implements it over `llm_usage`."""
 
-    def spent_today_usd(self) -> float: ...
+    async def spent_today_usd(self) -> float: ...
 
-    def record(self, record: UsageRecord) -> None: ...
+    async def record(self, record: UsageRecord) -> None: ...
 
 
 class InMemoryUsageStore:
-    def __init__(self) -> None:
+    """Test/dev store exposing the async protocol over a list."""
+
+    def __init__(self, spent_usd: float = 0.0) -> None:
         self.records: list[UsageRecord] = []
+        self._spent_override = spent_usd
 
-    def spent_today_usd(self) -> float:
-        return sum(record.cost_usd for record in self.records)
+    async def spent_today_usd(self) -> float:
+        return self._spent_override + sum(record.cost_usd for record in self.records)
 
-    def record(self, record: UsageRecord) -> None:
+    async def record(self, record: UsageRecord) -> None:
         self.records.append(record)
 
 
@@ -49,12 +53,15 @@ class UsageService:
         self._budget = daily_budget_usd
         self._prices = prices if prices is not None else DEFAULT_PRICES
 
-    def remaining_usd(self) -> float:
-        return max(0.0, self._budget - self._store.spent_today_usd())
+    async def remaining_usd(self) -> float:
+        return max(0.0, self._budget - await self.spent_today_usd())
 
-    def ensure_budget(self) -> None:
-        if self._store.spent_today_usd() >= self._budget:
+    async def ensure_budget(self) -> None:
+        if await self.spent_today_usd() >= self._budget:
             raise BudgetExhausted()
+
+    async def spent_today_usd(self) -> float:
+        return await self._store.spent_today_usd()
 
     def price_for(self, model: str) -> Price:
         try:
@@ -62,7 +69,7 @@ class UsageService:
         except KeyError as exc:
             raise UnknownModelPrice(model) from exc
 
-    def record(self, result: LLMResult) -> UsageRecord:
+    async def record(self, result: LLMResult) -> UsageRecord:
         price = self.price_for(result.model)
         record = UsageRecord(
             model=result.model,
@@ -70,5 +77,5 @@ class UsageService:
             output_tokens=result.output_tokens,
             cost_usd=cost_usd(price, result.input_tokens, result.output_tokens),
         )
-        self._store.record(record)
+        await self._store.record(record)
         return record
