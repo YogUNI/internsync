@@ -276,6 +276,13 @@ Sudah dibangun di 0.4 (`packages/ai/src/internsync_ai/models.py`): `JobRequireme
 
 ### 4.6 Frontend S3
 `EligibilityBanner`, ledger `CriterionRow`, akordeon "Bagaimana ini dihitung?" (tampilkan aturan dan bobot dari respons), CTA ke peta. Bila profil kosong: arahkan ke `/mulai` dengan pesan.
+- Rute `/kelayakan/[id]` (guard `requireUser`): `useQuery` memanggil `POST /v1/postings/{id}/eligibility` sekali per kunjungan (`staleTime: Infinity`), keadaan memuat/galat/kosong memakai `Skeleton`/`ErrorState`/`EmptyState`; `profile_missing` → ajakan "Isi profil" ke `/mulai`.
+- `lib/eligibility/view.ts` menerjemahkan kode API → tampilan: ton per status (`pass` ok, `fail` danger, `unknown` warn, `not_applicable` neutral), label/alasan/aksi dari `copy/eligibility.json`, peta tautan aksi (`complete_profile` → `/mulai`, pilihan lowongan lain → `/`, sisanya → `/peta/[id]`), desimal koma, dan dokumen disembunyikan kode internalnya.
+- `EligibilityLedger`: banner + "N dari M syarat terpenuhi" + `Progress` + lima baris `CriterionRow` + akordeon berisi daftar syarat yang dibaca dan tabel bobot/kecocokan keterampilan (skor, cara cocok, versi mesin) + CTA "Lihat peta persiapan".
+- Salinan: `copy/eligibility.json` dapat bagian baru `overall_title` ("Kamu memenuhi syarat" / "Hampir memenuhi" / "Belum memenuhi"); `overall_title()` di paket AI + `overallTitle()` di web; tes keselarasan `sync:copy` tetap berlaku.
+- Alur: setelah konfirmasi hasil (`/hasil/[id]` dan `/hasil/tamu`) pengguna diarahkan ke `/kelayakan/{posting_id}`. `/peta/[postingId]` dibuat sebagai rute bertarget dengan penjelasan sementara (isi penuh di 5.4), supaya CTA tidak 404.
+- `(app)/layout.tsx`: `AppTabBar` dibungkus `Suspense` (`usePathname()` memblokir prerender).
+**Verifikasi:** build memprerender `/kelayakan/[id]` dan `/peta/[postingId]` sebagai Partial Prerender. E2E Playwright (masuk lewat magic link Mailpit → `POST /v1/postings/{id}/eligibility` nyata → `/kelayakan/2222…2221`): banner "Belum memenuhi", "4 dari 5 syarat terpenuhi", lima baris dengan ton `ok/danger/ok/ok/ok`, alasan "Kamu semester 5, syaratnya minimal semester 5." dan "Jurusanmu Sistem Informasi tidak termasuk syarat Ilmu Komunikasi." + aksi "Cari lowongan yang menerima jurusanmu." (href `/`), akordeon memuat tabel `copywriting 0.50 100% Cocok persis` dan "Versi mesin e1", CTA `/peta/…`; pengunjung tanpa sesi diarahkan ke `/masuk?next=…`; axe WCAG 2A/AA **0 pelanggaran**; mobile 360 px `overflowX = 0`, CTA 44 px dengan jarak 79 px di atas tab bar. Tes web 63 (11 baru: helper tampilan + komponen empat keadaan).
 **Verifikasi:** E2E alur tempel → konfirmasi → kelayakan; tes komponen untuk keempat status.
 **Selesai Fase 4 bila:** hasil kelayakan benar untuk set kasus uji dan deterministik.
 

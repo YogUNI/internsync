@@ -63,7 +63,8 @@ Desktop 55/45. Kiri: judul posisi, teks lowongan dengan sorotan `--hl` pada seti
 Keadaan khusus: bidang "Belum disebutkan" memakai garis putus-putus dan teks "Tidak ada di lowongan. Isi sendiri bila kamu tahu."
 
 ### S3 Kelayakan
-Pita ringkasan di atas (banner Cloud dengan tepi kiri 6 px `blue`): "Hampir memenuhi" + satu kalimat. Di bawahnya **ledger** kriteria: gutter kiri berisi ikon status (✓ ok, ✗ danger, ! warn, ? unknown) lalu judul kriteria, alasan satu baris, dan tindakan lanjutan sebagai tautan ("Mulai dari templat portofolio"). Rincian skor keterampilan dalam akordeon "Bagaimana ini dihitung?" (menampilkan aturan dan bobot). CTA: "Lihat peta persiapan".
+Rute `/kelayakan/[id]` (`posting_id`), wajib masuk.
+Pita ringkasan di atas (banner Cloud dengan tepi kiri 6 px `blue`): "Hampir memenuhi" + satu kalimat. Di bawahnya **ledger** kriteria: gutter kiri berisi ikon status (✓ ok, ✗ danger, ! warn, ? unknown) lalu judul kriteria, alasan satu baris, dan tindakan lanjutan sebagai tautan ("Mulai dari templat portofolio"). Rincian skor keterampilan dalam akordeon "Bagaimana ini dihitung?" (menampilkan aturan dan bobot). CTA: "Lihat peta persiapan". Bila profil belum ada, layar diganti ajakan "Isi profil" ke `/mulai`.
 
 ### S4 Peta persiapan
 Atas: bilah progres Digital Blue "2 dari 5 selesai" + chip posisi. Desktop: **jalur horizontal** dengan tonggak (lingkaran) berlabel tanggal, dari hari ini sampai tenggat; tonggak lewat tanggal berwarna warn. Di bawahnya daftar tugas (centang, judul, tanggal, chip "Mendesak"). Mobile: jalur vertikal. Kartu "Punya panduan magang dari kampusmu?" dengan tombol "Tempel panduan" (opsional, penjelasan: hanya kamu yang menempelkannya; kami tidak menghubungi kampusmu). Tugas dari panduan diberi label "dari panduan yang kamu tempel".

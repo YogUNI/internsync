@@ -8,6 +8,7 @@ from .copy import (
     known_codes,
     load_copy,
     overall_text,
+    overall_title,
     reason_text,
     via_text,
 )
@@ -48,6 +49,7 @@ __all__ = [
     "known_codes",
     "load_copy",
     "overall_text",
+    "overall_title",
     "reason_text",
     "via_text",
     "CriterionKind",

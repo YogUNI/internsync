@@ -56,10 +56,10 @@ export default function HasilClient({ id }: { id: string }) {
         },
         token as string,
       ),
-    onSuccess: () => {
+    onSuccess: (data) => {
       clearSourceText(id);
-      show("Lowongan tersimpan di papan.");
-      router.push("/papan");
+      show("Lowongan tersimpan. Lanjut cek kelayakanmu.");
+      router.push(`/kelayakan/${data.posting_id}`);
     },
   });
 

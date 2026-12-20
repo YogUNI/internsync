@@ -12,6 +12,8 @@ export type ConfirmRequest = components["schemas"]["ConfirmRequest"];
 export type GuestConfirmRequest = components["schemas"]["GuestConfirmRequest"];
 export type ConfirmResponse = components["schemas"]["ConfirmResponse"];
 export type Correction = components["schemas"]["Correction"];
+export type EligibilityRun = components["schemas"]["EligibilityRunOut"];
+export type Criterion = components["schemas"]["CriterionOut"];
 
 export type RequirementsResult = Record<string, FieldView>;
 
@@ -100,6 +102,18 @@ export function confirmGuestExtraction(
   return request<ConfirmResponse>(
     "/v1/extractions/confirm",
     { method: "POST", body: JSON.stringify(body) },
+    token,
+  );
+}
+
+export function runEligibility(
+  postingId: string,
+  token: string,
+  signal?: AbortSignal,
+): Promise<EligibilityRun> {
+  return request<EligibilityRun>(
+    `/v1/postings/${encodeURIComponent(postingId)}/eligibility`,
+    { method: "POST", signal },
     token,
   );
 }

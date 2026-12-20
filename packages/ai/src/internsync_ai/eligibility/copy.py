@@ -29,7 +29,15 @@ def load_copy() -> dict[str, Any]:
     data: Any = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise ValueError(f"eligibility.json tidak valid: {path}")
-    for section in ("overall", "criteria", "documents", "reasons", "actions", "via"):
+    for section in (
+        "overall",
+        "overall_title",
+        "criteria",
+        "documents",
+        "reasons",
+        "actions",
+        "via",
+    ):
         if not isinstance(data.get(section), dict):
             raise ValueError(f"eligibility.json tidak punya bagian {section}")
     return data
@@ -58,6 +66,10 @@ def action_text(code: str | None) -> str | None:
 
 def overall_text(overall: Overall | str) -> str:
     return str(load_copy()["overall"].get(str(overall), ""))
+
+
+def overall_title(overall: Overall | str) -> str:
+    return str(load_copy()["overall_title"].get(str(overall), ""))
 
 
 def via_text(via: str) -> str:
@@ -96,4 +108,5 @@ def known_codes() -> dict[str, set[str]]:
         "reasons": {str(key) for key in data["reasons"]},
         "actions": {str(key) for key in data["actions"]},
         "overall": {str(key) for key in data["overall"]},
+        "overall_title": {str(key) for key in data["overall_title"]},
     }

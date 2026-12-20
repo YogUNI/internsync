@@ -8,7 +8,14 @@
 
 import data from "./eligibility.data.json";
 
-type Section = "overall" | "criteria" | "documents" | "reasons" | "actions" | "via";
+type Section =
+  | "overall"
+  | "overall_title"
+  | "criteria"
+  | "documents"
+  | "reasons"
+  | "actions"
+  | "via";
 
 type CopyData = Record<Section, Record<string, string>>;
 
@@ -22,6 +29,10 @@ function dash(value: string | undefined): string {
 
 export function overallText(overall: string): string {
   return copy.overall[overall] ?? "";
+}
+
+export function overallTitle(overall: string): string {
+  return copy.overall_title[overall] ?? "";
 }
 
 export function reasonText(

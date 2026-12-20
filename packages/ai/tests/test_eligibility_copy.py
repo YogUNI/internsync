@@ -17,6 +17,7 @@ from internsync_ai.eligibility import (
     known_codes,
     load_copy,
     overall_text,
+    overall_title,
     reason_text,
     via_text,
 )
@@ -58,7 +59,15 @@ def test_copy_covers_every_code_the_engine_can_emit() -> None:
     assert not REASONS - codes["reasons"]
     assert not ACTIONS - codes["actions"]
     assert not {"layak", "perlu_verifikasi", "belum_layak"} - codes["overall"]
+    assert {"layak", "perlu_verifikasi", "belum_layak"} <= codes["overall_title"]
     assert not {"exact", "alias", "embedding", "interest", "none"} - set(load_copy()["via"])
+
+
+def test_overall_titles_are_short_banner_headers() -> None:
+    assert overall_title("layak") == "Kamu memenuhi syarat"
+    assert overall_title("perlu_verifikasi") == "Hampir memenuhi"
+    assert overall_title("belum_layak") == "Belum memenuhi"
+    assert overall_title("asing") == ""
 
 
 def test_no_empty_templates() -> None:
