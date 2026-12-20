@@ -1,0 +1,105 @@
+/** Typed wrappers around the FastAPI endpoints (docs/05 §2). */
+
+import type { components } from "./schema";
+import { parseProblem } from "./problem";
+
+export type ExtractionAccepted = components["schemas"]["ExtractionAccepted"];
+export type ExtractionRef = components["schemas"]["ExtractionRef"];
+export type ExtractionResponse = ExtractionAccepted | ExtractionRef;
+export type ExtractionStored = components["schemas"]["ExtractionStored"];
+export type ExtractionDetail = components["schemas"]["ExtractionDetail"];
+export type ConfirmRequest = components["schemas"]["ConfirmRequest"];
+export type GuestConfirmRequest = components["schemas"]["GuestConfirmRequest"];
+export type ConfirmResponse = components["schemas"]["ConfirmResponse"];
+export type Correction = components["schemas"]["Correction"];
+
+export type RequirementsResult = Record<string, FieldView>;
+
+export type FieldView = {
+  value?: unknown;
+  status?: "ditemukan" | "tidak_disebutkan" | "ambigu";
+  confidence?: number;
+  evidence?: { quote?: string; start?: number | null; end?: number | null }[];
+};
+
+export function isGuestResponse(
+  response: ExtractionResponse,
+): response is ExtractionRef {
+  return "ticket" in response;
+}
+
+export function apiBaseUrl(): string {
+  const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+  return base.replace(/\/+$/, "");
+}
+
+async function request<T>(
+  path: string,
+  init: RequestInit,
+  token?: string | null,
+): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "application/json");
+  if (init.body) headers.set("Content-Type", "application/json");
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
+  const response = await fetch(`${apiBaseUrl()}${path}`, {
+    ...init,
+    headers,
+  });
+  if (!response.ok) {
+    throw await parseProblem(response);
+  }
+  return (await response.json()) as T;
+}
+
+export function createExtraction(
+  text: string,
+  token?: string | null,
+  signal?: AbortSignal,
+): Promise<ExtractionResponse> {
+  return request<ExtractionResponse>(
+    "/v1/extractions",
+    {
+      method: "POST",
+      body: JSON.stringify({ source_type: "text", text, save: true }),
+      signal,
+    },
+    token,
+  );
+}
+
+export function fetchExtraction(
+  id: string,
+  token: string,
+  signal?: AbortSignal,
+): Promise<ExtractionDetail> {
+  return request<ExtractionDetail>(
+    `/v1/extractions/${encodeURIComponent(id)}`,
+    { method: "GET", signal },
+    token,
+  );
+}
+
+export function confirmExtraction(
+  id: string,
+  body: ConfirmRequest,
+  token: string,
+): Promise<ConfirmResponse> {
+  return request<ConfirmResponse>(
+    `/v1/extractions/${encodeURIComponent(id)}/confirm`,
+    { method: "POST", body: JSON.stringify(body) },
+    token,
+  );
+}
+
+export function confirmGuestExtraction(
+  body: GuestConfirmRequest,
+  token: string,
+): Promise<ConfirmResponse> {
+  return request<ConfirmResponse>(
+    "/v1/extractions/confirm",
+    { method: "POST", body: JSON.stringify(body) },
+    token,
+  );
+}

@@ -8,12 +8,14 @@ from typing import Any
 import pytest
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
+from slowapi.errors import RateLimitExceeded
 
-from app.deps import Principal, current_user
+from app.deps import Principal, current_user, optional_current_user
 from app.errors import register_exception_handlers
 from app.extraction_service import ExtractionOutcome
 from app.guest_ticket import GuestTickets
 from app.providers import build_llm_client, build_usage_service
+from app.ratelimit import rate_limit_handler
 from app.routers import extractions
 
 SECRET = "unit-test-secret-that-is-32-bytes-ok!!"
@@ -76,6 +78,7 @@ def _build_app(service: FakeService, principal: Principal) -> FastAPI:
         request.state.principal = principal
         return principal
     app.dependency_overrides[current_user] = _principal
+    app.dependency_overrides[optional_current_user] = _principal
     return app
 
 
@@ -123,6 +126,54 @@ def test_guest_extraction_returns_ticket_and_no_db_write() -> None:
     assert response.headers["x-guest-remaining"] == "4"
     assert service.calls[0]["user_id"] is None
     assert service.calls[0]["text_hash"]
+
+
+def test_guest_without_authorization_gets_a_ticket() -> None:
+    """First guest call has no token yet; the API must still answer (docs/05 §2)."""
+    from app.config import Settings, get_settings
+
+    app = FastAPI()
+    register_exception_handlers(app)
+    app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
+    app.state.extraction_service = FakeService()
+    app.state.guest_tickets = GuestTickets(secret=SECRET)
+    app.include_router(extractions.router, prefix="/v1")
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        guest_ticket_secret=SECRET, supabase_jwks_url="", supabase_jwt_secret=""
+    )
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/extractions",
+            json={"source_type": "text", "text": "Posisi: PR Intern di PT Contoh."},
+        )
+    assert response.status_code == 200, response.text
+    assert response.json()["ticket"].count(".") == 2
+
+
+def test_malformed_bearer_is_401_not_guest() -> None:
+    from app.config import Settings, get_settings
+
+    app = FastAPI()
+    register_exception_handlers(app)
+    app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
+    app.state.extraction_service = FakeService()
+    app.state.guest_tickets = GuestTickets(secret=SECRET)
+    app.include_router(extractions.router, prefix="/v1")
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        guest_ticket_secret=SECRET,
+        supabase_jwks_url="",
+        supabase_jwt_secret=SECRET,
+    )
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/extractions",
+            json={"source_type": "text", "text": "Posisi: PR Intern."},
+            headers={"Authorization": "Bearer not-a-real-token"},
+        )
+    assert response.status_code == 401
+    assert response.json()["code"] == "unauthorized"
 
 
 def test_signed_in_user_is_rate_limited_after_30_calls() -> None:

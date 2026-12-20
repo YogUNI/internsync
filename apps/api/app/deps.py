@@ -85,17 +85,10 @@ async def decode_supabase_token(token: str, settings: Settings) -> dict[str, Any
     raise ProblemError(503, "internal_error", "Service unavailable", "Auth belum dikonfigurasi.")
 
 
-async def current_user(
-    request: Request,
-    authorization: Annotated[str | None, Header()] = None,
-    settings: Annotated[Settings | None, Depends(get_settings)] = None,
+async def _resolve_principal(
+    request: Request, token: str, active: Settings
 ) -> Principal:
-    """`Authorization: Bearer <supabase jwt>` or guest ticket; else 401 (docs/05 §1)."""
-    active = settings if settings is not None else get_settings()
-    if not authorization or not authorization.lower().startswith("bearer "):
-        raise ProblemError(401, "unauthorized", "Unauthorized", "Token tidak ada.")
-    token = authorization.split(" ", 1)[1].strip()
-
+    """Guest ticket (HS256) or Supabase JWT (JWKS, then HS256 secret)."""
     if token.count(".") == 2 and active.guest_ticket_secret:
         claims = _guest_claims(token, active)
         if claims is not None and claims.get("aud") == "guest-extraction":
@@ -117,6 +110,37 @@ async def current_user(
     return principal
 
 
+async def current_user(
+    request: Request,
+    authorization: Annotated[str | None, Header()] = None,
+    settings: Annotated[Settings | None, Depends(get_settings)] = None,
+) -> Principal:
+    """`Authorization: Bearer <supabase jwt>` or guest ticket; else 401 (docs/05 §1)."""
+    active = settings if settings is not None else get_settings()
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise ProblemError(401, "unauthorized", "Unauthorized", "Token tidak ada.")
+    token = authorization.split(" ", 1)[1].strip()
+    return await _resolve_principal(request, token, active)
+
+
+async def optional_current_user(
+    request: Request,
+    authorization: Annotated[str | None, Header()] = None,
+    settings: Annotated[Settings | None, Depends(get_settings)] = None,
+) -> Principal:
+    """No Authorization header → anonymous guest (docs/05 §2).
+
+    A malformed or expired Bearer still fails with 401 instead of silently
+    downgrading to guest.
+    """
+    active = settings if settings is not None else get_settings()
+    if not authorization:
+        principal = Principal(kind="guest")
+        request.state.principal = principal
+        return principal
+    return await current_user(request, authorization, active)
+
+
 def _guest_claims(token: str, settings: Settings) -> dict[str, Any] | None:
     try:
         return jwt.decode(
@@ -130,4 +154,5 @@ def _guest_claims(token: str, settings: Settings) -> dict[str, Any] | None:
 
 
 CurrentUser = Annotated[Principal, Depends(current_user)]
+OptionalPrincipal = Annotated[Principal, Depends(optional_current_user)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]

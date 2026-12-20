@@ -1,0 +1,831 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "INTERNSYNC API",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/v1/extractions": {
+      "post": {
+        "tags": [
+          "extractions"
+        ],
+        "summary": "Create Extraction",
+        "description": "Text/URL is processed synchronously; images (202/polling) are not enabled yet.",
+        "operationId": "create_extraction_v1_extractions_post",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtractionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ekstraksi selesai (pengguna) atau tiket tamu diterbitkan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ExtractionAccepted"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ExtractionRef"
+                    }
+                  ],
+                  "title": "Response Create Extraction V1 Extractions Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized"
+          },
+          "413": {
+            "description": "payload_too_large"
+          },
+          "422": {
+            "description": "validation_error, not_a_posting, link_unreadable"
+          },
+          "429": {
+            "description": "rate_limited"
+          },
+          "502": {
+            "description": "llm_unavailable"
+          },
+          "503": {
+            "description": "budget_exhausted"
+          }
+        }
+      }
+    },
+    "/v1/extractions/{extraction_id}": {
+      "get": {
+        "tags": [
+          "extractions"
+        ],
+        "summary": "Get Extraction",
+        "description": "A user's own extraction; guests carry a ticket instead of an id.",
+        "operationId": "get_extraction_v1_extractions__extraction_id__get",
+        "parameters": [
+          {
+            "name": "extraction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Extraction Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractionDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden (tamu)"
+          },
+          "404": {
+            "description": "not_found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/extractions/confirm": {
+      "post": {
+        "tags": [
+          "extractions"
+        ],
+        "summary": "Confirm Guest Extraction",
+        "description": "Tamu menyimpan hasil: verifikasi Bearer JWT Supabase + tiket (docs/05 §2).",
+        "operationId": "confirm_guest_extraction_v1_extractions_confirm_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuestConfirmRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Posting dibuat dari ekstraksi terkonfirmasi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized (tamu harus masuk dulu)"
+          },
+          "404": {
+            "description": "not_found"
+          },
+          "409": {
+            "description": "conflict (sudah dikonfirmasi)"
+          },
+          "422": {
+            "description": "validation_error"
+          }
+        }
+      }
+    },
+    "/v1/extractions/{extraction_id}/confirm": {
+      "post": {
+        "tags": [
+          "extractions"
+        ],
+        "summary": "Confirm Extraction",
+        "description": "Terapkan koreksi, catat `extraction_corrections`, buat `postings`.",
+        "operationId": "confirm_extraction_v1_extractions__extraction_id__confirm_post",
+        "parameters": [
+          {
+            "name": "extraction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Extraction Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Posting dibuat dari ekstraksi terkonfirmasi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized (tamu harus masuk dulu)"
+          },
+          "404": {
+            "description": "not_found"
+          },
+          "409": {
+            "description": "conflict (sudah dikonfirmasi)"
+          },
+          "422": {
+            "description": "validation_error"
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Healthz",
+        "operationId": "healthz_healthz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Healthz Healthz Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Readyz",
+        "operationId": "readyz_readyz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Readyz Readyz Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ConfirmRequest": {
+        "properties": {
+          "corrections": {
+            "items": {
+              "$ref": "#/components/schemas/Correction"
+            },
+            "type": "array",
+            "maxItems": 17,
+            "title": "Corrections"
+          },
+          "job_type": {
+            "type": "string",
+            "enum": [
+              "mandiri",
+              "wajib_kuliah",
+              "program_resmi",
+              "tidak_jelas"
+            ],
+            "title": "Job Type",
+            "default": "tidak_jelas"
+          },
+          "source_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Text"
+          }
+        },
+        "type": "object",
+        "title": "ConfirmRequest"
+      },
+      "ConfirmResponse": {
+        "properties": {
+          "posting_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Posting Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "posting_id"
+        ],
+        "title": "ConfirmResponse"
+      },
+      "Correction": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Field"
+          },
+          "new_value": {
+            "title": "New Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field"
+        ],
+        "title": "Correction"
+      },
+      "ExtractionAccepted": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "needs_review",
+              "confirmed",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "pipeline_version": {
+            "type": "string",
+            "title": "Pipeline Version"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd",
+            "default": 0.0
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "pipeline_version"
+        ],
+        "title": "ExtractionAccepted"
+      },
+      "ExtractionDetail": {
+        "properties": {
+          "extraction": {
+            "$ref": "#/components/schemas/ExtractionStored"
+          },
+          "eligibility_allowed": {
+            "type": "boolean",
+            "title": "Eligibility Allowed",
+            "description": "True hanya bila status sudah `confirmed`.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "extraction"
+        ],
+        "title": "ExtractionDetail"
+      },
+      "ExtractionRef": {
+        "properties": {
+          "ticket": {
+            "type": "string",
+            "title": "Ticket"
+          },
+          "status": {
+            "type": "string",
+            "const": "needs_review",
+            "title": "Status",
+            "default": "needs_review"
+          },
+          "pipeline_version": {
+            "type": "string",
+            "title": "Pipeline Version"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd",
+            "default": 0.0
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "guest_remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guest Remaining"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticket",
+          "pipeline_version"
+        ],
+        "title": "ExtractionRef",
+        "description": "Same shape, but for a guest: a signed ticket instead of a database id."
+      },
+      "ExtractionRequest": {
+        "properties": {
+          "doc_kind": {
+            "type": "string",
+            "enum": [
+              "lowongan",
+              "panduan"
+            ],
+            "title": "Doc Kind",
+            "default": "lowongan"
+          },
+          "source_type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "url",
+              "image"
+            ],
+            "title": "Source Type",
+            "default": "text"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "default": ""
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "image_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Path"
+          },
+          "save": {
+            "type": "boolean",
+            "title": "Save",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "ExtractionRequest"
+      },
+      "ExtractionStored": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "doc_kind": {
+            "type": "string",
+            "title": "Doc Kind"
+          },
+          "source_type": {
+            "type": "string",
+            "title": "Source Type"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref"
+          },
+          "text_hash": {
+            "type": "string",
+            "title": "Text Hash"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "pipeline_version": {
+            "type": "string",
+            "title": "Pipeline Version"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "doc_kind",
+          "source_type",
+          "source_ref",
+          "text_hash",
+          "status",
+          "pipeline_version",
+          "result",
+          "cost_usd",
+          "latency_ms",
+          "error_code",
+          "created_at"
+        ],
+        "title": "ExtractionStored"
+      },
+      "GuestConfirmRequest": {
+        "properties": {
+          "corrections": {
+            "items": {
+              "$ref": "#/components/schemas/Correction"
+            },
+            "type": "array",
+            "maxItems": 17,
+            "title": "Corrections"
+          },
+          "job_type": {
+            "type": "string",
+            "enum": [
+              "mandiri",
+              "wajib_kuliah",
+              "program_resmi",
+              "tidak_jelas"
+            ],
+            "title": "Job Type",
+            "default": "tidak_jelas"
+          },
+          "source_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Text"
+          },
+          "ticket": {
+            "type": "string",
+            "minLength": 10,
+            "title": "Ticket"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticket"
+        ],
+        "title": "GuestConfirmRequest"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

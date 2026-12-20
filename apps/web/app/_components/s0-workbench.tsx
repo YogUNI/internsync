@@ -1,29 +1,51 @@
 "use client";
 
+import { useMutation } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { ErrorState } from "@/components/domain/error-state";
 import { PasteBox } from "@/components/domain/paste-box";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
+import { createExtraction, isGuestResponse } from "@/lib/api/client";
+import { canFillManually, problemMessage } from "@/lib/api/problem";
+import { useAccessToken } from "@/lib/auth/use-access-token";
+import {
+  saveGuestExtraction,
+  saveSourceText,
+} from "@/lib/extraction/session-store";
 
 const MIN_LENGTH = 40;
+const MAX_LENGTH = 30_000;
 
 export function S0Workbench() {
   const [text, setText] = useState("");
-  const [reading, setReading] = useState(false);
+  const router = useRouter();
+  const { token } = useAccessToken();
   const { show } = useToast();
 
-  const canSubmit = text.trim().length >= MIN_LENGTH;
+  const mutation = useMutation({
+    mutationFn: (source: string) => createExtraction(source, token),
+    onSuccess: (response, source) => {
+      if (isGuestResponse(response)) {
+        saveGuestExtraction(response, source);
+        router.push("/hasil/tamu");
+        return;
+      }
+      saveSourceText(response.id, source);
+      router.push(`/hasil/${response.id}`);
+    },
+  });
+
+  const reading = mutation.isPending;
+  const canSubmit =
+    text.trim().length >= MIN_LENGTH && text.length <= MAX_LENGTH && !reading;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canSubmit || reading) return;
-
-    setReading(true);
-    window.setTimeout(() => {
-      setReading(false);
-      show("Ekstraksi otomatis menyusul di Fase 3. Hasilnya nanti tampil di sini.");
-    }, 900);
+    if (!canSubmit) return;
+    mutation.mutate(text);
   }
 
   return (
@@ -31,7 +53,7 @@ export function S0Workbench() {
       <PasteBox
         value={text}
         onChange={setText}
-        maxLength={20000}
+        maxLength={MAX_LENGTH}
         label="Lowongan"
         placeholder="Tempel teks lowongan di sini. Sertakan syarat dan tenggatnya bila ada…"
       />
@@ -39,7 +61,7 @@ export function S0Workbench() {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Button
           type="submit"
-          disabled={!canSubmit || reading}
+          disabled={!canSubmit}
           aria-busy={reading}
           className="min-w-40"
         >
@@ -57,8 +79,13 @@ export function S0Workbench() {
 
       <div aria-live="polite" className="min-h-5">
         {reading ? (
-          <div className="h-1 w-full overflow-hidden rounded-pill bg-line">
-            <div className="h-full w-1/2 animate-pulse rounded-pill bg-blue" />
+          <div className="flex flex-col gap-1">
+            <div className="h-1 w-full overflow-hidden rounded-pill bg-line">
+              <div className="h-full w-1/2 animate-pulse rounded-pill bg-blue" />
+            </div>
+            <p className="font-body text-xs text-ink-muted">
+              Membaca syarat lowongan… biasanya beberapa detik.
+            </p>
           </div>
         ) : (
           <p className="font-body text-xs text-ink-muted">
@@ -67,6 +94,30 @@ export function S0Workbench() {
           </p>
         )}
       </div>
+
+      {mutation.error ? (
+        <ErrorState
+          title="Belum berhasil dibaca"
+          description={problemMessage(mutation.error)}
+          action={
+            canFillManually(mutation.error) ? (
+              <p className="font-body text-sm text-ink">
+                Sementara ini kamu bisa mencatat syaratnya sendiri setelah masuk
+                ke akunmu.
+              </p>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => mutation.mutate(text)}
+                disabled={!canSubmit}
+              >
+                Coba lagi
+              </Button>
+            )
+          }
+        />
+      ) : null}
     </form>
   );
 }

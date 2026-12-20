@@ -8,7 +8,7 @@ from typing import Annotated, Any, cast
 from fastapi import APIRouter, Header, Request, Response
 
 from app.confirm_service import ConfirmService
-from app.deps import CurrentUser
+from app.deps import CurrentUser, OptionalPrincipal
 from app.errors import ProblemError
 from app.extraction_service import ExtractionService, normalize_source_text
 from app.guest_ticket import GuestTickets
@@ -85,7 +85,7 @@ async def create_extraction(
     request: Request,
     payload: ExtractionRequest,
     response: Response,
-    principal: CurrentUser,
+    principal: OptionalPrincipal,
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> ExtractionAccepted | ExtractionRef:
     """Text/URL is processed synchronously; images (202/polling) are not enabled yet."""

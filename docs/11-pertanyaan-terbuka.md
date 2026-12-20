@@ -38,6 +38,7 @@ Setiap butir punya **Default** yang boleh dipakai agen agar kerja tetap jalan. T
 | C10 | Pembatas laju multi-worker (3.8): penyimpanan memori atau Redis? | Memori (satu proses) / Redis via `RATE_LIMIT_STORAGE_URI` | Memori di dev; **produksi wajib Redis** (ADR 0009) — penghitung slot tamu 5/jam/IP di `GuestTickets` masih di memori dan hanya akurat satu proses | F9 |
 | C11 | Port lokal Supabase bentrok dengan rentang port Windows yang dikecualikan (54293–54392)? | Remap port di `supabase/config.jsonc` (tidak di-commit) atau jalankan `net stop winnat` sebagai admin | Remap sementara saat dev lokal; CI tidak terpengaruh | — |
 | C12 | Tiket tamu stateless bisa dikonfirmasi lebih dari sekali (replay) karena `jti` tidak dikonsumsi; ID tiket disimpan di mana? | Catat `jti` terpakai (tabel/Redis) / terima duplikat / batasi waktu | Terima duplikat dulu; catat `jti` bila penyalahgunaan terlihat (ADR 0005 tidak menyebut konsumsi `jti`) | F3 |
+| C13 | E2E web memakai MSW atau API lokal nyata? | MSW (cepat, tanpa DB) / API lokal + Supabase | API lokal nyata untuk alur 3.10; MSW ditunda sampai ada kebutuhan komponen yang lebih banyak | F3 |
 
 ## D. Ruang Latihan
 | # | Pertanyaan | Opsi | Default |

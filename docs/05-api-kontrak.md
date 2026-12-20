@@ -3,7 +3,7 @@
 Awalan `/v1`. OpenAPI otomatis di `/openapi.json`; klien TypeScript dibangkitkan dengan `openapi-typescript`. Semua respons JSON, UTF-8.
 
 ## 1. Umum
-- **Auth:** `Authorization: Bearer <Supabase JWT>`. Pengecualian: `POST /v1/extractions` mode tamu (tanpa JWT, hasil tidak disimpan, batas laju lebih ketat) dan `GET /healthz`.
+- **Auth:** `Authorization: Bearer <supabase jwt>`. Pengecualian: `POST /v1/extractions` mode tamu (tanpa JWT, hasil tidak disimpan, batas laju lebih ketat) dan `GET /healthz`. Tanpa header Authorization pada `POST /v1/extractions` → pengguna tamu anonim; header Bearer yang rusak/kedaluwarsa tetap `401 unauthorized` (tidak turun diam-diam menjadi tamu).
 - **Galat:** `application/problem+json`: `{type, title, status, code, detail, request_id}`. `code` stabil dan dipetakan ke teks Indonesia di klien.
 - **Kode galat:** `validation_error` 422, `unauthorized` 401, `forbidden` 403, `not_found` 404, `conflict` 409, `payload_too_large` 413, `rate_limited` 429, `link_unreadable` 422, `not_a_posting` 422, `llm_unavailable` 502, `budget_exhausted` 503 (jatuh ke Tier 1–2), `internal_error` 500.
 - **Idempotensi:** header `Idempotency-Key` untuk POST mahal (ekstraksi, sesi latihan).
