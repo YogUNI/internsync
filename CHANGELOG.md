@@ -33,3 +33,4 @@ Format: tanggal — tingkat (A/B/C) — ringkasan — dokumen terdampak.
 - 2026-12-17 — A — Fase 3.10: kontrak OpenAPI + klien typed (`lib/api`), S0 memanggil API nyata (tamu tanpa Authorization), `/hasil/[id]` + `/hasil/tamu` (evidence highlight, edit di tempat, konfirmasi, tab mobile), 46 tes web, E2E axe 0 — `docs/05`, `docs/10`, `docs/11`, `Makefile`, `apps/web/package.json`.
 - 2026-12-17 — A — Fase 4.1: `skills/taxonomy.py` (canonical_skill/major, same_group, Match via exact/alias/fuzzy, validasi alias ganda), 13 tes — `docs/10`.
 - 2026-12-17 — A — Fase 4.2: `eligibility/hard.py` + `types.py` (Profile, CriterionResult; check_semester/major/gpa/documents; reason/action code; tanpa LLM), 30 tes — `docs/10`, `docs/11`.
+- 2026-12-17 — A — Fase 4.3: `schema/weights.yaml`, `eligibility/weights.py`, `eligibility/engine.py` (overall, skill_score berbobot, embedding opsional ber-cache, deterministik), 20 tes — `docs/10`, `docs/11`.
