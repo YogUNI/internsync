@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "overall": {
+    "layak": "Kamu memenuhi syarat yang disebutkan di lowongan ini.",
+    "perlu_verifikasi": "Ada syarat yang belum bisa dicek. Lengkapi profilmu atau periksa lowongannya lagi.",
+    "belum_layak": "Ada syarat yang belum terpenuhi. Lihat rincian di bawah."
+  },
+  "criteria": {
+    "min_semester": "Semester minimum",
+    "accepted_majors": "Jurusan",
+    "min_gpa": "IPK minimum",
+    "document": "Dokumen"
+  },
+  "documents": {
+    "cv": "CV",
+    "portofolio": "Portofolio",
+    "transkrip": "Transkrip nilai",
+    "surat_pengantar": "Surat pengantar",
+    "surat_rekomendasi": "Surat rekomendasi",
+    "motivation_letter": "Surat motivasi",
+    "ktm": "KTM",
+    "sertifikat": "Sertifikat"
+  },
+  "reasons": {
+    "requirement_not_stated": "Syarat ini tidak disebutkan di lowongan, jadi belum bisa dinilai.",
+    "profile_missing": "Profilmu belum memuat data ini. Lengkapi dulu di halaman Akun.",
+    "semester_ok": "Kamu semester {p}, syaratnya {r}.",
+    "semester_low": "Kamu semester {p}, syaratnya {r}. Tunggu semester berikutnya atau cari lowongan lain.",
+    "major_ok": "Jurusanmu {p} cocok dengan syarat {r}.",
+    "major_mismatch": "Jurusanmu {p} tidak termasuk syarat {r}.",
+    "gpa_scale_unknown": "Skala IPK di lowongan tidak dikenali, jadi belum bisa dibandingkan.",
+    "gpa_ok": "IPK kamu {p}, syaratnya {r}.",
+    "gpa_low": "IPK kamu {p}, syaratnya {r}.",
+    "doc_ok": "Dokumen ini sudah kamu tandai sebagai milikmu.",
+    "doc_missing": "Dokumen ini belum kamu tandai sebagai milikmu."
+  },
+  "actions": {
+    "complete_profile": "Lengkapi profilmu dulu.",
+    "wait_semester": "Tunggu sampai semester yang disyaratkan.",
+    "choose_other_posting": "Cari lowongan yang menerima jurusanmu.",
+    "consider_other_posting": "Pertimbangkan lowongan dengan syarat IPK yang lebih rendah.",
+    "make_cv": "Susun CV.",
+    "make_portfolio": "Susun portofolio dari karya terbaikmu.",
+    "request_transcript": "Minta transkrip nilai ke kampus.",
+    "write_cover_letter": "Siapkan surat pengantar.",
+    "request_recommendation": "Minta surat rekomendasi.",
+    "write_motivation_letter": "Tulis surat motivasi.",
+    "prepare_ktm": "Siapkan KTM.",
+    "prepare_certificate": "Siapkan sertifikat pendukung.",
+    "prepare_document": "Siapkan dokumen yang diminta."
+  },
+  "via": {
+    "exact": "Cocok persis",
+    "alias": "Cocok lewat alias",
+    "embedding": "Mirip makna",
+    "interest": "Sesuai minat",
+    "none": "Belum cocok"
+  }
+}
