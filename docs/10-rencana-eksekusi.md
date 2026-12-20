@@ -270,6 +270,9 @@ Sudah dibangun di 0.4 (`packages/ai/src/internsync_ai/models.py`): `JobRequireme
 
 ### 4.5 Layanan dan endpoint
 `EligibilityService.run(posting_id, user)`: baca profil dan posting (service role, cek kepemilikan), jalankan engine, simpan `eligibility_runs` dengan `profile_snapshot`; `POST /v1/postings/{id}/eligibility`.
+- `eligibility_service.py`: `profile_from_row` (tanpa nama/kampus; `gpa` string→float; `documents_owned` `null`→`None`, `[]`→`()`), `profile_snapshot`, `result_payload`; respons `EligibilityRunOut` = `run_id`, `posting_id` + field docs/05 §3.
+- Router `postings.py`: tamu → 401, lowongan bukan milik → 404, `requirements` rusak → 422, admin kosong → 503; tiap panggilan menambah baris `eligibility_runs`.
+**Verifikasi:** 15 tes unit/router (`test_eligibility_api.py`) + 5 tes integrasi (`test_eligibility_flow.py`: profil lengkap → `layak` skor 1.0 + baris `eligibility_runs` tanpa field pribadi; dua panggilan → dua baris; tanpa profil → `perlu_verifikasi`/`profile_missing`/`complete_profile`; lowongan pengguna lain → 404; tiket tamu → 401). Suite API dengan Supabase lokal: 95 passed; tanpa env: 74 passed, 21 skipped. OpenAPI + `lib/api/schema.d.ts` di-generate ulang.
 
 ### 4.6 Frontend S3
 `EligibilityBanner`, ledger `CriterionRow`, akordeon "Bagaimana ini dihitung?" (tampilkan aturan dan bobot dari respons), CTA ke peta. Bila profil kosong: arahkan ke `/mulai` dengan pesan.

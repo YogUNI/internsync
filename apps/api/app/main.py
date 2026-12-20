@@ -12,6 +12,7 @@ from slowapi.errors import RateLimitExceeded
 from app.config import get_settings
 from app.confirm_service import ConfirmService
 from app.db import SupabaseAdmin
+from app.eligibility_service import EligibilityService
 from app.errors import register_exception_handlers
 from app.extraction_service import ExtractionService
 from app.guest_ticket import GuestTickets
@@ -39,6 +40,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings=settings, admin=admin, client=client, usage=usage
     )
     app.state.confirm_service = ConfirmService(admin=admin, tickets=tickets)
+    app.state.eligibility_service = EligibilityService(admin=admin)
     try:
         yield
     finally:

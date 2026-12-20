@@ -47,15 +47,18 @@ Server memverifikasi Bearer JWT Supabase (tiket tamu sebagai Bearer → `401`, h
 
 ## 3. Kelayakan dan rencana
 ### `POST /v1/postings/{id}/eligibility`
-Membaca profil (server), menjalankan mesin deterministik, menyimpan `eligibility_runs`.
+Membaca profil (server), menjalankan mesin deterministik, menyimpan `eligibility_runs` (append-only, `profile_snapshot` tanpa nama/kampus). Wajib pengguna (tamu → 401 `unauthorized`); lowongan milik pengguna lain → 404 `not_found`; `requirements` rusak → 422 `validation_error`.
 ```json
-{ "overall": "perlu_verifikasi", "skill_score": 0.62, "engine_version": "e1",
+{ "run_id": "uuid", "posting_id": "uuid",
+  "overall": "perlu_verifikasi", "skill_score": 0.62, "engine_version": "e1",
   "criteria": [
     {"criterion": "min_semester", "kind": "hard", "status": "pass", "requirement": "semester 5 ke atas",
      "profile_value": "6", "reason_code": "semester_ok", "action_code": null},
-    {"criterion": "document:portofolio", "kind": "hard", "status": "fail", "reason_code": "doc_missing", "action_code": "make_portfolio"} ],
+    {"criterion": "document:portofolio", "kind": "hard", "status": "fail", "requirement": "",
+     "profile_value": "", "reason_code": "doc_missing", "action_code": "make_portfolio"} ],
   "skill_breakdown": [{"skill": "canva", "weight": 0.5, "match": 1.0, "via": "exact"}] }
 ```
+Teks Indonesia untuk `reason_code`/`action_code`/`overall` tidak dikirim API; web mengambilnya dari `copy/eligibility.json` (docs/10 4.4). Profil belum ada → profil kosong → `perlu_verifikasi` dengan `profile_missing`. `documents_owned` `null` = belum diisi (`unknown`), `[]` = eksplisit tidak punya (`fail`).
 ### `POST /v1/postings/{id}/plan`
 ```json
 { "job_type": "mandiri", "guide_extraction_id": null, "regenerate": false }

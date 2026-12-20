@@ -297,6 +297,67 @@
         }
       }
     },
+    "/v1/postings/{posting_id}/eligibility": {
+      "post": {
+        "tags": [
+          "eligibility"
+        ],
+        "summary": "Run Eligibility",
+        "operationId": "run_eligibility_v1_postings__posting_id__eligibility_post",
+        "parameters": [
+          {
+            "name": "posting_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Posting Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Hasil kelayakan deterministik tersimpan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EligibilityRunOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized (tamu harus masuk)"
+          },
+          "404": {
+            "description": "not_found (bukan milik pengguna)"
+          },
+          "422": {
+            "description": "validation_error (syarat lowongan rusak)"
+          },
+          "503": {
+            "description": "internal_error"
+          }
+        }
+      }
+    },
     "/healthz": {
       "get": {
         "tags": [
@@ -417,6 +478,121 @@
           "field"
         ],
         "title": "Correction"
+      },
+      "CriterionOut": {
+        "properties": {
+          "criterion": {
+            "type": "string",
+            "title": "Criterion"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "hard",
+              "soft"
+            ],
+            "title": "Kind",
+            "default": "hard"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail",
+              "unknown",
+              "not_applicable"
+            ],
+            "title": "Status"
+          },
+          "requirement": {
+            "type": "string",
+            "title": "Requirement",
+            "default": ""
+          },
+          "profile_value": {
+            "type": "string",
+            "title": "Profile Value",
+            "default": ""
+          },
+          "reason_code": {
+            "type": "string",
+            "title": "Reason Code"
+          },
+          "action_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "criterion",
+          "status",
+          "reason_code"
+        ],
+        "title": "CriterionOut"
+      },
+      "EligibilityRunOut": {
+        "properties": {
+          "overall": {
+            "type": "string",
+            "enum": [
+              "layak",
+              "perlu_verifikasi",
+              "belum_layak"
+            ],
+            "title": "Overall"
+          },
+          "skill_score": {
+            "type": "number",
+            "title": "Skill Score"
+          },
+          "engine_version": {
+            "type": "string",
+            "title": "Engine Version"
+          },
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/CriterionOut"
+            },
+            "type": "array",
+            "title": "Criteria"
+          },
+          "skill_breakdown": {
+            "items": {
+              "$ref": "#/components/schemas/SkillBreakdownOut"
+            },
+            "type": "array",
+            "title": "Skill Breakdown"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "posting_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Posting Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "overall",
+          "skill_score",
+          "engine_version",
+          "criteria",
+          "skill_breakdown",
+          "run_id",
+          "posting_id"
+        ],
+        "title": "EligibilityRunOut"
       },
       "ExtractionAccepted": {
         "properties": {
@@ -785,6 +961,34 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "SkillBreakdownOut": {
+        "properties": {
+          "skill": {
+            "type": "string",
+            "title": "Skill"
+          },
+          "weight": {
+            "type": "number",
+            "title": "Weight"
+          },
+          "match": {
+            "type": "number",
+            "title": "Match"
+          },
+          "via": {
+            "type": "string",
+            "title": "Via"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill",
+          "weight",
+          "match",
+          "via"
+        ],
+        "title": "SkillBreakdownOut"
       },
       "ValidationError": {
         "properties": {
