@@ -84,6 +84,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/postings/{posting_id}/eligibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Eligibility */
+        post: operations["run_eligibility_v1_postings__posting_id__eligibility_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -149,6 +166,62 @@ export interface components {
             field: string;
             /** New Value */
             new_value?: unknown;
+        };
+        /** CriterionOut */
+        CriterionOut: {
+            /** Criterion */
+            criterion: string;
+            /**
+             * Kind
+             * @default hard
+             * @enum {string}
+             */
+            kind: "hard" | "soft";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pass" | "fail" | "unknown" | "not_applicable";
+            /**
+             * Requirement
+             * @default
+             */
+            requirement: string;
+            /**
+             * Profile Value
+             * @default
+             */
+            profile_value: string;
+            /** Reason Code */
+            reason_code: string;
+            /** Action Code */
+            action_code?: string | null;
+        };
+        /** EligibilityRunOut */
+        EligibilityRunOut: {
+            /**
+             * Overall
+             * @enum {string}
+             */
+            overall: "layak" | "perlu_verifikasi" | "belum_layak";
+            /** Skill Score */
+            skill_score: number;
+            /** Engine Version */
+            engine_version: string;
+            /** Criteria */
+            criteria: components["schemas"]["CriterionOut"][];
+            /** Skill Breakdown */
+            skill_breakdown: components["schemas"]["SkillBreakdownOut"][];
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Posting Id
+             * Format: uuid
+             */
+            posting_id: string;
         };
         /** ExtractionAccepted */
         ExtractionAccepted: {
@@ -300,6 +373,17 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** SkillBreakdownOut */
+        SkillBreakdownOut: {
+            /** Skill */
+            skill: string;
+            /** Weight */
+            weight: number;
+            /** Match */
+            match: number;
+            /** Via */
+            via: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -542,6 +626,58 @@ export interface operations {
             };
             /** @description validation_error */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    run_eligibility_v1_postings__posting_id__eligibility_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                posting_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hasil kelayakan deterministik tersimpan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EligibilityRunOut"];
+                };
+            };
+            /** @description unauthorized (tamu harus masuk) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not_found (bukan milik pengguna) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description validation_error (syarat lowongan rusak) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description internal_error */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
