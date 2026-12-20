@@ -1,5 +1,16 @@
 """Deterministic eligibility engine (docs/03 §4)."""
 
+from .copy import (
+    action_text,
+    copy_dir,
+    criterion_label,
+    explain,
+    known_codes,
+    load_copy,
+    overall_text,
+    reason_text,
+    via_text,
+)
 from .engine import (
     ENGINE_VERSION,
     EmbeddingFn,
@@ -30,6 +41,15 @@ from .weights import Weights, load_weights
 __all__ = [
     "DOCUMENT_ACTIONS",
     "ENGINE_VERSION",
+    "action_text",
+    "copy_dir",
+    "criterion_label",
+    "explain",
+    "known_codes",
+    "load_copy",
+    "overall_text",
+    "reason_text",
+    "via_text",
     "CriterionKind",
     "CriterionResult",
     "EligibilityResult",

@@ -34,3 +34,4 @@ Format: tanggal — tingkat (A/B/C) — ringkasan — dokumen terdampak.
 - 2026-12-17 — A — Fase 4.1: `skills/taxonomy.py` (canonical_skill/major, same_group, Match via exact/alias/fuzzy, validasi alias ganda), 13 tes — `docs/10`.
 - 2026-12-17 — A — Fase 4.2: `eligibility/hard.py` + `types.py` (Profile, CriterionResult; check_semester/major/gpa/documents; reason/action code; tanpa LLM), 30 tes — `docs/10`, `docs/11`.
 - 2026-12-17 — A — Fase 4.3: `schema/weights.yaml`, `eligibility/weights.py`, `eligibility/engine.py` (overall, skill_score berbobot, embedding opsional ber-cache, deterministik), 20 tes — `docs/10`, `docs/11`.
+- 2026-12-17 — A — Fase 4.4: `copy/eligibility.json` (alasan/aksi/label Indonesia) + `eligibility/copy.py`, salinan web `eligibility.data.json` via `sync:copy`, 12 tes AI + 2 API + 4 web — `docs/10`, `apps/web/package.json`.

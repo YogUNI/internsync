@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "check:tokens": "node scripts/check-tokens.mjs",
+    "sync:copy": "node scripts/sync-copy.mjs",
     "gen:api": "openapi-typescript lib/api/openapi.json -o lib/api/schema.d.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
