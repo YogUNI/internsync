@@ -244,7 +244,14 @@ Sudah dibangun di 0.4 (`packages/ai/src/internsync_ai/models.py`): `JobRequireme
 **Verifikasi:** 13 tes baru (`test_skills_taxonomy.py`): kunci persis, alias (`Ms Excel`, `hubungan media`), folding huruf/spasi/tanda baca, typo `microsft excel`, unknown → `None`, kategori (`excel`→tools, `media relations`→pr), dedupe daftar, jurusan (`Sistem Informasi`→`teknik informatika`, `DKV`→`desain komunikasi visual`), fuzzy `teknik informtika`, `same_group` (teknologi/ekonomi vs lintas rumpun/unknown), alias jurusan lain; total paket AI 253 passed; ruff/mypy bersih (38 berkas).
 
 ### 4.2 Mesin hard checks (tes lebih dulu)
-`eligibility/hard.py`: `check_semester`, `check_major`, `check_gpa`, `check_documents` menghasilkan `CriterionResult` (`pass|fail|unknown|not_applicable`) dengan `reason_code`, `action_code`, `requirement` (kutipan), `profile_value`. Semua kasus tepi di `03` §4.
+`eligibility/types.py`: `Profile(semester, semester_akhir=8, final_year, gpa, program_name, documents_owned, skills, interests)` (tanpa nama/kampus) dan `CriterionResult(criterion, status, reason_code, requirement, profile_value, action_code, kind)`.
+`eligibility/hard.py` (murni, tanpa I/O/LLM):
+- `check_semester`: angka → `semester ≥ n`; `"akhir"` → `final_year` atau `semester ≥ semester_akhir`; profil kosong → `unknown/profile_missing` (`complete_profile`); gagal → `semester_low` (`wait_semester`).
+- `check_major`: kunci/alias/rumpun via `skills.taxonomy`; dua jurusan diterima → lolos bila salah satu cocok; teks tak dikenal dibandingkan apa adanya; gagal → `major_mismatch` (`choose_other_posting`).
+- `check_gpa`: `gpa ≥ n`; nilai syarat di luar 0–4 → `unknown/gpa_scale_unknown`; gagal → `gpa_low` (`consider_other_posting`).
+- `check_documents`: satu hasil per dokumen (`document:<tipe>`), alias `KHS`/`CV` dinormalkan; `documents_owned=None` → `unknown/profile_missing`, `()` → gagal; aksi `make_cv`, `make_portfolio`, `request_transcript`, dst.
+- Syarat `tidak_disebutkan`/kosong → `unknown/requirement_not_stated` (tidak pernah menebak lolos). `not_applicable` disiapkan untuk kriteria soft tanpa bobot (4.3).
+**Verifikasi:** 30 tes (`test_eligibility_hard.py`): semester angka lulus/gagal/kosong, `akhir` via `final_year`/semester akhir/gagal/sebelum akhir, `final_year` memenuhi syarat angka; jurusan alias, rumpun (Manajemen–Akuntansi), dua jurusan, campuran, teks asing, profil kosong; IPK lulus/gagal/skala tak valid; dokumen semua/punya sebagian/`()`/`None`/alias KHS/dedupe/aksi generik; urutan `hard_checks`; tes sumber: modul eligibility tidak menyebut LLM/OpenAI; total paket AI 283 passed; ruff/mypy bersih (40 berkas).
 
 ### 4.3 Overall dan soft score
 `eligibility/engine.py`: `evaluate(profile, req, weights)`; overall sesuai aturan; skor keterampilan eksak/alias = 1.0, embedding = 0.5 (di belakang flag `USE_EMBEDDINGS`, cache), bobot dari `weights.yaml`. **Tes deterministik:** keluaran sama untuk masukan sama; `engine.py` tidak mengimpor modul LLM (tes impor).
