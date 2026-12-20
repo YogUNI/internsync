@@ -26,7 +26,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 pt-6 pb-24 sm:px-6 sm:pb-10">
         {children}
       </main>
-      <AppTabBar />
+      {/* usePathname() blocks prerendering, so the tab bar needs its own boundary. */}
+      <Suspense fallback={<div className="h-14 border-t border-line bg-white sm:hidden" />}>
+        <AppTabBar />
+      </Suspense>
     </div>
   );
 }

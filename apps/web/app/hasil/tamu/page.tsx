@@ -49,10 +49,10 @@ export default function GuestHasilPage() {
         },
         token as string,
       ),
-    onSuccess: () => {
+    onSuccess: (data) => {
       clearGuestExtraction();
-      show("Tersimpan. Lowongan masuk ke papanmu.");
-      router.push("/papan");
+      show("Tersimpan. Lanjut cek kelayakanmu.");
+      router.push(`/kelayakan/${data.posting_id}`);
     },
   });
 

@@ -5,6 +5,11 @@
     "perlu_verifikasi": "Ada syarat yang belum bisa dicek. Lengkapi profilmu atau periksa lowongannya lagi.",
     "belum_layak": "Ada syarat yang belum terpenuhi. Lihat rincian di bawah."
   },
+  "overall_title": {
+    "layak": "Kamu memenuhi syarat",
+    "perlu_verifikasi": "Hampir memenuhi",
+    "belum_layak": "Belum memenuhi"
+  },
   "criteria": {
     "min_semester": "Semester minimum",
     "accepted_majors": "Jurusan",
