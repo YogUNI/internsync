@@ -1,9 +1,9 @@
 SUPABASE ?= npx --yes supabase@3.6.0
 
-.PHONY: help dev build test lint typecheck eval-smoke eval-full db-reset db-types
+.PHONY: help dev build test lint typecheck eval-smoke eval-full db-reset db-types api-types
 
 help:
-	@echo "dev build test lint typecheck eval-smoke eval-full db-reset db-types"
+	@echo "dev build test lint typecheck eval-smoke eval-full db-reset db-types api-types"
 
 dev:
 	pnpm --filter web dev
@@ -37,3 +37,8 @@ db-reset:
 
 db-types:
 	$(SUPABASE) gen types typescript > apps/web/lib/supabase/database.types.ts
+
+# Regenerate the FastAPI contract and the typed client (docs/10 3.10).
+api-types:
+	cd apps/api && uv run python -c "import json,sys; from app.main import app; json.dump(app.openapi(), sys.stdout, indent=2, ensure_ascii=False)" > ../web/lib/api/openapi.json
+	pnpm --filter web gen:api
