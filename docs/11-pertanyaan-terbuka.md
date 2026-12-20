@@ -40,6 +40,7 @@ Setiap butir punya **Default** yang boleh dipakai agen agar kerja tetap jalan. T
 | C12 | Tiket tamu stateless bisa dikonfirmasi lebih dari sekali (replay) karena `jti` tidak dikonsumsi; ID tiket disimpan di mana? | Catat `jti` terpakai (tabel/Redis) / terima duplikat / batasi waktu | Terima duplikat dulu; catat `jti` bila penyalahgunaan terlihat (ADR 0005 tidak menyebut konsumsi `jti`) | F3 |
 | C13 | E2E web memakai MSW atau API lokal nyata? | MSW (cepat, tanpa DB) / API lokal + Supabase | API lokal nyata untuk alur 3.10; MSW ditunda sampai ada kebutuhan komponen yang lebih banyak | F3 |
 | C14 | Arti "semester akhir" pada `check_semester`: profil tidak punya kolom `semester_akhir` | Tambah kolom/pertanyaan di UI / pakai panjang studi default 8 + saklar `final_year` | `Profile.semester_akhir=8` dan `final_year` (dari saklar "tingkat akhir" nanti); sesuaikan bila UI menambah field | F4 |
+| C15 | Model embedding keterampilan (4.3): `multilingual-e5-small` vs `paraphrase-multilingual-MiniLM-L12-v2` | Uji pada pasangan berlabel, pilih lewat golden set | `USE_EMBEDDINGS` mati dulu; engine menerima `embed_fn` sehingga model bisa dipasang tanpa ubah engine | F7 |
 
 ## D. Ruang Latihan
 | # | Pertanyaan | Opsi | Default |

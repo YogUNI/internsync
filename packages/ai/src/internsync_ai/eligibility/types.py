@@ -34,3 +34,25 @@ class CriterionResult:
     profile_value: str = ""
     action_code: str | None = None
     kind: CriterionKind = "hard"
+
+
+Overall = Literal["layak", "perlu_verifikasi", "belum_layak"]
+
+
+@dataclass(frozen=True)
+class SkillBreakdown:
+    """One scored item: a required/preferred skill or the field interest."""
+
+    skill: str
+    weight: float
+    match: float
+    via: str  # exact | alias | embedding | interest | none
+
+
+@dataclass(frozen=True)
+class EligibilityResult:
+    overall: Overall
+    skill_score: float
+    criteria: list[CriterionResult]
+    skill_breakdown: list[SkillBreakdown]
+    engine_version: str = "e1"

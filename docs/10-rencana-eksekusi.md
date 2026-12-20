@@ -254,7 +254,13 @@ Sudah dibangun di 0.4 (`packages/ai/src/internsync_ai/models.py`): `JobRequireme
 **Verifikasi:** 30 tes (`test_eligibility_hard.py`): semester angka lulus/gagal/kosong, `akhir` via `final_year`/semester akhir/gagal/sebelum akhir, `final_year` memenuhi syarat angka; jurusan alias, rumpun (Manajemen–Akuntansi), dua jurusan, campuran, teks asing, profil kosong; IPK lulus/gagal/skala tak valid; dokumen semua/punya sebagian/`()`/`None`/alias KHS/dedupe/aksi generik; urutan `hard_checks`; tes sumber: modul eligibility tidak menyebut LLM/OpenAI; total paket AI 283 passed; ruff/mypy bersih (40 berkas).
 
 ### 4.3 Overall dan soft score
-`eligibility/engine.py`: `evaluate(profile, req, weights)`; overall sesuai aturan; skor keterampilan eksak/alias = 1.0, embedding = 0.5 (di belakang flag `USE_EMBEDDINGS`, cache), bobot dari `weights.yaml`. **Tes deterministik:** keluaran sama untuk masukan sama; `engine.py` tidak mengimpor modul LLM (tes impor).
+`schema/weights.yaml` (baru): `required_skill: 0.5`, `preferred_skill: 0.2`, `interest: 0.2`, `embedding.enabled: false`, `threshold: 0.82`, `model: intfloat/multilingual-e5-small`; dimuat `eligibility/weights.py` (`Weights`, `load_weights`, validasi bobot ≥ 0 & ambang 0–1).
+`eligibility/engine.py`:
+- `evaluate(profile, req, weights=None, *, embed_fn=None)` → `EligibilityResult(overall, skill_score, criteria, skill_breakdown, engine_version="e1")`.
+- Overall: ada `fail` → `belum_layak`; tanpa `fail` tapi ada `unknown` → `perlu_verifikasi`; selain itu `layak` (`not_applicable` diabaikan).
+- Soft: wajib 0.5, diutamakan 0.2 (dilewati bila duplikat wajib), minat bidang 0.2; cocok persis/alias → 1.0 (`via=exact|alias`), embedding cosine ≥ ambang → 0.5 (`via=embedding`), lainnya 0.0; `skor = Σ w·m / Σ w` dibulatkan 4 desimal; tanpa item → 0.0. Embedding hanya aktif bila `weights.embedding.enabled` atau env `USE_EMBEDDINGS=1` **dan** `embed_fn` diberikan; vektor di-cache per istilah (fold).
+- `overall_from`, `skill_breakdown`, `skill_score` diekspor terpisah.
+**Verifikasi:** 20 tes (`test_eligibility_engine.py`): bobot default & validasi; aturan overall (termasuk `not_applicable`); skill exact/alias/0; skor berbobot 0.7778; duplikat wajib-diutamakan; minat via alias jurusan (`Public Relations`↔`Ilmu Komunikasi`); minat salah → 0; `field_area` kosong → tanpa item; embedding mati (fungsi tidak dipanggil), embedding 0.5 + cache 2 panggilan untuk 2 istilah unik (`SQL`/`sql`), di bawah ambang → 0, env `USE_EMBEDDINGS=1`; gabungan hard+soft `layak`; profil kosong → `perlu_verifikasi`; `fail` mengalahkan `unknown`; determinisme dua panggilan identik; tes sumber tanpa impor LLM. Total paket AI 303 passed; ruff/mypy bersih (42 berkas).
 
 ### 4.4 Teks penjelasan
 `copy/eligibility.json` (kunci → kalimat Indonesia) dipakai bersama oleh API (tes) dan web. Contoh: `semester_ok` → "kamu semester {p}, syarat {r}".
