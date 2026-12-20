@@ -240,7 +240,8 @@ Sudah dibangun di 0.4 (`packages/ai/src/internsync_ai/models.py`): `JobRequireme
 **Baca:** `03` §4–5, `01` F3, `06` S3.
 
 ### 4.1 Pemuat taksonomi dan alias
-`skills/taxonomy.py` memuat `schema/skills_taxonomy.yaml`; `canonical_skill(text)` (exact → alias → `rapidfuzz` ≥ 90); `canonical_major(text)` dan `same_group(a,b)`.
+`skills/taxonomy.py` memuat `schema/skills_taxonomy.yaml` lewat `taxonomy.load_taxonomy()`; `canonical_skill(text, threshold=90)` (kunci/alias persis → `rapidfuzz` `token_set_ratio` ≥ 90), `canonical_skills(values)` (dedupe, urutan pertama), `canonical_major(text, threshold=88)`, `major_group`, `same_group(a,b)`; alias ganda di YAML → `ValueError`; `Match(key, via, score)` membedakan `exact`/`alias`/`fuzzy` untuk skor kelayakan nanti. Tidak ada impor LLM/IO setelah taksonomi dimuat.
+**Verifikasi:** 13 tes baru (`test_skills_taxonomy.py`): kunci persis, alias (`Ms Excel`, `hubungan media`), folding huruf/spasi/tanda baca, typo `microsft excel`, unknown → `None`, kategori (`excel`→tools, `media relations`→pr), dedupe daftar, jurusan (`Sistem Informasi`→`teknik informatika`, `DKV`→`desain komunikasi visual`), fuzzy `teknik informtika`, `same_group` (teknologi/ekonomi vs lintas rumpun/unknown), alias jurusan lain; total paket AI 253 passed; ruff/mypy bersih (38 berkas).
 
 ### 4.2 Mesin hard checks (tes lebih dulu)
 `eligibility/hard.py`: `check_semester`, `check_major`, `check_gpa`, `check_documents` menghasilkan `CriterionResult` (`pass|fail|unknown|not_applicable`) dengan `reason_code`, `action_code`, `requirement` (kutipan), `profile_value`. Semua kasus tepi di `03` §4.
