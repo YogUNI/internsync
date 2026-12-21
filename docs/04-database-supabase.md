@@ -53,7 +53,7 @@ supabase db push --yes --remote        # ke proyek jarak jauh (CLI v3)
 ```
 Aturan: satu perubahan skema = satu file migrasi baru; jangan edit migrasi yang sudah di-push. Setelah migrasi, regenerasi tipe TypeScript.
 
-Migrasi saat ini: `20261215100507_init.sql`, `20261216011747_extractions_user_not_null.sql` (indeks cache per pengguna), dan `20261217120000_confirm_extraction.sql` (fungsi `public.confirm_extraction(...)` yang menulis `extractions`, `extraction_corrections`, `postings` dalam satu transaksi; hanya `service_role` yang boleh mengeksekusi).
+Migrasi saat ini: `20261215100507_init.sql`, `20261216011747_extractions_user_not_null.sql` (indeks cache per pengguna), `20261217120000_confirm_extraction.sql` (fungsi `public.confirm_extraction(...)` yang menulis `extractions`, `extraction_corrections`, `postings` dalam satu transaksi; hanya `service_role` yang boleh mengeksekusi), dan `20261220094500_tasks_unique_template_key.sql` (indeks unik `tasks (application_id, template_key)` sebagai arbiter `ON CONFLICT` untuk peta persiapan; `template_key` NULL milik tugas pengguna tidak dibatasi karena NULL tidak pernah sama dengan NULL).
 
 Catatan CLI v3: `supabase init` menulis `supabase/config.jsonc` (kunci email lokal `local_smtp`, UI email Mailpit di `http://127.0.0.1:54324`); perintah DB default ke stack lokal dan `--remote` untuk proyek hosted; flag `--local` pada `gen types` sudah usang. Stack lokal menyajikan JWKS ES256 di `/auth/v1/.well-known/jwks.json` dan menerbitkan kunci baru `sb_publishable_…` / `sb_secret_…` (variabel env lama tetap dipakai, lihat `02` §6).
 

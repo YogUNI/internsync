@@ -75,6 +75,42 @@ class SupabaseAdmin:
             raise SupabaseError(message)
         return response.json()
 
+    async def upsert(
+        self,
+        table: str,
+        rows: list[dict[str, Any]],
+        *,
+        on_conflict: str,
+    ) -> list[dict[str, Any]]:
+        """Insert or merge on a unique key (`on_conflict=a,b`)."""
+        response = await self._client.post(
+            f"/{table}",
+            params={"on_conflict": on_conflict},
+            json=rows,
+            headers={"Prefer": "resolution=merge-duplicates,return=representation"},
+        )
+        if response.status_code >= 400:
+            raise SupabaseError(f"{table} upsert gagal: {response.status_code}")
+        return list(response.json())
+
+    async def update(
+        self, table: str, *, params: dict[str, str], values: dict[str, Any]
+    ) -> list[dict[str, Any]]:
+        response = await self._client.patch(
+            f"/{table}",
+            params=params,
+            json=values,
+            headers={"Prefer": "return=representation"},
+        )
+        if response.status_code >= 400:
+            raise SupabaseError(f"{table} update gagal: {response.status_code}")
+        return list(response.json())
+
+    async def delete(self, table: str, *, params: dict[str, str]) -> None:
+        response = await self._client.delete(f"/{table}", params=params)
+        if response.status_code >= 400:
+            raise SupabaseError(f"{table} delete gagal: {response.status_code}")
+
 
 def user_scoped_client(settings: Settings, access_token: str) -> httpx.AsyncClient:
     """A client that acts *as the user*; RLS decides what is visible (docs/08 §4)."""

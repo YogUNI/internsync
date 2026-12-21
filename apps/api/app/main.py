@@ -17,6 +17,7 @@ from app.errors import register_exception_handlers
 from app.extraction_service import ExtractionService
 from app.guest_ticket import GuestTickets
 from app.middleware import RequestIdMiddleware
+from app.plan_service import PlanService
 from app.providers import build_llm_client, build_usage_service
 from app.ratelimit import limiter, rate_limit_handler
 from app.routers import api_router
@@ -41,6 +42,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     app.state.confirm_service = ConfirmService(admin=admin, tickets=tickets)
     app.state.eligibility_service = EligibilityService(admin=admin)
+    app.state.plan_service = PlanService(admin=admin)
     try:
         yield
     finally:
