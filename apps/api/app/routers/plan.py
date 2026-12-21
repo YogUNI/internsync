@@ -52,6 +52,7 @@ async def build_plan(
         principal.user_id,
         job_type=body.job_type,
         guide_extraction_id=body.guide_extraction_id,
+        guide_step_indexes=body.guide_step_indexes,
         regenerate=body.regenerate,
     )
     return PlanOut.model_validate(result)

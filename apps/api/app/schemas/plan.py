@@ -14,6 +14,7 @@ JobType = Literal["mandiri", "wajib_kuliah", "program_resmi", "tidak_jelas"]
 class PlanRequest(BaseModel):
     job_type: JobType | None = None
     guide_extraction_id: UUID | None = None
+    guide_step_indexes: list[int] | None = None
     regenerate: bool = False
 
 

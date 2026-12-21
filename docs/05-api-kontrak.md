@@ -63,11 +63,12 @@ Membaca profil (server), menjalankan mesin deterministik, menyimpan `eligibility
 Teks Indonesia untuk `reason_code`/`action_code`/`overall` tidak dikirim API; web mengambilnya dari `copy/eligibility.json` (docs/10 4.4). Profil belum ada → profil kosong → `perlu_verifikasi` dengan `profile_missing`. `documents_owned` `null` = belum diisi (`unknown`), `[]` = eksplisit tidak punya (`fail`).
 ### `POST /v1/postings/{id}/plan`
 ```json
-{ "job_type": "mandiri", "guide_extraction_id": null, "regenerate": false }
+{ "job_type": "mandiri", "guide_extraction_id": null, "guide_step_indexes": null, "regenerate": false }
 ```
 Membuat/memperbarui `applications` (bila belum ada) dan `tasks`. Respons: daftar tugas dengan `due_date`, `source`, `urgent`.
 - Wajib pengguna (tamu → `401 unauthorized`); lowongan pengguna lain → `404 not_found`; `guide_extraction_id` bukan panduan milik pengguna → `404 not_found`; `job_type` di luar 4 nilai → `422 validation_error`.
 - `job_type` opsional: bila diisi, hanya dipakai untuk regenerasi (tidak mengubah `postings.job_type`); default dari posting.
+- `guide_extraction_id` opsional: langkah panduan menjadi tugas `source='guide'`; `guide_step_indexes` (opsional, indeks 0-based) membatasi hanya langkah yang dipilih pengguna. Setelah langkahnya tersimpan sebagai tugas, baris `extractions` panduan itu dihapus — teks panduan tidak disimpan.
 - `regenerate=false` dan sudah ada tugas → daftar yang tersimpan dikembalikan apa adanya (tanpa menyentuh DB).
 - `regenerate=true` → jalankan `plan/generator.py` memakai hasil kelayakan terakhir (`eligibility_runs` terbaru; bila belum ada, evaluasi profil saat itu tanpa menyimpan run), lalu: baris `source='user'` dan `status='done'` tidak disentuh; baris lain yang kuncinya tidak ada lagi dihapus; sisanya di-`upsert` pada `(application_id, template_key)`.
 - Respons:

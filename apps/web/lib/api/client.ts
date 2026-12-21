@@ -14,6 +14,8 @@ export type ConfirmResponse = components["schemas"]["ConfirmResponse"];
 export type Correction = components["schemas"]["Correction"];
 export type EligibilityRun = components["schemas"]["EligibilityRunOut"];
 export type Criterion = components["schemas"]["CriterionOut"];
+export type Plan = components["schemas"]["PlanOut"];
+export type PlanTask = components["schemas"]["TaskOut"];
 
 export type RequirementsResult = Record<string, FieldView>;
 
@@ -114,6 +116,51 @@ export function runEligibility(
   return request<EligibilityRun>(
     `/v1/postings/${encodeURIComponent(postingId)}/eligibility`,
     { method: "POST", signal },
+    token,
+  );
+}
+
+export function buildPlan(
+  postingId: string,
+  body: {
+    job_type?: string | null;
+    guide_extraction_id?: string | null;
+    guide_step_indexes?: number[] | null;
+    regenerate?: boolean;
+  },
+  token: string,
+  signal?: AbortSignal,
+): Promise<Plan> {
+  return request<Plan>(
+    `/v1/postings/${encodeURIComponent(postingId)}/plan`,
+    { method: "POST", body: JSON.stringify(body), signal },
+    token,
+  );
+}
+
+export type GuideExtraction = {
+  id?: string;
+  status: string;
+  result?: {
+    title?: string | null;
+    steps?: {
+      title: string;
+      description?: string | null;
+      kind: string;
+      lead_time_days?: number | null;
+      documents?: string[];
+      evidence?: { quote: string }[];
+    }[];
+  } | null;
+};
+
+export function extractGuide(text: string, token: string): Promise<GuideExtraction> {
+  return request<GuideExtraction>(
+    "/v1/extractions",
+    {
+      method: "POST",
+      body: JSON.stringify({ doc_kind: "panduan", source_type: "text", text, save: true }),
+    },
     token,
   );
 }

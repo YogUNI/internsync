@@ -78,6 +78,7 @@ class PlanService:
         *,
         job_type: str | None = None,
         guide_extraction_id: uuid.UUID | None = None,
+        guide_step_indexes: list[int] | None = None,
         regenerate: bool = False,
     ) -> dict[str, Any]:
         if self._admin is None:
@@ -109,7 +110,9 @@ class PlanService:
             return self._payload(application, posting_id, existing_rows)
 
         eligibility = await self._eligibility(posting, user_id)
-        guide_steps = await self._guide_steps(guide_extraction_id, user_id)
+        guide_steps = await self._guide_steps(
+            guide_extraction_id, user_id, guide_step_indexes
+        )
 
         plan = generate(
             posting=PlanPosting(deadline=deadline, job_type=chosen),  # type: ignore[arg-type]
@@ -120,6 +123,11 @@ class PlanService:
         )
 
         await self._persist(application_id, user_id, plan)
+        if guide_extraction_id is not None:
+            # Langkah sudah menjadi tugas; teks panduan tidak perlu disimpan.
+            await self._admin.delete(
+                "extractions", params={"id": f"eq.{guide_extraction_id}"}
+            )
         rows = await self._tasks(application_id)
         return self._payload(application, posting_id, rows)
 
@@ -196,7 +204,10 @@ class PlanService:
         return evaluate(profile_from_row(profile_row), requirements)
 
     async def _guide_steps(
-        self, guide_extraction_id: uuid.UUID | None, user_id: uuid.UUID
+        self,
+        guide_extraction_id: uuid.UUID | None,
+        user_id: uuid.UUID,
+        indexes: list[int] | None = None,
     ) -> list[GuideStep]:
         if guide_extraction_id is None:
             return []
@@ -222,6 +233,7 @@ class PlanService:
                 "Validation error",
                 "Hasil panduan tidak valid.",
             ) from exc
+        wanted = None if indexes is None else set(indexes)
         return [
             GuideStep(
                 key=_step_key(step.title, index),
@@ -230,6 +242,7 @@ class PlanService:
                 lead_time_days=step.lead_time_days,
             )
             for index, step in enumerate(guide.steps)
+            if wanted is None or index in wanted
         ]
 
     async def _persist(

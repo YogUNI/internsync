@@ -1111,6 +1111,20 @@
             ],
             "title": "Guide Extraction Id"
           },
+          "guide_step_indexes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guide Step Indexes"
+          },
           "regenerate": {
             "type": "boolean",
             "title": "Regenerate",
