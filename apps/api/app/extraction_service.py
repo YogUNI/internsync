@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from internsync_ai import pipeline
+from internsync_ai.guide import extract_guide
 from internsync_ai.llm import LLMClient, UsageService
 from internsync_ai.models import JobRequirements
 
@@ -18,6 +19,7 @@ from app.errors import ProblemError
 from app.schemas.extraction import ExtractionRequest
 
 REUSABLE_STATUSES = ("confirmed", "needs_review")
+GUIDE_PIPELINE_VERSION = "0.1.0-guide"
 
 
 @dataclass(frozen=True)
@@ -40,13 +42,6 @@ def normalize_source_text(request: ExtractionRequest) -> str:
     if not text:
         raise ProblemError(
             422, "validation_error", "Validation error", "Teks/tautan kosong."
-        )
-    if request.doc_kind != "lowongan":
-        raise ProblemError(
-            422,
-            "validation_error",
-            "Validation error",
-            "Hanya ekstraksi lowongan yang didukung saat ini.",
         )
     return text
 
@@ -85,8 +80,11 @@ class ExtractionService:
         started = time.perf_counter()
         text = source_text if source_text is not None else normalize_source_text(request)
         digest = text_hash or compute_text_hash(text)
+        doc_kind = request.doc_kind
 
-        cached = await self._find_cached(digest, user_id) if self._cache else None
+        cached = (
+            await self._find_cached(digest, user_id, doc_kind) if self._cache else None
+        )
         if cached is not None:
             return ExtractionOutcome(
                 id=uuid.UUID(str(cached["id"])),
@@ -102,19 +100,28 @@ class ExtractionService:
         client = self._client if gate.allowed else None
 
         try:
-            outcome = await pipeline.run(text, client=client, budget_ok=gate.allowed)
+            if doc_kind == "panduan":
+                result, llm_results, pipeline_version = await self._run_guide(
+                    text, client
+                )
+            else:
+                outcome = await pipeline.run(text, client=client, budget_ok=gate.allowed)
+                result = to_result_dict(outcome.requirements)
+                llm_results = outcome.llm_results
+                pipeline_version = pipeline.PIPELINE_VERSION
+        except ProblemError:
+            raise
         except Exception as exc:  # AI-layer failures map to documented codes
             raise _as_problem(exc) from exc
 
-        cost = await self._record_calls(outcome.llm_results)
+        cost = await self._record_calls(llm_results)
         latency_ms = int((time.perf_counter() - started) * 1000)
-        result = to_result_dict(outcome.requirements)
 
         if self._admin is None or user_id is None:
             return ExtractionOutcome(
                 id=uuid.UUID(int=0),
                 status="needs_review",
-                pipeline_version=pipeline.PIPELINE_VERSION,
+                pipeline_version=pipeline_version,
                 cost_usd=cost,
                 latency_ms=latency_ms,
                 result=result,
@@ -126,12 +133,12 @@ class ExtractionService:
             [
                 {
                     "user_id": str(user_id),
-                    "doc_kind": request.doc_kind,
+                    "doc_kind": doc_kind,
                     "source_type": request.source_type,
                     "source_ref": request.url,
                     "text_hash": digest,
                     "status": "needs_review",
-                    "pipeline_version": pipeline.PIPELINE_VERSION,
+                    "pipeline_version": pipeline_version,
                     "result": result,
                     "cost_usd": cost,
                     "latency_ms": latency_ms,
@@ -141,11 +148,31 @@ class ExtractionService:
         return ExtractionOutcome(
             id=uuid.UUID(str(rows[0]["id"])),
             status="needs_review",
-            pipeline_version=pipeline.PIPELINE_VERSION,
+            pipeline_version=pipeline_version,
             cost_usd=cost,
             latency_ms=latency_ms,
             result=result,
             from_cache=False,
+        )
+
+    async def _run_guide(
+        self, text: str, client: LLMClient | None
+    ) -> tuple[dict[str, Any], list[Any], str]:
+        """Guides are Tier 3 only: without the reader there is nothing to show."""
+        if client is None:
+            raise ProblemError(
+                502,
+                "llm_unavailable",
+                "LLM unavailable",
+                "Panduan hanya bisa dibaca dengan AI. Coba lagi nanti, atau salin "
+                "langkahnya sebagai tugas sendiri.",
+            )
+        model = self._settings.llm_model_extract or None
+        guide_result = await extract_guide(client, text, model=model)
+        return (
+            guide_result.guide.model_dump(mode="json"),
+            guide_result.results,
+            GUIDE_PIPELINE_VERSION,
         )
 
     async def fetch(
@@ -160,9 +187,9 @@ class ExtractionService:
         )
 
     async def _find_cached(
-        self, text_hash: str, user_id: uuid.UUID | None
+        self, text_hash: str, user_id: uuid.UUID | None, doc_kind: str = "lowongan"
     ) -> dict[str, Any] | None:
-        """Cache only within the same owner; never leak another user's text (docs/08)."""
+        """Cache only within the same owner and document kind (docs/08)."""
         if self._admin is None or user_id is None:
             return None
         rows = await self._admin.select(
@@ -170,6 +197,7 @@ class ExtractionService:
             params={
                 "text_hash": f"eq.{text_hash}",
                 "user_id": f"eq.{user_id}",
+                "doc_kind": f"eq.{doc_kind}",
                 "status": f"in.({','.join(REUSABLE_STATUSES)})",
                 "order": "created_at.desc",
             },
