@@ -211,7 +211,7 @@ export function MulaiWizard({
                     key={skill.key}
                     type="button"
                     onClick={() => setSkills(normalizeSkills([...skills, skill.key], MAX_SKILLS))}
-                    className="flex min-h-9 items-center gap-1 rounded-pill border border-line px-3 font-body text-sm text-ink-muted hover:border-blue hover:text-blue"
+                    className="flex min-h-9 items-center gap-1 rounded-pill border border-line px-3 font-body text-sm text-ink-muted hover:border-action hover:text-action"
                   >
                     <Plus className="size-3.5" aria-hidden="true" />
                     {skill.key}
