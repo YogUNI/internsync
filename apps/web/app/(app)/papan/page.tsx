@@ -1,24 +1,60 @@
 import { Suspense } from "react";
 
+import type { BoardCard } from "@/components/domain/application-card";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { ApplicationStatus } from "@/lib/applications/status";
 import { requireUser } from "@/lib/auth/require-user";
+import { createClient } from "@/lib/supabase/server";
+
+import { PapanClient } from "./papan-client";
+
+type Row = {
+  id: string;
+  status: string;
+  deadline: string | null;
+  posting_id: string;
+  postings: { title: string; company: string | null; deadline: string | null } | null;
+  tasks: { status: string }[] | null;
+};
+
+function toCard(row: Row): BoardCard {
+  const tasks = row.tasks ?? [];
+  return {
+    id: row.id,
+    postingId: row.posting_id,
+    title: row.postings?.title ?? "Lowongan",
+    company: row.postings?.company ?? null,
+    deadline: row.deadline ?? row.postings?.deadline ?? null,
+    status: row.status as ApplicationStatus,
+    done: tasks.filter((task) => task.status === "done").length,
+    total: tasks.length,
+  };
+}
 
 async function PapanContent() {
   await requireUser("/papan");
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("applications")
+    .select(
+      "id, status, deadline, posting_id, postings(title, company, deadline), tasks(status)",
+    )
+    .order("updated_at", { ascending: false });
 
-  return (
-    <section className="flex flex-col gap-4">
-      <p className="font-mono text-xs tracking-wide text-ink-muted">Papan</p>
-      <h1 className="font-head text-3xl text-navy">Papan lamaran</h1>
-      <p className="max-w-xl font-body text-base text-ink-muted">
-        Kolom status dan kartu lamaran menyusul di Fase 5.
-      </p>
-    </section>
-  );
+  const cards = ((data ?? []) as unknown as Row[]).map(toCard);
+  return <PapanClient initial={cards} />;
 }
 
 export default function PapanPage() {
   return (
-    <Suspense fallback={<p className="font-body text-sm text-ink-muted">Memuat papan…</p>}>
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-3">
+          <Skeleton className="h-8 w-56" />
+          <Skeleton className="h-48 w-full" />
+        </div>
+      }
+    >
       <PapanContent />
     </Suspense>
   );

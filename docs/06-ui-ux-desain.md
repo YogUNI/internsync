@@ -71,7 +71,8 @@ Rute `/peta/[postingId]`, wajib masuk.
 Atas: bilah progres Digital Blue "2 dari 5 selesai" + chip posisi. Desktop: **jalur horizontal** dengan tonggak (lingkaran) berlabel tanggal, dari hari ini sampai tenggat; tonggak lewat tanggal berwarna warn. Di bawahnya daftar tugas (centang, judul, tanggal, chip "Mendesak"). Mobile: jalur vertikal. Kartu "Punya panduan magang dari kampusmu?" dengan tombol "Tempel panduan" (opsional, penjelasan: hanya kamu yang menempelkannya; kami tidak menghubungi kampusmu). Tugas dari panduan diberi label "dari panduan yang kamu tempel".
 
 ### S5 Papan lamaran
-Desktop: kolom per status (Tersimpan, Persiapan, Siap, Dilamar, Wawancara, Hasil) dengan kartu yang dapat diseret dan **juga** dapat dipindah lewat menu (aksesibilitas keyboard). Mobile: chip status di atas, daftar kartu. Kartu: posisi, organisasi, tenggat (warn bila ≤ 3 hari), bilah progres tugas. Tombol "+ Tempel lowongan baru".
+Rute `/papan`, wajib masuk.
+Desktop: kolom per status (Tersimpan, Persiapan, Siap, Dilamar, Wawancara, Hasil) dengan kartu yang dapat diseret dan **juga** dapat dipindah lewat menu (aksesibilitas keyboard). Enam kolom muat dalam satu baris di ≥1280 px (grid), tanpa gulir horizontal. Mobile: chip status di atas, daftar kartu. Kartu: posisi, organisasi, tenggat (warn bila ≤ 3 hari), bilah progres tugas. Tombol "+ Tempel lowongan baru". Lamaran berstatus `withdrawn` ditampilkan di bagian "Ditarik" di bawah papan.
 
 ### S6 Latihan: pilih situasi
 Tiga kartu pilihan (Wawancara magang, Sidang tugas akhir, Presentasi singkat) dengan ikon Lucide (briefcase, graduation-cap, presentation). Segmen "Gaya penguji: Ramah | Standar | Tegas". Opsi "Gunakan lowongan ini" bila datang dari posting. Catatan privasi satu baris. Tombol "Mulai latihan".

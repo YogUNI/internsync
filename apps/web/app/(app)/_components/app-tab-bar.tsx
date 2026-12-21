@@ -28,7 +28,7 @@ export function AppTabBar() {
               href={href}
               aria-current={active ? "page" : undefined}
               className={`flex min-h-14 flex-col items-center justify-center gap-1 font-body text-xs ${
-                active ? "text-blue" : "text-ink-muted"
+                active ? "text-action" : "text-ink-muted"
               }`}
             >
               <Icon className="size-5" strokeWidth={1.75} aria-hidden="true" />

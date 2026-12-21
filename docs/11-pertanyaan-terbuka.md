@@ -43,6 +43,7 @@ Setiap butir punya **Default** yang boleh dipakai agen agar kerja tetap jalan. T
 | C15 | Model embedding keterampilan (4.3): `multilingual-e5-small` vs `paraphrase-multilingual-MiniLM-L12-v2` | Uji pada pasangan berlabel, pilih lewat golden set | `USE_EMBEDDINGS` mati dulu; engine menerima `embed_fn` sehingga model bisa dipasang tanpa ubah engine | F7 |
 | C16 | Arti `documents_owned` kosong: wizard onboarding menyimpan `[]` bila langkah dokumen dilewati | Anggap "belum diisi" (`unknown`) / anggap eksplisit tidak punya (`fail`) | Profil ada + `[]` = eksplisit tidak punya (`fail`); tanpa baris profil = `unknown`; `null` = `unknown`. Ubah bila onboarding menambah status "belum tahu" | F4.6 |
 | C17 | Regenerasi peta: tugas berstatus `doing` (sedang dikerjakan) atau `todo` yang sudah disunting pengguna | Pertahankan semua baris yang ada (kecuali yang kuncinya hilang) / hanya `user` + `done` seperti spesifikasi | Ikut `03` §6: hanya `source='user'` dan `status='done'` yang dipertahankan; `doing` direset ke `todo` saat regenerasi. Ubah bila pengguna merasa kehilangan progres | F5.3 |
+| C18 | Pindah status papan: apakah boleh melompati kolom (mis. `saved` → `applied`)? | Hanya satu langkah maju seperti diagram `13` D10 / boleh lompat maju | Satu langkah maju; `withdrawn` dari status mana pun sebelum `result`. Berlaku di klien (`canMove`) dan trigger DB. Bila pengguna sering melamar langsung tanpa tahap persiapan, longgarkan aturan ini | F5.5 |
 
 ## D. Ruang Latihan
 | # | Pertanyaan | Opsi | Default |
