@@ -67,6 +67,7 @@ Rute `/kelayakan/[id]` (`posting_id`), wajib masuk.
 Pita ringkasan di atas (banner Cloud dengan tepi kiri 6 px `blue`): "Hampir memenuhi" + satu kalimat. Di bawahnya **ledger** kriteria: gutter kiri berisi ikon status (✓ ok, ✗ danger, ! warn, ? unknown) lalu judul kriteria, alasan satu baris, dan tindakan lanjutan sebagai tautan ("Mulai dari templat portofolio"). Rincian skor keterampilan dalam akordeon "Bagaimana ini dihitung?" (menampilkan aturan dan bobot). CTA: "Lihat peta persiapan". Bila profil belum ada, layar diganti ajakan "Isi profil" ke `/mulai`.
 
 ### S4 Peta persiapan
+Rute `/peta/[postingId]`, wajib masuk.
 Atas: bilah progres Digital Blue "2 dari 5 selesai" + chip posisi. Desktop: **jalur horizontal** dengan tonggak (lingkaran) berlabel tanggal, dari hari ini sampai tenggat; tonggak lewat tanggal berwarna warn. Di bawahnya daftar tugas (centang, judul, tanggal, chip "Mendesak"). Mobile: jalur vertikal. Kartu "Punya panduan magang dari kampusmu?" dengan tombol "Tempel panduan" (opsional, penjelasan: hanya kamu yang menempelkannya; kami tidak menghubungi kampusmu). Tugas dari panduan diberi label "dari panduan yang kamu tempel".
 
 ### S5 Papan lamaran

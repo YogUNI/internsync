@@ -414,6 +414,8 @@ export interface components {
             job_type?: ("mandiri" | "wajib_kuliah" | "program_resmi" | "tidak_jelas") | null;
             /** Guide Extraction Id */
             guide_extraction_id?: string | null;
+            /** Guide Step Indexes */
+            guide_step_indexes?: number[] | null;
             /**
              * Regenerate
              * @default false

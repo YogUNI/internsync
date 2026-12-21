@@ -68,6 +68,7 @@ class FakeAdmin:
         self.guide: dict[str, Any] | None = None
         self.inserted_applications = 0
         self.deletes: list[dict[str, str]] = []
+        self.deleted_guides: list[dict[str, str]] = []
 
     async def select_one(
         self, table: str, *, params: dict[str, str]
@@ -136,6 +137,9 @@ class FakeAdmin:
         return saved
 
     async def delete(self, table: str, *, params: dict[str, str]) -> None:
+        if table == "extractions":
+            self.deleted_guides.append(params)
+            return
         assert table == "tasks"
         self.deletes.append(params)
         keep: list[dict[str, Any]] = []
@@ -323,6 +327,7 @@ async def test_guide_steps_become_tasks() -> None:
     assert guide[0]["title"] == "Minta surat pengantar ke akademik"
     assert guide[0]["due_date"] == "2026-11-14"
     assert guide[0]["template_key"].startswith("guide:")
+    assert admin.deleted_guides == [{"id": f"eq.{GUIDE_ID}"}]
 
 
 async def test_missing_posting_is_404() -> None:
@@ -337,6 +342,45 @@ async def test_missing_guide_is_404() -> None:
     with pytest.raises(ProblemError) as excinfo:
         await service(admin).build(POSTING_ID, USER_ID, guide_extraction_id=GUIDE_ID)
     assert excinfo.value.status == 404
+
+
+async def test_only_chosen_guide_steps_become_tasks() -> None:
+    admin = FakeAdmin()
+    admin.guide = {
+        "id": str(GUIDE_ID),
+        "user_id": str(USER_ID),
+        "doc_kind": "panduan",
+        "result": {
+            "title": "Panduan Kampus",
+            "steps": [
+                {
+                    "title": "Langkah pertama",
+                    "description": None,
+                    "kind": "dokumen",
+                    "lead_time_days": 6,
+                    "documents": [],
+                    "evidence": [{"quote": "pertama"}],
+                },
+                {
+                    "title": "Langkah kedua",
+                    "description": None,
+                    "kind": "pelaporan",
+                    "lead_time_days": 3,
+                    "documents": [],
+                    "evidence": [{"quote": "kedua"}],
+                },
+            ],
+        },
+    }
+    result = await service(admin).build(
+        POSTING_ID,
+        USER_ID,
+        guide_extraction_id=GUIDE_ID,
+        guide_step_indexes=[1],
+        regenerate=True,
+    )
+    guide = [task["title"] for task in result["tasks"] if task["source"] == "guide"]
+    assert guide == ["Langkah kedua"]
 
 
 async def test_unknown_job_type_is_422() -> None:
