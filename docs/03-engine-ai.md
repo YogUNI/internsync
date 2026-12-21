@@ -97,6 +97,7 @@ def evaluate(profile: Profile, req: JobRequirements, weights: Weights) -> Eligib
 ## 6. Pembangkit peta persiapan
 `packages/ai/internsync_ai/plan/`. Masukan: posting (tenggat, jalur), hasil kelayakan (kekurangan), templat (`schema/plan_templates.yaml`), opsional langkah dari panduan kampus, tugas buatan pengguna.
 Algoritma: pilih templat sesuai `jalur`; tambah tugas dari tiap `fail` (misal portofolio → "Susun portofolio", `lead_time_days` 10); tambah langkah panduan; hitung `due_date = tenggat − lead_time_days`; urut berdasarkan `due_date`; tandai `urgent` bila `due_date < hari ini + 3`; simpan di `tasks` dengan `source` dan `template_key`.
+Detail implementasi (`plan/generator.py`): kunci baris = `template_key` templat/gap, `guide:<key>` untuk langkah panduan, `user:<judul>` untuk tugas pengguna; baris `source='user'` dan `status='done'` dipertahankan apa adanya, sisanya dibuat ulang dari templat sehingga regenerasi idempoten; tugas pengguna di urutan pertama, lalu `due_date` menaik, tugas tanpa tanggal paling akhir.
 
 ## 7. Ruang Latihan (ringkas)
 Lihat `07-ruang-latihan.md`: ASR (Web Speech API id-ID untuk MVP; Whisper/ASR cloud sebagai peningkatan), LLM dialog dengan persona, TTS, analitik di klien (tempo, jeda, kata pengisi), penilaian struktur jawaban oleh LLM berskema (rubrik), avatar 3D VRM.
