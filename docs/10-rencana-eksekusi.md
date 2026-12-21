@@ -299,6 +299,9 @@ Sudah dibangun di 0.4 (`packages/ai/src/internsync_ai/models.py`): `JobRequireme
 5. `urgent = due_date < today + urgent_within_days`.
 6. Regenerasi idempoten: pertahankan tugas `source='user'` dan status `done`; kunci unik `(application_id, template_key)`.
 **Verifikasi:** tes tenggat 20 Nov + lead 8 hari = 12 Nov; tidak ada duplikat saat regenerasi.
+- Implementasi: `plan/types.py` (`PlanPosting`, `TemplateTask`, `GuideStep`, `PlanTask`), `plan/templates.py` (`load_templates` membaca `schema/plan_templates.yaml`; `for_job_type` = `common` + blok jalur), `plan/generator.py` (`generate`). Urutan akhir: tugas `user` lebih dulu, lalu `due_date` naik, tugas tanpa tanggal paling akhir; `sort_order` diisi ulang 0..n-1; `urgent` dihitung ulang tiap regenerasi.
+- Kunci: templat/gap memakai `template_key` aslinya, langkah panduan memakai `guide:<key>`, tugas pengguna memakai `template_key` atau `user:<judul>`. Baris `done` yang masih relevan dipertahankan beserta statusnya; baris kembar dibuang.
+**Verifikasi (nyata):** 16 tes `test_plan_generator.py` — tenggat 20 Nov + lead 8 (`document:cv`) = **12 Nov**; tanpa tenggat → semua `due_date=None`; urutan `common` 6/14/7/5/1 Nov; `wajib_kuliah` menambah 2 tugas, `mandiri` 1, `tidak_jelas` 0; gap hanya untuk `fail` yang punya pemetaan (`min_gpa` tidak); langkah panduan ber-tanggal dan tanpa tanggal; `urgent` (`< today+3`) benar untuk tenggat 4 Nov; tugas pengguna di posisi pertama; regenerasi dua kali → kunci dan urutan identik, `siapkan_cv` tetap `done`; gap yang sudah selesai tidak dibuat ulang; `guide:cv` tidak menduplikasi `document:cv`; tugas tanpa tanggal di akhir. Suite AI 332 passed; ruff + mypy bersih.
 
 ### 5.2 Ekstraksi panduan kampus (opsional pengguna)
 1. `doc_kind='panduan'` pada `POST /v1/extractions` memakai `prompts/extract_panduan.md` dan `schema/guide.schema.json` (hanya Tier 3; verifikasi kutipan sama).
