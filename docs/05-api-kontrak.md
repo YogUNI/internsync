@@ -27,6 +27,8 @@ Respons 200 (teks/tautan, sinkron) atau 202 (gambar, polling):
   } }
 ```
 Skema lengkap: `schema/extraction.schema.json` (lowongan) dan `schema/guide.schema.json` (panduan).
+
+**Panduan (`doc_kind: "panduan"`)**: hanya Tier 3 (LLM), karena panduan tidak punya pola tetap. `result` berbentuk `{ "title": string|null, "steps": [ { "title", "description", "kind": "dokumen|persetujuan|pelaporan|lainnya", "lead_time_days", "documents": [], "evidence": [{quote, start, end}] } ] }`, maksimal 20 langkah. Langkah yang kutipannya tidak ada di teks dibuang (persis atau fuzzy ≥ 90), langkah kembar digabung, `documents` dinormalisasi. `pipeline_version` = `0.1.0-guide`. Tanpa LLM (kunci kosong atau anggaran habis) → `502 llm_unavailable` dengan pesan "Panduan hanya bisa dibaca dengan AI"; panduan tidak punya jalur Tier 1–2. Cache ekstraksi dipisah per `doc_kind`, jadi teks yang sama bisa dibaca sebagai lowongan dan sebagai panduan. Hasil panduan tidak dikonfirmasi menjadi `postings`; langkah yang dipilih pengguna menjadi `tasks` ber-`source='guide'` (Fase 5.3–5.4).
 ### `GET /v1/extractions/{id}`
 Status dan hasil. Untuk polling poster: `status` ∈ `queued|running|needs_review|failed`.
 ### `POST /v1/extractions/{id}/confirm`
