@@ -101,6 +101,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/postings/{posting_id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Build Plan */
+        post: operations["build_plan_v1_postings__posting_id__plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -374,6 +391,35 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** PlanOut */
+        PlanOut: {
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            /**
+             * Posting Id
+             * Format: uuid
+             */
+            posting_id: string;
+            /** Deadline */
+            deadline?: string | null;
+            /** Tasks */
+            tasks: components["schemas"]["TaskOut"][];
+        };
+        /** PlanRequest */
+        PlanRequest: {
+            /** Job Type */
+            job_type?: ("mandiri" | "wajib_kuliah" | "program_resmi" | "tidak_jelas") | null;
+            /** Guide Extraction Id */
+            guide_extraction_id?: string | null;
+            /**
+             * Regenerate
+             * @default false
+             */
+            regenerate: boolean;
+        };
         /** SkillBreakdownOut */
         SkillBreakdownOut: {
             /** Skill */
@@ -384,6 +430,36 @@ export interface components {
             match: number;
             /** Via */
             via: string;
+        };
+        /** TaskOut */
+        TaskOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "todo" | "doing" | "done";
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "template" | "gap" | "guide" | "user";
+            /** Template Key */
+            template_key?: string | null;
+            /** Sort Order */
+            sort_order: number;
+            /** Urgent */
+            urgent: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -670,6 +746,62 @@ export interface operations {
                 content?: never;
             };
             /** @description validation_error (syarat lowongan rusak) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description internal_error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    build_plan_v1_postings__posting_id__plan_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                posting_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PlanRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Peta persiapan tersimpan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"];
+                };
+            };
+            /** @description unauthorized (tamu harus masuk) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not_found (lowongan/panduan bukan milik pengguna) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description validation_error */
             422: {
                 headers: {
                     [name: string]: unknown;

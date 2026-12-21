@@ -66,6 +66,18 @@ Teks Indonesia untuk `reason_code`/`action_code`/`overall` tidak dikirim API; we
 { "job_type": "mandiri", "guide_extraction_id": null, "regenerate": false }
 ```
 Membuat/memperbarui `applications` (bila belum ada) dan `tasks`. Respons: daftar tugas dengan `due_date`, `source`, `urgent`.
+- Wajib pengguna (tamu → `401 unauthorized`); lowongan pengguna lain → `404 not_found`; `guide_extraction_id` bukan panduan milik pengguna → `404 not_found`; `job_type` di luar 4 nilai → `422 validation_error`.
+- `job_type` opsional: bila diisi, hanya dipakai untuk regenerasi (tidak mengubah `postings.job_type`); default dari posting.
+- `regenerate=false` dan sudah ada tugas → daftar yang tersimpan dikembalikan apa adanya (tanpa menyentuh DB).
+- `regenerate=true` → jalankan `plan/generator.py` memakai hasil kelayakan terakhir (`eligibility_runs` terbaru; bila belum ada, evaluasi profil saat itu tanpa menyimpan run), lalu: baris `source='user'` dan `status='done'` tidak disentuh; baris lain yang kuncinya tidak ada lagi dihapus; sisanya di-`upsert` pada `(application_id, template_key)`.
+- Respons:
+```json
+{ "application_id": "uuid", "posting_id": "uuid", "deadline": "2026-11-20",
+  "tasks": [ { "id": "uuid", "title": "Rapikan CV", "description": "…", "due_date": "2026-11-13",
+               "status": "todo", "source": "template", "template_key": "siapkan_cv",
+               "sort_order": 0, "urgent": false } ] }
+```
+`urgent` dihitung saat respons (`due_date < hari ini + 3`), bukan kolom DB.
 
 ## 4. Profil dan data
 - `GET /v1/me/export` → arsip JSON seluruh data pengguna.
