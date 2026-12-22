@@ -34,4 +34,4 @@ async def run_reminders(
             "Layanan email belum siap.",
         )
     result = await service.run(today=datetime.now(UTC).date())
-    return result.as_dict()
+    return {"sent": result.sent, "failed": result.failed, "skipped": result.skipped}
