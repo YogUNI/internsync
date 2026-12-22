@@ -1,0 +1,27 @@
+name: reminders
+
+on:
+  schedule:
+    - cron: "0 1 * * *" # 01:00 UTC = 08:00 WIB
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cron:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Panggil POST /internal/cron/reminders
+        env:
+          API_PUBLIC_URL: ${{ vars.API_PUBLIC_URL }}
+          CRON_SHARED_SECRET: ${{ secrets.CRON_SHARED_SECRET }}
+        run: |
+          if [ -z "$API_PUBLIC_URL" ] || [ -z "$CRON_SHARED_SECRET" ]; then
+            echo "API_PUBLIC_URL/CRON_SHARED_SECRET belum diatur; cron dilewati."
+            exit 0
+          fi
+          curl -fsS -X POST "$API_PUBLIC_URL/internal/cron/reminders" \
+            -H "x-cron-secret: $CRON_SHARED_SECRET" \
+            -H "Content-Type: application/json" \
+            -d '{}'

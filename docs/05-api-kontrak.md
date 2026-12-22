@@ -98,7 +98,10 @@ Aliran `text/event-stream`: event `token` (potongan teks pertanyaan), event `don
 → `{ "summary": {"tempo": {...}, "fillers": {...}, "pauses": {...}, "structure": {"score": 2, "of": 4, "notes": "…"}, "advice": "…"} }`
 
 ## 6. Internal
-- `POST /internal/cron/reminders` (header `x-cron-secret`): memilih `reminders` jatuh tempo, mengirim email, menandai `sent_at`. Idempoten.
+- `POST /internal/cron/reminders` (header `x-cron-secret`): memilih `reminders` jatuh tempo (`send_on <= hari ini`, `sent_at` kosong, lamaran berstatus `saved`/`preparing`/`ready`, consent `reminders` aktif), mengirim satu email per `(lamaran, jenis)` lewat Resend (atau `FakeSender` bila `EMAIL_PROVIDER=fake`), menandai `sent_at` (galat dicatat di `error` dan dicoba lagi). Respons `{ "sent": n, "failed": n, "skipped": n }`. Idempoten; `401 unauthorized` bila header salah, `503` bila email belum dikonfigurasi.
+- `GET /v1/email/unsubscribe?token=…`: tautan bertanda tangan HMAC-SHA256 (`EMAIL_UNSUBSCRIBE_SECRET` atau `CRON_SHARED_SECRET`) dari email pengingat; menulis `consents(purpose='reminders', granted=false, policy_version='v1')` dan halaman HTML Indonesia. Token tidak sah → `400`.
+- Baris `reminders` (d7/d3/d1, `send_on = deadline − n`) dibuat/dihapus otomatis oleh trigger `trg_applications_sync_reminders` dan `trg_consents_sync_reminders` (migrasi `20261221120000_reminders_sync.sql`).
+- Penjadwal: `.github/workflows/reminders.yml` (harian 01:00 UTC, `vars.API_PUBLIC_URL` + `secrets.CRON_SHARED_SECRET`; dilewati bila belum diatur) atau `pg_cron` + `pg_net` (komentar di `20261215100507_init.sql`).
 - `GET /healthz`, `GET /readyz`.
 
 ## 7. Aturan implementasi

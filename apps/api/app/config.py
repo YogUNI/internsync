@@ -33,10 +33,14 @@ class Settings(BaseSettings):
     # Email
     email_api_key: str = ""
     email_from: str = ""
+    email_provider: str = "resend"  # "resend" (default) or "fake" for local E2E
+    email_unsubscribe_secret: str = ""
 
     # Operations
     cron_shared_secret: str = ""
     guest_ticket_secret: str = ""
+    web_app_url: str = "http://localhost:3000"
+    api_public_url: str = "http://localhost:8000"
     sentry_dsn: str = ""
     allowed_origins: str = "http://localhost:3000"
     rate_limit_storage_uri: str = ""

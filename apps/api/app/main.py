@@ -13,6 +13,7 @@ from app.config import get_settings
 from app.confirm_service import ConfirmService
 from app.db import SupabaseAdmin
 from app.eligibility_service import EligibilityService
+from app.email_service import EmailSender, FakeSender, ResendSender
 from app.errors import register_exception_handlers
 from app.extraction_service import ExtractionService
 from app.guest_ticket import GuestTickets
@@ -20,7 +21,8 @@ from app.middleware import RequestIdMiddleware
 from app.plan_service import PlanService
 from app.providers import build_llm_client, build_usage_service
 from app.ratelimit import limiter, rate_limit_handler
-from app.routers import api_router
+from app.reminder_service import ReminderService
+from app.routers import api_router, internal_router
 
 
 @asynccontextmanager
@@ -43,6 +45,25 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.confirm_service = ConfirmService(admin=admin, tickets=tickets)
     app.state.eligibility_service = EligibilityService(admin=admin)
     app.state.plan_service = PlanService(admin=admin)
+    app.state.admin = admin
+    sender: EmailSender | None = None
+    if settings.email_provider == "fake":
+        sender = FakeSender()
+    elif settings.email_api_key and settings.email_from:
+        sender = ResendSender(api_key=settings.email_api_key, from_email=settings.email_from)
+    app.state.email_sender = sender
+    unsubscribe_secret = settings.email_unsubscribe_secret or settings.cron_shared_secret
+    app.state.reminder_service = (
+        ReminderService(
+            admin=admin,
+            sender=sender,
+            unsubscribe_secret=unsubscribe_secret,
+            web_url=settings.web_app_url,
+            api_public_url=settings.api_public_url,
+        )
+        if sender is not None and admin is not None and unsubscribe_secret
+        else None
+    )
     try:
         yield
     finally:
@@ -90,6 +111,7 @@ def create_app() -> FastAPI:
 
     register_exception_handlers(app)
     app.include_router(api_router)
+    app.include_router(internal_router)
 
     @app.get("/healthz", tags=["ops"])
     async def healthz() -> dict[str, str]:

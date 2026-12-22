@@ -107,7 +107,7 @@ internsync/
 
 ## 6. Variabel lingkungan
 **Web (`apps/web/.env.local`):** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (berisi publishable key `sb_publishable_…`; nama variabel dipertahankan), `NEXT_PUBLIC_API_URL`.
-**API (`apps/api/.env`):** `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (berisi secret key `sb_secret_…`), `SUPABASE_JWKS_URL` (verifikasi ES256; berlaku untuk stack lokal dan proyek hosted baru) `SUPABASE_JWT_SECRET` (fallback legacy HS256), `DATABASE_URL`, `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL_EXTRACT`, `LLM_MODEL_DIALOG`, `LLM_DAILY_BUDGET_USD`, `NER_MODEL_PATH` (opsional), `EMAIL_API_KEY`, `EMAIL_FROM`, `CRON_SHARED_SECRET`, `SENTRY_DSN`, `ALLOWED_ORIGINS`, `GUEST_TICKET_SECRET` (kunci HMAC tiket tamu, 32+ byte, ADR 0005).
+**API (`apps/api/.env`):** `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (berisi secret key `sb_secret_…`), `SUPABASE_JWKS_URL` (verifikasi ES256; berlaku untuk stack lokal dan proyek hosted baru) `SUPABASE_JWT_SECRET` (fallback legacy HS256), `DATABASE_URL`, `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL_EXTRACT`, `LLM_MODEL_DIALOG`, `LLM_DAILY_BUDGET_USD`, `NER_MODEL_PATH` (opsional), `EMAIL_API_KEY`, `EMAIL_FROM`, `EMAIL_PROVIDER` (`resend` bawaan atau `fake` untuk pengujian lokal), `EMAIL_UNSUBSCRIBE_SECRET` (opsional; fallback ke `CRON_SHARED_SECRET`), `WEB_APP_URL`, `API_PUBLIC_URL`, `CRON_SHARED_SECRET`, `SENTRY_DSN`, `ALLOWED_ORIGINS`, `GUEST_TICKET_SECRET` (kunci HMAC tiket tamu, 32+ byte, ADR 0005).
 Sediakan `.env.example` tanpa nilai. Jangan commit rahasia.
 
 ## 7. Alur utama (ringkas; diagram di `13`)
