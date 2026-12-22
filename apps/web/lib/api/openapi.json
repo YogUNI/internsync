@@ -436,6 +436,86 @@
         }
       }
     },
+    "/v1/email/unsubscribe": {
+      "get": {
+        "tags": [
+          "reminders"
+        ],
+        "summary": "Unsubscribe",
+        "operationId": "unsubscribe_v1_email_unsubscribe_get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "tautan tidak sah"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/cron/reminders": {
+      "post": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Run Reminders",
+        "operationId": "run_reminders_internal_cron_reminders_post",
+        "responses": {
+          "200": {
+            "description": "Ringkasan pengiriman",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Run Reminders Internal Cron Reminders Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized (x-cron-secret)"
+          },
+          "503": {
+            "description": "email belum dikonfigurasi"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
     "/healthz": {
       "get": {
         "tags": [
@@ -1285,6 +1365,13 @@
           "type"
         ],
         "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "APIKeyHeader": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-cron-secret"
       }
     }
   }

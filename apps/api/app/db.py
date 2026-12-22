@@ -111,6 +111,16 @@ class SupabaseAdmin:
         if response.status_code >= 400:
             raise SupabaseError(f"{table} delete gagal: {response.status_code}")
 
+    async def auth_user(self, user_id: uuid.UUID) -> dict[str, Any] | None:
+        """GoTrue admin lookup; the only way to read an email address server-side."""
+        response = await self._client.get(f"{self._url}/auth/v1/admin/users/{user_id}")
+        if response.status_code == 404:
+            return None
+        if response.status_code >= 400:
+            raise SupabaseError(f"auth user gagal: {response.status_code}")
+        body: Any = response.json()
+        return dict(body) if isinstance(body, dict) else None
+
 
 def user_scoped_client(settings: Settings, access_token: str) -> httpx.AsyncClient:
     """A client that acts *as the user*; RLS decides what is visible (docs/08 §4)."""
