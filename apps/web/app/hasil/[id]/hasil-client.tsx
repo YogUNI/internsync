@@ -17,10 +17,12 @@ import {
 } from "@/lib/api/client";
 import { problemMessage } from "@/lib/api/problem";
 import { useAccessToken } from "@/lib/auth/use-access-token";
+import { sourceTextPayload } from "@/lib/consents";
 import {
   clearSourceText,
   readSourceText,
 } from "@/lib/extraction/session-store";
+import { useConsents } from "@/lib/hooks/use-consents";
 
 import { HasilView } from "../_components/hasil-view";
 
@@ -28,6 +30,7 @@ export default function HasilClient({ id }: { id: string }) {
   const router = useRouter();
   const { token, ready } = useAccessToken();
   const { show } = useToast();
+  const { consents } = useConsents(ready && Boolean(token));
   const [sourceText, setSourceText] = useState<string | undefined>(undefined);
 
   useEffect(() => {
@@ -52,7 +55,7 @@ export default function HasilClient({ id }: { id: string }) {
         {
           corrections,
           job_type: "tidak_jelas",
-          source_text: sourceText ?? null,
+          source_text: sourceTextPayload(consents.store_posting_text, sourceText),
         },
         token as string,
       ),
@@ -111,6 +114,16 @@ export default function HasilClient({ id }: { id: string }) {
 
   return (
     <>
+      {sourceText && !consents.store_posting_text ? (
+        <p className="mx-auto mb-3 max-w-5xl rounded-lg border border-line bg-cloud px-4 py-3 font-body text-xs text-ink-muted">
+          Teks lowongan tidak disimpan ke akunmu karena izin “Simpan teks
+          lowongan” mati.{" "}
+          <Link href="/akun" className="text-action underline">
+            Nyalakan di halaman Akun
+          </Link>{" "}
+          kalau mau menyimpannya.
+        </p>
+      ) : null}
       <HasilView
         result={result}
         sourceText={sourceText}

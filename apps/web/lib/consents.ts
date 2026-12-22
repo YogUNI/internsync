@@ -32,3 +32,15 @@ export function latestConsents(
 
   return result;
 }
+/**
+ * Raw posting text is sent to the API on confirm only when the user turned on
+ * "Simpan teks lowongan" (docs/10 6.1). The API enforces the same rule with the
+ * newest consent row, so this gate is defence in depth, not the only lock.
+ */
+export function sourceTextPayload(
+  granted: boolean,
+  text: string | null | undefined,
+): string | null {
+  if (!granted || !text) return null;
+  return text;
+}
