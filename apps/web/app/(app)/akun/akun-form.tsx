@@ -1,11 +1,20 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { DataFlowNote } from "@/components/domain/data-flow-note";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
-import { exportMyData } from "@/lib/api/client";
+import { useToast } from "@/components/ui/toast";
+import { deleteAccount, exportMyData } from "@/lib/api/client";
 import { problemMessage } from "@/lib/api/problem";
 import { useAccessToken } from "@/lib/auth/use-access-token";
 import {
@@ -58,7 +67,30 @@ export function AkunForm({
   const [notice, setNotice] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteWord, setDeleteWord] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const { token, ready } = useAccessToken();
+  const router = useRouter();
+  const { show } = useToast();
+
+  async function confirmDeleteAccount() {
+    if (!token || deleteWord.trim() !== copy.danger.deleteWord) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      // Sign out while the token is still valid: GoTrue rejects logout for a user
+      // that no longer exists, which would leave a console error behind.
+      await createClient().auth.signOut({ scope: "local" });
+      await deleteAccount(token);
+      show(copy.danger.deleted);
+      router.replace("/");
+    } catch (deleteFailure) {
+      setDeleteError(problemMessage(deleteFailure));
+      setDeleting(false);
+    }
+  }
 
   async function exportAccount() {
     if (!token) return;
@@ -287,13 +319,15 @@ export function AkunForm({
           </button>
           <button
             type="button"
-            disabled
+            onClick={() => {
+              setDeleteWord("");
+              setDeleteError(null);
+              setDeleteOpen(true);
+            }}
+            disabled={!ready || !token}
             className="flex min-h-11 items-center gap-2 rounded-sm border border-danger px-4 font-body text-sm font-semibold text-danger disabled:opacity-70"
           >
             {copy.danger.delete}
-            <span className="rounded-pill bg-danger-bg px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-danger">
-              {copy.danger.soon}
-            </span>
           </button>
         </div>
         <p className="font-body text-xs text-ink-muted">{copy.danger.hint}</p>
@@ -309,6 +343,64 @@ export function AkunForm({
           {error}
         </p>
       ) : null}
+
+      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{copy.danger.deleteTitle}</DialogTitle>
+            <DialogDescription>{copy.danger.deleteBody}</DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void confirmDeleteAccount();
+            }}
+            className="flex flex-col gap-3"
+          >
+            <label
+              htmlFor="hapus-akun"
+              className="flex flex-col gap-1.5 font-body text-sm text-ink"
+            >
+              {copy.danger.deletePrompt}
+              <input
+                id="hapus-akun"
+                name="hapus-akun"
+                value={deleteWord}
+                onChange={(event) => setDeleteWord(event.target.value)}
+                autoComplete="off"
+                disabled={deleting}
+                aria-label={copy.danger.deleteInputLabel}
+                className="h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink"
+              />
+            </label>
+            {deleteError ? (
+              <p role="alert" className="font-body text-sm text-danger">
+                {deleteError}
+              </p>
+            ) : null}
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteOpen(false)}
+                disabled={deleting}
+                className="flex min-h-11 items-center rounded-sm border border-line px-4 font-body text-sm font-semibold text-ink disabled:opacity-70"
+              >
+                {copy.danger.deleteCancel}
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  deleting || deleteWord.trim() !== copy.danger.deleteWord
+                }
+                aria-busy={deleting}
+                className="flex min-h-11 items-center rounded-sm bg-danger px-4 font-body text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {deleting ? copy.danger.deleting : copy.danger.deleteConfirm}
+              </button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
