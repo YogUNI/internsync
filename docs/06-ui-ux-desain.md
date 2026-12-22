@@ -60,7 +60,7 @@ Langkah 1 program studi dan semester; 2 keterampilan (input tag dengan saran dar
 
 ### S2 Lembar bedah (hasil ekstraksi)
 Desktop 55/45. Kiri: judul posisi, teks lowongan dengan sorotan `--hl` pada setiap kutipan (komponen `EvidenceText`). Kanan: kartu bidang (`FieldCard`): label kecil, nilai tebal, kutipan mono, chip status (ikon+teks: "ditemukan", "periksa", "belum disebutkan"). Fokus/hover pada kartu menegaskan sorotan di teks (`--hl-strong`), dan sebaliknya. Edit di tempat (klik nilai → input). Tombol utama lengket di bawah: "Konfirmasi hasil". Mobile: tab "Syarat | Teks", kartu penuh lebar.
-Keadaan khusus: bidang "Belum disebutkan" memakai garis putus-putus dan teks "Tidak ada di lowongan. Isi sendiri bila kamu tahu."
+Keadaan khusus: bidang "Belum disebutkan" memakai garis putus-putus dan teks "Tidak ada di lowongan. Isi sendiri bila kamu tahu." Bila izin "Simpan teks lowongan" mati, teks tempelan tidak dikirim ke API dan catatan kecil di atas kartu menjelaskan itu dengan tautan ke halaman Akun.
 
 ### S3 Kelayakan
 Rute `/kelayakan/[id]` (`posting_id`), wajib masuk.

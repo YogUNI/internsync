@@ -16,11 +16,13 @@ import {
 } from "@/lib/api/client";
 import { problemMessage } from "@/lib/api/problem";
 import { useAccessToken } from "@/lib/auth/use-access-token";
+import { sourceTextPayload } from "@/lib/consents";
 import {
   clearGuestExtraction,
   readGuestExtraction,
   type GuestExtraction,
 } from "@/lib/extraction/session-store";
+import { useConsents } from "@/lib/hooks/use-consents";
 
 import { HasilView } from "../_components/hasil-view";
 
@@ -29,6 +31,7 @@ const SIGN_IN = `/masuk?next=${encodeURIComponent("/hasil/tamu")}`;
 export default function GuestHasilPage() {
   const [data, setData] = useState<GuestExtraction | null | undefined>(undefined);
   const { token, ready } = useAccessToken();
+  const { consents } = useConsents(ready && Boolean(token));
   const router = useRouter();
   const { show } = useToast();
 
@@ -45,7 +48,7 @@ export default function GuestHasilPage() {
           ticket: data?.ticket ?? "",
           corrections,
           job_type: "tidak_jelas",
-          source_text: data?.text ?? null,
+          source_text: sourceTextPayload(consents.store_posting_text, data?.text),
         },
         token as string,
       ),
