@@ -32,6 +32,13 @@ export function isGuestResponse(
   return "ticket" in response;
 }
 
+export type ExportArchive = {
+  schema_version: number;
+  exported_at: string;
+  account: { user_id: string; email: string };
+  data: Record<string, unknown>;
+};
+
 export function apiBaseUrl(): string {
   const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
   return base.replace(/\/+$/, "");
@@ -163,4 +170,8 @@ export function extractGuide(text: string, token: string): Promise<GuideExtracti
     },
     token,
   );
+}
+
+export function exportMyData(token: string): Promise<ExportArchive> {
+  return request<ExportArchive>("/v1/me/export", { method: "GET" }, token);
 }

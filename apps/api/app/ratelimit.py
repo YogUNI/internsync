@@ -14,6 +14,8 @@ from app.deps import rate_limit_key
 
 # Signed-in users: 30/hour per user; guests are capped tighter (5/hour) in the router.
 USER_EXTRACTION_LIMIT = "30/hour"
+# Data exports are heavier reads (docs/05 §1).
+EXPORT_LIMIT = "12/hour"
 
 
 def build_limiter(settings: Settings) -> Limiter:

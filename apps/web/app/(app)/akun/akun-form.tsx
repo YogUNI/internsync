@@ -5,6 +5,9 @@ import { useState, type FormEvent } from "react";
 
 import { DataFlowNote } from "@/components/domain/data-flow-note";
 import { Switch } from "@/components/ui/switch";
+import { exportMyData } from "@/lib/api/client";
+import { problemMessage } from "@/lib/api/problem";
+import { useAccessToken } from "@/lib/auth/use-access-token";
 import {
   CONSENT_PURPOSES,
   POLICY_VERSION,
@@ -12,6 +15,7 @@ import {
 } from "@/lib/consents";
 import { accountCopy as copy } from "@/lib/copy/account";
 import { DOCUMENT_OPTIONS } from "@/lib/data/documents";
+import { downloadJson, exportFilename } from "@/lib/export";
 import {
   buildProfilePayload,
   semesterError,
@@ -52,6 +56,25 @@ export function AkunForm({
   const [savingConsent, setSavingConsent] = useState<ConsentPurpose | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
+  const { token, ready } = useAccessToken();
+
+  async function exportAccount() {
+    if (!token) return;
+    setExporting(true);
+    setError(null);
+    setExportNotice(null);
+    try {
+      const archive = await exportMyData(token);
+      downloadJson(exportFilename(), archive);
+      setExportNotice(copy.danger.exported);
+    } catch (exportError) {
+      setError(problemMessage(exportError));
+    } finally {
+      setExporting(false);
+    }
+  }
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -255,13 +278,12 @@ export function AkunForm({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            disabled
-            className="flex min-h-11 items-center gap-2 rounded-sm border border-line px-4 font-body text-sm font-semibold text-ink-muted disabled:opacity-70"
+            onClick={() => void exportAccount()}
+            disabled={!ready || !token || exporting}
+            aria-busy={exporting}
+            className="flex min-h-11 items-center gap-2 rounded-sm border border-line px-4 font-body text-sm font-semibold text-ink disabled:opacity-70"
           >
-            {copy.danger.export}
-            <span className="rounded-pill bg-cloud px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-ink-muted">
-              {copy.danger.soon}
-            </span>
+            {exporting ? copy.danger.exporting : copy.danger.export}
           </button>
           <button
             type="button"
@@ -275,6 +297,11 @@ export function AkunForm({
           </button>
         </div>
         <p className="font-body text-xs text-ink-muted">{copy.danger.hint}</p>
+        {exportNotice ? (
+          <p role="status" className="font-body text-sm text-ok">
+            {exportNotice}
+          </p>
+        ) : null}
       </section>
 
       {error ? (

@@ -15,6 +15,7 @@ from app.db import SupabaseAdmin
 from app.eligibility_service import EligibilityService
 from app.email_service import EmailSender, FakeSender, ResendSender
 from app.errors import register_exception_handlers
+from app.export_service import ExportService
 from app.extraction_service import ExtractionService
 from app.guest_ticket import GuestTickets
 from app.middleware import RequestIdMiddleware
@@ -45,6 +46,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.confirm_service = ConfirmService(admin=admin, tickets=tickets)
     app.state.eligibility_service = EligibilityService(admin=admin)
     app.state.plan_service = PlanService(admin=admin)
+    app.state.export_service = ExportService(admin=admin)
     app.state.admin = admin
     sender: EmailSender | None = None
     if settings.email_provider == "fake":

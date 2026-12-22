@@ -84,7 +84,7 @@ Panggung Deep Navy (gradien navy-2 → navy). Karakter di tengah, lencana status
 Kartu metrik dengan bilah (tempo, kata pengisi, jeda, struktur jawaban), kartu "Saran" (satu hal paling berdampak), tombol "Ulangi dengan pertanyaan baru" dan "Ganti situasi". Catatan: angka adalah cara menyampaikan, bukan penilaian pribadi.
 
 ### S9 Akun, data, dan privasi
-Kartu navy "Data yang dikirim ke AI" (teks lowongan dan, bila latihan, teks jawaban; profil tidak pernah). Saklar: Pengingat tenggat, Simpan teks lowongan, Simpan transkrip latihan (mati bawaan). Tombol "Ekspor data saya" dan "Hapus akun" (konfirmasi ulang dua langkah).
+Kartu navy "Data yang dikirim ke AI" (teks lowongan dan, bila latihan, teks jawaban; profil tidak pernah). Saklar: Pengingat tenggat, Simpan teks lowongan, Simpan transkrip latihan (mati bawaan). Tombol "Ekspor data saya" mengunduh satu berkas JSON seluruh data akun; "Hapus akun" memakai konfirmasi ulang dua langkah.
 
 ### Halaman privasi (publik)
 Rute `/privasi`, dapat dibuka tanpa masuk. Satu kolom maksimal 3xl: label mono "Privasi", judul "Kebijakan privasi", paragraf pembuka, baris "Berlaku sejak … · versi v1", kotak "Isi halaman" berisi tautan anchor, lalu tujuh bagian berisi daftar istilah–penjelasan (garis pemisah), ditutup kartu navy "Kontak" dan tautan ke Beranda/Akun. Tautan masuk dari nav beranda dan dari halaman Akun.
