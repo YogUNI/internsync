@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import { DataFlowNote } from "@/components/domain/data-flow-note";
@@ -211,6 +212,12 @@ export function AkunForm({
         <div className="flex flex-col gap-1">
           <h2 className="font-head text-xl text-navy">{copy.consents.heading}</h2>
           <p className="font-body text-sm text-ink-muted">{copy.consents.hint}</p>
+          <Link
+            href="/privasi"
+            className="flex min-h-11 w-fit items-center font-body text-sm font-semibold text-action hover:underline"
+          >
+            Baca kebijakan privasi
+          </Link>
         </div>
 
         <ul className="flex flex-col divide-y divide-line rounded-lg border border-line">

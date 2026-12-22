@@ -86,6 +86,9 @@ Kartu metrik dengan bilah (tempo, kata pengisi, jeda, struktur jawaban), kartu "
 ### S9 Akun, data, dan privasi
 Kartu navy "Data yang dikirim ke AI" (teks lowongan dan, bila latihan, teks jawaban; profil tidak pernah). Saklar: Pengingat tenggat, Simpan teks lowongan, Simpan transkrip latihan (mati bawaan). Tombol "Ekspor data saya" dan "Hapus akun" (konfirmasi ulang dua langkah).
 
+### Halaman privasi (publik)
+Rute `/privasi`, dapat dibuka tanpa masuk. Satu kolom maksimal 3xl: label mono "Privasi", judul "Kebijakan privasi", paragraf pembuka, baris "Berlaku sejak … · versi v1", kotak "Isi halaman" berisi tautan anchor, lalu tujuh bagian berisi daftar istilah–penjelasan (garis pemisah), ditutup kartu navy "Kontak" dan tautan ke Beranda/Akun. Tautan masuk dari nav beranda dan dari halaman Akun.
+
 ### S10 Masuk
 Satu kolom email, tombol "Kirim tautan masuk", penjelasan "Kami kirim tautan ke emailmu. Tanpa kata sandi." Keadaan "Cek emailmu" dengan kirim ulang (jeda 60 detik).
 

@@ -11,6 +11,7 @@ const navLinks = [
   { href: "/beranda", label: "Beranda" },
   { href: "/papan", label: "Papan" },
   { href: "/latihan", label: "Latihan" },
+  { href: "/privasi", label: "Privasi" },
 ];
 
 export default function Home() {
