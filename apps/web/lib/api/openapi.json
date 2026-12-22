@@ -543,6 +543,88 @@
         }
       }
     },
+    "/v1/me": {
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Delete Me",
+        "description": "Delete the caller's account (docs/05 §4). The UI asks the user to type HAPUS first.",
+        "operationId": "delete_me_v1_me_delete",
+        "parameters": [
+          {
+            "name": "X-Confirm-Delete",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Delete"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Akun dan seluruh datanya dihapus",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "title": "Response Delete Me V1 Me Delete"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request (X-Confirm-Delete bukan true)"
+          },
+          "401": {
+            "description": "unauthorized (tamu harus masuk)"
+          },
+          "429": {
+            "description": "rate_limited"
+          },
+          "503": {
+            "description": "internal_error"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/internal/cron/reminders": {
       "post": {
         "tags": [

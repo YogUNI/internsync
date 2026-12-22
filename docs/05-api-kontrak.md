@@ -89,7 +89,7 @@ Membuat/memperbarui `applications` (bila belum ada) dan `tasks`. Respons: daftar
             "tasks": [...], "reminders": [...], "practice_sessions": [...], "practice_turns": [...] } }
 ```
 Setiap tabel diambil dengan `user_id = pengguna` dan urutan tetap (`created_at` naik; posting `confirmed_at`, tugas `sort_order`, pengingat `send_on`, sesi latihan `started_at`); `llm_usage`, `audit_logs`, `feedback` (tanpa data pribadi) sengaja tidak ikut. Baris milik pengguna lain tidak pernah ikut (`403`/`404` bukan bagian alur — semua kueri difilter `user_id`).
-- `DELETE /v1/me` → hapus akun dan data (konfirmasi dilakukan di UI; API meminta header `X-Confirm-Delete: true`).
+- `DELETE /v1/me` (Bearer pengguna; tamu → `401 unauthorized`; batas laju `6/jam`): wajib header `X-Confirm-Delete: true` (tanpa header atau nilai lain → `400 bad_request` judul "Konfirmasi diperlukan"; UI meminta pengguna mengetik `HAPUS` lebih dulu). Menghapus `auth.users` lewat Supabase Admin API (GoTrue `DELETE /auth/v1/admin/users/{id}`); FK `on delete cascade` menghapus `profiles`, `consents`, `extractions`, `extraction_corrections`, `postings`, `eligibility_runs`, `applications`, `tasks`, `reminders`, `practice_sessions`, `practice_turns`. Respons `200 { "deleted": true }`; idempoten (GoTrue `404` untuk pengguna yang sudah tidak ada tetap dianggap sukses). Setelah sukses UI keluar dari sesi lokal lalu kembali ke beranda.
 CRUD profil, aplikasi, tugas, consent: langsung via Supabase (bukan endpoint FastAPI).
 
 ## 5. Ruang Latihan

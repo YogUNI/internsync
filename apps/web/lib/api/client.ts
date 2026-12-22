@@ -175,3 +175,11 @@ export function extractGuide(text: string, token: string): Promise<GuideExtracti
 export function exportMyData(token: string): Promise<ExportArchive> {
   return request<ExportArchive>("/v1/me/export", { method: "GET" }, token);
 }
+
+export function deleteAccount(token: string): Promise<{ deleted: boolean }> {
+  return request<{ deleted: boolean }>(
+    "/v1/me",
+    { method: "DELETE", headers: { "X-Confirm-Delete": "true" } },
+    token,
+  );
+}

@@ -192,7 +192,7 @@ export const privacyCopy = {
         },
       ],
       note:
-        "Ekspor data sudah bisa dilakukan dari tombol “Ekspor data saya” di halaman Akun; tombol hapus akun menyusul dan sementara itu permintaan hapus bisa dikirim lewat kontak di bawah.",
+        "Ekspor dan hapus akun tersedia di halaman Akun. Menghapus akun menghapus semua data yang tercantum di atas dan tidak bisa dikembalikan.",
     },
   ] satisfies PrivacySection[],
   contact: {

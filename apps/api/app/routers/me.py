@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Header, Request, Response
 
 from app.deps import CurrentUser
 from app.errors import ProblemError
 from app.export_service import ExportService
-from app.ratelimit import EXPORT_LIMIT, limiter
+from app.ratelimit import DELETE_ACCOUNT_LIMIT, EXPORT_LIMIT, limiter
 
 router = APIRouter(tags=["me"])
 
@@ -38,3 +38,41 @@ async def export_me(request: Request, response: Response, principal: CurrentUser
         f'attachment; filename="{ExportService.filename()}"'
     )
     return payload
+
+
+@router.delete(
+    "/me",
+    responses={
+        200: {"description": "Akun dan seluruh datanya dihapus"},
+        400: {"description": "bad_request (X-Confirm-Delete bukan true)"},
+        401: {"description": "unauthorized (tamu harus masuk)"},
+        429: {"description": "rate_limited"},
+        503: {"description": "internal_error"},
+    },
+)
+@limiter.limit(DELETE_ACCOUNT_LIMIT)
+async def delete_me(
+    request: Request,
+    response: Response,
+    principal: CurrentUser,
+    confirm_delete: Annotated[str | None, Header(alias="X-Confirm-Delete")] = None,
+) -> dict[str, bool]:
+    """Delete the caller's account (docs/05 §4). The UI asks the user to type HAPUS first."""
+    del response
+    if principal.is_guest or principal.user_id is None:
+        raise ProblemError(401, "unauthorized", "Unauthorized", "Hapus akun butuh akun.")
+
+    if (confirm_delete or "").strip().lower() != "true":
+        raise ProblemError(
+            400,
+            "bad_request",
+            "Konfirmasi diperlukan",
+            "Kirim header X-Confirm-Delete: true setelah pengguna mengetik HAPUS.",
+        )
+
+    admin: Any = getattr(request.app.state, "admin", None)
+    if admin is None or not callable(getattr(admin, "delete_auth_user", None)):
+        raise ProblemError(503, "internal_error", "Service unavailable", "Layanan belum siap.")
+
+    await admin.delete_auth_user(principal.user_id)
+    return {"deleted": True}

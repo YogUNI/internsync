@@ -111,6 +111,14 @@ class SupabaseAdmin:
         if response.status_code >= 400:
             raise SupabaseError(f"{table} delete gagal: {response.status_code}")
 
+    async def delete_auth_user(self, user_id: uuid.UUID) -> None:
+        """Hard-delete a GoTrue user; FK cascades remove every owned row."""
+        response = await self._client.delete(f"{self._url}/auth/v1/admin/users/{user_id}")
+        if response.status_code == 404:
+            return
+        if response.status_code >= 400:
+            raise SupabaseError(f"hapus akun gagal: {response.status_code}")
+
     async def auth_user(self, user_id: uuid.UUID) -> dict[str, Any] | None:
         """GoTrue admin lookup; the only way to read an email address server-side."""
         response = await self._client.get(f"{self._url}/auth/v1/admin/users/{user_id}")

@@ -16,6 +16,8 @@ from app.deps import rate_limit_key
 USER_EXTRACTION_LIMIT = "30/hour"
 # Data exports are heavier reads (docs/05 §1).
 EXPORT_LIMIT = "12/hour"
+# Account deletion asks for a typed confirmation first; keep it rare.
+DELETE_ACCOUNT_LIMIT = "6/hour"
 
 
 def build_limiter(settings: Settings) -> Limiter:
