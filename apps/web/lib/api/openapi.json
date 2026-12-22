@@ -482,6 +482,67 @@
         }
       }
     },
+    "/v1/me/export": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Export Me",
+        "description": "Every row that belongs to the caller, as one JSON archive.",
+        "operationId": "export_me_v1_me_export_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Arsip JSON seluruh data akun",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Export Me V1 Me Export Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized (tamu harus masuk)"
+          },
+          "429": {
+            "description": "rate_limited"
+          },
+          "503": {
+            "description": "internal_error"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/internal/cron/reminders": {
       "post": {
         "tags": [

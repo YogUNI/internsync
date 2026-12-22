@@ -81,7 +81,14 @@ Membuat/memperbarui `applications` (bila belum ada) dan `tasks`. Respons: daftar
 `urgent` dihitung saat respons (`due_date < hari ini + 3`), bukan kolom DB.
 
 ## 4. Profil dan data
-- `GET /v1/me/export` → arsip JSON seluruh data pengguna.
+- `GET /v1/me/export` (Bearer pengguna; tamu → `401 unauthorized`; batas laju `12/jam`) → arsip JSON satu berkas dengan header `Content-Disposition: attachment; filename="internsync-export-YYYY-MM-DD.json"`:
+```json
+{ "schema_version": 1, "exported_at": "…", "account": { "user_id": "…", "email": "…" },
+  "data": { "profile": {…}|null, "consents": [...], "postings": [...], "extractions": [...],
+            "extraction_corrections": [...], "eligibility_runs": [...], "applications": [...],
+            "tasks": [...], "reminders": [...], "practice_sessions": [...], "practice_turns": [...] } }
+```
+Setiap tabel diambil dengan `user_id = pengguna` dan urutan tetap (`created_at` naik; posting `confirmed_at`, tugas `sort_order`, pengingat `send_on`, sesi latihan `started_at`); `llm_usage`, `audit_logs`, `feedback` (tanpa data pribadi) sengaja tidak ikut. Baris milik pengguna lain tidak pernah ikut (`403`/`404` bukan bagian alur — semua kueri difilter `user_id`).
 - `DELETE /v1/me` → hapus akun dan data (konfirmasi dilakukan di UI; API meminta header `X-Confirm-Delete: true`).
 CRUD profil, aplikasi, tugas, consent: langsung via Supabase (bukan endpoint FastAPI).
 

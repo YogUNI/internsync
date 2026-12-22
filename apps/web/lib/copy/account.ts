@@ -49,7 +49,9 @@ export const accountCopy = {
     export: "Ekspor data saya",
     delete: "Hapus akun",
     soon: "Segera",
-    hint: "Kedua tombol aktif di Fase 6.",
+    exporting: "Menyiapkan ekspor…",
+    exported: "Ekspor diunduh ke perangkatmu.",
+    hint: "Ekspor berisi semua data akunmu dalam satu berkas JSON. Menghapus akun menghapus semuanya.",
   },
   errors: {
     semester: "Semester harus angka 1–14.",
