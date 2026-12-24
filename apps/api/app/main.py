@@ -18,7 +18,7 @@ from app.errors import register_exception_handlers
 from app.export_service import ExportService
 from app.extraction_service import ExtractionService
 from app.guest_ticket import GuestTickets
-from app.middleware import RequestIdMiddleware
+from app.middleware import RequestIdMiddleware, SecurityHeadersMiddleware
 from app.plan_service import PlanService
 from app.providers import build_llm_client, build_usage_service
 from app.ratelimit import limiter, rate_limit_handler
@@ -107,7 +107,13 @@ def create_app() -> FastAPI:
             "X-Confirm-Delete",
             "X-Request-Id",
         ],
+        expose_headers=[
+            "X-Request-Id",
+            "X-Guest-Remaining",
+            "Content-Disposition",
+        ],
     )
+    app.add_middleware(SecurityHeadersMiddleware)
     # Added last so it runs outermost and always stamps the response.
     app.add_middleware(RequestIdMiddleware)
 

@@ -16,7 +16,7 @@ Minimisasi data · profil tidak pernah ke penyedia AI · tidak ada unggahan CV/t
 - **Auth/otorisasi:** Supabase Auth; JWT diverifikasi di API (JWKS); RLS di semua tabel pengguna; service role hanya di server.
 - **Input:** validasi Pydantic/Zod, batas ukuran, tipe MIME diverifikasi (magic bytes), batas laju per IP dan pengguna.
 - **SSRF (fitur tautan):** hanya http/https; resolve DNS lalu tolak IP privat/loopback/link-local/metadata cloud; batas redirect 3 dan waktu 10 dtk; jangan teruskan header/cookie pengguna.
-- **Web:** HTTPS dan HSTS; header keamanan (CSP ketat, X-Content-Type-Options, Referrer-Policy, Permissions-Policy dengan `microphone=(self)`); cookie `Secure; HttpOnly; SameSite=Lax`; CORS dibatasi ke origin web.
+- **Web:** HTTPS dan HSTS (`max-age=31536000; includeSubDomains`); header keamanan di `apps/web/next.config.ts` (CSP dengan `frame-ancestors 'none'`, `object-src 'none'`, `connect-src` terbatas ke origin Supabase & API, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` dengan `microphone=(self)`, `poweredByHeader: false`); cookie `Secure; HttpOnly; SameSite=Lax` (sesi browser `@supabase/ssr` memakai `SameSite=Lax` + `Secure` di HTTPS); CORS API dibatasi ke `ALLOWED_ORIGINS` (tanpa wildcard `*`) serta respons API menyertakan `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`.
 - **Rahasia:** hanya di env/secret manager; tidak di repo; rotasi bila bocor; `.env.example` tanpa nilai.
 - **Log:** terstruktur, tanpa email/teks pengguna/token; sertakan `request_id`.
 - **Dependensi:** `pip-audit`, `npm audit`, Dependabot; kunci versi.
