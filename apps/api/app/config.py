@@ -48,7 +48,17 @@ class Settings(BaseSettings):
 
     @property
     def allowed_origins_list(self) -> list[str]:
-        return [origin.strip() for origin in self.allowed_origins.split(",") if origin.strip()]
+        origins: list[str] = []
+        for raw in self.allowed_origins.split(","):
+            origin = raw.strip().rstrip("/")
+            if not origin:
+                continue
+            if origin == "*":
+                raise ValueError(
+                    "ALLOWED_ORIGINS cannot contain wildcard '*' when credentials are enabled"
+                )
+            origins.append(origin)
+        return origins
 
 
 @lru_cache
