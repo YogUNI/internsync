@@ -5,9 +5,9 @@ repos:
     rev: v0.17.7
     hooks:
       - id: ruff
-        name: ruff (apps/api, packages/ai)
+        name: ruff (apps/api, packages/ai, eval)
         args: [--fix]
-        files: ^(apps/api|packages/ai)/.*\.py$
+        files: ^(apps/api|packages/ai|eval)/.*\.py$
 
   - repo: local
     hooks:

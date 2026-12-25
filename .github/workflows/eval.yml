@@ -12,10 +12,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: eval-smoke (placeholder sampai Fase 7)
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.12.16"
+          enable-cache: true
+      - name: Install eval dependencies
+        working-directory: eval
+        run: uv sync --frozen
+      - name: Lint and typecheck eval
+        working-directory: eval
+        run: |
+          uv run ruff check .
+          uv run mypy
+      - name: Test eval loader and verify golden lockfile
+        working-directory: eval
+        run: |
+          uv run pytest -q
+          uv run python loader.py --check
+      - name: eval-smoke harness (aktif di Fase 7.2)
         run: |
           if [ -f eval/harness.py ]; then
             make eval-smoke
           else
-            echo "eval/harness.py belum ada (Fase 7); eval-smoke dilewati."
+            echo "eval/harness.py belum ada (Fase 7.2); harness eval-smoke dilewati."
           fi
