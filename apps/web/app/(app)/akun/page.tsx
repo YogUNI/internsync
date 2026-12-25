@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth/require-user";
 import { latestConsents } from "@/lib/consents";
 import { createClient } from "@/lib/supabase/server";
 
+import { AkunSkeleton } from "./_components/akun-skeleton";
 import { AkunForm } from "./akun-form";
 
 async function AkunContent() {
@@ -42,7 +43,7 @@ async function AkunContent() {
 
 export default function AkunPage() {
   return (
-    <Suspense fallback={<p className="font-body text-sm text-ink-muted">Memuat akun…</p>}>
+    <Suspense fallback={<AkunSkeleton />}>
       <AkunContent />
     </Suspense>
   );

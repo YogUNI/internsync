@@ -1,6 +1,7 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Plus, X } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -10,6 +11,7 @@ import { DOCUMENT_OPTIONS } from "@/lib/data/documents";
 import skillsData from "@/lib/data/skills.json";
 import { normalizeSkills, semesterError } from "@/lib/profile/schema";
 import { createClient } from "@/lib/supabase/client";
+import { cn } from "@/lib/utils";
 
 const SEMESTERS = Array.from({ length: 14 }, (_, index) => String(index + 1));
 const MAX_SKILLS = 20;
@@ -102,37 +104,89 @@ export function MulaiWizard({
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        <p className="font-mono text-xs tracking-wide text-ink-muted">
-          {copy.eyebrow}
-        </p>
-        <h1 className="font-head text-3xl leading-tight text-navy">
-          {copy.title}
-        </h1>
-        <p className="max-w-lg font-body text-sm text-ink-muted">{copy.intro}</p>
+    <div className="flex flex-col gap-5">
+      <header className="relative overflow-hidden rounded-lg bg-navy p-5 text-white shadow-card sm:p-6">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-3 right-3 size-4 border-t-2 border-r-2 border-sky/50"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-3 left-3 size-4 border-b-2 border-l-2 border-sky/50"
+        />
+
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <p
+              className="font-mono text-xs tracking-wide text-sky"
+              aria-live="polite"
+            >
+              {copy.stepLabel(step)} · {copy.steps[step - 1]}
+            </p>
+            <h1 className="font-head text-2xl leading-tight text-white sm:text-3xl">
+              {copy.title}
+            </h1>
+            <p className="max-w-md font-body text-sm leading-relaxed text-cloud">
+              {copy.intro}
+            </p>
+          </div>
+          <Image
+            src="/images/mascot/owl-cta.jpg"
+            alt="Maskot menyambut pengisian profil singkat"
+            width={72}
+            height={72}
+            data-testid="mulai-mascot"
+            className="size-16 shrink-0 rounded-md border border-white/15 object-cover sm:size-[72px]"
+          />
+        </div>
+
+        <ol className="mt-5 grid grid-cols-3 gap-2" aria-label="Progres profil">
+          {copy.steps.map((label, idx) => {
+            const num = idx + 1;
+            const done = num < step;
+            const current = num === step;
+            return (
+              <li
+                key={label}
+                aria-current={current ? "step" : undefined}
+                className={cn(
+                  "flex items-center gap-2 rounded-sm border px-2.5 py-2 font-body text-xs",
+                  current
+                    ? "border-sky bg-navy-2 font-semibold text-white"
+                    : done
+                      ? "border-white/15 bg-navy-2/70 text-sky"
+                      : "border-white/10 bg-navy/50 text-cloud",
+                )}
+              >
+                <span
+                  className={cn(
+                    "flex size-5 shrink-0 items-center justify-center rounded-pill font-mono text-xs",
+                    done
+                      ? "bg-ok text-white"
+                      : current
+                        ? "bg-sky font-semibold text-navy"
+                        : "bg-navy-2 text-cloud",
+                  )}
+                >
+                  {done ? <Check className="size-3" aria-hidden="true" /> : num}
+                </span>
+                <span className="truncate">{label}</span>
+              </li>
+            );
+          })}
+        </ol>
       </header>
 
-      <div>
-        <div className="flex gap-2" aria-hidden="true">
-          {[1, 2, 3].map((item) => (
-            <span
-              key={item}
-              className={`h-1 flex-1 rounded-pill ${
-                item <= step ? "bg-blue" : "bg-line"
-              }`}
-            />
-          ))}
-        </div>
-        <p className="mt-2 font-mono text-xs text-ink-muted" aria-live="polite">
-          {copy.stepLabel(step)} · {copy.steps[step - 1]}
-        </p>
-      </div>
-
-      <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
+      <form
+        onSubmit={handleSubmit}
+        className="flex flex-col gap-6 rounded-lg border border-line bg-white p-5 shadow-card sm:p-6"
+        noValidate
+      >
         {step === 1 ? (
           <section className="flex flex-col gap-4">
-            <h2 className="font-head text-xl text-navy">{copy.study.heading}</h2>
+            <h2 className="font-head text-xl text-navy">
+              {copy.study.heading}
+            </h2>
 
             <div className="flex flex-col gap-1.5">
               <label
@@ -149,7 +203,7 @@ export function MulaiWizard({
                 onChange={(event) => setProgramName(event.target.value)}
                 maxLength={120}
                 placeholder={copy.study.programPlaceholder}
-                className="h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink"
+                className="min-h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink"
               />
             </div>
 
@@ -165,7 +219,7 @@ export function MulaiWizard({
                 name="semester"
                 value={semester}
                 onChange={(event) => setSemester(event.target.value)}
-                className="h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink"
+                className="min-h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink"
               >
                 <option value="">{copy.study.semesterEmpty}</option>
                 {SEMESTERS.map((value) => (
@@ -181,19 +235,26 @@ export function MulaiWizard({
         {step === 2 ? (
           <section className="flex flex-col gap-4">
             <div className="flex flex-col gap-1">
-              <h2 className="font-head text-xl text-navy">{copy.skills.heading}</h2>
-              <p className="font-body text-sm text-ink-muted">{copy.skills.hint}</p>
+              <h2 className="font-head text-xl text-navy">
+                {copy.skills.heading}
+              </h2>
+              <p className="font-body text-sm text-ink-muted">
+                {copy.skills.hint}
+              </p>
             </div>
 
             {skills.length > 0 ? (
-              <ul className="flex flex-wrap gap-2" aria-label="Keterampilan dipilih">
+              <ul
+                className="flex flex-wrap gap-2"
+                aria-label="Keterampilan dipilih"
+              >
                 {skills.map((skill) => (
                   <li key={skill}>
                     <button
                       type="button"
                       onClick={() => setSkills(toggleValue(skills, skill))}
                       aria-label={copy.skills.remove(skill)}
-                      className="flex min-h-9 items-center gap-1.5 rounded-pill bg-navy px-3 font-body text-sm text-white"
+                      className="flex min-h-11 items-center gap-1.5 rounded-pill bg-navy px-3.5 font-body text-sm font-medium text-white transition-colors hover:bg-navy-2"
                     >
                       {skill}
                       <X className="size-3.5" aria-hidden="true" />
@@ -210,8 +271,12 @@ export function MulaiWizard({
                   <button
                     key={skill.key}
                     type="button"
-                    onClick={() => setSkills(normalizeSkills([...skills, skill.key], MAX_SKILLS))}
-                    className="flex min-h-9 items-center gap-1 rounded-pill border border-line px-3 font-body text-sm text-ink-muted hover:border-action hover:text-action"
+                    onClick={() =>
+                      setSkills(
+                        normalizeSkills([...skills, skill.key], MAX_SKILLS),
+                      )
+                    }
+                    className="flex min-h-11 items-center gap-1 rounded-pill border border-line bg-white px-3.5 font-body text-sm text-ink-muted transition-colors hover:border-action hover:text-action"
                   >
                     <Plus className="size-3.5" aria-hidden="true" />
                     {skill.key}
@@ -238,12 +303,12 @@ export function MulaiWizard({
                     }
                   }}
                   placeholder={copy.skills.inputPlaceholder}
-                  className="h-11 min-w-0 flex-1 rounded-sm border border-line bg-white px-3 font-body text-base text-ink"
+                  className="min-h-11 min-w-0 flex-1 rounded-sm border border-line bg-white px-3 font-body text-base text-ink"
                 />
                 <button
                   type="button"
                   onClick={addCustomSkill}
-                  className="flex min-h-11 items-center rounded-sm border border-line px-4 font-body text-sm font-semibold text-navy"
+                  className="flex min-h-11 items-center rounded-sm border border-line bg-white px-4 font-body text-sm font-semibold text-navy transition-colors hover:bg-cloud"
                 >
                   {copy.skills.add}
                 </button>
@@ -255,7 +320,9 @@ export function MulaiWizard({
         {step === 3 ? (
           <section className="flex flex-col gap-4">
             <div className="flex flex-col gap-1">
-              <h2 className="font-head text-xl text-navy">{copy.documents.heading}</h2>
+              <h2 className="font-head text-xl text-navy">
+                {copy.documents.heading}
+              </h2>
               <p className="font-body text-sm text-ink-muted">
                 {copy.documents.hint}
               </p>
@@ -266,7 +333,7 @@ export function MulaiWizard({
               {DOCUMENT_OPTIONS.map((option) => (
                 <label
                   key={option.value}
-                  className="flex min-h-11 cursor-pointer items-center gap-2 rounded-sm border border-line px-3 font-body text-sm text-ink has-checked:border-blue has-checked:bg-cloud"
+                  className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm border border-line bg-white px-3.5 font-body text-sm text-ink transition-colors hover:border-line-strong has-checked:border-blue has-checked:bg-cloud"
                 >
                   <input
                     type="checkbox"
@@ -289,11 +356,11 @@ export function MulaiWizard({
           </p>
         ) : null}
 
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
           {step === 1 ? (
             <Link
               href="/beranda"
-              className="flex min-h-11 items-center font-body text-sm text-ink-muted underline-offset-4 hover:underline"
+              className="flex min-h-11 items-center font-body text-sm text-ink-muted underline-offset-4 hover:text-navy hover:underline"
             >
               {copy.buttons.skip}
             </Link>
@@ -304,8 +371,9 @@ export function MulaiWizard({
                 setError(null);
                 setStep(step - 1);
               }}
-              className="flex min-h-11 items-center rounded-sm border border-line px-4 font-body text-sm font-semibold text-navy"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-sm border border-line bg-white px-4 font-body text-sm font-semibold text-navy transition-colors hover:bg-cloud"
             >
+              <ArrowLeft className="size-4" aria-hidden="true" />
               {copy.buttons.back}
             </button>
           )}
@@ -313,13 +381,16 @@ export function MulaiWizard({
           <button
             type="submit"
             disabled={saving}
-            className="flex min-h-11 items-center rounded-sm bg-action px-5 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover disabled:opacity-60"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-sm bg-action px-5 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover disabled:opacity-60"
           >
             {saving
               ? copy.buttons.saving
               : step === 3
                 ? copy.buttons.save
                 : copy.buttons.next}
+            {!saving ? (
+              <ArrowRight className="size-4" aria-hidden="true" />
+            ) : null}
           </button>
         </div>
       </form>
