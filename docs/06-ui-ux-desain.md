@@ -58,7 +58,7 @@ Di bawahnya tersusun 7 seksi padat & visual-first: (1) strip marquee pelan beris
 Mikro-interaksi menghormati `prefers-reduced-motion` (sapuan stabilo, pembedahan hero, garis SVG, dan marquee berhenti otomatis).
 
 ### S1 Onboarding profil (3 langkah, boleh dilewati)
-Langkah 1 program studi dan semester; 2 keterampilan (input tag dengan saran dari taksonomi); 3 dokumen yang dimiliki (centang). Satu pertanyaan per layar di mobile, progres "1 dari 3". Salinan: "Isi seperlunya. Makin lengkap, makin tepat hasilnya."
+Bilah atas membawa logo `INTERNSYNC` dan tautan "Lewati ke beranda". Header Deep Navy menampilkan `owl-cta.jpg` dan penunjuk progres 3 langkah (`1 Studi · 2 Keterampilan · 3 Dokumen`). Di bawahnya kartu putih berisi langkah aktif: langkah 1 program studi dan semester; 2 keterampilan (chip pilih/hapus ≥ 44 px dengan saran dari taksonomi + input bebas); 3 dokumen yang dimiliki (centang ≥ 44 px). Satu pertanyaan per layar di mobile, progres "Langkah X dari 3".
 
 ### S2 Lembar bedah (hasil ekstraksi)
 Berjalan di dalam shell aplikasi (`AppHeader` desktop + `AppTabBar` mobile, kontainer maks 1200 px) dengan tautan balik ke Beranda dan penunjuk 3 langkah (`1 Lembar bedah → 2 Cek kelayakan → 3 Peta persiapan`).
@@ -98,13 +98,13 @@ Panggung Deep Navy (gradien navy-2 → navy). Karakter di tengah, lencana status
 Kartu metrik dengan bilah (tempo, kata pengisi, jeda, struktur jawaban), kartu "Saran" (satu hal paling berdampak), tombol "Ulangi dengan pertanyaan baru" dan "Ganti situasi". Catatan: angka adalah cara menyampaikan, bukan penilaian pribadi.
 
 ### S9 Akun, data, dan privasi
-Kartu navy "Data yang dikirim ke AI" (teks lowongan dan, bila latihan, teks jawaban; profil tidak pernah). Saklar: Pengingat tenggat, Simpan teks lowongan, Simpan transkrip latihan (mati bawaan). Tombol "Ekspor data saya" mengunduh satu berkas JSON seluruh data akun; "Hapus akun" membuka dialog konfirmasi dua langkah: peringatan + input yang harus diisi tepat "HAPUS" sebelum tombol destruktif aktif, lalu sesi lokal ditutup dan pengguna kembali ke beranda.
+Header Deep Navy menampilkan potret `owl-vault.jpg`, email masuk, versi kebijakan aktif, dan tombol "Keluar". Desktop memakai grid 2 kolom asimetris (`1fr / 360px`): kiri berisi kartu **Profil** (program studi, semester, keterampilan, dokumen) dan kartu **Persetujuan** (3 saklar append-only `policy_version=v1`: Pengingat tenggat, Simpan teks lowongan, Simpan transkrip latihan mati bawaan + tautan ke `/privasi`); kanan (sticky) berisi kartu navy `DataFlowNote` ("Data yang dikirim ke AI") dan kartu **Ekspor dan hapus** ("Ekspor data saya" mengunduh satu berkas JSON; "Hapus akun" membuka dialog konfirmasi dua langkah ber-input tepat `"HAPUS"` sebelum tombol destruktif aktif, lalu sesi lokal ditutup dan pengguna kembali ke beranda).
 
 ### Halaman privasi (publik)
 Rute `/privasi`, dapat dibuka tanpa masuk. Satu kolom maksimal 3xl: label mono "Privasi", judul "Kebijakan privasi", paragraf pembuka, baris "Berlaku sejak … · versi v1", kotak "Isi halaman" berisi tautan anchor, lalu tujuh bagian berisi daftar istilah–penjelasan (garis pemisah), ditutup kartu navy "Kontak" dan tautan ke Beranda/Akun. Tautan masuk dari nav beranda dan dari halaman Akun.
 
 ### S10 Masuk
-Satu kolom email, tombol "Kirim tautan masuk", penjelasan "Kami kirim tautan ke emailmu. Tanpa kata sandi." Keadaan "Cek emailmu" dengan kirim ulang (jeda 60 detik).
+Bilah atas membawa logo `INTERNSYNC` dan tautan kembali ke Beranda. Kartu split editorial dua kolom di desktop: kiri panel Deep Navy dengan `owl-vault.jpg`, lencana "Tanpa kata sandi", penjelasan "Kami kirim tautan ke emailmu. Tanpa kata sandi.", dan 3 jaminan privasi; kanan formulir satu kolom email, tombol "Kirim tautan masuk", tautan ke `/privasi` (≥ 44 px), serta keadaan "Cek emailmu" dengan kirim ulang (jeda 60 detik) dan "Ganti email".
 
 ### S11 Bantuan, 404, galat
 Pesan manusiawi dan tindakan jelas ("Lowongan ini tidak bisa dibuka. Tempel teksnya saja, ya.").

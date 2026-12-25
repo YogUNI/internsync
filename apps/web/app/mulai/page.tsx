@@ -2,6 +2,7 @@ import { RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { requireUser } from "@/lib/auth/require-user";
 import { createClient } from "@/lib/supabase/server";
 
@@ -32,27 +33,43 @@ async function MulaiContent() {
 
 export default function MulaiPage() {
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-8 px-4 py-8 sm:px-6">
-      <Link href="/beranda" className="flex min-h-11 w-fit items-center gap-2">
-        <span className="flex size-8 items-center justify-center rounded-sm bg-navy">
-          <RefreshCw
-            className="size-4 text-sky"
-            strokeWidth={1.75}
-            aria-hidden="true"
-          />
-        </span>
-        <span className="font-head text-base tracking-wide text-navy">
-          INTERNSYNC
-        </span>
-      </Link>
+    <div className="flex min-h-dvh flex-col bg-cloud">
+      <header className="border-b border-line bg-white">
+        <div className="mx-auto flex h-14 w-full max-w-2xl items-center justify-between px-4 sm:px-6">
+          <Link href="/beranda" className="flex min-h-11 items-center gap-2">
+            <span className="flex size-8 items-center justify-center rounded-sm bg-navy">
+              <RefreshCw
+                className="size-4 text-sky"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+            </span>
+            <span className="font-head text-base tracking-wide text-navy">
+              INTERNSYNC
+            </span>
+          </Link>
 
-      <Suspense
-        fallback={
-          <p className="font-body text-sm text-ink-muted">Memuat formulir…</p>
-        }
-      >
-        <MulaiContent />
-      </Suspense>
+          <Link
+            href="/beranda"
+            className="inline-flex min-h-11 items-center rounded-sm px-2 font-body text-sm font-medium text-ink-muted transition-colors hover:text-navy"
+          >
+            Lewati ke beranda
+          </Link>
+        </div>
+      </header>
+
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-8 sm:px-6">
+        <Suspense
+          fallback={
+            <div className="flex flex-col gap-4">
+              <Skeleton className="h-32 w-full rounded-lg" />
+              <Skeleton className="h-64 w-full rounded-lg" />
+            </div>
+          }
+        >
+          <MulaiContent />
+        </Suspense>
+      </main>
     </div>
   );
 }
