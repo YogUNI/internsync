@@ -60,13 +60,13 @@ describe("Landing Page v2 sections", () => {
     render(<BeforeAfterSlider />);
     fireEvent.click(screen.getByRole("button", { name: "Hasil bedah" }));
     expect(screen.getByTestId("before-after-value")).toHaveTextContent(
-      "15% teks mentah",
+      "14% sebelum",
     );
 
     const slider = screen.getByTestId("before-after-range");
     fireEvent.change(slider, { target: { value: "80" } });
     expect(screen.getByTestId("before-after-value")).toHaveTextContent(
-      "80% teks mentah",
+      "80% sebelum",
     );
   });
 
@@ -92,14 +92,19 @@ describe("Landing Page v2 sections", () => {
       "data-tone",
       "ok",
     );
+    expect(screen.getByTestId("lab-mascot")).toHaveAttribute("data-mood", "ok");
 
-    // Lower semester from 6 -> 4 (fails min_semester >= 5)
+    // Lower semester from 6 -> 4 (fails min_semester >= 5) and switches mascot mood
     const dec = screen.getByRole("button", { name: "Kurangi semester" });
     fireEvent.click(dec);
     fireEvent.click(dec);
     expect(screen.getByTestId("lab-semester-value")).toHaveTextContent("4");
     expect(screen.getByTestId("eligibility-banner")).toHaveAttribute(
       "data-tone",
+      "danger",
+    );
+    expect(screen.getByTestId("lab-mascot")).toHaveAttribute(
+      "data-mood",
       "danger",
     );
     expect(screen.getByTestId("lab-passed-count")).toHaveTextContent(
