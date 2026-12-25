@@ -33,14 +33,20 @@ export function BoardList({
 
   return (
     <div className="flex flex-col gap-3" data-testid="board-list">
-      <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Saring status">
+      <div
+        className="flex gap-2 overflow-x-auto pb-1"
+        role="group"
+        aria-label="Saring status"
+      >
         <button
           type="button"
           onClick={() => setFilter("all")}
           aria-pressed={filter === "all"}
           className={cn(
-            "min-h-11 shrink-0 rounded-pill px-3 font-body text-sm",
-            filter === "all" ? "bg-action text-white" : "bg-white text-ink-muted",
+            "min-h-11 shrink-0 rounded-pill border px-3.5 font-body text-xs font-semibold transition-colors",
+            filter === "all"
+              ? "border-navy bg-navy text-white"
+              : "border-line bg-white text-ink-muted hover:border-line-strong hover:text-navy",
           )}
         >
           Semua ({cards.length})
@@ -52,8 +58,10 @@ export function BoardList({
             onClick={() => setFilter(status)}
             aria-pressed={filter === status}
             className={cn(
-              "min-h-11 shrink-0 rounded-pill px-3 font-body text-sm",
-              filter === status ? "bg-action text-white" : "bg-white text-ink-muted",
+              "min-h-11 shrink-0 rounded-pill border px-3.5 font-body text-xs font-semibold transition-colors",
+              filter === status
+                ? "border-navy bg-navy text-white"
+                : "border-line bg-white text-ink-muted hover:border-line-strong hover:text-navy",
             )}
           >
             {statusLabel(status)} (
@@ -67,7 +75,7 @@ export function BoardList({
           Belum ada lamaran di status ini.
         </p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col gap-2.5">
           {visible.map((card) => (
             <li key={card.id}>
               <ApplicationCard
