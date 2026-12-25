@@ -1,0 +1,509 @@
+"use client";
+
+import {
+  ArrowLeft,
+  Calendar,
+  CalendarPlus,
+  Check,
+  ChevronRight,
+  Clock,
+  FileText,
+  LayoutGrid,
+  Plus,
+  Route,
+} from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+
+import { EmptyState } from "@/components/domain/empty-state";
+import { RouteTimeline } from "@/components/domain/route-timeline";
+import { TaskItem } from "@/components/domain/task-item";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
+import type { PlanTask } from "@/lib/api/client";
+import { formatIndonesianDate } from "@/lib/api/fields";
+import {
+  countdownLabel,
+  formatDue,
+  isUrgent,
+  progressOf,
+  sourceLabel,
+  timelineFor,
+} from "@/lib/plan/view";
+import { cn } from "@/lib/utils";
+
+type TaskFilter = "all" | "pending" | "done";
+
+const STATUS_LABEL: Record<string, string> = {
+  todo: "Belum",
+  doing: "Sedang dikerjakan",
+  done: "Selesai",
+};
+
+export function PetaView({
+  postingId,
+  title,
+  company,
+  deadline,
+  tasks,
+  today,
+  adding,
+  onToggle,
+  onChangeDue,
+  onAddTask,
+  onOpenGuide,
+}: {
+  postingId: string;
+  title: string | null;
+  company: string | null;
+  deadline: string | null;
+  tasks: PlanTask[];
+  today: Date;
+  adding: boolean;
+  onToggle: (task: PlanTask, checked: boolean) => void;
+  onChangeDue: (task: PlanTask, value: string) => void;
+  onAddTask: (title: string, due: string) => void;
+  onOpenGuide: () => void;
+}) {
+  const [filter, setFilter] = useState<TaskFilter>("all");
+  const [newTitle, setNewTitle] = useState("");
+  const [newDue, setNewDue] = useState("");
+
+  const progress = useMemo(() => progressOf(tasks), [tasks]);
+  const timeline = useMemo(
+    () => timelineFor(tasks, deadline, today),
+    [tasks, deadline, today],
+  );
+  const countdown = useMemo(
+    () => countdownLabel(deadline, today),
+    [deadline, today],
+  );
+
+  const pendingCount = progress.total - progress.done;
+  const urgentCount = useMemo(
+    () =>
+      tasks.filter(
+        (task) => task.status !== "done" && (task.urgent || isUrgent(task, today)),
+      ).length,
+    [tasks, today],
+  );
+
+  const visibleTasks = useMemo(() => {
+    if (filter === "done") return tasks.filter((task) => task.status === "done");
+    if (filter === "pending") return tasks.filter((task) => task.status !== "done");
+    return tasks;
+  }, [filter, tasks]);
+
+  const allDone = progress.total > 0 && progress.percent === 100;
+  const mascotSrc = allDone
+    ? "/images/mascot/owl-pass.jpg"
+    : "/images/mascot/owl-cta.jpg";
+  const mascotAlt = allDone
+    ? "Maskot burung hantu merayakan semua tugas persiapan selesai"
+    : "Maskot burung hantu menemani daftar persiapan lamaranmu";
+
+  const formattedDeadline = deadline ? formatIndonesianDate(deadline) : null;
+
+  function handleAddSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const cleaned = newTitle.trim();
+    if (!cleaned || adding) return;
+    onAddTask(cleaned, newDue);
+    setNewTitle("");
+    setNewDue("");
+  }
+
+  const filterOptions: { key: TaskFilter; label: string; count: number }[] = [
+    { key: "all", label: "Semua", count: progress.total },
+    { key: "pending", label: "Belum selesai", count: pendingCount },
+    { key: "done", label: "Selesai", count: progress.done },
+  ];
+
+  return (
+    <section className="flex flex-col gap-5 pb-12" data-testid="peta">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href={`/kelayakan/${postingId}`}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-sm font-body text-sm font-medium text-ink-muted transition-colors hover:text-navy"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Kembali ke kelayakan
+          </Link>
+          <Link
+            href="/papan"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-sm px-2 font-body text-sm font-medium text-action transition-colors hover:bg-white"
+          >
+            <LayoutGrid className="size-4" aria-hidden="true" />
+            Lihat papan
+          </Link>
+        </div>
+
+        <ol
+          aria-label="Tahap persiapan lamaran"
+          className="hidden items-center gap-2 font-body text-xs sm:flex"
+        >
+          <li className="inline-flex items-center gap-1.5 rounded-pill border border-ok/30 bg-ok-bg px-3 py-1.5 font-semibold text-ok">
+            <Check className="size-3.5" aria-hidden="true" />
+            Lembar bedah
+          </li>
+          <li className="text-ink-muted" aria-hidden="true">
+            →
+          </li>
+          <li className="inline-flex items-center gap-1.5 rounded-pill border border-ok/30 bg-ok-bg px-3 py-1.5 font-semibold text-ok">
+            <Check className="size-3.5" aria-hidden="true" />
+            Cek kelayakan
+          </li>
+          <li className="text-ink-muted" aria-hidden="true">
+            →
+          </li>
+          <li
+            aria-current="step"
+            className="inline-flex items-center gap-1.5 rounded-pill bg-navy px-3 py-1.5 font-semibold text-white"
+          >
+            <span className="font-mono text-sky">3</span>
+            Peta persiapan
+          </li>
+        </ol>
+
+        <span className="rounded-pill bg-navy px-3 py-1 font-mono text-xs text-sky sm:hidden">
+          Langkah 3 dari 3
+        </span>
+      </div>
+
+      <header className="relative overflow-hidden rounded-lg bg-navy p-5 text-white shadow-card sm:p-6">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-3 right-3 size-4 border-t-2 border-r-2 border-sky/50"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-3 left-3 size-4 border-b-2 border-l-2 border-sky/50"
+        />
+
+        <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
+          <div className="flex min-w-0 flex-col gap-2">
+            <p className="inline-flex w-fit items-center gap-1.5 font-mono text-xs tracking-wide text-sky">
+              <Route className="size-3.5 shrink-0" aria-hidden="true" />
+              Peta persiapan · dihitung mundur dari tenggat
+            </p>
+            <h1 className="font-head text-2xl leading-tight break-words text-white sm:text-3xl">
+              {title ?? "Peta persiapanmu"}
+            </h1>
+            {company ? (
+              <p className="font-body text-base font-medium text-cloud">
+                {company}
+              </p>
+            ) : null}
+
+            <div className="mt-1 flex flex-wrap gap-2">
+              {formattedDeadline ? (
+                <span className="inline-flex items-center gap-1.5 rounded-pill bg-sky px-3 py-1 font-body text-xs font-semibold text-navy">
+                  <Calendar className="size-3.5 shrink-0" aria-hidden="true" />
+                  Tenggat {formattedDeadline}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-pill border border-white/15 bg-navy-2 px-3 py-1 font-body text-xs text-cloud">
+                  <Calendar className="size-3.5 shrink-0" aria-hidden="true" />
+                  Tenggat tidak disebutkan. Tanggal tugas dibiarkan kosong.
+                </span>
+              )}
+              {countdown ? (
+                <span className="inline-flex items-center gap-1.5 rounded-pill border border-white/15 bg-navy-2 px-3 py-1 font-mono text-xs font-semibold text-sky">
+                  <Clock className="size-3.5 shrink-0" aria-hidden="true" />
+                  {countdown}
+                </span>
+              ) : null}
+            </div>
+          </div>
+
+          <div
+            data-testid="plan-progress"
+            className="flex items-center gap-4 rounded-md border border-white/15 bg-navy-2 p-3.5 sm:min-w-72"
+          >
+            <Image
+              src={mascotSrc}
+              alt={mascotAlt}
+              width={80}
+              height={80}
+              data-testid="peta-mascot"
+              className="size-16 shrink-0 rounded-sm border border-white/15 object-cover sm:size-20"
+            />
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-head text-lg text-white">
+                  {progress.done} dari {progress.total} selesai
+                </span>
+                <span className="font-mono text-xs text-sky">
+                  {progress.percent}%
+                </span>
+              </div>
+              <div
+                className="h-1.5 w-full overflow-hidden rounded-pill bg-navy"
+                aria-hidden="true"
+              >
+                <div
+                  className="h-full rounded-pill bg-sky transition-all duration-300"
+                  style={{ width: `${progress.percent}%` }}
+                />
+              </div>
+              <div className="flex flex-wrap gap-x-3 gap-y-0.5 pt-0.5 font-mono text-xs text-cloud">
+                <span>{pendingCount} tersisa</span>
+                {urgentCount > 0 ? <span>{urgentCount} mendesak</span> : null}
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div className="rounded-lg border border-line bg-white p-5 shadow-card">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-head text-base text-navy">Jalur tenggat</h2>
+          <p className="font-mono text-xs text-ink-muted">
+            {timeline.length} tonggak dari hari ini
+          </p>
+        </div>
+        <div className="hidden md:block">
+          <RouteTimeline items={timeline} orientation="horizontal" />
+        </div>
+        <div className="md:hidden">
+          <RouteTimeline items={timeline} orientation="vertical" />
+        </div>
+      </div>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_360px]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="rounded-lg border border-line bg-white p-5 shadow-card">
+            <div className="mb-4 flex flex-col gap-3 border-b border-line pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-head text-base text-navy">
+                  Daftar tugas persiapan
+                </h2>
+                <span className="font-mono text-xs text-ink-muted">
+                  {progress.percent}% selesai
+                </span>
+              </div>
+              <Progress
+                value={progress.percent}
+                aria-label="Progres peta persiapan"
+              />
+              <div
+                role="group"
+                aria-label="Saring tugas"
+                className="flex flex-wrap gap-2 pt-1"
+              >
+                {filterOptions.map((option) => {
+                  const selected = filter === option.key;
+                  return (
+                    <button
+                      key={option.key}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setFilter(option.key)}
+                      className={cn(
+                        "inline-flex min-h-11 items-center gap-1.5 rounded-pill border px-3.5 font-body text-xs font-semibold transition-colors",
+                        selected
+                          ? "border-navy bg-navy text-white"
+                          : "border-line bg-white text-ink-muted hover:border-line-strong hover:text-navy",
+                      )}
+                    >
+                      <span>{option.label}</span>
+                      <span
+                        className={cn(
+                          "rounded-pill px-1.5 py-0.5 font-mono text-xs",
+                          selected
+                            ? "bg-navy-2 text-sky"
+                            : "bg-cloud text-ink-muted",
+                        )}
+                      >
+                        {option.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {tasks.length === 0 ? (
+              <div className="py-6">
+                <EmptyState
+                  icon={CalendarPlus}
+                  title="Belum ada tugas"
+                  description="Tambahkan tugas sendiri di samping atau tempel panduan magang dari kampusmu."
+                />
+              </div>
+            ) : visibleTasks.length === 0 ? (
+              <div className="flex flex-col items-start gap-2 py-6">
+                <p className="font-head text-sm text-navy">
+                  Tidak ada tugas di kategori ini
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setFilter("all")}
+                >
+                  Tampilkan semua tugas
+                </Button>
+              </div>
+            ) : (
+              <ul className="flex flex-col divide-y divide-line">
+                {visibleTasks.map((task) => {
+                  const done = task.status === "done";
+                  const showUrgent =
+                    !done && (task.urgent || isUrgent(task, today));
+
+                  return (
+                    <li
+                      key={task.id}
+                      data-testid="plan-task"
+                      className="flex flex-col gap-2 py-2 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                    >
+                      <div className="min-w-0 flex-1 [&>div]:border-b-0 [&>div]:py-1">
+                        <TaskItem
+                          title={task.title}
+                          due={formatDue(task.due_date)}
+                          urgent={showUrgent}
+                          source={sourceLabel(task.source)}
+                          checked={done}
+                          onCheckedChange={(checked) => onToggle(task, checked)}
+                        />
+                        {task.description ? (
+                          <p className="pl-14 font-body text-xs leading-relaxed text-ink-muted">
+                            {task.description}
+                          </p>
+                        ) : null}
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2 pl-14 sm:pl-0">
+                        <label
+                          htmlFor={`due-${task.id}`}
+                          className="sr-only"
+                        >
+                          Tanggal {task.title}
+                        </label>
+                        <Input
+                          id={`due-${task.id}`}
+                          type="date"
+                          value={task.due_date ?? ""}
+                          onChange={(event) =>
+                            onChangeDue(task, event.target.value)
+                          }
+                          className="min-h-11 w-40 font-mono text-xs"
+                          aria-label={`Tanggal ${task.title}`}
+                        />
+                        {task.status === "doing" ? (
+                          <span className="rounded-pill bg-cloud px-2 py-0.5 font-body text-xs text-ink-muted">
+                            {STATUS_LABEL.doing}
+                          </span>
+                        ) : null}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-20">
+          <form
+            onSubmit={handleAddSubmit}
+            className="flex flex-col gap-3 rounded-lg border border-line bg-white p-5 shadow-card"
+          >
+            <h2 className="font-head text-base text-navy">
+              Tambah tugas sendiri
+            </h2>
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="new-task"
+                className="font-body text-xs font-semibold text-navy"
+              >
+                Judul tugas
+              </label>
+              <Input
+                id="new-task"
+                value={newTitle}
+                onChange={(event) => setNewTitle(event.target.value)}
+                placeholder="Contoh: minta tanda tangan dosen pembimbing"
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="new-due"
+                className="font-body text-xs font-semibold text-navy"
+              >
+                Tanggal (opsional)
+              </label>
+              <Input
+                id="new-due"
+                type="date"
+                value={newDue}
+                onChange={(event) => setNewDue(event.target.value)}
+                className="font-mono text-sm"
+              />
+            </div>
+            <Button
+              type="submit"
+              disabled={adding || !newTitle.trim()}
+              className="w-full"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              {adding ? "Menambahkan…" : "Tambah tugas"}
+            </Button>
+          </form>
+
+          <div className="flex flex-col gap-3 rounded-lg border border-line bg-white p-5 shadow-card">
+            <div className="flex items-start gap-2.5">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-cloud text-action">
+                <FileText className="size-4" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="font-head text-base text-navy">
+                  Punya panduan magang dari kampusmu?
+                </h2>
+                <p className="mt-1 font-body text-xs leading-relaxed text-ink-muted">
+                  Tempel panduannya; kami baca langkahnya lalu kamu pilih mana
+                  yang dipakai. Hanya kamu yang menempelkannya; kami tidak
+                  menghubungi kampusmu.
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              onClick={onOpenGuide}
+            >
+              <FileText className="size-4" aria-hidden="true" />
+              Tempel panduan
+            </Button>
+          </div>
+
+          <div className="flex flex-col gap-3 rounded-lg border border-line bg-white p-5 shadow-card">
+            <h2 className="font-head text-base text-navy">
+              Pantau di papan lamaran
+            </h2>
+            <p className="font-body text-xs leading-relaxed text-ink-muted">
+              Kalau semua berkas sudah siap, pindahkan kartu lowongan ini ke
+              kolom Siap atau Dilamar di papan lamaranmu.
+            </p>
+            <Link
+              href="/papan"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-sm bg-action px-4 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
+            >
+              Buka papan lamaran
+              <ChevronRight className="size-4" aria-hidden="true" />
+            </Link>
+            <p className="border-t border-line pt-3 font-body text-xs leading-relaxed text-ink-muted">
+              Hasil ini alat bantu. Aturan resmi perusahaan dan kampusmu tetap
+              yang berlaku.
+            </p>
+          </div>
+        </aside>
+      </div>
+    </section>
+  );
+}

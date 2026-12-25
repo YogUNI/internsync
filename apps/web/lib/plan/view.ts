@@ -139,3 +139,15 @@ export function isoOf(date: Date): string {
   const day = String(date.getDate()).padStart(2, "0");
   return `${date.getFullYear()}-${month}-${day}`;
 }
+
+export function countdownLabel(
+  deadline: string | null | undefined,
+  today: Date,
+): string | null {
+  const target = parseISODate(deadline ?? null);
+  if (!target) return null;
+  const diff = daysBetween(today, target);
+  if (diff > 0) return `H-${diff}`;
+  if (diff === 0) return "Hari ini";
+  return `Lewat ${Math.abs(diff)} hari`;
+}

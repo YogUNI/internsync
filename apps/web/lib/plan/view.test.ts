@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { PlanTask } from "@/lib/api/client";
 
 import {
+  countdownLabel,
   daysBetween,
   formatDue,
   isUrgent,
@@ -108,5 +109,12 @@ describe("plan view helpers", () => {
   it("computes day differences on calendar days", () => {
     expect(daysBetween(new Date(2026, 10, 17, 23), new Date(2026, 10, 18))).toBe(1);
     expect(parseISODate("2026-11-17")?.getDate()).toBe(17);
+  });
+
+  it("formats deadline countdown labels in Indonesian", () => {
+    expect(countdownLabel("2026-11-30", TODAY)).toBe("H-13");
+    expect(countdownLabel("2026-11-17", TODAY)).toBe("Hari ini");
+    expect(countdownLabel("2026-11-15", TODAY)).toBe("Lewat 2 hari");
+    expect(countdownLabel(null, TODAY)).toBeNull();
   });
 });

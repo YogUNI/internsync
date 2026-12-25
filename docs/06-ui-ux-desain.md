@@ -77,7 +77,11 @@ Bila profil belum ada atau belum masuk, layar menampilkan kartu ber-maskot (`owl
 
 ### S4 Peta persiapan
 Rute `/peta/[postingId]`, wajib masuk.
-Atas: bilah progres Digital Blue "2 dari 5 selesai" + chip posisi. Desktop: **jalur horizontal** dengan tonggak (lingkaran) berlabel tanggal, dari hari ini sampai tenggat; tonggak lewat tanggal berwarna warn. Di bawahnya daftar tugas (centang, judul, tanggal, chip "Mendesak"). Mobile: jalur vertikal. Kartu "Punya panduan magang dari kampusmu?" dengan tombol "Tempel panduan" (opsional, penjelasan: hanya kamu yang menempelkannya; kami tidak menghubungi kampusmu). Tugas dari panduan diberi label "dari panduan yang kamu tempel".
+Bar navigasi menampilkan tautan `← Kembali ke kelayakan`, pintasan `Lihat papan`, dan penunjuk 3 langkah (`✓ Lembar bedah → ✓ Cek kelayakan → 3 Peta persiapan [aktif]`).
+Header Deep Navy menampilkan judul posisi, perusahaan (dibaca dari `postings` via RLS), chip tenggat berformat Indonesia + hitung mundur (`H-X` / `Hari ini` / `Lewat X hari`), potret maskot reaktif (`owl-cta.jpg` saat berjalan ↔ `owl-pass.jpg` saat 100% selesai), dan meter progres `X dari Y selesai`.
+Di bawahnya tampil kartu **Jalur tenggat** (`RouteTimeline` ber-garis penghubung antar-tonggak: horizontal di desktop, vertikal di mobile), lalu grid 2 kolom asimetris `1fr / 360px`:
+- **Kiri:** kartu **Daftar tugas persiapan** (bilah progres, filter `Semua` / `Belum selesai` / `Selesai`, `TaskItem` centang ≥ 44 px dengan label sumber `"Dari panduan yang kamu tempel"` dan chip `"Mendesak"` hanya untuk tugas yang belum selesai, serta input tanggal `≥ 44 px` sejajar di kanan).
+- **Kanan (sticky):** kartu **Tambah tugas sendiri**, kartu **Punya panduan magang dari kampusmu?** dengan tombol `Tempel panduan` (dialog tempel & pilih langkah ber-target sentuh ≥ 44 px; penjelasan privasi: hanya kamu yang menempelkannya, kami tidak menghubungi kampusmu), serta kartu pintasan **Pantau di papan lamaran** + disclaimer `§11`.
 
 ### S5 Papan lamaran
 Rute `/papan`, wajib masuk.
