@@ -1,0 +1,227 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://internsync.local/eval/golden/schema.json",
+  "title": "INTERNSYNC Golden Set Record",
+  "description": "Skema validasi tiap baris JSONL di eval/golden/golden.jsonl dan eval/golden/smoke.jsonl (docs/09 §3).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "source_ref", "org", "lang", "format", "text", "labels"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9._-]+$"
+    },
+    "source_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "org": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lang": {
+      "type": "string",
+      "enum": ["id", "en", "mixed"]
+    },
+    "format": {
+      "type": "string",
+      "enum": ["paragraf", "daftar", "poster", "tabel"]
+    },
+    "text": {
+      "type": "string",
+      "minLength": 20
+    },
+    "labels": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "position",
+        "company",
+        "field_area",
+        "location",
+        "work_mode",
+        "duration_months",
+        "start_date",
+        "deadline",
+        "min_semester",
+        "accepted_majors",
+        "min_gpa",
+        "required_documents",
+        "required_skills",
+        "preferred_skills",
+        "program_type",
+        "benefits",
+        "contact"
+      ],
+      "properties": {
+        "position": { "$ref": "#/$defs/stringLabel" },
+        "company": { "$ref": "#/$defs/stringLabel" },
+        "field_area": { "$ref": "#/$defs/stringLabel" },
+        "location": { "$ref": "#/$defs/stringLabel" },
+        "work_mode": { "$ref": "#/$defs/workModeLabel" },
+        "duration_months": { "$ref": "#/$defs/durationLabel" },
+        "start_date": { "$ref": "#/$defs/dateLabel" },
+        "deadline": { "$ref": "#/$defs/dateLabel" },
+        "min_semester": { "$ref": "#/$defs/semesterLabel" },
+        "accepted_majors": { "$ref": "#/$defs/stringListLabel" },
+        "min_gpa": { "$ref": "#/$defs/gpaLabel" },
+        "required_documents": { "$ref": "#/$defs/stringListLabel" },
+        "required_skills": { "$ref": "#/$defs/stringListLabel" },
+        "preferred_skills": { "$ref": "#/$defs/stringListLabel" },
+        "program_type": { "$ref": "#/$defs/programTypeLabel" },
+        "benefits": { "$ref": "#/$defs/stringListLabel" },
+        "contact": { "$ref": "#/$defs/stringLabel" }
+      }
+    }
+  },
+  "$defs": {
+    "statusEnum": {
+      "type": "string",
+      "enum": ["ditemukan", "tidak_disebutkan", "ambigu"]
+    },
+    "statusRules": {
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "tidak_disebutkan" } } },
+          "then": { "properties": { "value": { "type": "null" } } }
+        },
+        {
+          "if": { "properties": { "status": { "const": "ditemukan" } } },
+          "then": { "properties": { "value": { "not": { "type": "null" } } } }
+        }
+      ]
+    },
+    "stringLabel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "status"],
+      "properties": {
+        "value": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "string", "minLength": 1 }
+          ]
+        },
+        "status": { "$ref": "#/$defs/statusEnum" }
+      },
+      "$ref": "#/$defs/statusRules"
+    },
+    "stringListLabel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "status"],
+      "properties": {
+        "value": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "string", "minLength": 1 }
+            }
+          ]
+        },
+        "status": { "$ref": "#/$defs/statusEnum" }
+      },
+      "$ref": "#/$defs/statusRules"
+    },
+    "workModeLabel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "status"],
+      "properties": {
+        "value": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "string", "enum": ["onsite", "hybrid", "remote"] }
+          ]
+        },
+        "status": { "$ref": "#/$defs/statusEnum" }
+      },
+      "$ref": "#/$defs/statusRules"
+    },
+    "programTypeLabel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "status"],
+      "properties": {
+        "value": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "string",
+              "enum": ["mandiri", "wajib_kuliah", "program_resmi", "tidak_jelas"]
+            }
+          ]
+        },
+        "status": { "$ref": "#/$defs/statusEnum" }
+      },
+      "$ref": "#/$defs/statusRules"
+    },
+    "durationLabel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "status"],
+      "properties": {
+        "value": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "number", "exclusiveMinimum": 0 }
+          ]
+        },
+        "status": { "$ref": "#/$defs/statusEnum" }
+      },
+      "$ref": "#/$defs/statusRules"
+    },
+    "gpaLabel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "status"],
+      "properties": {
+        "value": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "number", "minimum": 0, "maximum": 4 }
+          ]
+        },
+        "status": { "$ref": "#/$defs/statusEnum" }
+      },
+      "$ref": "#/$defs/statusRules"
+    },
+    "dateLabel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "status"],
+      "properties": {
+        "value": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            }
+          ]
+        },
+        "status": { "$ref": "#/$defs/statusEnum" }
+      },
+      "$ref": "#/$defs/statusRules"
+    },
+    "semesterLabel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "status"],
+      "properties": {
+        "value": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "integer", "minimum": 1, "maximum": 14 },
+            { "type": "string", "const": "akhir" }
+          ]
+        },
+        "status": { "$ref": "#/$defs/statusEnum" }
+      },
+      "$ref": "#/$defs/statusRules"
+    }
+  }
+}
