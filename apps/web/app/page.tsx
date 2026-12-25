@@ -1,4 +1,5 @@
 import { ArrowUp, ArrowUpRight, ClipboardList } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 
 import { EmptyState } from "@/components/domain/empty-state";
@@ -101,39 +102,50 @@ export default function Home() {
         {/* 7. Authentic FAQ from docs/11 */}
         <FaqSection />
 
-        {/* 8. High-Impact Closing Band */}
+        {/* 8. High-Impact Closing Band with Friendly Waving Owl Mascot */}
         <section
           aria-labelledby="heading-penutup"
-          className="border-t border-line bg-cloud py-20 sm:py-28"
+          className="border-t border-line bg-cloud py-16 sm:py-24"
         >
-          <div className="mx-auto flex max-w-[1200px] flex-col items-start justify-between gap-8 px-4 sm:px-8 lg:flex-row lg:items-end lg:px-10">
-            <div className="max-w-2xl">
+          <div className="mx-auto grid max-w-[1200px] gap-8 px-4 sm:px-8 lg:grid-cols-12 lg:items-center lg:px-10">
+            <div className="flex flex-col gap-5 lg:col-span-7">
               <h2
                 id="heading-penutup"
                 className="text-balance font-head text-3xl leading-[1.1] tracking-tight text-navy sm:text-5xl"
               >
                 Satu lowongan, syarat jelas, daftar kerja langsung jadi.
               </h2>
-              <p className="mt-4 font-body text-base leading-relaxed text-ink-muted">
+              <p className="max-w-lg font-body text-base leading-relaxed text-ink-muted">
                 Coba langsung di kotak tempel di atas tanpa perlu bikin akun
                 lebih dulu.
               </p>
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <Link
+                  href="#tempel-lowongan"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-sm bg-action px-6 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover active:scale-[0.98]"
+                >
+                  Baca lowongan
+                  <ArrowUp className="size-4" aria-hidden="true" />
+                </Link>
+                <Link
+                  href="/masuk"
+                  className="inline-flex min-h-11 items-center rounded-sm border border-navy px-5 font-body text-sm font-semibold text-navy transition-colors hover:bg-white"
+                >
+                  Masuk
+                </Link>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <Link
-                href="#tempel-lowongan"
-                className="inline-flex min-h-11 items-center gap-2 rounded-sm bg-action px-6 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover active:scale-[0.98]"
-              >
-                Baca lowongan
-                <ArrowUp className="size-4" aria-hidden="true" />
-              </Link>
-              <Link
-                href="/masuk"
-                className="inline-flex min-h-11 items-center rounded-sm border border-navy px-5 font-body text-sm font-semibold text-navy transition-colors hover:bg-white"
-              >
-                Masuk
-              </Link>
+            <div className="mx-auto w-full max-w-sm lg:col-span-5 lg:max-w-none">
+              <div className="overflow-hidden rounded-lg border border-line bg-cloud">
+                <Image
+                  src="/images/mascot/owl-cta.jpg"
+                  alt="Maskot burung hantu INTERNSYNC melambai ramah sambil mengangkat stabilo biru muda di samping lembar lowongan"
+                  width={1200}
+                  height={900}
+                  className="aspect-[4/3] w-full object-cover"
+                />
+              </div>
             </div>
           </div>
         </section>

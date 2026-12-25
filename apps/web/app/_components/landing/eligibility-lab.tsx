@@ -1,6 +1,8 @@
 "use client";
 
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, Minus, Plus } from "lucide-react";
+import Image from "next/image";
 import { useState } from "react";
 
 import { CriterionRow } from "@/components/domain/criterion-row";
@@ -15,13 +17,16 @@ import {
 import { cn } from "@/lib/utils";
 
 /**
- * Interactive Deterministic Eligibility Lab: visitors adjust semester stepper,
- * GPA slider, document checkboxes, and skill chips to see the code engine respond live.
+ * Interactive Deterministic Eligibility Lab with a REACTIVE 3D Owl Mascot:
+ * adjusts live between owl-pass.jpg (happy emerald check) and owl-think.jpg
+ * (thoughtful clipboard) as visitors tweak semester, GPA, documents, or skills.
  */
 export function EligibilityLab() {
   const [profile, setProfile] = useState<LabProfileState>(INITIAL_LAB_STATE);
+  const reduced = useReducedMotion();
   const result = evaluateLabProfile(profile);
   const gpaLabel = profile.gpa.toFixed(2).replace(".", ",");
+  const isPassing = result.overallTone === "ok";
 
   function toggleSkill(skillKey: string) {
     setProfile((prev) => ({
@@ -38,17 +43,16 @@ export function EligibilityLab() {
       className="border-t border-line bg-cloud py-20 sm:py-28"
     >
       <div className="mx-auto flex max-w-[1200px] flex-col gap-10 px-4 sm:px-8 lg:px-10">
-        <div className="max-w-2xl">
+        <div className="max-w-xl">
           <h2
             id="heading-simulator"
             className="text-balance font-head text-3xl leading-[1.14] text-navy sm:text-[2.5rem]"
           >
-            Keputusan kelayakan dari kode, bukan tebakan AI.
+            Kelayakan dihitung kode, bukan tebakan AI.
           </h2>
-          <p className="mt-3 font-body text-base leading-relaxed text-ink-muted">
-            Ubah semester, IPK, dan dokumen di kartu profil contoh ini. Aturan
-            deterministik kami langsung menghitung status dan alasannya secara
-            konsisten.
+          <p className="mt-2.5 font-body text-base text-ink-muted">
+            Geser IPK atau ubah semester di bawah dan lihat hasilnya bereaksi
+            langsung.
           </p>
         </div>
 
@@ -74,7 +78,7 @@ export function EligibilityLab() {
                   Semester saat ini
                 </p>
                 <p className="font-body text-xs text-ink-muted">
-                  Syarat lowongan: minimal 5
+                  Syarat lowongan: min. 5
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -232,25 +236,67 @@ export function EligibilityLab() {
             </div>
           </div>
 
-          {/* Right: Live Deterministic Evaluation Ledger */}
+          {/* Right: Reactive 3D Owl Mascot + Live Deterministic Ledger */}
           <div className="flex flex-col gap-5 rounded-lg border border-line bg-white p-5 shadow-card sm:p-6 lg:col-span-7">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="font-mono text-xs text-ink-muted">
-                Hasil mesin aturan e1 (tanpa panggilan LLM)
-              </span>
-              <span
-                data-testid="lab-passed-count"
-                className="font-head text-sm text-navy"
+            <div className="grid gap-4 sm:grid-cols-[148px_1fr] sm:items-center">
+              {/* Reactive Owl Portrait */}
+              <div
+                data-testid="lab-mascot"
+                data-mood={result.overallTone}
+                className="mx-auto size-36 overflow-hidden rounded-lg border border-line bg-cloud sm:mx-0 sm:size-[148px]"
               >
-                {result.passedCount} dari {result.totalCount} syarat terpenuhi
-              </span>
-            </div>
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={isPassing ? "pass" : "think"}
+                    initial={reduced ? { opacity: 1 } : { opacity: 0, scale: 0.94 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={reduced ? { opacity: 1 } : { opacity: 0, scale: 0.94 }}
+                    transition={
+                      reduced
+                        ? { duration: 0 }
+                        : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }
+                    }
+                    className="h-full w-full"
+                  >
+                    <Image
+                      src={
+                        isPassing
+                          ? "/images/mascot/owl-pass.jpg"
+                          : "/images/mascot/owl-think.jpg"
+                      }
+                      alt={
+                        isPassing
+                          ? "Maskot burung hantu tersenyum memegang lencana centang hijau karena syarat terpenuhi"
+                          : "Maskot burung hantu berpikir memegang papan catatan karena ada syarat yang belum terpenuhi"
+                      }
+                      width={400}
+                      height={400}
+                      className="h-full w-full object-cover"
+                    />
+                  </motion.div>
+                </AnimatePresence>
+              </div>
 
-            <EligibilityBanner
-              tone={result.overallTone}
-              title={result.overallTitle}
-              description={result.overallDescription}
-            />
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="font-mono text-xs text-ink-muted">
+                    Mesin aturan e1 · tanpa LLM
+                  </span>
+                  <span
+                    data-testid="lab-passed-count"
+                    className="font-head text-sm text-navy"
+                  >
+                    {result.passedCount} dari {result.totalCount} syarat
+                    terpenuhi
+                  </span>
+                </div>
+                <EligibilityBanner
+                  tone={result.overallTone}
+                  title={result.overallTitle}
+                  description={result.overallDescription}
+                />
+              </div>
+            </div>
 
             <div className="rounded-sm border border-line px-4 py-1">
               {result.criteria.map((row) => (

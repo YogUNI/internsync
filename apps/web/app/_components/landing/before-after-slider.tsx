@@ -1,22 +1,20 @@
 "use client";
 
 import { MoveHorizontal } from "lucide-react";
+import Image from "next/image";
 import { useState } from "react";
 
 import { StatusChip } from "@/components/domain/status-chip";
-import {
-  AFTER_DISSECTED_ROWS,
-  BEFORE_CAPTION_LINES,
-} from "@/lib/copy/landing";
+import { AFTER_DISSECTED_ROWS } from "@/lib/copy/landing";
 import { cn } from "@/lib/utils";
 
 /**
- * Interactive Before/After comparison: chaotic Instagram-style internship caption
- * on the left vs structured, evidence-backed INTERNSYNC sheet on the right.
- * Accessible via range slider + quick-snap buttons.
+ * Interactive Visual Before/After comparison:
+ * Left = 3D matte chaos scene (owl buried in flying IG flyers)
+ * Right = calm, ruled-paper dissected INTERNSYNC sheet with verified quotes.
  */
 export function BeforeAfterSlider() {
-  const [split, setSplit] = useState(48);
+  const [split, setSplit] = useState(50);
 
   return (
     <section
@@ -25,16 +23,15 @@ export function BeforeAfterSlider() {
     >
       <div className="mx-auto flex max-w-[1200px] flex-col gap-8 px-4 sm:px-8 lg:px-10">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div className="max-w-2xl">
+          <div className="max-w-xl">
             <h2
               id="heading-sebelum-sesudah"
               className="text-balance font-head text-3xl leading-[1.15] text-navy sm:text-[2.5rem]"
             >
-              Dari caption berantakan ke lembar syarat yang rapi.
+              Dari feed berantakan ke lembar syarat yang rapi.
             </h2>
-            <p className="mt-3 font-body text-base leading-relaxed text-ink-muted">
-              Geser pembatas di bawah untuk membandingkan teks lowongan mentah
-              dengan hasil pembedahan yang siap dicek.
+            <p className="mt-2.5 font-body text-base text-ink-muted">
+              Geser pembatas di bawah untuk melihat perubahannya.
             </p>
           </div>
 
@@ -45,7 +42,7 @@ export function BeforeAfterSlider() {
           >
             <button
               type="button"
-              onClick={() => setSplit(85)}
+              onClick={() => setSplit(86)}
               className={cn(
                 "min-h-11 rounded-sm border px-3.5 font-body text-xs font-semibold transition-colors",
                 split >= 70
@@ -53,11 +50,11 @@ export function BeforeAfterSlider() {
                   : "border-line-strong bg-white text-navy hover:bg-cloud",
               )}
             >
-              Teks mentah
+              Sebelum
             </button>
             <button
               type="button"
-              onClick={() => setSplit(15)}
+              onClick={() => setSplit(14)}
               className={cn(
                 "min-h-11 rounded-sm border px-3.5 font-body text-xs font-semibold transition-colors",
                 split <= 30
@@ -76,23 +73,23 @@ export function BeforeAfterSlider() {
           className="relative overflow-hidden rounded-lg border border-line-strong bg-white shadow-card"
         >
           {/* Base Layer (Right / After: Dissected INTERNSYNC sheet) */}
-          <div className="paper-ruled min-h-[370px] bg-white p-5 sm:min-h-[340px] sm:p-8">
-            <div className="mb-4 flex items-center justify-between gap-3 border-b border-line pb-3">
+          <div className="paper-ruled min-h-[380px] bg-white p-5 sm:min-h-[420px] sm:p-8">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
               <span className="font-mono text-xs font-medium text-action">
-                Sesudah · Lembar bedah INTERNSYNC (Contoh)
+                Sesudah · Lembar bedah (Contoh)
               </span>
               <StatusChip tone="ok">Terverifikasi kutipan</StatusChip>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3.5 sm:grid-cols-2">
               {AFTER_DISSECTED_ROWS.map((row) => (
                 <div
                   key={row.label}
                   className={cn(
-                    "flex flex-col gap-1.5 rounded-md border p-3.5",
+                    "flex flex-col gap-1.5 rounded-md border p-4",
                     row.quote === null
-                      ? "border-dashed border-line-strong bg-cloud/50"
-                      : "border-line bg-white",
+                      ? "border-dashed border-line-strong bg-cloud/55"
+                      : "border-line bg-white shadow-card",
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -101,14 +98,16 @@ export function BeforeAfterSlider() {
                     </span>
                     <StatusChip tone={row.tone}>{row.status}</StatusChip>
                   </div>
-                  <p className="font-head text-sm text-navy">{row.value}</p>
+                  <p className="font-head text-sm text-navy sm:text-base">
+                    {row.value}
+                  </p>
                   {row.quote ? (
                     <p className="w-fit rounded-sm bg-hl px-2 py-0.5 font-mono text-xs text-navy">
                       “{row.quote}”
                     </p>
                   ) : (
                     <p className="font-body text-xs text-ink-muted">
-                      Tidak ada di caption. Tidak ditebak.
+                      Tidak ada di sumber. Tidak ditebak.
                     </p>
                   )}
                 </div>
@@ -116,25 +115,25 @@ export function BeforeAfterSlider() {
             </div>
           </div>
 
-          {/* Overlay Layer (Left / Before: Raw chaotic caption, clipped by split %) */}
+          {/* Overlay Layer (Left / Before: Full-bleed 3D owl overwhelmed by flying IG flyers) */}
           <div
             aria-hidden="true"
             style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
-            className="pointer-events-none absolute inset-0 bg-navy p-5 text-white sm:p-8"
+            className="pointer-events-none absolute inset-0 bg-navy"
           >
-            <div className="mb-4 flex items-center justify-between gap-3 border-b border-white/15 pb-3">
-              <span className="font-mono text-xs text-sky">
-                Sebelum · Caption lowongan mentah (Contoh)
-              </span>
-              <span className="rounded-pill border border-white/20 px-2.5 py-0.5 font-mono text-xs text-white/80">
-                Belum terstruktur
-              </span>
+            <Image
+              src="/images/mascot/before-chaos.jpg"
+              alt=""
+              fill
+              sizes="(max-width: 1200px) 100vw, 1200px"
+              className="object-cover object-center"
+            />
+            <div className="absolute top-4 left-4 rounded-sm border border-white/20 bg-navy/90 px-3 py-1.5 font-mono text-xs text-sky">
+              Sebelum · Lowongan berceceran di feed & grup
             </div>
-
-            <div className="max-w-xl space-y-2.5 font-mono text-xs leading-relaxed text-white/85 sm:text-sm">
-              {BEFORE_CAPTION_LINES.map((line) => (
-                <p key={line}>{line}</p>
-              ))}
+            <div className="absolute right-4 bottom-4 left-4 max-w-md rounded-sm border border-white/15 bg-navy/90 px-3.5 py-2.5 font-mono text-xs text-white">
+              “min smt 5, IPK 3.00, CV+portofolio sebelum 20 Jan…”, sering
+              kelewatan saat dibaca sekilas.
             </div>
           </div>
 
@@ -149,22 +148,22 @@ export function BeforeAfterSlider() {
             </div>
           </div>
 
-          {/* Full-surface accessible range input */}
+          {/* Accessible range input */}
           <input
             type="range"
             min={8}
             max={92}
             value={split}
             onChange={(e) => setSplit(Number(e.target.value))}
-            aria-label="Geser perbandingan teks lowongan mentah dan hasil lembar bedah"
+            aria-label="Geser perbandingan tampilan sebelum dan sesudah dibedah"
             data-testid="before-after-range"
             className="absolute inset-0 z-30 h-full w-full cursor-ew-resize opacity-0"
           />
         </div>
 
         <div className="flex items-center justify-between font-mono text-xs text-ink-muted">
-          <span>Geser kiri/kanan atau pakai tombol panah keyboard</span>
-          <span data-testid="before-after-value">{split}% teks mentah</span>
+          <span>Geser kiri/kanan atau pakai panah keyboard</span>
+          <span data-testid="before-after-value">{split}% sebelum</span>
         </div>
       </div>
     </section>
