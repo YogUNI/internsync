@@ -9,6 +9,7 @@ from fastapi import APIRouter, Request
 
 from app.deps import CurrentUser
 from app.errors import ProblemError
+from app.ratelimit import PLAN_LIMIT, limiter
 from app.schemas.plan import PlanOut, PlanRequest
 
 router = APIRouter(tags=["plan"])
@@ -29,9 +30,11 @@ def _service(request: Request) -> Any:
         401: {"description": "unauthorized (tamu harus masuk)"},
         404: {"description": "not_found (lowongan/panduan bukan milik pengguna)"},
         422: {"description": "validation_error"},
+        429: {"description": "rate_limited"},
         503: {"description": "internal_error"},
     },
 )
+@limiter.limit(PLAN_LIMIT)
 async def build_plan(
     posting_id: uuid.UUID,
     request: Request,

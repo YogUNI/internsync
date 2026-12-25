@@ -221,6 +221,9 @@
           },
           "422": {
             "description": "validation_error"
+          },
+          "429": {
+            "description": "rate_limited"
           }
         }
       }
@@ -293,6 +296,9 @@
           },
           "422": {
             "description": "validation_error"
+          },
+          "429": {
+            "description": "rate_limited"
           }
         }
       }
@@ -351,6 +357,9 @@
           },
           "422": {
             "description": "validation_error (syarat lowongan rusak)"
+          },
+          "429": {
+            "description": "rate_limited"
           },
           "503": {
             "description": "internal_error"
@@ -430,6 +439,9 @@
           "422": {
             "description": "validation_error"
           },
+          "429": {
+            "description": "rate_limited"
+          },
           "503": {
             "description": "internal_error"
           }
@@ -468,6 +480,9 @@
           },
           "400": {
             "description": "tautan tidak sah"
+          },
+          "429": {
+            "description": "rate_limited"
           },
           "422": {
             "description": "Validation Error",

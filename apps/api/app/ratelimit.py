@@ -14,10 +14,17 @@ from app.deps import rate_limit_key
 
 # Signed-in users: 30/hour per user; guests are capped tighter (5/hour) in the router.
 USER_EXTRACTION_LIMIT = "30/hour"
+# Confirming extractions writes postings + corrections in a DB transaction.
+CONFIRM_LIMIT = "30/hour"
+# Deterministic eligibility & plan generation write DB rows per call.
+ELIGIBILITY_LIMIT = "60/hour"
+PLAN_LIMIT = "60/hour"
 # Data exports are heavier reads (docs/05 §1).
 EXPORT_LIMIT = "12/hour"
 # Account deletion asks for a typed confirmation first; keep it rare.
 DELETE_ACCOUNT_LIMIT = "6/hour"
+# Public unsubscribe link writes to consents; cap per IP to prevent abuse.
+UNSUBSCRIBE_LIMIT = "30/hour"
 
 
 def build_limiter(settings: Settings) -> Limiter:

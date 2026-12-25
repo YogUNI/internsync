@@ -9,6 +9,7 @@ from fastapi import APIRouter, Request
 
 from app.deps import CurrentUser
 from app.errors import ProblemError
+from app.ratelimit import ELIGIBILITY_LIMIT, limiter
 from app.schemas.eligibility import EligibilityRunOut
 
 router = APIRouter(tags=["eligibility"])
@@ -29,9 +30,11 @@ def _service(request: Request) -> Any:
         401: {"description": "unauthorized (tamu harus masuk)"},
         404: {"description": "not_found (bukan milik pengguna)"},
         422: {"description": "validation_error (syarat lowongan rusak)"},
+        429: {"description": "rate_limited"},
         503: {"description": "internal_error"},
     },
 )
+@limiter.limit(ELIGIBILITY_LIMIT)
 async def run_eligibility(
     posting_id: uuid.UUID,
     request: Request,
