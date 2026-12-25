@@ -8,8 +8,10 @@ Infrastruktur evaluasi dan golden set INTERNSYNC (`docs/09-pengujian-evaluasi.md
 - `golden/smoke.jsonl` — subset smoke 20 lowongan untuk CI cepat (`make eval-smoke` di Fase 7.2).
 - `golden/GOLDEN.sha256` — kunci integritas SHA-256 atas `golden.jsonl` dan `smoke.jsonl`. CI gagal bila berkas diubah tanpa memperbarui kunci (perubahan isi golden set wajib ADR sesuai `docs/09` §3).
 - `loader.py` — pemuat, validator Pydantic v2 + JSON Schema, pemeriksa `GOLDEN.sha256`, dan pemeriksa disjoint organisasi (`check_org_disjoint`).
-- `tests/test_loader.py` — tes unit untuk kunci SHA-256, skema, validasi tipe/status, duplikat ID, dan disjoint organisasi.
-- `harness.py` — *(menyusul di Fase 7.2)* menjalankan pipeline pada golden set dan menulis laporan ke `reports/<pipeline_version>.{json,md}`.
+- `metrics.py` — perhitungan deterministik exact match, F1 per bidang (17 bidang + 5 bidang inti `docs/09` §4), halusinasi kutipan, false fill, koreksi pengguna (opsional), latensi p50/p95, biaya USD, pengelompokan kasus gagal per format/bahasa, gerbang regresi, dan renderer laporan Markdown.
+- `harness.py` — CLI evaluasi (`--set`, `--tiers`, `--seed`, `--pipeline-version`, `--baseline`, `--max-f1-drop`, `--max-hallucination`, `--corrections`, `--model`) yang menjalankan pipeline pada golden set dan menulis `reports/<pipeline_version>.{json,md}`.
+- `reports/0.1.0-rules-smoke.{json,md}` & `reports/smoke-baseline.json` — laporan baseline Tier 1 (`rules`) pada 20 lowongan smoke dan berkas pembanding regresi CI.
+- `tests/` — `test_loader.py` (8 tes), `test_metrics.py` (5 tes), `test_harness.py` (5 tes).
 
 ## Format setiap baris JSONL
 ```json
@@ -40,6 +42,18 @@ uv run pytest -q
 uv run ruff check .
 uv run mypy
 uv run python loader.py --check
+```
+
+Menjalankan harness evaluasi & gerbang regresi (`Makefile`):
+```bash
+# Smoke 20 lowongan (Tier 1 deterministik + gerbang regresi CI, biaya $0)
+make eval-smoke
+
+# Golden set penuh (Tier 1)
+make eval-full
+
+# Ablasi / cascade dengan LLM (membutuhkan LLM_API_KEY & LLM_BASE_URL di env)
+cd eval && uv run python harness.py --set smoke --tiers rules,llm --model <model>
 ```
 
 Memperbarui `GOLDEN.sha256` **hanya** boleh dilakukan setelah keputusan ADR (mis. ekspansi 7.3):
