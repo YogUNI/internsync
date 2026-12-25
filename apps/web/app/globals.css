@@ -139,3 +139,33 @@
     box-shadow: var(--focus);
   }
 }
+
+/* Motif editorial "Lembar Bedah": garis kertas tipis hanya pada permukaan dokumen
+   dan animasi marquee satu-satunya untuk strip 17 bidang (otomatis mati saat reduced-motion). */
+.paper-ruled {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 31px,
+    color-mix(in srgb, var(--line) 55%, transparent) 31px,
+    color-mix(in srgb, var(--line) 55%, transparent) 32px
+  );
+}
+
+@keyframes internsync-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-internsync-marquee {
+  animation: internsync-marquee 38s linear infinite;
+}
+
+.animate-internsync-marquee:hover,
+.animate-internsync-marquee:focus-within {
+  animation-play-state: paused;
+}
