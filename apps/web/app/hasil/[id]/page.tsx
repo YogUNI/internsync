@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 
-import { Skeleton } from "@/components/ui/skeleton";
+import { HasilSkeleton } from "../_components/hasil-skeleton";
 
 import HasilClient from "./hasil-client";
 
@@ -18,14 +18,7 @@ export default function HasilPage({
   params: Promise<{ id: string }>;
 }) {
   return (
-    <Suspense
-      fallback={
-        <div className="flex flex-col gap-3">
-          <Skeleton className="h-8 w-64" />
-          <Skeleton className="h-40 w-full" />
-        </div>
-      }
-    >
+    <Suspense fallback={<HasilSkeleton />}>
       <HasilContent params={params} />
     </Suspense>
   );
