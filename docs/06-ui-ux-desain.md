@@ -52,8 +52,9 @@ Dasar 4 px (4/8/12/16/20/24/32/40/48). Radius 10 (kontrol), 14 (kartu), 20 (pane
 Setiap layar wajib punya keadaan: memuat (skeleton), kosong, galat, dan berhasil.
 
 ### S0 Beranda dan landing (tamu dan masuk)
-Desktop: panel kiri navy (logo, judul besar "Tempel lowongan, kami bacakan syaratnya.", satu kalimat pendukung, kartu contoh hasil miring 2° dengan bayangan float). Panel kanan Cloud: bilah nav, judul kerja, kotak tempel besar (label "Lowongan"), tombol "Baca lowongan" (`action`), tautan "atau unggah poster", daftar "Lamaran terakhir" (maks 2). Mobile: panel navy diringkas menjadi header; kotak tempel di atas lipatan.
-Mikro-interaksi: saat menekan tombol, tombol menjadi "Membaca…" dengan progres tipis; hasil muncul dengan sorotan menyapu (lihat §9).
+Desktop: panel kiri navy 40% (logo, judul besar "Tempel lowongan, kami bacakan syaratnya.", satu kalimat pendukung, ilustrasi editorial geometris `hero-anatomy.jpg` berbingkai dengan tautan lompat ke pratinjau interaktif `#bedah-langsung`). Panel kanan Cloud 60%: bilah nav satu baris, judul kerja, kartu workbench (`S0Workbench`: tombol 1-klik "Isi contoh lowongan", `PasteBox` label "Lowongan", tombol "Baca lowongan" `action`, tautan "atau unggah poster (segera hadir)"), dan daftar "Lamaran terakhir". Mobile: panel navy diringkas menjadi header; kotak tempel tetap di atas lipatan.
+Di bawah lipatan tersedia 4 seksi bervariasi (semua memakai komponen domain nyata dan ilustrasi geometris palet resmi di `apps/web/public/images/`): (01) pratinjau interaktif Lembar Bedah (`EvidenceText` terhubung ke 4 kartu syarat + 1 kartu `belum disebutkan`), (02) simulator kelayakan deterministik 2 profil contoh + `eligibility-blueprint.jpg`, (03) jalur tenggat `RouteTimeline` + daftar tugas interaktif + `route-board.jpg`, serta (04) blok privasi Deep Navy (`DataFlowNote`, `privacy-vault.jpg`, dan footer ringkas satu baris).
+Mikro-interaksi: saat menekan tombol, tombol menjadi "Membaca…" dengan progres tipis; transisi masuk lembut (`motion/react`) menghormati `prefers-reduced-motion`.
 
 ### S1 Onboarding profil (3 langkah, boleh dilewati)
 Langkah 1 program studi dan semester; 2 keterampilan (input tag dengan saran dari taksonomi); 3 dokumen yang dimiliki (centang). Satu pertanyaan per layar di mobile, progres "1 dari 3". Salinan: "Isi seperlunya. Makin lengkap, makin tepat hasilnya."
