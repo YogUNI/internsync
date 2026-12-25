@@ -26,6 +26,16 @@ import {
 } from "@/lib/applications/status";
 import { cn } from "@/lib/utils";
 
+const COLUMN_ACCENT: Record<ApplicationStatus, string> = {
+  saved: "bg-line-strong",
+  preparing: "bg-sky",
+  ready: "bg-blue",
+  applied: "bg-action",
+  interview: "bg-warn",
+  result: "bg-ok",
+  withdrawn: "bg-line-strong",
+};
+
 function DraggableCard({
   card,
   onMove,
@@ -35,9 +45,10 @@ function DraggableCard({
   onMove: (to: ApplicationStatus) => void;
   onDragStart: (id: string) => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
-    id: card.id,
-  });
+  const { attributes, listeners, setNodeRef, transform, isDragging } =
+    useDraggable({
+      id: card.id,
+    });
 
   return (
     <div
@@ -45,16 +56,14 @@ function DraggableCard({
       style={{ transform: CSS.Translate.toString(transform) }}
       className={cn("touch-manipulation", isDragging && "opacity-60")}
       data-app-id={card.id}
-      {...attributes}
-      {...listeners}
       onPointerDownCapture={() => onDragStart(card.id)}
-      aria-label={`Kartu ${card.title}, status ${statusLabel(card.status)}`}
     >
       <ApplicationCard
         card={card}
         moves={allowedMoves(card.status)}
         onMove={onMove}
         timeline
+        dragHandleProps={{ ...attributes, ...listeners }}
       />
     </div>
   );
@@ -80,30 +89,41 @@ function Column({
       data-status={status}
       data-over={isOver ? "true" : "false"}
       className={cn(
-        "flex min-h-40 flex-col gap-2 rounded-lg border border-line bg-cloud/60 p-2",
+        "flex min-h-56 flex-col overflow-hidden rounded-lg border border-line bg-white/65 transition-colors",
         isOver && "border-blue bg-sky/20",
       )}
     >
-      <div className="flex items-center justify-between px-1">
-        <h2 className="font-body text-sm font-semibold text-ink">
-          {statusLabel(status)}
-        </h2>
-        <span className="font-mono text-xs text-ink-muted">{cards.length}</span>
-      </div>
-      <div className="flex flex-1 flex-col gap-2">
-        {cards.map((card) => (
-          <DraggableCard
-            key={card.id}
-            card={card}
-            onMove={(to) => onMove(card.id, to)}
-            onDragStart={onDragStart}
-          />
-        ))}
-        {cards.length === 0 ? (
-          <p className="px-1 py-6 text-center font-body text-xs text-ink-muted">
-            Belum ada lamaran di sini.
-          </p>
-        ) : null}
+      <span
+        aria-hidden="true"
+        className={cn("h-1 w-full", COLUMN_ACCENT[status])}
+      />
+      <div className="flex flex-1 flex-col gap-2.5 p-2.5">
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <h2 className="font-head text-xs font-semibold tracking-wide text-navy">
+            {statusLabel(status)}
+          </h2>
+          <span className="rounded-pill bg-cloud px-2 py-0.5 font-mono text-xs font-semibold text-navy">
+            {cards.length}
+          </span>
+        </div>
+
+        <div className="flex flex-1 flex-col gap-2.5">
+          {cards.map((card) => (
+            <DraggableCard
+              key={card.id}
+              card={card}
+              onMove={(to) => onMove(card.id, to)}
+              onDragStart={onDragStart}
+            />
+          ))}
+          {cards.length === 0 ? (
+            <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-line-strong/80 px-2 py-8 text-center">
+              <p className="font-body text-xs text-ink-muted">
+                Belum ada lamaran di sini.
+              </p>
+            </div>
+          ) : null}
+        </div>
       </div>
     </div>
   );
@@ -134,7 +154,9 @@ export function KanbanBoard({
   return (
     <DndContext
       sensors={sensors}
-      onDragStart={(event: DragStartEvent) => setActiveId(String(event.active.id))}
+      onDragStart={(event: DragStartEvent) =>
+        setActiveId(String(event.active.id))
+      }
       onDragCancel={() => setActiveId(null)}
       onDragEnd={handleDragEnd}
     >

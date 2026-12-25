@@ -1,11 +1,11 @@
 import { Suspense } from "react";
 
 import type { BoardCard } from "@/components/domain/application-card";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { ApplicationStatus } from "@/lib/applications/status";
 import { requireUser } from "@/lib/auth/require-user";
 import { createClient } from "@/lib/supabase/server";
 
+import { PapanSkeleton } from "./_components/papan-skeleton";
 import { PapanClient } from "./papan-client";
 
 type Row = {
@@ -13,7 +13,11 @@ type Row = {
   status: string;
   deadline: string | null;
   posting_id: string;
-  postings: { title: string; company: string | null; deadline: string | null } | null;
+  postings: {
+    title: string;
+    company: string | null;
+    deadline: string | null;
+  } | null;
   tasks: { status: string }[] | null;
 };
 
@@ -47,14 +51,7 @@ async function PapanContent() {
 
 export default function PapanPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex flex-col gap-3">
-          <Skeleton className="h-8 w-56" />
-          <Skeleton className="h-48 w-full" />
-        </div>
-      }
-    >
+    <Suspense fallback={<PapanSkeleton />}>
       <PapanContent />
     </Suspense>
   );

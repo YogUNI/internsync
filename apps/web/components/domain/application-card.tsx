@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { ArrowRight, GripVertical, MoveRight } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -53,11 +53,13 @@ export function ApplicationCard({
   moves,
   onMove,
   timeline = false,
+  dragHandleProps,
 }: {
   card: BoardCard;
   moves: ApplicationStatus[];
   onMove: (to: ApplicationStatus) => void;
   timeline?: boolean;
+  dragHandleProps?: React.ButtonHTMLAttributes<HTMLButtonElement>;
 }) {
   const [open, setOpen] = useState(false);
   const percent = card.total ? Math.round((card.done / card.total) * 100) : 0;
@@ -67,20 +69,22 @@ export function ApplicationCard({
     <article
       data-testid="board-card"
       data-status={card.status}
-      className="flex flex-col gap-2 rounded-lg border border-line bg-white p-3 shadow-card"
+      className="flex flex-col gap-2.5 rounded-md border border-line bg-white p-3 shadow-card transition-colors hover:border-line-strong"
     >
-      <div className="flex items-start gap-2">
+      <div className="flex items-start gap-1">
         {timeline ? (
-          <span
-            aria-hidden="true"
-            className="mt-1 text-line-strong"
+          <button
+            type="button"
             data-drag-handle="true"
+            aria-label={`Seret kartu ${card.title}, status ${statusLabel(card.status)}`}
+            className="-ml-1 inline-flex min-h-11 w-6 shrink-0 cursor-grab items-start justify-center rounded-sm pt-0.5 text-line-strong transition-colors hover:text-navy active:cursor-grabbing"
+            {...dragHandleProps}
           >
-            <GripVertical className="size-4" />
-          </span>
+            <GripVertical className="size-4" aria-hidden="true" />
+          </button>
         ) : null}
-        <div className="flex min-w-0 flex-1 flex-col">
-          <h3 className="truncate font-body text-sm font-semibold text-ink">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <h3 className="truncate font-head text-sm font-semibold text-navy">
             {card.title}
           </h3>
           <p className="truncate font-body text-xs text-ink-muted">
@@ -89,16 +93,18 @@ export function ApplicationCard({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 font-body text-xs">
+      <div className="flex flex-wrap items-center gap-1.5 font-body text-xs">
         <span
           className={cn(
             "rounded-pill px-2 py-0.5",
-            due.warn ? "bg-warn-bg font-semibold text-warn" : "bg-cloud text-ink-muted",
+            due.warn
+              ? "bg-warn-bg font-semibold text-warn"
+              : "bg-cloud text-ink-muted",
           )}
         >
           {due.text}
         </span>
-        <span className="rounded-pill bg-cloud px-2 py-0.5 text-ink-muted">
+        <span className="rounded-pill border border-line bg-white px-2 py-0.5 text-ink-muted">
           {statusLabel(card.status)}
         </span>
       </div>
@@ -115,23 +121,24 @@ export function ApplicationCard({
         <Progress value={percent} aria-label={`Progres ${card.title}`} />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 pt-1">
+      <div className="flex flex-col gap-1 pt-0.5">
         <Button
           type="button"
           variant="outline"
           size="sm"
           onClick={() => setOpen(true)}
           disabled={moves.length === 0}
+          className="w-full justify-center px-2.5 text-xs"
         >
-          <MoveRight className="size-4" aria-hidden="true" />
-          Pindahkan ke…
+          <MoveRight className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate">Pindahkan ke…</span>
         </Button>
         <Link
           href={`/peta/${card.postingId}`}
-          className="inline-flex min-h-9 items-center gap-1 font-body text-xs font-semibold text-action hover:underline"
+          className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-sm font-body text-xs font-semibold text-action transition-colors hover:bg-cloud"
         >
           Peta persiapan
-          <ArrowRight className="size-3.5" aria-hidden="true" />
+          <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
         </Link>
       </div>
 
@@ -144,8 +151,8 @@ export function ApplicationCard({
           <DialogHeader>
             <DialogTitle>Pindahkan “{card.title}”</DialogTitle>
             <DialogDescription>
-              Status hanya bisa maju satu langkah. Kamu juga bisa menarik lamaran
-              sebelum hasil keluar.
+              Status hanya bisa maju satu langkah. Kamu juga bisa menarik
+              lamaran sebelum hasil keluar.
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-2">
