@@ -133,4 +133,55 @@ describe("EligibilityLedger", () => {
       "ok",
     );
   });
+
+  it("swaps mascot pose reactively between layak and non-layak states", () => {
+    const { rerender } = render(
+      <EligibilityLedger run={run({ overall: "layak" })} postingId="posting-1" />,
+    );
+    const passMascot = screen.getByTestId("kelayakan-mascot");
+    expect(passMascot.getAttribute("src")).toContain("owl-pass.jpg");
+
+    rerender(
+      <EligibilityLedger
+        run={run({ overall: "belum_layak" })}
+        postingId="posting-1"
+      />,
+    );
+    const thinkMascot = screen.getByTestId("kelayakan-mascot");
+    expect(thinkMascot.getAttribute("src")).toContain("owl-think.jpg");
+  });
+
+  it("shows posting header metadata, extraction back-link, skill readiness card, and profile shortcut", () => {
+    render(
+      <EligibilityLedger
+        run={run()}
+        postingId="posting-1"
+        posting={{
+          title: "PR Intern",
+          company: "PT Contoh Media Nusantara",
+          deadline: "2027-01-20",
+          extractionId: "ext-99",
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "PR Intern" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("PT Contoh Media Nusantara")).toBeInTheDocument();
+    expect(screen.getByText("Tenggat 20 Jan 2027")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Lihat lembar bedah/ }),
+    ).toHaveAttribute("href", "/hasil/ext-99");
+
+    // Skill readiness card is visible without opening accordion
+    const skillCard = screen.getByTestId("skill-readiness-card");
+    expect(within(skillCard).getByText("78%")).toBeInTheDocument();
+    expect(within(skillCard).getByText("Excel")).toBeInTheDocument();
+
+    // Secondary profile update shortcut
+    expect(
+      screen.getByRole("link", { name: /Perbarui profilku/ }),
+    ).toHaveAttribute("href", "/akun");
+  });
 });
