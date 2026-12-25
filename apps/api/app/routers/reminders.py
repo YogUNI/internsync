@@ -8,6 +8,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
 from app.email_service import verify_unsubscribe_token
+from app.ratelimit import UNSUBSCRIBE_LIMIT, limiter
 
 router = APIRouter(tags=["reminders"])
 
@@ -15,8 +16,12 @@ router = APIRouter(tags=["reminders"])
 @router.get(
     "/email/unsubscribe",
     response_class=HTMLResponse,
-    responses={400: {"description": "tautan tidak sah"}},
+    responses={
+        400: {"description": "tautan tidak sah"},
+        429: {"description": "rate_limited"},
+    },
 )
+@limiter.limit(UNSUBSCRIBE_LIMIT)
 async def unsubscribe(request: Request, token: str = "") -> HTMLResponse:
     settings = request.app.state.settings
     secret = settings.email_unsubscribe_secret or settings.cron_shared_secret

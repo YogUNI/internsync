@@ -12,7 +12,7 @@ from app.deps import CurrentUser, OptionalPrincipal
 from app.errors import ProblemError
 from app.extraction_service import ExtractionService, normalize_source_text
 from app.guest_ticket import GuestTickets
-from app.ratelimit import USER_EXTRACTION_LIMIT, limiter
+from app.ratelimit import CONFIRM_LIMIT, USER_EXTRACTION_LIMIT, limiter
 from app.schemas.extraction import (
     ConfirmRequest,
     ConfirmResponse,
@@ -172,6 +172,7 @@ _CONFIRM_RESPONSES: dict[int | str, dict[str, str]] = {
     404: {"description": "not_found"},
     409: {"description": "conflict (sudah dikonfirmasi)"},
     422: {"description": "validation_error"},
+    429: {"description": "rate_limited"},
 }
 
 
@@ -180,6 +181,7 @@ _CONFIRM_RESPONSES: dict[int | str, dict[str, str]] = {
     response_model=ConfirmResponse,
     responses=_CONFIRM_RESPONSES,
 )
+@limiter.limit(CONFIRM_LIMIT)
 async def confirm_guest_extraction(
     request: Request,
     payload: GuestConfirmRequest,
@@ -196,6 +198,7 @@ async def confirm_guest_extraction(
     response_model=ConfirmResponse,
     responses=_CONFIRM_RESPONSES,
 )
+@limiter.limit(CONFIRM_LIMIT)
 async def confirm_extraction(
     extraction_id: uuid.UUID,
     request: Request,

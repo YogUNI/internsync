@@ -7,7 +7,7 @@ Awalan `/v1`. OpenAPI otomatis di `/openapi.json`; klien TypeScript dibangkitkan
 - **Galat:** `application/problem+json`: `{type, title, status, code, detail, request_id}`. `code` stabil dan dipetakan ke teks Indonesia di klien.
 - **Kode galat:** `validation_error` 422, `unauthorized` 401, `forbidden` 403, `not_found` 404, `conflict` 409, `payload_too_large` 413, `rate_limited` 429, `link_unreadable` 422, `not_a_posting` 422, `llm_unavailable` 502, `budget_exhausted` 503 (jatuh ke Tier 1–2), `internal_error` 500.
 - **Idempotensi:** header `Idempotency-Key` untuk POST mahal (ekstraksi, sesi latihan).
-- **Laju:** tamu 5/jam/IP; masuk 30/jam/pengguna untuk ekstraksi; latihan 10 sesi/hari. **[Default, setel ulang]**
+- **Laju:** tamu 5/jam/IP; masuk 30/jam/pengguna untuk ekstraksi; konfirmasi 30/jam; kelayakan 60/jam; peta persiapan 60/jam; ekspor data 12/jam; hapus akun 6/jam; berhenti berlangganan email 30/jam/IP; latihan 10 sesi/hari (Fase 8). Kelebihan → `429 rate_limited` dengan `request_id`. **[Default, setel ulang]**
 - **Batas input:** teks ≤ 30.000 karakter, gambar ≤ 5 MB, tipe diverifikasi.
 
 ## 2. Ekstraksi

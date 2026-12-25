@@ -18,6 +18,7 @@ from app.errors import register_exception_handlers
 from app.export_service import ExportService
 from app.extraction_service import ExtractionService
 from app.guest_ticket import GuestTickets
+from app.logging import configure_logging
 from app.middleware import RequestIdMiddleware, SecurityHeadersMiddleware
 from app.plan_service import PlanService
 from app.providers import build_llm_client, build_usage_service
@@ -83,6 +84,7 @@ async def _aclose(resource: object | None) -> None:
 
 
 def create_app() -> FastAPI:
+    configure_logging()
     settings = get_settings()
     app = FastAPI(
         title="INTERNSYNC API",

@@ -7,6 +7,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.logging import get_logger
+
+_logger = get_logger("internsync.errors")
+
 PROBLEM_MEDIA_TYPE = "application/problem+json"
 
 _STATUS_CODES: dict[int, str] = {
@@ -105,6 +109,12 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(Exception)
     async def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
         # Never leak internals or user data in the response or logs.
+        request_id = _request_id(request)
+        _logger.error(
+            "unhandled_exception",
+            request_id=request_id,
+            error_type=type(exc).__name__,
+        )
         return problem_response(
             request,
             status=500,

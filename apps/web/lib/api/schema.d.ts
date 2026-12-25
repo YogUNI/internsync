@@ -727,6 +727,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     confirm_extraction_v1_extractions__extraction_id__confirm_post: {
@@ -783,6 +790,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     run_eligibility_v1_postings__posting_id__eligibility_post: {
@@ -823,6 +837,13 @@ export interface operations {
             };
             /** @description validation_error (syarat lowongan rusak) */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description rate_limited */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -884,6 +905,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description internal_error */
             503: {
                 headers: {
@@ -928,6 +956,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
