@@ -1,22 +1,35 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, UserRound } from "lucide-react";
+import { useEffect, useState } from "react";
 
-import { EmptyState } from "@/components/domain/empty-state";
 import { ErrorState } from "@/components/domain/error-state";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { runEligibility } from "@/lib/api/client";
 import { problemMessage } from "@/lib/api/problem";
 import { useAccessToken } from "@/lib/auth/use-access-token";
 import { profileIsEmpty } from "@/lib/eligibility/view";
+import { createClient } from "@/lib/supabase/client";
 
-import { EligibilityLedger } from "./_components/eligibility-ledger";
+import {
+  EligibilityLedger,
+  type PostingMeta,
+} from "./_components/eligibility-ledger";
+import { EligibilitySkeleton } from "./_components/eligibility-skeleton";
+
+const PROFILE_ITEMS = [
+  "Program studi",
+  "Semester aktif",
+  "IPK terakhir",
+  "Keterampilan",
+  "Dokumen siap",
+] as const;
 
 export function EligibilityClient({ postingId }: { postingId: string }) {
   const { token, ready } = useAccessToken();
+  const [posting, setPosting] = useState<PostingMeta | null>(null);
 
   const query = useQuery({
     queryKey: ["eligibility", postingId, token],
@@ -27,40 +40,57 @@ export function EligibilityClient({ postingId }: { postingId: string }) {
     refetchOnWindowFocus: false,
   });
 
-  if (!ready) {
-    return (
-      <div className="flex flex-col gap-3">
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-10 w-64" />
-        <Skeleton className="h-40 w-full" />
-      </div>
-    );
+  useEffect(() => {
+    if (!ready || !token) return;
+    let cancelled = false;
+    const supabase = createClient();
+    void supabase
+      .from("postings")
+      .select("title, company, deadline, extraction_id")
+      .eq("id", postingId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!cancelled && data) {
+          setPosting({
+            title: data.title,
+            company: data.company,
+            deadline: data.deadline,
+            extractionId: data.extraction_id,
+          });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [postingId, ready, token]);
+
+  if (!ready || query.isLoading) {
+    return <EligibilitySkeleton />;
   }
 
   if (!token) {
     return (
-      <ErrorState
-        title="Masuk dulu, ya"
-        description="Kelayakan dihitung dari profilmu, jadi perlu akun. Masuk, lalu buka lagi halaman ini."
-        action={
-          <Link
-            href={`/masuk?next=${encodeURIComponent(`/kelayakan/${postingId}`)}`}
-            className="inline-flex min-h-11 items-center rounded-md bg-action px-4 font-body text-sm font-semibold text-white hover:bg-action-hover"
-          >
-            Masuk
-          </Link>
-        }
-      />
-    );
-  }
-
-  if (query.isLoading) {
-    return (
-      <div className="flex flex-col gap-3" aria-live="polite">
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-10 w-64" />
-        <Skeleton className="h-40 w-full" />
-        <p className="font-body text-sm text-ink-muted">Memeriksa syarat…</p>
+      <div className="mx-auto flex max-w-lg flex-col items-center gap-4 rounded-lg border border-line bg-white p-8 text-center shadow-card">
+        <Image
+          src="/images/mascot/owl-vault.jpg"
+          alt="Maskot menjaga akses hasil kelayakan akun"
+          width={112}
+          height={112}
+          className="size-28 rounded-lg border border-line object-cover"
+        />
+        <div className="flex flex-col gap-1.5">
+          <h1 className="font-head text-xl text-navy">Masuk dulu, ya</h1>
+          <p className="font-body text-sm leading-relaxed text-ink-muted">
+            Kelayakan dihitung dari profilmu, jadi perlu akun. Masuk, lalu buka
+            lagi halaman ini.
+          </p>
+        </div>
+        <Link
+          href={`/masuk?next=${encodeURIComponent(`/kelayakan/${postingId}`)}`}
+          className="inline-flex min-h-11 items-center rounded-sm bg-action px-5 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
+        >
+          Masuk ke akun
+        </Link>
       </div>
     );
   }
@@ -83,32 +113,46 @@ export function EligibilityClient({ postingId }: { postingId: string }) {
 
   if (profileIsEmpty(query.data)) {
     return (
-      <EmptyState
-        icon={UserRound}
-        title="Profilmu masih kosong"
-        description="Program studi, semester, IPK, keterampilan, dan dokumen dipakai untuk memeriksa syarat. Isi seperlunya dulu, ya."
-        action={
-          <Link
-            href="/mulai"
-            className="inline-flex min-h-11 items-center rounded-md bg-action px-4 font-body text-sm font-semibold text-white hover:bg-action-hover"
-          >
-            Isi profil
-          </Link>
-        }
-      />
+      <div className="mx-auto flex max-w-lg flex-col items-center gap-4 rounded-lg border border-line bg-white p-8 text-center shadow-card">
+        <Image
+          src="/images/mascot/owl-think.jpg"
+          alt="Maskot menunggu profil diisi untuk memeriksa kelayakan"
+          width={112}
+          height={112}
+          className="size-28 rounded-lg border border-line object-cover"
+        />
+        <div className="flex flex-col gap-1.5">
+          <h1 className="font-head text-xl text-navy">Profilmu masih kosong</h1>
+          <p className="font-body text-sm leading-relaxed text-ink-muted">
+            Program studi, semester, IPK, keterampilan, dan dokumen dipakai
+            untuk memeriksa syarat secara deterministik. Isi seperlunya dulu, ya.
+          </p>
+        </div>
+        <div className="flex flex-wrap justify-center gap-2">
+          {PROFILE_ITEMS.map((item) => (
+            <span
+              key={item}
+              className="rounded-pill border border-line bg-cloud px-3 py-1 font-body text-xs font-medium text-navy"
+            >
+              {item}
+            </span>
+          ))}
+        </div>
+        <Link
+          href="/mulai"
+          className="inline-flex min-h-11 items-center rounded-sm bg-action px-5 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
+        >
+          Isi profil
+        </Link>
+      </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <Link
-        href="/papan"
-        className="inline-flex min-h-11 w-fit items-center gap-1 font-body text-sm font-semibold text-action hover:underline"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        Papan lamaran
-      </Link>
-      <EligibilityLedger run={query.data} postingId={postingId} />
-    </div>
+    <EligibilityLedger
+      run={query.data}
+      postingId={postingId}
+      posting={posting}
+    />
   );
 }

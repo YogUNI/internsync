@@ -68,7 +68,12 @@ Keadaan khusus: bidang `ambigu` ("Perlu dicek") memakai aksen kiri `--warn` dan 
 
 ### S3 Kelayakan
 Rute `/kelayakan/[id]` (`posting_id`), wajib masuk.
-Pita ringkasan di atas (banner Cloud dengan tepi kiri 6 px `blue`): "Hampir memenuhi" + satu kalimat. Di bawahnya **ledger** kriteria: gutter kiri berisi ikon status (✓ ok, ✗ danger, ! warn, ? unknown) lalu judul kriteria, alasan satu baris, dan tindakan lanjutan sebagai tautan ("Mulai dari templat portofolio"). Rincian skor keterampilan dalam akordeon "Bagaimana ini dihitung?" (menampilkan aturan dan bobot). CTA: "Lihat peta persiapan". Bila profil belum ada, layar diganti ajakan "Isi profil" ke `/mulai`.
+Bar navigasi menampilkan tautan `← Papan lamaran`, pintasan opsional `Lihat lembar bedah` (`/hasil/[extractionId]`), dan penunjuk 3 langkah (`✓ Lembar bedah → 2 Cek kelayakan [aktif] → 3 Peta persiapan`).
+Header Deep Navy menampilkan keterangan `Mesin aturan deterministik · tanpa LLM · versi {engine_version}`, judul posisi, perusahaan, chip tenggat berformat Indonesia (dibaca non-blocking dari `postings` via RLS), potret maskot reaktif (`owl-pass.jpg` bila `layak`, `owl-think.jpg` bila `perlu_verifikasi` / `belum_layak`), dan meter progres `X / Y` syarat wajib terpenuhi.
+Di bawahnya tampil pita ringkasan `EligibilityBanner` (tepi kiri 6 px sesuai status), lalu grid 2 kolom asimetris di desktop (`1fr / 360px`):
+- **Kiri:** kartu **Rincian syarat mutlak** (bilah progres + **ledger** `CriterionRow` ber-ikon status di gutter kiri, chip status, perbandingan `Syarat` vs `Profilmu`, alasan satu baris, dan tautan tindakan lanjutan), diikuti kartu akordeon "Bagaimana ini dihitung?" (daftar aturan, tabel bobot × kecocokan keterampilan, rumus, dan versi mesin).
+- **Kanan (sticky):** kartu **Kecocokan keterampilan** (persentase besar, bilah progres, daftar chip kecocokan per keterampilan — indikator kedekatan saja, bukan penentu kelayakan) dan kartu **Langkah berikutnya** (CTA utama `Lihat peta persiapan` ke `/peta/[postingId]`, tombol sekunder `Perbarui profilku` ke `/akun`, serta disclaimer `§11`).
+Bila profil belum ada atau belum masuk, layar menampilkan kartu ber-maskot (`owl-think.jpg` / `owl-vault.jpg`) dengan ajakan "Isi profil" ke `/mulai` atau "Masuk ke akun".
 
 ### S4 Peta persiapan
 Rute `/peta/[postingId]`, wajib masuk.

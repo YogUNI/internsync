@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 
-import { Skeleton } from "@/components/ui/skeleton";
 import { requireUser } from "@/lib/auth/require-user";
 
+import { EligibilitySkeleton } from "./_components/eligibility-skeleton";
 import { EligibilityClient } from "./eligibility-client";
 
 async function KelayakanContent({
@@ -24,14 +24,7 @@ export default function KelayakanPage({
   params: Promise<{ id: string }>;
 }) {
   return (
-    <Suspense
-      fallback={
-        <div className="flex flex-col gap-3">
-          <Skeleton className="h-24 w-full" />
-          <Skeleton className="h-40 w-full" />
-        </div>
-      }
-    >
+    <Suspense fallback={<EligibilitySkeleton />}>
       <KelayakanContent params={params} />
     </Suspense>
   );
