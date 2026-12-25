@@ -2,13 +2,17 @@ import { describe, expect, it } from "vitest";
 
 import type { RequirementsResult } from "./client";
 import {
+  FIELD_GROUPS,
   FIELD_ORDER,
   buildCorrections,
   buildHighlights,
   displayValue,
   fieldEntries,
+  formatFieldValue,
+  listItemsOf,
   parseInput,
   statusMeta,
+  summarizeFields,
 } from "./fields";
 
 const RESULT: RequirementsResult = {
@@ -121,5 +125,52 @@ describe("buildHighlights", () => {
 
   it("returns nothing without source text", () => {
     expect(buildHighlights(RESULT, "")).toEqual([]);
+  });
+});
+
+describe("presentation helpers", () => {
+  it("groups all 17 fields without duplicates or omissions", () => {
+    const grouped = FIELD_GROUPS.flatMap((group) => [...group.fields]);
+    expect(grouped).toHaveLength(17);
+    expect(new Set(grouped)).toEqual(new Set(FIELD_ORDER));
+  });
+
+  it("formats dates, decimal GPA, semester, duration, work mode, and documents in Indonesian", () => {
+    expect(
+      formatFieldValue("deadline", { value: "2027-01-20", status: "ditemukan" }),
+    ).toBe("20 Jan 2027");
+    expect(
+      formatFieldValue("min_gpa", { value: 3, status: "ditemukan" }),
+    ).toBe("3,00");
+    expect(
+      formatFieldValue("min_semester", { value: 5, status: "ditemukan" }),
+    ).toBe("Minimal semester 5");
+    expect(
+      formatFieldValue("min_semester", { value: "akhir", status: "ditemukan" }),
+    ).toBe("Semester akhir");
+    expect(
+      formatFieldValue("duration_months", { value: 6, status: "ditemukan" }),
+    ).toBe("6 bulan");
+    expect(
+      formatFieldValue("work_mode", { value: "hybrid", status: "ditemukan" }),
+    ).toBe("Hybrid");
+    expect(
+      listItemsOf("required_documents", {
+        value: ["cv", "portofolio", "surat_pengantar"],
+        status: "ditemukan",
+      }),
+    ).toEqual(["CV", "Portofolio", "Surat pengantar"]);
+    expect(formatFieldValue("contact", {})).toBe("Belum disebutkan");
+  });
+
+  it("summarizes found, ambiguous, missing, and edited counts", () => {
+    const summary = summarizeFields(RESULT, { min_gpa: 3.2 });
+    expect(summary).toEqual({
+      total: 17,
+      found: 4,
+      ambiguous: 0,
+      missing: 13,
+      edited: 1,
+    });
   });
 });

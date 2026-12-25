@@ -1,14 +1,13 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
+import { Clock } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
-import { FileSearch } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { EmptyState } from "@/components/domain/empty-state";
 import { ErrorState } from "@/components/domain/error-state";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import {
   confirmGuestExtraction,
@@ -24,12 +23,15 @@ import {
 } from "@/lib/extraction/session-store";
 import { useConsents } from "@/lib/hooks/use-consents";
 
+import { HasilSkeleton } from "../_components/hasil-skeleton";
 import { HasilView } from "../_components/hasil-view";
 
 const SIGN_IN = `/masuk?next=${encodeURIComponent("/hasil/tamu")}`;
 
 export default function GuestHasilPage() {
-  const [data, setData] = useState<GuestExtraction | null | undefined>(undefined);
+  const [data, setData] = useState<GuestExtraction | null | undefined>(
+    undefined,
+  );
   const { token, ready } = useAccessToken();
   const { consents } = useConsents(ready && Boolean(token));
   const router = useRouter();
@@ -52,39 +54,66 @@ export default function GuestHasilPage() {
         },
         token as string,
       ),
-    onSuccess: (data) => {
+    onSuccess: (confirmed) => {
       clearGuestExtraction();
       show("Tersimpan. Lanjut cek kelayakanmu.");
-      router.push(`/kelayakan/${data.posting_id}`);
+      router.push(`/kelayakan/${confirmed.posting_id}`);
     },
   });
 
   if (data === undefined || !ready) {
-    return (
-      <div className="flex flex-col gap-3">
-        <Skeleton className="h-8 w-64" />
-        <Skeleton className="h-40 w-full" />
-      </div>
-    );
+    return <HasilSkeleton />;
   }
 
   if (data === null) {
     return (
-      <EmptyState
-        icon={FileSearch}
-        title="Tidak ada hasil di tab ini"
-        description="Hasil untuk tamu hanya disimpan di tab ini. Tempel lowongan lagi dari beranda untuk memulai."
-        action={
-          <Link
-            href="/"
-            className="inline-flex min-h-11 items-center rounded-md bg-action px-4 font-body text-sm font-semibold text-white hover:bg-action-hover"
-          >
-            Kembali ke beranda
-          </Link>
-        }
-      />
+      <div className="mx-auto flex max-w-lg flex-col items-center gap-4 rounded-lg border border-line bg-white p-8 text-center shadow-card">
+        <Image
+          src="/images/mascot/owl-think.jpg"
+          alt="Maskot menunggu teks lowongan untuk dibedah"
+          width={112}
+          height={112}
+          className="size-28 rounded-lg border border-line object-cover"
+        />
+        <div className="flex flex-col gap-1.5">
+          <h1 className="font-head text-xl text-navy">
+            Belum ada hasil di tab ini
+          </h1>
+          <p className="font-body text-sm leading-relaxed text-ink-muted">
+            Hasil mode tamu hanya tersimpan sementara di tab browser ini. Tempel
+            lowongan di beranda untuk mulai membedah syaratnya.
+          </p>
+        </div>
+        <Link
+          href="/"
+          className="inline-flex min-h-11 items-center rounded-sm bg-action px-5 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
+        >
+          Tempel lowongan di beranda
+        </Link>
+      </div>
     );
   }
+
+  const guestNotice = !token ? (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-white px-4 py-3">
+      <div className="flex items-start gap-2.5">
+        <Clock
+          className="mt-0.5 size-4 shrink-0 text-blue"
+          aria-hidden="true"
+        />
+        <p className="font-body text-xs leading-relaxed text-ink-muted">
+          Mode tamu: hasil ini hanya ada di tab ini selama 60 menit dan hilang
+          kalau tab ditutup. Masuk untuk menyimpannya dan lanjut cek kelayakan.
+        </p>
+      </div>
+      <Link
+        href={SIGN_IN}
+        className="inline-flex min-h-11 items-center rounded-sm px-3 font-body text-xs font-semibold text-action transition-colors hover:bg-cloud"
+      >
+        Masuk sekarang
+      </Link>
+    </div>
+  ) : null;
 
   return (
     <>
@@ -96,16 +125,11 @@ export default function GuestHasilPage() {
         signInHref={SIGN_IN}
         confirming={confirm.isPending}
         confirmed={false}
+        notice={guestNotice}
         onConfirm={async (corrections) => {
           await confirm.mutateAsync(corrections);
         }}
       />
-      {!token ? (
-        <p className="mx-auto mt-2 max-w-5xl font-body text-xs text-ink-muted">
-          Hasil ini hanya ada di tab ini dan hilang kalau tab ditutup. Masuk
-          untuk menyimpannya ke papan lamaranmu.
-        </p>
-      ) : null}
       {confirm.error ? (
         <div className="mt-4">
           <ErrorState
