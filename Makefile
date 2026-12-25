@@ -27,10 +27,10 @@ typecheck:
 	cd apps/api && uv run mypy app
 
 eval-smoke:
-	cd eval && uv run python harness.py --set smoke
+	cd eval && uv run python harness.py --set smoke --tiers rules --seed 42 --pipeline-version smoke.local --baseline reports/smoke-baseline.json
 
 eval-full:
-	cd eval && uv run python harness.py --set golden
+	cd eval && uv run python harness.py --set golden --tiers rules --seed 42
 
 db-reset:
 	$(SUPABASE) db reset

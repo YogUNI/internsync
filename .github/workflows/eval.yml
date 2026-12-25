@@ -29,10 +29,5 @@ jobs:
         run: |
           uv run pytest -q
           uv run python loader.py --check
-      - name: eval-smoke harness (aktif di Fase 7.2)
-        run: |
-          if [ -f eval/harness.py ]; then
-            make eval-smoke
-          else
-            echo "eval/harness.py belum ada (Fase 7.2); harness eval-smoke dilewati."
-          fi
+      - name: Run eval-smoke regression gate
+        run: make eval-smoke

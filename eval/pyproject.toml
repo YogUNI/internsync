@@ -29,7 +29,7 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 python_version = "3.12"
 strict = true
 mypy_path = "."
-files = ["loader.py", "tests"]
+files = ["loader.py", "metrics.py", "harness.py", "tests"]
 
 [[tool.mypy.overrides]]
 module = ["jsonschema", "jsonschema.*"]
