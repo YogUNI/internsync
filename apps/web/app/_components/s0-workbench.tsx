@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
+import { FileText } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
@@ -11,6 +12,7 @@ import { useToast } from "@/components/ui/toast";
 import { createExtraction, isGuestResponse } from "@/lib/api/client";
 import { canFillManually, problemMessage } from "@/lib/api/problem";
 import { useAccessToken } from "@/lib/auth/use-access-token";
+import { SAMPLE_POSTING_TEXT } from "@/lib/copy/landing";
 import {
   saveGuestExtraction,
   saveSourceText,
@@ -48,8 +50,32 @@ export function S0Workbench() {
     mutation.mutate(text);
   }
 
+  function handleFillSample() {
+    setText(SAMPLE_POSTING_TEXT);
+    show("Contoh lowongan PR Intern dimuat. Klik Baca lowongan untuk mencoba.");
+  }
+
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+    <form
+      id="tempel-lowongan"
+      onSubmit={handleSubmit}
+      className="flex flex-col gap-3 rounded-lg border border-line bg-white p-4 shadow-card sm:p-5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-xs text-ink-muted">
+          Teks lowongan magang (ID / EN)
+        </span>
+        <button
+          type="button"
+          onClick={handleFillSample}
+          disabled={reading}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-sm px-2.5 font-body text-xs font-semibold text-action transition-colors hover:bg-cloud active:scale-[0.98] disabled:opacity-50"
+        >
+          <FileText className="size-4" strokeWidth={1.75} aria-hidden="true" />
+          Isi contoh lowongan
+        </button>
+      </div>
+
       <PasteBox
         value={text}
         onChange={setText}
@@ -58,12 +84,12 @@ export function S0Workbench() {
         placeholder="Tempel teks lowongan di sini. Sertakan syarat dan tenggatnya bila ada…"
       />
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
         <Button
           type="submit"
           disabled={!canSubmit}
           aria-busy={reading}
-          className="min-w-40"
+          className="min-w-40 active:scale-[0.98]"
         >
           {reading ? "Membaca…" : "Baca lowongan"}
         </Button>
@@ -73,7 +99,7 @@ export function S0Workbench() {
           onClick={() => show("Unggah poster segera hadir.")}
           className="min-h-11 font-body text-sm text-ink-muted underline underline-offset-4 hover:text-navy"
         >
-          atau unggah poster
+          atau unggah poster (segera hadir)
         </button>
       </div>
 
@@ -89,8 +115,8 @@ export function S0Workbench() {
           </div>
         ) : (
           <p className="font-body text-xs text-ink-muted">
-            Minimal {MIN_LENGTH} karakter. Teks lowongan tidak disimpan tanpa
-            izinmu.
+            Minimal {MIN_LENGTH} karakter. Tanpa akun, hasil tetap bisa dicoba
+            selama 60 menit dan teks tidak disimpan tanpa izinmu.
           </p>
         )}
       </div>

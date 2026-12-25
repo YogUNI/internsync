@@ -26,6 +26,8 @@ export function RouteTimeline({
     <ol
       data-testid="route-timeline"
       data-orientation={orientation}
+      tabIndex={orientation === "horizontal" ? 0 : undefined}
+      aria-label={orientation === "horizontal" ? "Jalur tenggat persiapan" : undefined}
       className={cn(
         "flex gap-4",
         orientation === "vertical"
