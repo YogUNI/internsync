@@ -1,8 +1,30 @@
+import { FileText, LayoutGrid, UserCog } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 
+import { S0Workbench } from "@/app/_components/s0-workbench";
 import { createClient } from "@/lib/supabase/server";
+
+import { BerandaSkeleton } from "./_components/beranda-skeleton";
+import {
+  BerandaSummary,
+  type ProfileSummary,
+  type RecentApplication,
+} from "./_components/beranda-summary";
+
+type AppRow = {
+  id: string;
+  status: string;
+  deadline: string | null;
+  posting_id: string;
+  postings: {
+    title: string;
+    company: string | null;
+    deadline: string | null;
+  } | null;
+};
 
 async function BerandaContent() {
   await connection();
@@ -12,34 +34,137 @@ async function BerandaContent() {
     data: { user },
   } = await supabase.auth.getUser();
 
+  let profile: ProfileSummary | null = null;
+  let recent: RecentApplication[] = [];
+  let activeCount = 0;
+
+  if (user) {
+    const [profileRes, appsRes] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("program_name, semester, skills, documents_owned")
+        .eq("user_id", user.id)
+        .maybeSingle(),
+      supabase
+        .from("applications")
+        .select(
+          "id, status, deadline, posting_id, postings(title, company, deadline)",
+        )
+        .neq("status", "withdrawn")
+        .order("updated_at", { ascending: false })
+        .limit(20),
+    ]);
+
+    if (profileRes.data) {
+      profile = {
+        programName: profileRes.data.program_name ?? null,
+        semester: profileRes.data.semester ?? null,
+        skillsCount: profileRes.data.skills?.length ?? 0,
+        documentsCount: profileRes.data.documents_owned?.length ?? 0,
+      };
+    }
+
+    const rows = (appsRes.data ?? []) as unknown as AppRow[];
+    activeCount = rows.length;
+    recent = rows.slice(0, 4).map((row) => ({
+      id: row.id,
+      postingId: row.posting_id,
+      title: row.postings?.title ?? "Lowongan",
+      company: row.postings?.company ?? null,
+      status: row.status,
+      deadline: row.deadline ?? row.postings?.deadline ?? null,
+    }));
+  }
+
   return (
-    <section className="flex flex-col gap-4">
-      <p className="font-mono text-xs tracking-wide text-ink-muted">Beranda</p>
-      <h1 className="max-w-xl font-head text-3xl leading-tight text-navy">
-        Tempel lowongan, kami bacakan syaratnya.
-      </h1>
-      <p className="max-w-xl font-body text-base text-ink-muted">
-        {user
-          ? `Halo, ${user.email}. Formulir tempel lowongan menyusul di Fase 3.`
-          : "Kamu sedang mode tamu. Masuk untuk menyimpan lamaran dan mengatur pengingat."}
-      </p>
-      {user ? null : (
-        <Link
-          href="/masuk"
-          className="flex min-h-11 w-fit items-center rounded-sm bg-action px-4 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
-        >
-          Masuk
-        </Link>
-      )}
+    <section className="flex flex-col gap-6 pb-10">
+      <header className="relative overflow-hidden rounded-lg bg-navy p-5 text-white shadow-card sm:p-6">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-3 right-3 size-4 border-t-2 border-r-2 border-sky/50"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-3 left-3 size-4 border-b-2 border-l-2 border-sky/50"
+        />
+
+        <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
+          <div className="flex min-w-0 flex-col gap-2">
+            <p className="flex min-w-0 max-w-full items-center gap-1.5 font-mono text-xs tracking-wide text-sky">
+              <FileText className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                Beranda kerja · {user ? user.email : "Mode tamu"}
+              </span>
+            </p>
+            <h1 className="font-head text-2xl leading-tight text-white sm:text-3xl">
+              Tempel lowongan, kami bacakan syaratnya.
+            </h1>
+            <p className="max-w-xl font-body text-sm leading-relaxed text-cloud">
+              Tempel teks lowongan di bawah untuk membedah 17 bidang syarat
+              dengan kutipan sumber, lalu cek kelayakan dan susun peta
+              persiapanmu.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 rounded-md border border-white/15 bg-navy-2 p-3.5">
+            <Image
+              src="/images/mascot/hero-owl-dissect.jpg"
+              alt="Maskot siap membantu membedah lowongan magang"
+              width={64}
+              height={64}
+              className="size-16 shrink-0 rounded-sm border border-white/15 object-cover"
+            />
+            <div className="flex flex-col gap-2">
+              {user ? (
+                <>
+                  <Link
+                    href="/papan"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-sm bg-sky px-3.5 font-body text-xs font-semibold text-navy transition-colors hover:bg-cloud"
+                  >
+                    <LayoutGrid className="size-3.5" aria-hidden="true" />
+                    Buka papan ({activeCount})
+                  </Link>
+                  <Link
+                    href="/akun"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-sm border border-white/20 px-3.5 font-body text-xs font-semibold text-white transition-colors hover:bg-navy"
+                  >
+                    <UserCog className="size-3.5 text-sky" aria-hidden="true" />
+                    Atur profil & privasi
+                  </Link>
+                </>
+              ) : (
+                <Link
+                  href="/masuk"
+                  className="inline-flex min-h-11 items-center rounded-sm bg-sky px-4 font-body text-sm font-semibold text-navy transition-colors hover:bg-cloud"
+                >
+                  Masuk ke akun
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[1.15fr_0.85fr]">
+        <div className="min-w-0">
+          <S0Workbench />
+        </div>
+        <div className="min-w-0">
+          <BerandaSummary
+            email={user?.email ?? null}
+            profile={profile}
+            recent={recent}
+            activeCount={activeCount}
+          />
+        </div>
+      </div>
     </section>
   );
 }
 
 export default function BerandaPage() {
   return (
-    <Suspense
-      fallback={<p className="font-body text-sm text-ink-muted">Memuat beranda…</p>}
-    >
+    <Suspense fallback={<BerandaSkeleton />}>
       <BerandaContent />
     </Suspense>
   );
