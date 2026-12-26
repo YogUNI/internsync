@@ -327,7 +327,7 @@ async def test_guide_steps_become_tasks() -> None:
     assert guide[0]["title"] == "Minta surat pengantar ke akademik"
     assert guide[0]["due_date"] == "2026-11-14"
     assert guide[0]["template_key"].startswith("guide:")
-    assert admin.deleted_guides == [{"id": f"eq.{GUIDE_ID}"}]
+    assert admin.deleted_guides == [{"id": f"eq.{GUIDE_ID}", "user_id": f"eq.{USER_ID}"}]
 
 
 async def test_missing_posting_is_404() -> None:

@@ -1,4 +1,4 @@
-"""Deadline reminders cron service (docs/10 5.6, docs/05 §6)."""
+"""Deadline reminders cron service (docs/10 5.6, docs/05 §6, docs/15 P1-11 & P2-03)."""
 
 from __future__ import annotations
 
@@ -17,6 +17,8 @@ from app.email_service import (
 
 ELIGIBLE_STATUSES = frozenset({"saved", "preparing", "ready"})
 MAX_BATCH = 200
+# Higher priority wins when multiple reminders for the same application are overdue.
+_KIND_PRIORITY = {"d1": 3, "d3": 2, "d7": 1}
 
 
 @dataclass
@@ -31,7 +33,7 @@ class ReminderRunResult:
 
 
 class ReminderService:
-    """Selects due reminder rows, sends one email per (application, kind)."""
+    """Selects due reminder rows, sends at most one closest email per application."""
 
     def __init__(
         self,
@@ -53,14 +55,15 @@ class ReminderService:
         if self._admin is None or not self._secret:
             return result
 
-        day = (today or datetime.now(UTC).date()).isoformat()
+        today_date = today or datetime.now(UTC).date()
+        day = today_date.isoformat()
         rows = await self._admin.select(
             "reminders",
             params={
                 "select": (
                     "id,user_id,application_id,kind,send_on,"
                     "applications(status,deadline,posting_id,"
-                    "postings(title,company))"
+                    "postings(user_id,title,company))"
                 ),
                 "send_on": f"lte.{day}",
                 "sent_at": "is.null",
@@ -69,17 +72,50 @@ class ReminderService:
             limit=MAX_BATCH,
         )
 
+        # Deduplicate per application: if both d7 and d3 are overdue, only send the
+        # closest reminder (d1 > d3 > d7) and remove stale earlier reminders.
+        chosen_by_app: dict[str, dict[str, Any]] = {}
+        superseded: list[dict[str, Any]] = []
+        for row in rows:
+            app_id = str(row.get("application_id") or row["id"])
+            existing = chosen_by_app.get(app_id)
+            if existing is None:
+                chosen_by_app[app_id] = row
+                continue
+            if _KIND_PRIORITY.get(str(row.get("kind")), 0) > _KIND_PRIORITY.get(
+                str(existing.get("kind")), 0
+            ):
+                superseded.append(existing)
+                chosen_by_app[app_id] = row
+            else:
+                superseded.append(row)
+
+        for stale in superseded:
+            await self._admin.delete("reminders", params={"id": f"eq.{stale['id']}"})
+            result.skipped += 1
+
         emails: dict[str, str | None] = {}
         consents: dict[str, bool] = {}
 
-        for row in rows:
+        for row in chosen_by_app.values():
             reminder_id = str(row["id"])
             user_id = str(row["user_id"])
             application = row.get("applications") or {}
             status = application.get("status")
             posting = application.get("postings") or {}
+            posting_owner = posting.get("user_id")
+            raw_deadline = str(application.get("deadline") or "")
 
-            if status not in ELIGIBLE_STATUSES or not posting.get("title"):
+            # Defense-in-depth: skip & delete if status ineligible, missing title,
+            # cross-tenant posting mismatch, or deadline already passed.
+            deadline_passed = bool(raw_deadline and raw_deadline < day)
+            owner_mismatch = posting_owner is not None and str(posting_owner) != user_id
+            if (
+                status not in ELIGIBLE_STATUSES
+                or not posting.get("title")
+                or owner_mismatch
+                or deadline_passed
+            ):
                 await self._admin.delete("reminders", params={"id": f"eq.{reminder_id}"})
                 result.skipped += 1
                 continue
@@ -95,6 +131,7 @@ class ReminderService:
                 )
                 consents[user_id] = bool(latest and latest.get("granted"))
             if not consents[user_id]:
+                await self._admin.delete("reminders", params={"id": f"eq.{reminder_id}"})
                 result.skipped += 1
                 continue
 
@@ -118,7 +155,7 @@ class ReminderService:
                 kind=str(row["kind"]),
                 title=str(posting["title"]),
                 company=posting.get("company"),
-                deadline=str(application.get("deadline") or ""),
+                deadline=raw_deadline,
                 posting_id=str(application.get("posting_id") or ""),
                 unsubscribe_url=f"{self._api_url}/v1/email/unsubscribe?token={token}",
                 web_url=self._web_url,
