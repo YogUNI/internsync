@@ -36,7 +36,7 @@ class FakeService:
         # The real service raises 422 here; mirror that so the router is honest.
         from app.extraction_service import normalize_source_text
 
-        if kwargs.get("source_text") is None:
+        if kwargs.get("source_text") is None and request.source_type != "image":
             normalize_source_text(request)
         self.calls.append({"request": request, **kwargs})
         return ExtractionOutcome(
@@ -220,15 +220,42 @@ def test_text_over_30000_chars_is_422(app: tuple[FastAPI, FakeService]) -> None:
     assert response.json()["code"] == "validation_error"
 
 
-def test_image_source_is_not_enabled(app: tuple[FastAPI, FakeService]) -> None:
+def test_image_source_requires_valid_base64_and_mime(
+    app: tuple[FastAPI, FakeService],
+) -> None:
     fastapi_app, _ = app
     with TestClient(fastapi_app) as client:
-        response = client.post(
+        missing = client.post(
             "/v1/extractions",
             json={"source_type": "image", "image_path": "poster.png"},
         )
-    assert response.status_code == 422
-    assert "belum tersedia" in response.json()["detail"]
+        assert missing.status_code == 422
+        assert missing.json()["code"] == "validation_error"
+
+        valid = client.post(
+            "/v1/extractions",
+            json={
+                "source_type": "image",
+                "image_base64": "aGVsbG8=",
+                "image_mime": "image/png",
+            },
+        )
+        assert valid.status_code == 200
+
+
+def test_guest_cannot_extract_panduan() -> None:
+    fastapi_app, _ = _guest_app()
+    with TestClient(fastapi_app) as client:
+        response = client.post(
+            "/v1/extractions",
+            json={
+                "doc_kind": "panduan",
+                "source_type": "text",
+                "text": "Panduan KP: langkah 1 urus surat pengantar ke prodi.",
+            },
+        )
+    assert response.status_code == 401
+    assert response.json()["code"] == "unauthorized"
 
 
 def test_guest_cannot_read_history() -> None:

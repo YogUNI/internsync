@@ -24,7 +24,11 @@ from app.extraction_service import ExtractionService
 from app.guest_ticket import GuestTickets
 from app.idempotency import IdempotencyStore
 from app.logging import configure_logging
-from app.middleware import RequestIdMiddleware, SecurityHeadersMiddleware
+from app.middleware import (
+    BodySizeLimitMiddleware,
+    RequestIdMiddleware,
+    SecurityHeadersMiddleware,
+)
 from app.plan_service import PlanService
 from app.practice_service import PracticeService
 from app.providers import build_llm_client, build_usage_service
@@ -125,6 +129,7 @@ def create_app() -> FastAPI:
             "Content-Disposition",
         ],
     )
+    app.add_middleware(BodySizeLimitMiddleware)
     app.add_middleware(SecurityHeadersMiddleware)
     # Added last so it runs outermost and always stamps the response.
     app.add_middleware(RequestIdMiddleware)

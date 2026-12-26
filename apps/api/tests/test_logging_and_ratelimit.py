@@ -162,6 +162,7 @@ def test_unhandled_exception_logs_error_type_without_pii() -> None:
 def test_every_expensive_endpoint_has_a_rate_limit_configured() -> None:
     expected = {
         "app.routers.extractions.create_extraction": USER_EXTRACTION_LIMIT,
+        "app.routers.extractions.get_extraction": "120/hour",
         "app.routers.extractions.confirm_guest_extraction": CONFIRM_LIMIT,
         "app.routers.extractions.confirm_extraction": CONFIRM_LIMIT,
         "app.routers.postings.run_eligibility": ELIGIBILITY_LIMIT,

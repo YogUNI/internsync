@@ -13,10 +13,11 @@ from app.errors import ProblemError
 from app.extraction_service import (
     ExtractionService,
     resolve_source_text,
+    validate_image_payload,
 )
 from app.guest_ticket import GuestTickets
 from app.idempotency import IdempotencyStore, request_fingerprint
-from app.ratelimit import CONFIRM_LIMIT, USER_EXTRACTION_LIMIT, limiter
+from app.ratelimit import CONFIRM_LIMIT, EXTRACTION_READ_LIMIT, USER_EXTRACTION_LIMIT, limiter
 from app.schemas.extraction import (
     ConfirmRequest,
     ConfirmResponse,
@@ -90,11 +91,18 @@ async def create_extraction(
     principal: OptionalPrincipal,
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> ExtractionAccepted | ExtractionRef:
-    """Text/URL is processed synchronously; images (202/polling) are not enabled yet."""
-    if payload.source_type == "image":
+    """Text, public URL, and poster images (≤ 5 MB) are processed synchronously."""
+    if principal.is_guest and payload.doc_kind == "panduan":
         raise ProblemError(
-            422, "validation_error", "Validation error", "Ekstraksi gambar belum tersedia."
+            401,
+            "unauthorized",
+            "Unauthorized",
+            "Masuk dulu untuk membaca panduan magang kampus.",
         )
+
+    image_digest: str | None = None
+    if payload.source_type == "image":
+        _, _, image_digest = validate_image_payload(payload)
 
     store = _idempotency(request)
     scope = f"ip:{client_ip(request)}" if principal.is_guest else f"user:{principal.user_id}"
@@ -119,8 +127,12 @@ async def create_extraction(
     if principal.is_guest:
         from internsync_ai.preprocess.hash import text_hash
 
-        text = await resolve_source_text(payload)
-        digest = text_hash(text)
+        if payload.source_type == "image":
+            digest = image_digest or validate_image_payload(payload)[2]
+            text = None
+        else:
+            text = await resolve_source_text(payload)
+            digest = text_hash(text)
         tickets = _tickets(request)
         ip = client_ip(request)
         if not tickets.take_slot(ip):
@@ -183,8 +195,13 @@ async def create_extraction(
 @router.get(
     "/extractions/{extraction_id}",
     response_model=ExtractionDetail,
-    responses={403: {"description": "forbidden (tamu)"}, 404: {"description": "not_found"}},
+    responses={
+        403: {"description": "forbidden (tamu)"},
+        404: {"description": "not_found"},
+        429: {"description": "rate_limited"},
+    },
 )
+@limiter.limit(EXTRACTION_READ_LIMIT)
 async def get_extraction(
     extraction_id: uuid.UUID,
     request: Request,

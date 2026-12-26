@@ -14,6 +14,7 @@ from app.deps import rate_limit_key
 
 # Signed-in users: 30/hour per user; guests are capped tighter (5/hour) in the router.
 USER_EXTRACTION_LIMIT = "30/hour"
+EXTRACTION_READ_LIMIT = "120/hour"
 # Confirming extractions writes postings + corrections in a DB transaction.
 CONFIRM_LIMIT = "30/hour"
 # Deterministic eligibility & plan generation write DB rows per call.

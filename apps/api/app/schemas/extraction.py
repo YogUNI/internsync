@@ -10,6 +10,9 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator
 
 MAX_TEXT_CHARS = 30_000
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+# Base64 expands 3 bytes -> 4 chars (+ small padding margin).
+MAX_IMAGE_BASE64_CHARS = 7_000_000
 
 
 class ExtractionRequest(BaseModel):
@@ -18,6 +21,8 @@ class ExtractionRequest(BaseModel):
     text: str = ""
     url: str | None = None
     image_path: str | None = None
+    image_base64: str | None = None
+    image_mime: Literal["image/png", "image/jpeg", "image/webp"] | None = None
     save: bool = True
 
     @field_validator("text")
@@ -25,6 +30,13 @@ class ExtractionRequest(BaseModel):
     def _length(cls, value: str) -> str:
         if len(value) > MAX_TEXT_CHARS:
             raise ValueError("teks melebihi 30.000 karakter")
+        return value
+
+    @field_validator("image_base64")
+    @classmethod
+    def _image_length(cls, value: str | None) -> str | None:
+        if value is not None and len(value) > MAX_IMAGE_BASE64_CHARS:
+            raise ValueError("ukuran poster melebihi batas 5 MB")
         return value
 
 
