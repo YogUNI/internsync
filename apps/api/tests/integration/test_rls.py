@@ -484,6 +484,6 @@ def test_all_remaining_tables_and_anon_are_isolated(
         timeout=20,
     ) as anon:
         for table in ("profiles", "postings", "applications", "practice_sessions", "llm_usage"):
-            res = anon.get(f"/{table}", params={"select": "id"})
+            res = anon.get(f"/{table}", params={"select": "*"})
             assert res.status_code in (401, 403) or res.json() == []
 
