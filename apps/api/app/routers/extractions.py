@@ -8,10 +8,11 @@ from typing import Annotated, Any, cast
 from fastapi import APIRouter, Header, Request, Response
 
 from app.confirm_service import ConfirmService
-from app.deps import CurrentUser, OptionalPrincipal
+from app.deps import CurrentUser, OptionalPrincipal, client_ip
 from app.errors import ProblemError
 from app.extraction_service import ExtractionService, normalize_source_text
 from app.guest_ticket import GuestTickets
+from app.idempotency import IdempotencyStore, request_fingerprint
 from app.ratelimit import CONFIRM_LIMIT, USER_EXTRACTION_LIMIT, limiter
 from app.schemas.extraction import (
     ConfirmRequest,
@@ -60,11 +61,9 @@ def _require_user(principal: Any) -> uuid.UUID:
     return uuid.UUID(str(principal.user_id))
 
 
-def _client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+def _idempotency(request: Request) -> IdempotencyStore | None:
+    store = getattr(request.app.state, "idempotency_store", None)
+    return store if isinstance(store, IdempotencyStore) else None
 
 
 @router.post(
@@ -89,12 +88,28 @@ async def create_extraction(
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> ExtractionAccepted | ExtractionRef:
     """Text/URL is processed synchronously; images (202/polling) are not enabled yet."""
-    del idempotency_key
-
     if payload.source_type == "image":
         raise ProblemError(
             422, "validation_error", "Validation error", "Ekstraksi gambar belum tersedia."
         )
+
+    store = _idempotency(request)
+    scope = f"ip:{client_ip(request)}" if principal.is_guest else f"user:{principal.user_id}"
+    fingerprint = request_fingerprint(payload.model_dump(mode="json"))
+    if store is not None:
+        cached = store.lookup(
+            scope=scope,
+            endpoint="POST:/v1/extractions",
+            key=idempotency_key,
+            fingerprint=fingerprint,
+        )
+        if cached is not None:
+            cached_payload, cached_headers = cached
+            for header_name, header_val in cached_headers.items():
+                response.headers[header_name] = header_val
+            if "ticket" in cached_payload:
+                return ExtractionRef.model_validate(cached_payload)
+            return ExtractionAccepted.model_validate(cached_payload)
 
     service = _service(request)
 
@@ -104,7 +119,7 @@ async def create_extraction(
         text = normalize_source_text(payload)
         digest = text_hash(text)
         tickets = _tickets(request)
-        ip = _client_ip(request)
+        ip = client_ip(request)
         if not tickets.take_slot(ip):
             raise ProblemError(
                 429, "rate_limited", "Too many requests", "Tamu dibatasi 5 ekstraksi per jam."
@@ -114,7 +129,7 @@ async def create_extraction(
         )
         remaining = tickets.remaining(ip)
         response.headers["x-guest-remaining"] = str(remaining)
-        return ExtractionRef(
+        guest_ref = ExtractionRef(
             ticket=tickets.encode(
                 outcome.result,
                 outcome.pipeline_version,
@@ -128,12 +143,22 @@ async def create_extraction(
             result=outcome.result,
             guest_remaining=remaining,
         )
+        if store is not None:
+            store.save(
+                scope=scope,
+                endpoint="POST:/v1/extractions",
+                key=idempotency_key,
+                fingerprint=fingerprint,
+                payload=guest_ref.model_dump(mode="json"),
+                headers={"x-guest-remaining": str(remaining)},
+            )
+        return guest_ref
 
     if principal.user_id is None:  # pragma: no cover - guarded by the dependency
         raise ProblemError(401, "unauthorized", "Unauthorized", "Token tanpa subjek.")
 
     outcome = await service.create(payload, user_id=principal.user_id)
-    return ExtractionAccepted(
+    accepted = ExtractionAccepted(
         id=outcome.id,
         status=outcome.status,  # type: ignore[arg-type]
         pipeline_version=outcome.pipeline_version,
@@ -141,6 +166,15 @@ async def create_extraction(
         latency_ms=outcome.latency_ms,
         result=outcome.result,
     )
+    if store is not None:
+        store.save(
+            scope=scope,
+            endpoint="POST:/v1/extractions",
+            key=idempotency_key,
+            fingerprint=fingerprint,
+            payload=accepted.model_dump(mode="json"),
+        )
+    return accepted
 
 
 @router.get(

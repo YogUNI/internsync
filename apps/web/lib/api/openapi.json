@@ -169,7 +169,7 @@
           "extractions"
         ],
         "summary": "Confirm Guest Extraction",
-        "description": "Tamu menyimpan hasil: verifikasi Bearer JWT Supabase + tiket (docs/05 §2).",
+        "description": "Tamu menyimpan hasil: verifikasi Bearer JWT Supabase + tiket (docs/05 \u00a72).",
         "operationId": "confirm_guest_extraction_v1_extractions_confirm_post",
         "parameters": [
           {
@@ -564,7 +564,7 @@
           "me"
         ],
         "summary": "Delete Me",
-        "description": "Delete the caller's account (docs/05 §4). The UI asks the user to type HAPUS first.",
+        "description": "Delete the caller's account (docs/05 \u00a74). The UI asks the user to type HAPUS first.",
         "operationId": "delete_me_v1_me_delete",
         "parameters": [
           {
@@ -649,6 +649,22 @@
         "operationId": "create_practice_session_v1_practice_sessions_post",
         "parameters": [
           {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          },
+          {
             "name": "authorization",
             "in": "header",
             "required": false,
@@ -698,6 +714,9 @@
           },
           "404": {
             "description": "not_found (lowongan bukan milik pengguna)"
+          },
+          "409": {
+            "description": "conflict (Idempotency-Key beda isi)"
           },
           "422": {
             "description": "validation_error"
@@ -929,13 +948,7 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "type": "object",
-                  "title": "Response Readyz Readyz Get"
-                }
+                "schema": {}
               }
             }
           }
@@ -1769,7 +1782,7 @@
           "advice"
         ],
         "title": "PracticeSummary",
-        "description": "End-of-session summary persisted in practice_sessions.summary (docs/05 §5)."
+        "description": "End-of-session summary persisted in practice_sessions.summary (docs/05 \u00a75)."
       },
       "PracticeTurnRequest": {
         "properties": {

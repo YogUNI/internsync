@@ -18,6 +18,9 @@ GUEST_LIMIT_PER_HOUR = 5
 MAX_PAYLOAD_BYTES = 64 * 1024
 
 
+DEFAULT_MAX_TRACKED_IPS = 10_000
+
+
 @dataclass
 class GuestTickets:
     """Signs extraction results and counts usage per IP.
@@ -28,16 +31,30 @@ class GuestTickets:
 
     secret: str
     limit_per_hour: int = GUEST_LIMIT_PER_HOUR
+    max_tracked_ips: int = DEFAULT_MAX_TRACKED_IPS
     _hits: dict[str, list[float]] = field(default_factory=lambda: defaultdict(list))
 
     def __post_init__(self) -> None:
         if not self.secret:
             raise ValueError("GUEST_TICKET_SECRET belum diisi")
 
+    def _prune_stale_ips(self, cutoff: float) -> None:
+        stale = [ip for ip, stamps in self._hits.items() if not any(s > cutoff for s in stamps)]
+        for ip in stale:
+            del self._hits[ip]
+        while len(self._hits) >= self.max_tracked_ips:
+            oldest_ip = next(iter(self._hits))
+            del self._hits[oldest_ip]
+
     def _recent(self, ip: str) -> list[float]:
         cutoff = time.time() - 3600
-        kept = [stamp for stamp in self._hits[ip] if stamp > cutoff]
-        self._hits[ip] = kept
+        if ip not in self._hits and len(self._hits) >= self.max_tracked_ips:
+            self._prune_stale_ips(cutoff)
+        kept = [stamp for stamp in self._hits.get(ip, []) if stamp > cutoff]
+        if kept:
+            self._hits[ip] = kept
+        else:
+            self._hits.pop(ip, None)
         return kept
 
     def take_slot(self, ip: str) -> bool:
@@ -45,6 +62,7 @@ class GuestTickets:
         if len(recent) >= self.limit_per_hour:
             return False
         recent.append(time.time())
+        self._hits[ip] = recent
         return True
 
     def remaining(self, ip: str) -> int:
@@ -74,9 +92,24 @@ class GuestTickets:
                 "doc_kind": doc_kind,
             },
         }
-        return jwt.encode(claims, self.secret, algorithm="HS256")
+        token = jwt.encode(claims, self.secret, algorithm="HS256")
+        if len(token.encode("utf-8")) > MAX_PAYLOAD_BYTES:
+            raise ProblemError(
+                413,
+                "payload_too_large",
+                "Payload too large",
+                "Ukuran tiket hasil ekstraksi melebihi batas 64 KB.",
+            )
+        return token
 
     def decode(self, token: str) -> dict[str, Any]:
+        if len(token.encode("utf-8")) > MAX_PAYLOAD_BYTES:
+            raise ProblemError(
+                413,
+                "payload_too_large",
+                "Payload too large",
+                "Ukuran tiket melebihi batas 64 KB.",
+            )
         try:
             claims = jwt.decode(token, self.secret, algorithms=["HS256"], audience=AUDIENCE)
         except jwt.ExpiredSignatureError as exc:
