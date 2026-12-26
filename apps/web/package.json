@@ -11,6 +11,7 @@
     "sync:copy": "node scripts/sync-copy.mjs",
     "gen:api": "openapi-typescript lib/api/openapi.json -o lib/api/schema.d.ts",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
