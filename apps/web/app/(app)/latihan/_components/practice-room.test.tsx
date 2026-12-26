@@ -1,0 +1,188 @@
+// @vitest-environment jsdom
+
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { ApiProblem } from "@/lib/api/problem";
+
+import { PracticeRoomClient } from "./practice-room-client";
+
+const mockCreateSession = vi.fn();
+const mockStreamTurn = vi.fn();
+const mockFinishSession = vi.fn();
+
+vi.mock("@/lib/auth/use-access-token", () => ({
+  useAccessToken: () => ({ token: "test-jwt", ready: true }),
+}));
+
+vi.mock("@/lib/hooks/use-consents", () => ({
+  useConsents: () => ({
+    consents: {
+      reminders: false,
+      store_posting_text: false,
+      store_practice_transcript: false,
+    },
+    loading: false,
+  }),
+}));
+
+vi.mock("@/lib/api/practice", () => ({
+  createPracticeSession: (...args: unknown[]) => mockCreateSession(...args),
+  streamPracticeTurn: (...args: unknown[]) => mockStreamTurn(...args),
+  finishPracticeSession: (...args: unknown[]) => mockFinishSession(...args),
+}));
+
+describe("PracticeRoomClient S6 -> S7 -> S8 (docs/10 8.3)", () => {
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it("renders S6 setup with DataFlowNote, scenarios, styles, posting picker, and walks to S8 summary", async () => {
+    mockCreateSession.mockResolvedValue({
+      session_id: "sess-1",
+      scenario: "wawancara",
+      style: "tegas",
+      persona: { name: "Pewawancara HR", voice: "id-ID" },
+      first_question: "Ceritakan proyek magang paling relevan yang pernah kamu kerjakan.",
+      store_transcript: false,
+    });
+
+    mockStreamTurn
+      .mockImplementationOnce(
+        async (
+          _sid: string,
+          _body: unknown,
+          _tok: string,
+          handlers?: { onToken?: (text: string) => void },
+        ) => {
+          handlers?.onToken?.("Apa hasil ");
+          handlers?.onToken?.("terukur dari proyek itu?");
+          return {
+            question: "Apa hasil terukur dari proyek itu?",
+            turn: 1,
+            finished: false,
+          };
+        },
+      )
+      .mockImplementationOnce(async () => ({
+        question: "Terima kasih, sesi selesai.",
+        turn: 3,
+        finished: true,
+      }));
+
+    mockFinishSession.mockResolvedValue({
+      session_id: "sess-1",
+      summary: {
+        tempo: { avg_wpm: 132, status: "ideal" },
+        fillers: { total: 2, per_minute: 3.5 },
+        pauses: { total: 2, avg_per_turn: 1 },
+        duration_total_s: 45,
+        turns_answered: 2,
+        structure: {
+          scenario: "wawancara",
+          score: 3,
+          of: 4,
+          parts: [
+            { name: "situasi", present: 1, note: "Konteks HMJ jelas." },
+            { name: "tugas", present: 1, note: "Peran koordinator disebutkan." },
+            { name: "aksi", present: 1, note: "Menjelaskan kalender konten." },
+            { name: "hasil", present: 0, note: "Tambahkan angka capaian." },
+          ],
+          notes: "3/4",
+        },
+        advice: "Tambahkan satu angka dampak terukur pada bagian akhir jawabanmu.",
+      },
+    });
+
+    render(
+      <PracticeRoomClient
+        postings={[{ id: "post-1", title: "PR Intern", company: "PT Aksara Media" }]}
+      />,
+    );
+
+    // S6 assertions
+    expect(screen.getByRole("heading", { name: "Ruang Latihan" })).toBeTruthy();
+    expect(screen.getByText(/Data yang dikirim ke AI/i)).toBeTruthy();
+    expect(screen.getByText(/mati \(bawaan\)/i)).toBeTruthy();
+    expect(screen.getByLabelText(/Sesuaikan dengan lowongan tersimpan/i)).toBeTruthy();
+
+    // Switch style to Tegas & pick posting
+    fireEvent.click(screen.getByRole("button", { name: "Tegas" }));
+    fireEvent.change(screen.getByLabelText(/Sesuaikan dengan lowongan tersimpan/i), {
+      target: { value: "post-1" },
+    });
+
+    // Start session -> transitions to S7
+    fireEvent.click(screen.getByRole("button", { name: /Mulai latihan sekarang/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("practice-caption").textContent).toContain(
+        "Ceritakan proyek magang paling relevan yang pernah kamu kerjakan.",
+      );
+    });
+    expect(mockCreateSession).toHaveBeenCalledWith(
+      {
+        scenario: "wawancara",
+        style: "tegas",
+        posting_id: "post-1",
+        store_transcript: false,
+      },
+      "test-jwt",
+    );
+
+    // Submit turn 1 via typing mode
+    const textarea = screen.getByLabelText(/Mode ketik/i);
+    fireEvent.change(textarea, {
+      target: { value: "Saya membuat kalender editorial untuk akun HMJ selama satu semester." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Kirim jawaban/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("practice-caption").textContent).toContain(
+        "Apa hasil terukur dari proyek itu?",
+      );
+    });
+
+    // Mobile bottom sheet transcript opens & closes cleanly
+    fireEvent.click(screen.getByRole("button", { name: /Transkrip \(3\)/i }));
+    expect(screen.getByRole("dialog", { name: /Transkrip sesi latihan/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Tutup transkrip" }));
+    expect(screen.queryByRole("dialog", { name: /Transkrip sesi latihan/i })).toBeNull();
+
+    // Submit final turn -> triggers finishPracticeSession -> S8 summary
+    fireEvent.change(screen.getByLabelText(/Mode ketik/i), {
+      target: { value: "Jangkauan konten naik 30 persen dalam dua bulan." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Kirim jawaban/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: /Struktur jawaban: 3 dari 4 bagian terpenuhi/i }),
+      ).toBeTruthy();
+    });
+    expect(screen.getByTestId("practice-advice").textContent).toContain("angka dampak terukur");
+    expect(screen.getByText(/132 kpm/i)).toBeTruthy();
+
+    // Restart returns to S6
+    fireEvent.click(screen.getByRole("button", { name: /Latihan lagi/i }));
+    expect(screen.getByRole("button", { name: /Mulai latihan sekarang/i })).toBeTruthy();
+  });
+
+  it("surfaces friendly alert when daily session limit (429) is hit", async () => {
+    mockCreateSession.mockRejectedValue(
+      new ApiProblem({
+        status: 429,
+        code: "rate_limited",
+        detail: "Batas 10 sesi latihan per hari tercapai.",
+      }),
+    );
+
+    render(<PracticeRoomClient />);
+    fireEvent.click(screen.getByRole("button", { name: /Mulai latihan sekarang/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toMatch(/Terlalu banyak permintaan/i);
+    });
+  });
+});

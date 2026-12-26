@@ -1,0 +1,286 @@
+"use client";
+
+import {
+  ArrowRight,
+  CheckCircle2,
+  CircleAlert,
+  Clock,
+  Gauge,
+  MessageSquareText,
+  PauseCircle,
+  RotateCcw,
+  Sparkles,
+} from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+
+import type { PracticeSummary } from "@/lib/api/practice";
+import { cn } from "@/lib/utils";
+
+type StructurePart = {
+  name: string;
+  present: number;
+  note?: string;
+};
+
+type PracticeSummaryViewProps = {
+  summary: PracticeSummary;
+  scenarioLabel: string;
+  onRestart: () => void;
+};
+
+const TEMPO_LABELS: Record<string, { label: string; tone: string }> = {
+  ideal: { label: "Ideal (110–165 kpm)", tone: "bg-ok-bg text-ok" },
+  lambat: { label: "Agak pelan (< 110 kpm)", tone: "bg-warn-bg text-warn" },
+  cepat: { label: "Agak cepat (> 165 kpm)", tone: "bg-warn-bg text-warn" },
+  belum_terukur: { label: "Mode ketik / belum terukur", tone: "bg-cloud text-ink-muted" },
+};
+
+const PART_LABELS: Record<string, string> = {
+  situasi: "Situasi",
+  tugas: "Tugas",
+  aksi: "Aksi",
+  hasil: "Hasil",
+  pertanyaan: "Pertanyaan penelitian",
+  metode: "Metode",
+  keterbatasan: "Keterbatasan",
+  pesan: "Pesan utama",
+  bukti: "Bukti / data",
+  ajakan: "Ajakan bertindak",
+  penutup: "Penutup",
+};
+
+function readNumber(obj: Record<string, unknown>, key: string): number {
+  const val = obj[key];
+  return typeof val === "number" && Number.isFinite(val) ? val : 0;
+}
+
+function readString(obj: Record<string, unknown>, key: string, fallback = ""): string {
+  const val = obj[key];
+  return typeof val === "string" ? val : fallback;
+}
+
+function readParts(structure: Record<string, unknown>): StructurePart[] {
+  const raw = structure.parts;
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null)
+    .map((item) => ({
+      name: readString(item, "name"),
+      present: readNumber(item, "present"),
+      note: readString(item, "note"),
+    }))
+    .filter((item) => item.name.length > 0);
+}
+
+export function PracticeSummaryView({
+  summary,
+  scenarioLabel,
+  onRestart,
+}: PracticeSummaryViewProps) {
+  const avgWpm = readNumber(summary.tempo, "avg_wpm");
+  const tempoStatus = readString(summary.tempo, "status", "belum_terukur");
+  const tempoMeta = TEMPO_LABELS[tempoStatus] ?? TEMPO_LABELS.belum_terukur;
+
+  const fillerTotal = readNumber(summary.fillers, "total");
+  const fillerPerMin = readNumber(summary.fillers, "per_minute");
+  const pauseTotal = readNumber(summary.pauses, "total");
+  const pauseAvg = readNumber(summary.pauses, "avg_per_turn");
+
+  const score = readNumber(summary.structure, "score");
+  const totalOf = readNumber(summary.structure, "of") || 4;
+  const parts = readParts(summary.structure);
+  const mascotSrc =
+    score >= Math.ceil(totalOf * 0.75)
+      ? "/images/mascot/owl-pass.jpg"
+      : "/images/mascot/owl-think.jpg";
+
+  return (
+    <section className="flex flex-col gap-6 pb-12" aria-label="Rangkuman sesi latihan">
+      <header className="relative overflow-hidden rounded-lg bg-navy p-5 text-white shadow-card sm:p-6">
+        <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
+          <div className="flex min-w-0 flex-col gap-2">
+            <p className="font-mono text-xs tracking-wide text-sky">
+              S8 · Rangkuman {scenarioLabel}
+            </p>
+            <h1 className="font-head text-2xl leading-tight text-white sm:text-3xl">
+              Struktur jawaban: {score} dari {totalOf} bagian terpenuhi
+            </h1>
+            <p className="max-w-2xl font-body text-sm leading-relaxed text-cloud">
+              Ringkasan ini hanya mengukur struktur jawaban dan pola penyampaianmu,
+              tanpa menilai kepribadian atau kelayakan dirimu.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-4 rounded-md border border-white/15 bg-navy-2 p-3.5">
+            <Image
+              src={mascotSrc}
+              alt="Ilustrasi rangkuman Ruang Latihan"
+              width={72}
+              height={72}
+              className="size-16 shrink-0 rounded-sm border border-white/15 object-cover sm:size-[72px]"
+            />
+            <div className="flex flex-col gap-1">
+              <span className="font-mono text-xs text-sky">Jawaban dinilai</span>
+              <span className="font-head text-xl text-white">
+                {summary.turns_answered} giliran
+              </span>
+              <span className="font-body text-xs text-cloud">
+                Total durasi {summary.duration_total_s} dtk
+              </span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <article className="flex flex-col gap-2 rounded-lg border border-line bg-white p-4 shadow-card">
+          <div className="flex items-center gap-2 text-ink-muted">
+            <Gauge className="size-4 text-action" aria-hidden="true" />
+            <span className="font-mono text-xs">Tempo bicara</span>
+          </div>
+          <p className="font-head text-2xl text-navy">
+            {avgWpm > 0 ? `${avgWpm} kpm` : "Belum diukur"}
+          </p>
+          <span
+            className={cn(
+              "inline-flex w-fit rounded-pill px-2.5 py-0.5 font-body text-xs font-semibold",
+              tempoMeta.tone,
+            )}
+          >
+            {tempoMeta.label}
+          </span>
+        </article>
+
+        <article className="flex flex-col gap-2 rounded-lg border border-line bg-white p-4 shadow-card">
+          <div className="flex items-center gap-2 text-ink-muted">
+            <MessageSquareText className="size-4 text-action" aria-hidden="true" />
+            <span className="font-mono text-xs">Kata pengisi</span>
+          </div>
+          <p className="font-head text-2xl text-navy">{fillerTotal} kata</p>
+          <p className="font-body text-xs text-ink-muted">
+            {fillerPerMin > 0 ? `${fillerPerMin} kata/menit` : "Cukup bersih"}
+          </p>
+        </article>
+
+        <article className="flex flex-col gap-2 rounded-lg border border-line bg-white p-4 shadow-card">
+          <div className="flex items-center gap-2 text-ink-muted">
+            <PauseCircle className="size-4 text-action" aria-hidden="true" />
+            <span className="font-mono text-xs">Jeda panjang (&gt; 1,2 dtk)</span>
+          </div>
+          <p className="font-head text-2xl text-navy">{pauseTotal} jeda</p>
+          <p className="font-body text-xs text-ink-muted">
+            Rata-rata {pauseAvg} per jawaban
+          </p>
+        </article>
+
+        <article className="flex flex-col gap-2 rounded-lg border border-line bg-white p-4 shadow-card">
+          <div className="flex items-center gap-2 text-ink-muted">
+            <Clock className="size-4 text-action" aria-hidden="true" />
+            <span className="font-mono text-xs">Durasi bicara</span>
+          </div>
+          <p className="font-head text-2xl text-navy">{summary.duration_total_s} dtk</p>
+          <p className="font-body text-xs text-ink-muted">
+            {summary.turns_answered} jawaban selesai
+          </p>
+        </article>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+        <div className="flex flex-col gap-4 rounded-lg border border-line bg-white p-5 shadow-card">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-head text-lg text-navy">Rincian struktur jawaban</h2>
+            <span className="font-mono text-xs text-ink-muted">
+              Skor {score}/{totalOf}
+            </span>
+          </div>
+
+          <ul className="flex flex-col gap-3">
+            {parts.map((part) => {
+              const ok = part.present === 1;
+              return (
+                <li
+                  key={part.name}
+                  className="flex items-start gap-3 rounded-md border border-line bg-cloud/35 p-3.5"
+                >
+                  {ok ? (
+                    <CheckCircle2
+                      className="mt-0.5 size-5 shrink-0 text-ok"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <CircleAlert
+                      className="mt-0.5 size-5 shrink-0 text-warn"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-head text-sm font-semibold text-navy">
+                        {PART_LABELS[part.name] ?? part.name}
+                      </span>
+                      <span
+                        className={cn(
+                          "rounded-pill px-2.5 py-0.5 font-mono text-xs font-semibold",
+                          ok ? "bg-ok-bg text-ok" : "bg-warn-bg text-warn",
+                        )}
+                      >
+                        {ok ? "Terlihat" : "Perlu ditambah"}
+                      </span>
+                    </div>
+                    {part.note ? (
+                      <p className="mt-1 font-body text-sm leading-relaxed text-ink-muted">
+                        {part.note}
+                      </p>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+
+        <aside className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3 rounded-lg border border-blue/40 bg-cloud/55 p-5 shadow-card">
+            <div className="flex items-center gap-2 text-navy">
+              <Sparkles className="size-5 text-action" aria-hidden="true" />
+              <h2 className="font-head text-base">Satu saran paling berdampak</h2>
+            </div>
+            <p
+              data-testid="practice-advice"
+              className="font-body text-sm leading-relaxed text-navy"
+            >
+              {summary.advice}
+            </p>
+          </div>
+
+          <div className="rounded-lg border border-line bg-white p-4">
+            <p className="font-body text-xs leading-relaxed text-ink-muted">
+              Catatan jujur: akurasi pengenalan suara bergantung pada mikrofon dan
+              ruangan. Karakter virtual bukan manusia dan tidak menggantikan latihan
+              bersama mentor atau teman.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-2.5">
+            <button
+              type="button"
+              onClick={onRestart}
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-sm bg-action px-4 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
+            >
+              <RotateCcw className="size-4" aria-hidden="true" />
+              Latihan lagi
+            </button>
+            <Link
+              href="/papan"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-sm border border-line bg-white px-4 font-body text-sm font-semibold text-navy transition-colors hover:bg-cloud"
+            >
+              Kembali ke Papan
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </div>
+        </aside>
+      </div>
+    </section>
+  );
+}
