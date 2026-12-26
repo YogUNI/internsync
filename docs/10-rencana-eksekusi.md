@@ -419,7 +419,13 @@ Jalankan harness untuk 2–3 kandidat LLM pada golden set; pilih berdasarkan F1,
 
 ### 7.6 Penyetelan kecocokan keterampilan
 Kumpulkan 100 pasangan (keterampilan profil, keterampilan syarat) berlabel cocok/tidak; setel ambang embedding; simpan di konfigurasi dan laporan.
-**Selesai Fase 7 bila:** laporan evaluasi Jalur A (dan B bila ada) terarsip dan ADR keputusan jalur ditulis.
+- **Implementasi (7.6):** `eval/golden/skill_pairs.jsonl` (100 pasangan berlabel manual: 25 `exact_alias`, 25 `semantic_close`, 30 `hard_negative`, 20 `unrelated`) terkunci di `eval/golden/SKILL_PAIRS.sha256` (diverifikasi otomatis di `.github/workflows/eval.yml`); `eval/skill_eval.py` (pemuat, pemeriksa hash, evaluator `alias-only`, sapuan ambang cosine `0.50..0.96` step `0.02`, renderer JSON/Markdown) + 5 tes di `eval/tests/test_skill_eval.py`. Eksperimen offline lokal dijalankan tanpa menambah dependensi produksi (`uv run --no-project --with sentence-transformers`) membandingkan `intfloat/multilingual-e5-small` vs `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` dan diarsipkan di `eval/reports/skill-matching-tuning.{json,md}`. Konfigurasi `schema/weights.yaml` dan default `packages/ai/src/internsync_ai/eligibility/weights.py` diperbarui ke `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` dengan ambang `0.74` (`enabled: false` tetap bawaan di MVP sesuai `docs/11` C7 & C15, dicatat di `docs/adr/0012-penyetelan-kecocokan-keterampilan.md`).
+**Verifikasi (nyata):** Sapuan 100 pasangan berlabel (100% lokal, tanpa API AI eksternal):
+  - `alias-only` (`USE_EMBEDDINGS=false`): Precision `1.0000`, Recall `0.5800`, F1 `0.7342`, Akurasi `79.0%`, Recall Semantik `16.0%`, Hard-Negative FP `0/30`.
+  - `intfloat/multilingual-e5-small` (default lama `0.82` → Precision `0.5402`, Hard-Negative FP `29/30`; terbaik di `0.94` → F1 `0.7500`, Recall Semantik `20.0%`).
+  - **`sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (dipilih, ADR 0012):** F1 puncak di `0.56` (`F1=0.8660`, `P=0.8936`, `sem_R=68.0%`, Hard-Neg FP `5/30`); **titik operasi presisi tinggi di `0.74`** (`P=0.9722`, `R=0.7000`, `F1=0.8140`, Akurasi `84.0%`, `sem_R=40.0%`, Hard-Neg FP `1/30`); titik nol-FP di `0.80` (`P=1.0000`, `F1=0.7952`, Hard-Neg FP `0/30`).
+  - Suite tes: `packages/ai` 347 passed (`ruff` + `mypy` bersih), `apps/api` 141 passed (32 skipped), `eval` 24 passed (`ruff` + `mypy` 8 berkas + `loader.py --check` + `skill_eval.py --check` + `eval-smoke` baseline lulus).
+**Selesai Fase 7 bila:** laporan evaluasi Jalur A (dan B bila ada) terarsip dan ADR keputusan jalur ditulis. *(Seluruh komponen rekayasa Fase 7.1, 7.2, 7.4, dan 7.6 selesai & terarsip dengan ADR 0011 & 0012; 7.3 anotasi 150 lowongan publik adalah tugas manual tim dan 7.5 NER ditunda opsional sesuai `docs/11` C8.)*
 
 ---
 ## FASE 8 — Ruang Latihan (setelah Fase 3–6 stabil)

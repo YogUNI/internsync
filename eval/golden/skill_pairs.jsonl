@@ -1,0 +1,100 @@
+{"id": "sp-001", "profile_skill": "Ms. Excel", "requirement_skill": "Microsoft Excel", "match": true, "category": "exact_alias"}
+{"id": "sp-002", "profile_skill": "excel", "requirement_skill": "spreadsheet", "match": true, "category": "exact_alias"}
+{"id": "sp-003", "profile_skill": "ms word", "requirement_skill": "Microsoft Word", "match": true, "category": "exact_alias"}
+{"id": "sp-004", "profile_skill": "ppt", "requirement_skill": "PowerPoint", "match": true, "category": "exact_alias"}
+{"id": "sp-005", "profile_skill": "presentasi powerpoint", "requirement_skill": "ms powerpoint", "match": true, "category": "exact_alias"}
+{"id": "sp-006", "profile_skill": "Canva", "requirement_skill": "desain canva", "match": true, "category": "exact_alias"}
+{"id": "sp-007", "profile_skill": "Figma", "requirement_skill": "UI design Figma", "match": true, "category": "exact_alias"}
+{"id": "sp-008", "profile_skill": "Adobe Photoshop", "requirement_skill": "photoshop", "match": true, "category": "exact_alias"}
+{"id": "sp-009", "profile_skill": "copywriting", "requirement_skill": "penulisan konten", "match": true, "category": "exact_alias"}
+{"id": "sp-010", "profile_skill": "content writing", "requirement_skill": "menulis konten", "match": true, "category": "exact_alias"}
+{"id": "sp-011", "profile_skill": "hubungan media", "requirement_skill": "media relations", "match": true, "category": "exact_alias"}
+{"id": "sp-012", "profile_skill": "relasi media", "requirement_skill": "media relation", "match": true, "category": "exact_alias"}
+{"id": "sp-013", "profile_skill": "manajemen media sosial", "requirement_skill": "social media management", "match": true, "category": "exact_alias"}
+{"id": "sp-014", "profile_skill": "pengelolaan media sosial", "requirement_skill": "social media", "match": true, "category": "exact_alias"}
+{"id": "sp-015", "profile_skill": "manajemen acara", "requirement_skill": "event management", "match": true, "category": "exact_alias"}
+{"id": "sp-016", "profile_skill": "kepanitiaan", "requirement_skill": "penyelenggaraan acara", "match": true, "category": "exact_alias"}
+{"id": "sp-017", "profile_skill": "berbicara di depan umum", "requirement_skill": "public speaking", "match": true, "category": "exact_alias"}
+{"id": "sp-018", "profile_skill": "SEO", "requirement_skill": "Search Engine Optimization", "match": true, "category": "exact_alias"}
+{"id": "sp-019", "profile_skill": "analisis data", "requirement_skill": "data analysis", "match": true, "category": "exact_alias"}
+{"id": "sp-020", "profile_skill": "analitik data", "requirement_skill": "data analysis", "match": true, "category": "exact_alias"}
+{"id": "sp-021", "profile_skill": "PostgreSQL", "requirement_skill": "SQL", "match": true, "category": "exact_alias"}
+{"id": "sp-022", "profile_skill": "MySQL", "requirement_skill": "query database", "match": true, "category": "exact_alias"}
+{"id": "sp-023", "profile_skill": "pemrograman python", "requirement_skill": "Python", "match": true, "category": "exact_alias"}
+{"id": "sp-024", "profile_skill": "JS", "requirement_skill": "JavaScript", "match": true, "category": "exact_alias"}
+{"id": "sp-025", "profile_skill": "teamwork", "requirement_skill": "kerja tim", "match": true, "category": "exact_alias"}
+{"id": "sp-026", "profile_skill": "Google Sheets", "requirement_skill": "Microsoft Excel", "match": true, "category": "semantic_close"}
+{"id": "sp-027", "profile_skill": "pengolahan angka di spreadsheet", "requirement_skill": "Excel", "match": true, "category": "semantic_close"}
+{"id": "sp-028", "profile_skill": "basis data relasional", "requirement_skill": "SQL", "match": true, "category": "semantic_close"}
+{"id": "sp-029", "profile_skill": "kueri basis data", "requirement_skill": "PostgreSQL", "match": true, "category": "semantic_close"}
+{"id": "sp-030", "profile_skill": "pengolahan data statistik", "requirement_skill": "analisis data", "match": true, "category": "semantic_close"}
+{"id": "sp-031", "profile_skill": "visualisasi data", "requirement_skill": "Power BI", "match": true, "category": "semantic_close"}
+{"id": "sp-032", "profile_skill": "desain antarmuka pengguna", "requirement_skill": "UI/UX Design", "match": true, "category": "semantic_close"}
+{"id": "sp-033", "profile_skill": "wireframing aplikasi", "requirement_skill": "UI design Figma", "match": true, "category": "semantic_close"}
+{"id": "sp-034", "profile_skill": "penulisan naskah iklan", "requirement_skill": "copywriting", "match": true, "category": "semantic_close"}
+{"id": "sp-035", "profile_skill": "penulisan siaran pers", "requirement_skill": "media relations", "match": true, "category": "semantic_close"}
+{"id": "sp-036", "profile_skill": "pengelolaan akun Instagram", "requirement_skill": "manajemen media sosial", "match": true, "category": "semantic_close"}
+{"id": "sp-037", "profile_skill": "penyelenggaraan seminar kampus", "requirement_skill": "event management", "match": true, "category": "semantic_close"}
+{"id": "sp-038", "profile_skill": "presentasi di depan audiens", "requirement_skill": "public speaking", "match": true, "category": "semantic_close"}
+{"id": "sp-039", "profile_skill": "optimasi mesin pencari", "requirement_skill": "SEO", "match": true, "category": "semantic_close"}
+{"id": "sp-040", "profile_skill": "koordinasi jadwal proyek", "requirement_skill": "manajemen proyek", "match": true, "category": "semantic_close"}
+{"id": "sp-041", "profile_skill": "kolaborasi lintas divisi", "requirement_skill": "kerja tim", "match": true, "category": "semantic_close"}
+{"id": "sp-042", "profile_skill": "kemampuan berkomunikasi efektif", "requirement_skill": "komunikasi", "match": true, "category": "semantic_close"}
+{"id": "sp-043", "profile_skill": "bahasa Inggris aktif lisan dan tulisan", "requirement_skill": "English proficiency", "match": true, "category": "semantic_close"}
+{"id": "sp-044", "profile_skill": "pengolahan foto digital", "requirement_skill": "Adobe Photoshop", "match": true, "category": "semantic_close"}
+{"id": "sp-045", "profile_skill": "desain grafis poster", "requirement_skill": "desain grafis", "match": true, "category": "semantic_close"}
+{"id": "sp-046", "profile_skill": "penyuntingan video pendek", "requirement_skill": "video editing", "match": true, "category": "semantic_close"}
+{"id": "sp-047", "profile_skill": "pengembangan antarmuka web", "requirement_skill": "frontend development", "match": true, "category": "semantic_close"}
+{"id": "sp-048", "profile_skill": "pembuatan layanan API", "requirement_skill": "REST API", "match": true, "category": "semantic_close"}
+{"id": "sp-049", "profile_skill": "pengujian kualitas perangkat lunak", "requirement_skill": "software testing", "match": true, "category": "semantic_close"}
+{"id": "sp-050", "profile_skill": "analisis laporan keuangan", "requirement_skill": "financial analysis", "match": true, "category": "semantic_close"}
+{"id": "sp-051", "profile_skill": "Java", "requirement_skill": "JavaScript", "match": false, "category": "hard_negative"}
+{"id": "sp-052", "profile_skill": "C", "requirement_skill": "C#", "match": false, "category": "hard_negative"}
+{"id": "sp-053", "profile_skill": "Python", "requirement_skill": "PHP", "match": false, "category": "hard_negative"}
+{"id": "sp-054", "profile_skill": "SQL", "requirement_skill": "NoSQL", "match": false, "category": "hard_negative"}
+{"id": "sp-055", "profile_skill": "HTML", "requirement_skill": "Python", "match": false, "category": "hard_negative"}
+{"id": "sp-056", "profile_skill": "Microsoft Excel", "requirement_skill": "Microsoft PowerPoint", "match": false, "category": "hard_negative"}
+{"id": "sp-057", "profile_skill": "Microsoft Word", "requirement_skill": "Microsoft Excel", "match": false, "category": "hard_negative"}
+{"id": "sp-058", "profile_skill": "Canva", "requirement_skill": "AutoCAD", "match": false, "category": "hard_negative"}
+{"id": "sp-059", "profile_skill": "Figma", "requirement_skill": "Blender", "match": false, "category": "hard_negative"}
+{"id": "sp-060", "profile_skill": "Adobe Photoshop", "requirement_skill": "Adobe Premiere Pro", "match": false, "category": "hard_negative"}
+{"id": "sp-061", "profile_skill": "Public Speaking", "requirement_skill": "Public Relations", "match": false, "category": "hard_negative"}
+{"id": "sp-062", "profile_skill": "Copywriting", "requirement_skill": "Copyright Law", "match": false, "category": "hard_negative"}
+{"id": "sp-063", "profile_skill": "Data Entry", "requirement_skill": "Machine Learning", "match": false, "category": "hard_negative"}
+{"id": "sp-064", "profile_skill": "Social Media", "requirement_skill": "Cybersecurity", "match": false, "category": "hard_negative"}
+{"id": "sp-065", "profile_skill": "Frontend Development", "requirement_skill": "DevOps", "match": false, "category": "hard_negative"}
+{"id": "sp-066", "profile_skill": "React", "requirement_skill": "Laravel", "match": false, "category": "hard_negative"}
+{"id": "sp-067", "profile_skill": "Android Kotlin", "requirement_skill": "iOS Swift", "match": false, "category": "hard_negative"}
+{"id": "sp-068", "profile_skill": "Akuntansi Dasar", "requirement_skill": "Hukum Korporasi", "match": false, "category": "hard_negative"}
+{"id": "sp-069", "profile_skill": "Manajemen Acara", "requirement_skill": "Manajemen Keuangan", "match": false, "category": "hard_negative"}
+{"id": "sp-070", "profile_skill": "Desain Grafis", "requirement_skill": "Teknik Sipil", "match": false, "category": "hard_negative"}
+{"id": "sp-071", "profile_skill": "Kerja Tim", "requirement_skill": "Pemrograman Python", "match": false, "category": "hard_negative"}
+{"id": "sp-072", "profile_skill": "SEO", "requirement_skill": "SQL", "match": false, "category": "hard_negative"}
+{"id": "sp-073", "profile_skill": "Google Docs", "requirement_skill": "PostgreSQL", "match": false, "category": "hard_negative"}
+{"id": "sp-074", "profile_skill": "Fotografi", "requirement_skill": "Analisis Data", "match": false, "category": "hard_negative"}
+{"id": "sp-075", "profile_skill": "Jurnalistik", "requirement_skill": "Statistika", "match": false, "category": "hard_negative"}
+{"id": "sp-076", "profile_skill": "Komunikasi", "requirement_skill": "Komputasi Awan", "match": false, "category": "hard_negative"}
+{"id": "sp-077", "profile_skill": "Pengembangan Web", "requirement_skill": "Desain Interior", "match": false, "category": "hard_negative"}
+{"id": "sp-078", "profile_skill": "Riset Pasar", "requirement_skill": "Riset Laboratorium Kimia", "match": false, "category": "hard_negative"}
+{"id": "sp-079", "profile_skill": "Project Management", "requirement_skill": "Product Photography", "match": false, "category": "hard_negative"}
+{"id": "sp-080", "profile_skill": "English", "requirement_skill": "Engineering", "match": false, "category": "hard_negative"}
+{"id": "sp-081", "profile_skill": "SolidWorks", "requirement_skill": "Copywriting", "match": false, "category": "unrelated"}
+{"id": "sp-082", "profile_skill": "QGIS", "requirement_skill": "Public Speaking", "match": false, "category": "unrelated"}
+{"id": "sp-083", "profile_skill": "CPOB Farmasi", "requirement_skill": "Figma", "match": false, "category": "unrelated"}
+{"id": "sp-084", "profile_skill": "Unity C#", "requirement_skill": "Akuntansi", "match": false, "category": "unrelated"}
+{"id": "sp-085", "profile_skill": "Mikrotik Routing", "requirement_skill": "Media Relations", "match": false, "category": "unrelated"}
+{"id": "sp-086", "profile_skill": "AutoCAD", "requirement_skill": "Social Media Management", "match": false, "category": "unrelated"}
+{"id": "sp-087", "profile_skill": "Peradilan Semu", "requirement_skill": "PyTorch", "match": false, "category": "unrelated"}
+{"id": "sp-088", "profile_skill": "Lean Manufacturing", "requirement_skill": "SEO", "match": false, "category": "unrelated"}
+{"id": "sp-089", "profile_skill": "SketchUp", "requirement_skill": "Financial Modeling", "match": false, "category": "unrelated"}
+{"id": "sp-090", "profile_skill": "Linux Administration", "requirement_skill": "Event Management", "match": false, "category": "unrelated"}
+{"id": "sp-091", "profile_skill": "CapCut", "requirement_skill": "TCP/IP Networking", "match": false, "category": "unrelated"}
+{"id": "sp-092", "profile_skill": "Illustrator", "requirement_skill": "Audit Pajak", "match": false, "category": "unrelated"}
+{"id": "sp-093", "profile_skill": "Docker", "requirement_skill": "Jurnalistik", "match": false, "category": "unrelated"}
+{"id": "sp-094", "profile_skill": "ArcGIS", "requirement_skill": "Copywriting", "match": false, "category": "unrelated"}
+{"id": "sp-095", "profile_skill": "Six Sigma", "requirement_skill": "UI/UX Design", "match": false, "category": "unrelated"}
+{"id": "sp-096", "profile_skill": "Revit", "requirement_skill": "Rekrutmen SDM", "match": false, "category": "unrelated"}
+{"id": "sp-097", "profile_skill": "GitHub Actions", "requirement_skill": "Fotografi Produk", "match": false, "category": "unrelated"}
+{"id": "sp-098", "profile_skill": "Penyusunan Draf Perjanjian", "requirement_skill": "Blender 3D", "match": false, "category": "unrelated"}
+{"id": "sp-099", "profile_skill": "Dokumentasi Laboratorium", "requirement_skill": "Tailwind CSS", "match": false, "category": "unrelated"}
+{"id": "sp-100", "profile_skill": "Shopee Seller Center", "requirement_skill": "SolidWorks", "match": false, "category": "unrelated"}
