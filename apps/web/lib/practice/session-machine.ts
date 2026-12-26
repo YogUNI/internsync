@@ -144,7 +144,13 @@ export function practiceReducer(
     }
 
     case "SUBMIT_ANSWER": {
-      if (state.phase !== "waiting_for_user" && state.phase !== "listening") return state;
+      if (
+        state.phase !== "waiting_for_user" &&
+        state.phase !== "listening" &&
+        state.phase !== "asking"
+      ) {
+        return state;
+      }
       const text = action.transcript.trim();
       if (!text) return state;
       return {
