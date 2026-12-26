@@ -377,7 +377,6 @@ def test_all_remaining_tables_and_anon_are_isolated(
                 "user_id": a["id"],
                 "scenario": "wawancara",
                 "style": "ramah",
-                "persona": "Mbak Dira",
             },
         )
         assert sess.status_code == 201, sess.text
@@ -391,7 +390,7 @@ def test_all_remaining_tables_and_anon_are_isolated(
                 "user_id": a["id"],
                 "turn_index": 0,
                 "role": "interviewer",
-                "transcript": "Halo",
+                "text": "Halo",
             },
         )
         assert turn.status_code == 201, turn.text
@@ -399,7 +398,12 @@ def test_all_remaining_tables_and_anon_are_isolated(
         fb = service.post(
             "/rest/v1/feedback",
             headers={"Prefer": "return=representation"},
-            json={"user_id": a["id"], "target_type": "extraction", "helpful": True},
+            json={
+                "user_id": a["id"],
+                "target_type": "extraction",
+                "target_id": ext_id,
+                "helpful": True,
+            },
         )
         assert fb.status_code == 201, fb.text
 
@@ -467,7 +471,6 @@ def test_all_remaining_tables_and_anon_are_isolated(
                     "user_id": b["id"],
                     "scenario": "wawancara",
                     "style": "ramah",
-                    "persona": "X",
                 },
             ),
         ):
