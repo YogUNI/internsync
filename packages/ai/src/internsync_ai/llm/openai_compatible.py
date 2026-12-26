@@ -106,24 +106,27 @@ class OpenAICompatibleClient:
         payload = self._payload(messages, model)
         payload["stream"] = True
 
-        async with self._client.stream(
-            "POST", "/chat/completions", json=payload
-        ) as response:
-            if response.status_code >= 400:
-                raise LLMResponseError(f"status {response.status_code}")
-            async for line in response.aiter_lines():
-                if not line.startswith("data:"):
-                    continue
-                data = line[5:].strip()
-                if data == "[DONE]":
-                    break
-                try:
-                    chunk = json.loads(data)
-                    delta = chunk["choices"][0]["delta"].get("content")
-                except (ValueError, KeyError, IndexError, TypeError):
-                    raise LLMResponseError("potongan stream tidak dikenal") from None
-                if delta:
-                    yield delta
+        try:
+            async with self._client.stream(
+                "POST", "/chat/completions", json=payload
+            ) as response:
+                if response.status_code >= 400:
+                    raise LLMResponseError(f"status {response.status_code}")
+                async for line in response.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    try:
+                        chunk = json.loads(data)
+                        delta = chunk["choices"][0]["delta"].get("content")
+                    except (ValueError, KeyError, IndexError, TypeError):
+                        raise LLMResponseError("potongan stream tidak dikenal") from None
+                    if delta:
+                        yield delta
+        except (httpx.TimeoutException, httpx.TransportError) as exc:
+            raise LLMUnavailable(f"streaming LLM gagal: {exc}") from exc
 
     def _payload(
         self, messages: list[dict[str, str]], model: str | None

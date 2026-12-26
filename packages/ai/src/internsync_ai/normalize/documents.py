@@ -8,28 +8,33 @@ from .text import fold
 
 ALIASES: dict[str, tuple[str, ...]] = {
     "cv": ("cv", "curriculum vitae", "resume", "daftar riwayat hidup"),
-    "portofolio": ("portofolio", "portfolio", "contoh karya"),
+    "portofolio": ("portofolio", "portfolio", "contoh karya", "portfolio link", "link portofolio"),
     "transkrip": (
         "transkrip",
         "transkrip nilai",
         "transkrip akademik",
+        "transkrip sementara",
         "transcript",
+        "academic transcript",
         "transcript of records",
         "khs",
         "kartu hasil studi",
     ),
     "surat_pengantar": (
+        "surat_pengantar",
         "surat pengantar",
         "surat pengantar magang",
         "pengantar magang",
     ),
     "surat_rekomendasi": (
+        "surat_rekomendasi",
         "surat rekomendasi",
         "recommendation letter",
         "surat referensi",
         "rekomendasi dosen",
     ),
     "motivation_letter": (
+        "motivation_letter",
         "motivation letter",
         "surat motivasi",
         "esai motivasi",
@@ -51,8 +56,15 @@ _ALIAS_PATTERN = re.compile(
 
 
 def normalize_document(text: str) -> str | None:
-    """Return the canonical document key for one alias, or `None`."""
-    return _REVERSE.get(fold(text).strip(" .,;:()[]"))
+    """Return the canonical document key for one alias or short phrase, or `None`."""
+    cleaned = fold(text).strip(" .,;:()[]")
+    if not cleaned:
+        return None
+    direct = _REVERSE.get(cleaned) or _REVERSE.get(cleaned.replace(" ", "_"))
+    if direct is not None:
+        return direct
+    found = extract_documents(cleaned)
+    return found[0] if found else None
 
 
 def extract_documents(text: str) -> list[str]:

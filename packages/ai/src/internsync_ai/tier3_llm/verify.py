@@ -14,16 +14,27 @@ from internsync_ai.models import (
 FUZZY_THRESHOLD = 90
 
 
-def _quote_is_supported(quote: Evidence, text: str) -> bool:
-    if not quote.quote.strip():
+def quote_is_supported(quote: Evidence, text: str) -> bool:
+    """Return True iff `quote` is verifiably grounded in `text`."""
+    cleaned_quote = quote.quote.strip()
+    if not cleaned_quote:
         return False
-    if quote.start is not None and quote.end is not None and (
-        text[quote.start : quote.end] == quote.quote
+    if (
+        quote.start is not None
+        and quote.end is not None
+        and 0 <= quote.start < quote.end <= len(text)
+        and text[quote.start : quote.end] == quote.quote
     ):
         return True
     if quote.quote in text:
         return True
-    return fuzz.partial_ratio(quote.quote, text) >= FUZZY_THRESHOLD
+    # Guard against symmetric partial_ratio scoring 100 on long fabricated quotes.
+    if len(cleaned_quote) > len(text) + 10:
+        return False
+    return fuzz.partial_ratio(cleaned_quote, text) >= FUZZY_THRESHOLD
+
+
+_quote_is_supported = quote_is_supported
 
 
 def _verified_field(field: Field[object], text: str) -> Field[object]:

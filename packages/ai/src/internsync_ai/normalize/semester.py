@@ -27,21 +27,21 @@ _NEGATION = re.compile(
     r"(tanpa\s+batas\s+semester|semester\s+tidak\s+dipersyaratkan)", re.IGNORECASE
 )
 _AKHIR = re.compile(
-    r"(mahasiswa\s+)?(tingkat|semester)\s+akhir", re.IGNORECASE
+    r"(?:mahasiswa\s+)?(?:tingkat|semester)\s+akhir|\bfinal[- ]year\b", re.IGNORECASE
 )
-_RANGE = re.compile(r"semester\s*(\d{1,2})\s*[-–—]\s*(\d{1,2})", re.IGNORECASE)
+_RANGE = re.compile(r"(?:semester|sem\.?|smt\.?)\s*(\d{1,2})\s*[-–—]\s*(\d{1,2})", re.IGNORECASE)
 _KE_ATAS = re.compile(
-    r"semester\s*(\d{1,2})\s*(ke\s*atas|keatas|\+)", re.IGNORECASE
+    r"(?:semester|sem\.?|smt\.?)\s*(\d{1,2})\s*(ke\s*atas|keatas|\+)", re.IGNORECASE
 )
 _MINIMAL = re.compile(
-    r"(minimal|minimum|min\.?)\s*(semester|sem\.?)\s*(\d{1,2}|[IVX]{1,4})\b",
+    r"(minimal|minimum|min\.?)\s*(semester|sem\.?|smt\.?)\s*(\d{1,2}|[IVX]{1,4})\b",
     re.IGNORECASE,
 )
 _SEMESTER_MIN = re.compile(
-    r"semester\s*(minimal|minimum|min\.?)\s*(\d{1,2}|[IVX]{1,4})\b",
+    r"(?:semester|sem\.?|smt\.?)\s*(minimal|minimum|min\.?)\s*(\d{1,2}|[IVX]{1,4})\b",
     re.IGNORECASE,
 )
-_BARE = re.compile(r"semester\s*(\d{1,2}|[IVX]{1,4})\b", re.IGNORECASE)
+_BARE = re.compile(r"(?:semester|sem\.?|smt\.?)\s*(\d{1,2}|[IVX]{1,4})\b", re.IGNORECASE)
 
 
 def _value(token: str) -> int | None:
@@ -85,6 +85,14 @@ def _missing(text: str, match: re.Match[str]) -> Field[SemesterValue]:
 def parse_min_semester(text: str) -> Field[SemesterValue]:
     """Return the minimum semester mentioned in `text` (never guessed)."""
     folded = text
+
+    if folded.strip().casefold() == "akhir":
+        return Field(
+            value="akhir",
+            status="ditemukan",
+            confidence=0.95,
+            evidence=[Evidence(quote=text.strip(), start=0, end=len(text.strip()))],
+        )
 
     if match := _NEGATION.search(folded):
         return _missing(text, match)

@@ -28,6 +28,7 @@
   },
   "reasons": {
     "requirement_not_stated": "Syarat ini tidak disebutkan di lowongan, jadi belum bisa dinilai.",
+    "requirement_ambiguous": "Syarat di lowongan tidak jelas atau saling bertentangan — pastikan langsung di sumber resminya.",
     "profile_missing": "Profilmu belum memuat data ini. Lengkapi dulu di halaman Akun.",
     "semester_ok": "Kamu semester {p}, syaratnya {r}.",
     "semester_low": "Kamu semester {p}, syaratnya {r}. Tunggu semester berikutnya atau cari lowongan lain.",

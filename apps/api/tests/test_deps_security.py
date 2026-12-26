@@ -172,3 +172,33 @@ async def test_extraction_service_does_not_leak_internal_errors_as_502(
     with pytest.raises(RuntimeError, match="secret-internal-path"):
         await service.create(req, user_id=None)
 
+
+@pytest.mark.asyncio
+async def test_extraction_service_resolves_url_via_fetch_url_and_maps_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from internsync_ai.preprocess.fetch_url import FetchError
+
+    import app.extraction_service as ext_mod
+    from app.schemas.extraction import ExtractionRequest
+
+    monkeypatch.setattr(
+        ext_mod,
+        "fetch_url",
+        lambda url: "Posisi: Product Intern\nPerusahaan: PT Contoh Jaya\nMinimal semester 5.",
+    )
+    service = ext_mod.ExtractionService(settings=Settings(), cache=False)
+    req = ExtractionRequest(source_type="url", url="https://example.com/lowongan")
+    outcome = await service.create(req, user_id=None)
+    assert outcome.result["position"]["value"] == "Product Intern"
+    assert outcome.result["min_semester"]["value"] == 5
+
+    def fail_fetch(url: str) -> str:
+        raise FetchError("login_page", "halaman login")
+
+    monkeypatch.setattr(ext_mod, "fetch_url", fail_fetch)
+    with pytest.raises(ProblemError) as exc_info:
+        await service.create(req, user_id=None)
+    assert exc_info.value.status == 422
+    assert exc_info.value.code == "link_unreadable"
+

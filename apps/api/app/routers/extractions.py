@@ -10,7 +10,10 @@ from fastapi import APIRouter, Header, Request, Response
 from app.confirm_service import ConfirmService
 from app.deps import CurrentUser, OptionalPrincipal, client_ip
 from app.errors import ProblemError
-from app.extraction_service import ExtractionService, normalize_source_text
+from app.extraction_service import (
+    ExtractionService,
+    resolve_source_text,
+)
 from app.guest_ticket import GuestTickets
 from app.idempotency import IdempotencyStore, request_fingerprint
 from app.ratelimit import CONFIRM_LIMIT, USER_EXTRACTION_LIMIT, limiter
@@ -116,7 +119,7 @@ async def create_extraction(
     if principal.is_guest:
         from internsync_ai.preprocess.hash import text_hash
 
-        text = normalize_source_text(payload)
+        text = await resolve_source_text(payload)
         digest = text_hash(text)
         tickets = _tickets(request)
         ip = client_ip(request)

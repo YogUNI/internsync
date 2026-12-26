@@ -15,7 +15,6 @@ from internsync_ai.normalize.documents import normalize_document
 from internsync_ai.normalize.majors import normalize_major
 from internsync_ai.normalize.skills import normalize_skill
 from pydantic import BaseModel, ConfigDict
-from rapidfuzz import fuzz
 
 from loader import GoldenExample
 
@@ -144,19 +143,10 @@ def canonicalize_value(field_name: str, value: Any) -> Any:
 
 
 def quote_is_supported(evidence: Evidence, source_text: str) -> bool:
-    """Return True if an evidence quote is supported by the cleaned source text."""
-    quote = evidence.quote
-    if not quote.strip():
-        return False
-    if (
-        evidence.start is not None
-        and evidence.end is not None
-        and source_text[evidence.start : evidence.end] == quote
-    ):
-        return True
-    if quote in source_text:
-        return True
-    return bool(fuzz.partial_ratio(quote, source_text) >= _FUZZY_QUOTE_THRESHOLD)
+    """Single source of truth for evidence grounding (delegates to tier3_llm.verify)."""
+    from internsync_ai.tier3_llm.verify import quote_is_supported as _verify_quote
+
+    return _verify_quote(evidence, source_text)
 
 
 def field_has_valid_evidence(field_obj: Field[Any], source_text: str) -> bool:

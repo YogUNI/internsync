@@ -7,6 +7,7 @@ All failures surface as `FetchError` with `code="link_unreadable"` (docs/05);
 from __future__ import annotations
 
 import ipaddress
+import re
 import socket
 from urllib.parse import urljoin, urlparse
 
@@ -69,16 +70,21 @@ def _validate_url(url: str) -> None:
         _check_ip(ipaddress.ip_address(address))
 
 
+_LOGIN_RE = re.compile(
+    r"\b(?:sign\s+in|log\s+in|login|masuk|captcha|password)\b", re.IGNORECASE
+)
+
+
 def _looks_like_login(text: str) -> bool:
-    head = text.strip().lower()[:300]
-    return any(marker in head for marker in LOGIN_MARKERS)
+    head = text.strip()[:300]
+    return bool(_LOGIN_RE.search(head))
 
 
 def _extract(html: str) -> str:
     extracted = trafilatura.extract(
         html,
         include_comments=False,
-        include_tables=False,
+        include_tables=True,
         favor_precision=True,
     )
     if not extracted:

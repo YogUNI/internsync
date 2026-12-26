@@ -12,6 +12,7 @@ BUDGET_EXHAUSTED = errors.BudgetExhausted.code
 STATUS_BY_CODE: dict[str, int] = {
     LLM_UNAVAILABLE: 502,
     BUDGET_EXHAUSTED: 503,
+    "link_unreadable": 422,
 }
 
 

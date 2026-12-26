@@ -56,6 +56,14 @@ def check_semester(profile: Profile, req: JobRequirements) -> CriterionResult:
     semester = _semester_value(profile)
     profile_value = str(semester) if semester is not None else ""
 
+    if field.status == "ambigu":
+        return CriterionResult(
+            "min_semester",
+            "unknown",
+            "requirement_ambiguous",
+            requirement,
+            profile_value,
+        )
     if not _stated(field):
         return CriterionResult(
             "min_semester",
@@ -108,6 +116,14 @@ def check_major(profile: Profile, req: JobRequirements) -> CriterionResult:
     requirement = _requirement_text(field)
     profile_value = profile.program_name or ""
 
+    if field.status == "ambigu":
+        return CriterionResult(
+            "accepted_majors",
+            "unknown",
+            "requirement_ambiguous",
+            requirement,
+            profile_value,
+        )
     if not _stated(field) or not isinstance(field.value, list) or not field.value:
         return CriterionResult(
             "accepted_majors",
@@ -145,6 +161,22 @@ def check_gpa(profile: Profile, req: JobRequirements) -> CriterionResult:
     requirement = _requirement_text(field)
     profile_value = "" if profile.gpa is None else f"{profile.gpa:g}"
 
+    if field.status == "ambigu":
+        if not isinstance(field.value, (int, float)) or field.value < 0 or field.value > 4:
+            return CriterionResult(
+                "min_gpa",
+                "unknown",
+                "gpa_scale_unknown",
+                requirement,
+                profile_value,
+            )
+        return CriterionResult(
+            "min_gpa",
+            "unknown",
+            "requirement_ambiguous",
+            requirement,
+            profile_value,
+        )
     if not _stated(field):
         return CriterionResult(
             "min_gpa",

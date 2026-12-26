@@ -128,7 +128,10 @@ def _first_label(text: str, pattern: re.Pattern[str]) -> Field[Any] | None:
         value = _clean(match.group(1))
         if not value:
             continue
-        start = offset + match.start(1)
+        index = line.find(value, match.start(1))
+        if index < 0:
+            index = match.start(1)
+        start = offset + index
         end = start + len(value)
         return _field(value, text, start, end)
     return None
@@ -149,7 +152,7 @@ def _date_field(
         parsed = parse_date(phrase, today=today)
         if parsed is None:
             continue
-        index = line.find(phrase)
+        index = line.find(phrase, match.start(1))
         if index < 0:
             index = match.start(1)
         start = offset + index
@@ -233,29 +236,89 @@ def _contact(text: str) -> Field[Any] | None:
     return _field(match.group(0), text, match.start(), match.end(), confidence=0.9)
 
 
+_OPTIONAL_DOC_HINT = re.compile(
+    r"\b(?:bila\s+ada|jika\s+ada|opsional|optional|nilai\s+plus)\b", re.IGNORECASE
+)
+_BULLET_LINE = re.compile(r"^\s*(?:[-*•·]|\d+[.)])\s+")
+
+
+def _documents(text: str) -> Field[Any] | None:
+    """Scan document hint lines and immediately following bullet items (skipping optional)."""
+    lines = _lines(text)
+    values: list[str] = []
+    evidence: list[Evidence] = []
+    in_doc_block = False
+
+    for offset, line in lines:
+        stripped = line.strip()
+        if not stripped:
+            in_doc_block = False
+            continue
+
+        is_hint = bool(_DOCUMENT_HINT.search(line))
+        is_bullet = bool(_BULLET_LINE.match(line))
+
+        if is_hint:
+            in_doc_block = True
+        elif in_doc_block and not is_bullet:
+            in_doc_block = False
+
+        if not (is_hint or in_doc_block):
+            continue
+        if _OPTIONAL_DOC_HINT.search(line) and not is_hint:
+            continue
+
+        line_docs = extract_documents(line)
+        if not line_docs:
+            continue
+        new_docs = [doc for doc in line_docs if doc not in values]
+        if not new_docs:
+            continue
+        values.extend(new_docs)
+        start = offset + line.find(stripped)
+        evidence.append(Evidence(quote=stripped, start=start, end=start + len(stripped)))
+
+    if not values:
+        return None
+    return Field(value=values, status="ditemukan", confidence=0.8, evidence=evidence)
+
+
 def _skills(text: str) -> tuple[Field[Any] | None, Field[Any] | None]:
-    required: Field[Any] | None = None
-    preferred: Field[Any] | None = None
+    req_vals: list[str] = []
+    req_ev: list[Evidence] = []
+    pref_vals: list[str] = []
+    pref_ev: list[Evidence] = []
 
     for offset, line in _lines(text):
         values = extract_skills(line)
         if not values:
             continue
+        stripped = line.strip()
+        start = offset + line.find(stripped)
+        ev = Evidence(quote=stripped, start=start, end=start + len(stripped))
         if _PREFERRED_HINT.search(line):
-            if preferred is None:
-                start = offset + line.find(line.strip())
-                preferred = _field(
-                    values, text, start, start + len(line.strip()), confidence=0.75
-                )
+            added = [v for v in values if v not in pref_vals]
+            if added:
+                pref_vals.extend(added)
+                pref_ev.append(ev)
             continue
         if not _SKILL_HINT.search(line):
             continue
-        if required is None:
-            start = offset + line.find(line.strip())
-            required = _field(
-                values, text, start, start + len(line.strip()), confidence=0.8
-            )
+        added = [v for v in values if v not in req_vals]
+        if added:
+            req_vals.extend(added)
+            req_ev.append(ev)
 
+    required = (
+        Field(value=req_vals, status="ditemukan", confidence=0.8, evidence=req_ev)
+        if req_vals
+        else None
+    )
+    preferred = (
+        Field(value=pref_vals, status="ditemukan", confidence=0.75, evidence=pref_ev)
+        if pref_vals
+        else None
+    )
     return required, preferred
 
 
@@ -280,7 +343,7 @@ def tier1_requirements(text: str, *, today: date | None = None) -> JobRequiremen
     majors = _list_field(text, _MAJOR_HINT, extract_majors)
     requirements.accepted_majors = majors or missing_field()
 
-    documents = _list_field(text, _DOCUMENT_HINT, extract_documents)
+    documents = _documents(text)
     requirements.required_documents = documents or missing_field()
 
     required, preferred = _skills(text)

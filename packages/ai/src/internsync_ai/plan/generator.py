@@ -15,7 +15,11 @@ def _due(deadline: date | None, lead_time_days: int | None) -> date | None:
     return deadline - timedelta(days=lead_time_days)
 
 
-def _is_urgent(due: date | None, today: date, within_days: int) -> bool:
+def _is_urgent(
+    due: date | None, today: date, within_days: int, *, status: str = "todo"
+) -> bool:
+    if status == "done":
+        return False
     return due is not None and due < today + timedelta(days=within_days)
 
 
@@ -112,9 +116,19 @@ def generate(
             )
         )
 
+    # Avoid duplicate semantic tasks when gap_actions already covers CV / surat pengantar.
+    gap_keys = {task.template_key for task in candidates if task.source == "gap"}
+    superseded_templates: set[str] = set()
+    if "document:cv" in gap_keys:
+        superseded_templates.add("siapkan_cv")
+    if "document:surat_pengantar" in gap_keys:
+        superseded_templates.add("surat_pengantar")
+
     merged: dict[str, PlanTask] = {}
     for task in candidates:
         key = task.template_key or task.title
+        if task.source == "template" and key in superseded_templates:
+            continue
         if key in merged:
             continue
         merged[key] = kept.get(key, task)
@@ -140,7 +154,9 @@ def generate(
             source=task.source,
             template_key=task.template_key,
             sort_order=index,
-            urgent=_is_urgent(task.due_date, day, table.urgent_within_days),
+            urgent=_is_urgent(
+                task.due_date, day, table.urgent_within_days, status=task.status
+            ),
         )
         for index, task in enumerate(ordered)
     ]
