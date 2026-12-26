@@ -10,6 +10,7 @@ from typing import Any
 from internsync_ai import pipeline
 from internsync_ai.guide import extract_guide
 from internsync_ai.llm import LLMClient, UsageService
+from internsync_ai.llm import errors as llm_errors
 from internsync_ai.models import JobRequirements
 
 from app.ai_gate import decide_gate, record_usage
@@ -111,7 +112,7 @@ class ExtractionService:
                 pipeline_version = pipeline.PIPELINE_VERSION
         except ProblemError:
             raise
-        except Exception as exc:  # AI-layer failures map to documented codes
+        except llm_errors.LLMError as exc:  # AI-layer failures map to documented codes
             raise _as_problem(exc) from exc
 
         cost = await self._record_calls(llm_results)

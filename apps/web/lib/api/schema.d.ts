@@ -1267,6 +1267,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
+                "Idempotency-Key"?: string | null;
                 authorization?: string | null;
             };
             path?: never;
@@ -1296,6 +1297,13 @@ export interface operations {
             };
             /** @description not_found (lowongan bukan milik pengguna) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description conflict (Idempotency-Key beda isi) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1529,9 +1537,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": unknown;
                 };
             };
         };

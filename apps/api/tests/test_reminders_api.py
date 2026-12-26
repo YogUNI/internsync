@@ -130,6 +130,18 @@ def test_unsubscribe_uses_dedicated_secret_when_set() -> None:
     )
 
 
+def test_unsubscribe_returns_503_when_admin_missing() -> None:
+    app = _app()
+    app.state.admin = None
+    client = TestClient(app)
+    user_id = uuid.uuid4()
+    response = client.get(
+        "/v1/email/unsubscribe", params={"token": unsubscribe_token(user_id, SECRET)}
+    )
+    assert response.status_code == 503
+    assert "tidak tersedia" in response.text.lower()
+
+
 def test_email_body_exposes_no_profile_fields() -> None:
     from app.email_service import reminder_email
 

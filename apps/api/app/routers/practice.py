@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Header, Request
 from fastapi.responses import StreamingResponse
 
 from app.deps import CurrentUser
 from app.errors import ProblemError
+from app.idempotency import IdempotencyStore, request_fingerprint
 from app.ratelimit import (
     PRACTICE_FINISH_LIMIT,
     PRACTICE_SESSION_LIMIT,
@@ -50,6 +51,7 @@ def _require_user_id(principal: CurrentUser) -> uuid.UUID:
         200: {"description": "Sesi latihan dimulai"},
         401: {"description": "unauthorized (tamu harus masuk)"},
         404: {"description": "not_found (lowongan bukan milik pengguna)"},
+        409: {"description": "conflict (Idempotency-Key beda isi)"},
         422: {"description": "validation_error"},
         429: {"description": "rate_limited (maks 10 sesi/hari)"},
         503: {"description": "internal_error"},
@@ -60,9 +62,23 @@ async def create_practice_session(
     request: Request,
     principal: CurrentUser,
     payload: CreatePracticeSessionRequest | None = None,
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> CreatePracticeSessionOut:
     user_id = _require_user_id(principal)
     body = payload or CreatePracticeSessionRequest()
+    store = getattr(request.app.state, "idempotency_store", None)
+    fingerprint = request_fingerprint(body.model_dump(mode="json"))
+    scope = f"user:{user_id}"
+    if isinstance(store, IdempotencyStore):
+        cached = store.lookup(
+            scope=scope,
+            endpoint="POST:/v1/practice/sessions",
+            key=idempotency_key,
+            fingerprint=fingerprint,
+        )
+        if cached is not None:
+            return CreatePracticeSessionOut.model_validate(cached[0])
+
     service = _service(request)
     result: dict[str, Any] = await service.create_session(
         user_id,
@@ -71,7 +87,16 @@ async def create_practice_session(
         posting_id=body.posting_id,
         store_transcript=body.store_transcript,
     )
-    return CreatePracticeSessionOut.model_validate(result)
+    out = CreatePracticeSessionOut.model_validate(result)
+    if isinstance(store, IdempotencyStore):
+        store.save(
+            scope=scope,
+            endpoint="POST:/v1/practice/sessions",
+            key=idempotency_key,
+            fingerprint=fingerprint,
+            payload=out.model_dump(mode="json"),
+        )
+    return out
 
 
 @router.post(

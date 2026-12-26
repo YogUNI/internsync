@@ -9,6 +9,9 @@ ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy
 
 WORKDIR /app
+COPY schema /app/schema
+COPY prompts /app/prompts
+COPY copy /app/copy
 COPY packages/ai /app/packages/ai
 COPY apps/api/pyproject.toml apps/api/uv.lock apps/api/README.md /app/apps/api/
 COPY apps/api/app /app/apps/api/app

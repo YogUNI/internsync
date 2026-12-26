@@ -7,6 +7,10 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from internsync_ai.eligibility.copy import copy_dir
+from internsync_ai.taxonomy import schema_dir
+from internsync_ai.tier3_llm.prompt import prompts_dir
 from slowapi.errors import RateLimitExceeded
 
 from app.config import get_settings
@@ -18,6 +22,7 @@ from app.errors import register_exception_handlers
 from app.export_service import ExportService
 from app.extraction_service import ExtractionService
 from app.guest_ticket import GuestTickets
+from app.idempotency import IdempotencyStore
 from app.logging import configure_logging
 from app.middleware import RequestIdMiddleware, SecurityHeadersMiddleware
 from app.plan_service import PlanService
@@ -53,6 +58,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings=settings, admin=admin, client=client, usage=usage
     )
     app.state.admin = admin
+    app.state.idempotency_store = IdempotencyStore()
     sender: EmailSender | None = None
     if settings.email_provider == "fake":
         sender = FakeSender()
@@ -132,9 +138,25 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     @app.get("/readyz", tags=["ops"])
-    async def readyz(request: Request) -> dict[str, str]:
-        service = getattr(request.app.state, "extraction_service", None)
-        return {"status": "ok" if service is not None else "degraded"}
+    async def readyz(request: Request) -> JSONResponse:
+        active_settings = getattr(request.app.state, "settings", settings)
+        checks = {
+            "service": getattr(request.app.state, "extraction_service", None) is not None,
+            "database": getattr(request.app.state, "admin", None) is not None,
+            "auth": bool(
+                active_settings.supabase_jwks_url or active_settings.supabase_jwt_secret
+            ),
+            "assets": (
+                (schema_dir() / "skills_taxonomy.yaml").is_file()
+                and (prompts_dir() / "extract_lowongan.md").is_file()
+                and (copy_dir() / "eligibility.json").is_file()
+            ),
+        }
+        all_ok = all(checks.values())
+        return JSONResponse(
+            status_code=200 if all_ok else 503,
+            content={"status": "ok" if all_ok else "degraded", "checks": checks},
+        )
 
     return app
 

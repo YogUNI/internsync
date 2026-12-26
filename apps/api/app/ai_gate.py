@@ -39,15 +39,20 @@ def apply_gate_to_client(client: LLMClient | None, decision: GateDecision) -> LL
 
 
 def problem_from_ai_error(exc: Exception) -> ProblemError:
-    """Map AI-layer errors to documented problem codes and statuses."""
-    code = getattr(exc, "code", "")
-    status = STATUS_BY_CODE.get(str(code), 502)
+    """Map AI-layer errors to documented problem codes and safe Indonesian details."""
+    code = str(getattr(exc, "code", "") or "llm_unavailable")
+    status = STATUS_BY_CODE.get(code, 502)
     titles = {
         "llm_unavailable": "LLM unavailable",
         "budget_exhausted": "Budget exhausted",
     }
-    title = titles.get(str(code), "LLM error")
-    return ProblemError(status, str(code) or "llm_unavailable", title, str(exc))
+    details = {
+        "llm_unavailable": "Pembacaan otomatis sedang bermasalah. Coba lagi sebentar lagi.",
+        "budget_exhausted": "Kuota pembacaan otomatis harian sedang penuh.",
+    }
+    title = titles.get(code, "LLM error")
+    detail = details.get(code, "Pembacaan otomatis gagal memproses teks ini.")
+    return ProblemError(status, code, title, detail)
 
 
 def record_usage(usage: UsageService | None, results: list[Any]) -> Awaitable[float]:
