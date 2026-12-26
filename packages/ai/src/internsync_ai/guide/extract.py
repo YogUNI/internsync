@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from internsync_ai.llm import LLMClient, LLMResponseError, LLMResult
 from internsync_ai.normalize.documents import normalize_document
+from internsync_ai.preprocess.pii import redact_pii
 from internsync_ai.taxonomy import schema_dir
 from internsync_ai.tier3_llm.extract import _load_json_object
 from internsync_ai.tier3_llm.verify import _quote_is_supported
@@ -86,8 +87,9 @@ async def extract_guide(
     model: str | None = None,
 ) -> GuideExtractionResult:
     """One LLM call plus one retry; unsupported steps are dropped, never invented."""
+    redacted = redact_pii(text)
     schema = guide_schema()
-    prompt = render_guide_prompt(schema=json.dumps(schema, ensure_ascii=False), text=text)
+    prompt = render_guide_prompt(schema=json.dumps(schema, ensure_ascii=False), text=redacted)
 
     results: list[LLMResult] = []
     last_error = ""
@@ -97,7 +99,7 @@ async def extract_guide(
         results.append(result)
         try:
             payload = _load_json_object(result.text)
-            guide = verify_steps(Guide.model_validate(payload), text)
+            guide = verify_steps(Guide.model_validate(payload), redacted)
             if not guide.steps:
                 raise ValueError("tidak ada langkah dengan kutipan yang cocok")
             return GuideExtractionResult(guide=guide, results=results)

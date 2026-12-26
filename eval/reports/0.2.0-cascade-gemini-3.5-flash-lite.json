@@ -1,0 +1,493 @@
+{
+  "pipeline_version": "0.2.0-cascade-gemini-3.5-flash-lite",
+  "dataset_name": "golden",
+  "tiers": [
+    "rules",
+    "llm"
+  ],
+  "seed": 42,
+  "generated_at": "2026-12-26T11:04:06+00:00",
+  "example_count": 20,
+  "core_f1_macro": 0.9431,
+  "overall_f1_macro": 0.8385,
+  "exact_match_rate": 0.7765,
+  "hallucination_rate": 0.0,
+  "unsupported_quote_count": 0,
+  "filled_field_count": 268,
+  "false_fill_rate": 0.0,
+  "false_fill_count": 0,
+  "absent_gold_count": 42,
+  "correction_rate": null,
+  "latency_p50_ms": 2405.58,
+  "latency_p95_ms": 3631.14,
+  "latency_mean_ms": 2448.57,
+  "total_cost_usd": 0.070117,
+  "mean_cost_usd": 0.003506,
+  "error_count": 3,
+  "per_field": {
+    "position": {
+      "tp": 16,
+      "fp": 1,
+      "fn": 4,
+      "tn": 0,
+      "exact_matches": 16,
+      "total": 20,
+      "precision": 0.9412,
+      "recall": 0.8,
+      "f1": 0.8649,
+      "exact_match_rate": 0.8,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "company": {
+      "tp": 18,
+      "fp": 1,
+      "fn": 2,
+      "tn": 0,
+      "exact_matches": 18,
+      "total": 20,
+      "precision": 0.9474,
+      "recall": 0.9,
+      "f1": 0.9231,
+      "exact_match_rate": 0.9,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "field_area": {
+      "tp": 11,
+      "fp": 3,
+      "fn": 9,
+      "tn": 0,
+      "exact_matches": 10,
+      "total": 20,
+      "precision": 0.7857,
+      "recall": 0.55,
+      "f1": 0.6471,
+      "exact_match_rate": 0.5,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "location": {
+      "tp": 10,
+      "fp": 4,
+      "fn": 6,
+      "tn": 4,
+      "exact_matches": 14,
+      "total": 20,
+      "precision": 0.7143,
+      "recall": 0.625,
+      "f1": 0.6667,
+      "exact_match_rate": 0.7,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "work_mode": {
+      "tp": 19,
+      "fp": 1,
+      "fn": 0,
+      "tn": 0,
+      "exact_matches": 19,
+      "total": 20,
+      "precision": 0.95,
+      "recall": 1.0,
+      "f1": 0.9744,
+      "exact_match_rate": 0.95,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "duration_months": {
+      "tp": 18,
+      "fp": 1,
+      "fn": 1,
+      "tn": 1,
+      "exact_matches": 19,
+      "total": 20,
+      "precision": 0.9474,
+      "recall": 0.9474,
+      "f1": 0.9474,
+      "exact_match_rate": 0.95,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "start_date": {
+      "tp": 14,
+      "fp": 0,
+      "fn": 0,
+      "tn": 6,
+      "exact_matches": 20,
+      "total": 20,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "exact_match_rate": 1.0,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "deadline": {
+      "tp": 16,
+      "fp": 0,
+      "fn": 3,
+      "tn": 1,
+      "exact_matches": 16,
+      "total": 20,
+      "precision": 1.0,
+      "recall": 0.8421,
+      "f1": 0.9143,
+      "exact_match_rate": 0.8,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "min_semester": {
+      "tp": 19,
+      "fp": 0,
+      "fn": 0,
+      "tn": 1,
+      "exact_matches": 20,
+      "total": 20,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "exact_match_rate": 1.0,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "accepted_majors": {
+      "tp": 35,
+      "fp": 1,
+      "fn": 10,
+      "tn": 1,
+      "exact_matches": 13,
+      "total": 20,
+      "precision": 0.9722,
+      "recall": 0.7778,
+      "f1": 0.8642,
+      "exact_match_rate": 0.65,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "min_gpa": {
+      "tp": 12,
+      "fp": 0,
+      "fn": 0,
+      "tn": 8,
+      "exact_matches": 20,
+      "total": 20,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "exact_match_rate": 1.0,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "required_documents": {
+      "tp": 52,
+      "fp": 5,
+      "fn": 2,
+      "tn": 0,
+      "exact_matches": 15,
+      "total": 20,
+      "precision": 0.9123,
+      "recall": 0.963,
+      "f1": 0.9369,
+      "exact_match_rate": 0.75,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "required_skills": {
+      "tp": 41,
+      "fp": 5,
+      "fn": 21,
+      "tn": 0,
+      "exact_matches": 10,
+      "total": 20,
+      "precision": 0.8913,
+      "recall": 0.6613,
+      "f1": 0.7593,
+      "exact_match_rate": 0.5,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "preferred_skills": {
+      "tp": 10,
+      "fp": 9,
+      "fn": 14,
+      "tn": 5,
+      "exact_matches": 9,
+      "total": 20,
+      "precision": 0.5263,
+      "recall": 0.4167,
+      "f1": 0.4651,
+      "exact_match_rate": 0.45,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "program_type": {
+      "tp": 8,
+      "fp": 1,
+      "fn": 1,
+      "tn": 11,
+      "exact_matches": 19,
+      "total": 20,
+      "precision": 0.8889,
+      "recall": 0.8889,
+      "f1": 0.8889,
+      "exact_match_rate": 0.95,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "benefits": {
+      "tp": 27,
+      "fp": 1,
+      "fn": 10,
+      "tn": 5,
+      "exact_matches": 16,
+      "total": 20,
+      "precision": 0.9643,
+      "recall": 0.7297,
+      "f1": 0.8308,
+      "exact_match_rate": 0.8,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "contact": {
+      "tp": 10,
+      "fp": 5,
+      "fn": 10,
+      "tn": 0,
+      "exact_matches": 10,
+      "total": 20,
+      "precision": 0.6667,
+      "recall": 0.5,
+      "f1": 0.5714,
+      "exact_match_rate": 0.5,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    }
+  },
+  "failure_groups": {
+    "by_format": {
+      "paragraf": [
+        {
+          "id": "g-002",
+          "org": "CV Bintang Logistik Indonesia",
+          "format": "paragraf",
+          "lang": "id",
+          "failed_core_fields": [
+            "accepted_majors",
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-006",
+          "org": "PT Sinar Fintech Sejahtera",
+          "format": "paragraf",
+          "lang": "mixed",
+          "failed_core_fields": [
+            "accepted_majors"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-010",
+          "org": "Yayasan Rimba Lestari",
+          "format": "paragraf",
+          "lang": "id",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-014",
+          "org": "Firma Hukum Cakrawala & Rekan",
+          "format": "paragraf",
+          "lang": "id",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-019",
+          "org": "PT Pasar Digital Mandiri",
+          "format": "paragraf",
+          "lang": "id",
+          "failed_core_fields": [
+            "deadline",
+            "accepted_majors"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        }
+      ],
+      "poster": [
+        {
+          "id": "g-016",
+          "org": "PT Pangan Makmur Tbk",
+          "format": "poster",
+          "lang": "mixed",
+          "failed_core_fields": [
+            "deadline",
+            "accepted_majors",
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-020",
+          "org": "PT Presisi Otomotif Raya",
+          "format": "poster",
+          "lang": "id",
+          "failed_core_fields": [
+            "deadline",
+            "accepted_majors",
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        }
+      ],
+      "tabel": [
+        {
+          "id": "g-004",
+          "org": "PT Energi Nusantara Persero",
+          "format": "tabel",
+          "lang": "id",
+          "failed_core_fields": [
+            "accepted_majors"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-013",
+          "org": "Direktorat Riset Ekonomi Daerah",
+          "format": "tabel",
+          "lang": "id",
+          "failed_core_fields": [
+            "accepted_majors"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        }
+      ]
+    },
+    "by_lang": {
+      "id": [
+        {
+          "id": "g-002",
+          "org": "CV Bintang Logistik Indonesia",
+          "format": "paragraf",
+          "lang": "id",
+          "failed_core_fields": [
+            "accepted_majors",
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-004",
+          "org": "PT Energi Nusantara Persero",
+          "format": "tabel",
+          "lang": "id",
+          "failed_core_fields": [
+            "accepted_majors"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-010",
+          "org": "Yayasan Rimba Lestari",
+          "format": "paragraf",
+          "lang": "id",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-013",
+          "org": "Direktorat Riset Ekonomi Daerah",
+          "format": "tabel",
+          "lang": "id",
+          "failed_core_fields": [
+            "accepted_majors"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-014",
+          "org": "Firma Hukum Cakrawala & Rekan",
+          "format": "paragraf",
+          "lang": "id",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-019",
+          "org": "PT Pasar Digital Mandiri",
+          "format": "paragraf",
+          "lang": "id",
+          "failed_core_fields": [
+            "deadline",
+            "accepted_majors"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-020",
+          "org": "PT Presisi Otomotif Raya",
+          "format": "poster",
+          "lang": "id",
+          "failed_core_fields": [
+            "deadline",
+            "accepted_majors",
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        }
+      ],
+      "mixed": [
+        {
+          "id": "g-006",
+          "org": "PT Sinar Fintech Sejahtera",
+          "format": "paragraf",
+          "lang": "mixed",
+          "failed_core_fields": [
+            "accepted_majors"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-016",
+          "org": "PT Pangan Makmur Tbk",
+          "format": "poster",
+          "lang": "mixed",
+          "failed_core_fields": [
+            "deadline",
+            "accepted_majors",
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        }
+      ]
+    }
+  }
+}

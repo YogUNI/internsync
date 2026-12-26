@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
 import uuid
 from dataclasses import dataclass
@@ -12,12 +13,13 @@ from internsync_ai.guide import extract_guide
 from internsync_ai.llm import LLMClient, UsageService
 from internsync_ai.llm import errors as llm_errors
 from internsync_ai.models import JobRequirements
+from internsync_ai.preprocess.fetch_url import FetchError, fetch_url
 
 from app.ai_gate import decide_gate, record_usage
 from app.config import Settings
 from app.db import SupabaseAdmin
 from app.errors import ProblemError
-from app.schemas.extraction import ExtractionRequest
+from app.schemas.extraction import MAX_TEXT_CHARS, ExtractionRequest
 
 REUSABLE_STATUSES = ("confirmed", "needs_review")
 GUIDE_PIPELINE_VERSION = "0.1.0-guide"
@@ -45,6 +47,24 @@ def normalize_source_text(request: ExtractionRequest) -> str:
             422, "validation_error", "Validation error", "Teks/tautan kosong."
         )
     return text
+
+
+async def resolve_source_text(request: ExtractionRequest) -> str:
+    """Resolve raw input into posting text (fetches public URL via SSRF-guarded fetch_url)."""
+    raw = normalize_source_text(request)
+    if request.source_type != "url":
+        return raw
+    try:
+        fetched = await asyncio.to_thread(fetch_url, raw)
+    except FetchError as exc:
+        raise ProblemError(
+            422,
+            "link_unreadable",
+            "Tautan tidak bisa dibaca",
+            "Lowongan di tautan ini tidak bisa dibuka otomatis. "
+            "Salin lalu tempel teksnya saja, ya.",
+        ) from exc
+    return fetched[:MAX_TEXT_CHARS]
 
 
 def to_result_dict(requirements: JobRequirements) -> dict[str, Any]:
@@ -79,7 +99,7 @@ class ExtractionService:
         from internsync_ai.preprocess.hash import text_hash as compute_text_hash
 
         started = time.perf_counter()
-        text = source_text if source_text is not None else normalize_source_text(request)
+        text = source_text if source_text is not None else await resolve_source_text(request)
         digest = text_hash or compute_text_hash(text)
         doc_kind = request.doc_kind
 
@@ -109,7 +129,7 @@ class ExtractionService:
                 outcome = await pipeline.run(text, client=client, budget_ok=gate.allowed)
                 result = to_result_dict(outcome.requirements)
                 llm_results = outcome.llm_results
-                pipeline_version = pipeline.PIPELINE_VERSION
+                pipeline_version = outcome.pipeline_version
         except ProblemError:
             raise
         except llm_errors.LLMError as exc:  # AI-layer failures map to documented codes

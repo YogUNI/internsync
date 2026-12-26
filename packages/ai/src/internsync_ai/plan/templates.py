@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 import yaml  # type: ignore[import-untyped]
 
-from .types import JobType, TemplateTask
+from internsync_ai.taxonomy import schema_dir
 
-ROOT = Path(__file__).resolve().parents[5]
+from .types import JobType, TemplateTask
 
 
 @dataclass(frozen=True)
@@ -38,9 +39,9 @@ def _task(raw: dict[str, Any]) -> TemplateTask:
     )
 
 
-def load_templates(path: Path | None = None) -> PlanTemplates:
-    source = path or ROOT / "schema" / "plan_templates.yaml"
-    data: Any = yaml.safe_load(source.read_text(encoding="utf-8"))
+@lru_cache(maxsize=4)
+def _load_cached(resolved: Path) -> PlanTemplates:
+    data: Any = yaml.safe_load(resolved.read_text(encoding="utf-8"))
     templates = data.get("templates") or {}
     common = tuple(_task(item) for item in templates.get("common") or [])
     by_job_type = {
@@ -59,3 +60,12 @@ def load_templates(path: Path | None = None) -> PlanTemplates:
         urgent_within_days=int(data.get("urgent_within_days", 3)),
         version=int(data.get("version", 1)),
     )
+
+
+def load_templates(path: Path | None = None) -> PlanTemplates:
+    source = (path or schema_dir() / "plan_templates.yaml").resolve()
+    return _load_cached(source)
+
+
+def reset_cache() -> None:
+    _load_cached.cache_clear()

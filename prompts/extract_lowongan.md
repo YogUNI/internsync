@@ -10,7 +10,8 @@ Aturan:
 4. Bila ada dua kemungkinan atau penulisan tidak jelas, gunakan `status: "ambigu"` dan jelaskan lewat dua kutipan.
 5. IPK dalam skala 4,00. Jika skala lain disebut, `status: "ambigu"`.
 6. `min_semester` boleh angka atau `"akhir"`.
-7. Jawab hanya dengan JSON yang valid sesuai skema. Tanpa teks lain.
+7. Untuk `required_documents`, gunakan hanya kunci kanonik: `cv`, `portofolio`, `transkrip`, `surat_pengantar`, `surat_rekomendasi`, `motivation_letter`, `ktm`, `sertifikat`. Jangan masukkan dokumen opsional (mis. "bila ada" / "opsional").
+8. Jawab hanya dengan JSON yang valid sesuai skema. Tanpa teks lain.
 
 **Pengguna**
 ```

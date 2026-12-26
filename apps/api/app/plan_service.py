@@ -313,7 +313,8 @@ class PlanService:
                     "source": row.get("source") or "template",
                     "template_key": row.get("template_key"),
                     "sort_order": index,
-                    "urgent": _is_urgent(row.get("due_date"), today),
+                    "urgent": (row.get("status") or "todo") != "done"
+                    and _is_urgent(row.get("due_date"), today),
                 }
                 for index, row in enumerate(ordered)
             ],

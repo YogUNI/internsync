@@ -20,5 +20,8 @@ gap_actions:        # tugas otomatis dari kriteria yang gagal
   document:cv: {title: Susun CV, lead_time_days: 8}
   document:transkrip: {title: Siapkan transkrip nilai, lead_time_days: 7}
   document:surat_pengantar: {title: Siapkan surat pengantar, lead_time_days: 14}
-  skill_missing: {title: Pelajari keterampilan yang diminta, lead_time_days: 14}
+  document:surat_rekomendasi: {title: Minta surat rekomendasi dosen, lead_time_days: 14}
+  document:motivation_letter: {title: Tulis motivation letter, lead_time_days: 7}
+  document:ktm: {title: Siapkan salinan KTM aktif, lead_time_days: 5}
+  document:sertifikat: {title: Kumpulkan sertifikat pendukung, lead_time_days: 7}
 urgent_within_days: 3

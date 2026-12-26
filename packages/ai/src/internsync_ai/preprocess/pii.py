@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]{2,}")
-_PHONE = re.compile(r"(?<!\d)(?:\+62|62|0)8\d{7,11}(?!\d)")
+_PHONE = re.compile(r"(?<!\d)(?:\+62|62|0)[\s-]?8\d{2,3}[\s-]?\d{3,4}[\s-]?\d{2,5}(?!\d)")
 _NIM = re.compile(r"\bNIM\b\s*[:.]?\s*\d{6,12}", re.IGNORECASE)
 _NIK = re.compile(r"(?<!\d)\d{16}(?!\d)")
 

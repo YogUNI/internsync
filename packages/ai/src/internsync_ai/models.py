@@ -19,8 +19,8 @@ class Evidence(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     quote: str
-    start: int | None = None
-    end: int | None = None
+    start: int | None = PydanticField(default=None, ge=0)
+    end: int | None = PydanticField(default=None, ge=0)
 
     @model_validator(mode="after")
     def _check_quote_and_offsets(self) -> Evidence:

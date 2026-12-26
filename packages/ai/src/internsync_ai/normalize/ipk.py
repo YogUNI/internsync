@@ -9,12 +9,14 @@ from internsync_ai.models import Evidence, Field
 from .text import number
 
 _NEGATION = re.compile(
-    r"(tanpa\s+batas\s+ipk|ipk\s+tidak\s+dipersyaratkan|"
-    r"tidak\s+ada\s+(syarat\s+)?ipk|ipk\s+tidak\s+menjadi\s+syarat)",
+    r"(tanpa\s+batas\s+(?:ipk|gpa)|(?:ipk|gpa)\s+tidak\s+dipersyaratkan|"
+    r"tidak\s+ada\s+(?:syarat\s+)?(?:ipk|gpa)|(?:ipk|gpa)\s+tidak\s+menjadi\s+syarat|"
+    r"no\s+gpa\s+requirement|gpa\s+(?:is\s+)?not\s+required)",
     re.IGNORECASE,
 )
 _IPK = re.compile(
-    r"ipk\s*(?:(minimal|minimum|min\.?|di\s*atas|di\s*atasnya|≥|>=|>|:)\s*)?"
+    r"(?:(?:minimal|minimum|min\.?)\s+)?\b(?:ipk|gpa)\b\s*"
+    r"(?:(minimal|minimum|min\.?|di\s*atas|di\s*atasnya|≥|>=|>|:|of)\s*)?"
     r"(\d{1,2}(?:[.,]\d{1,2})?)",
     re.IGNORECASE,
 )

@@ -1,27 +1,28 @@
 {
-  "pipeline_version": "0.1.0-rules-smoke",
+  "pipeline_version": "0.2.0-rules-smoke",
   "dataset_name": "smoke",
   "tiers": [
     "rules"
   ],
   "seed": 42,
-  "generated_at": "2026-12-25T18:33:55+00:00",
+  "generated_at": "2026-12-26T11:03:09+00:00",
   "example_count": 20,
-  "core_f1_macro": 0.5903,
-  "overall_f1_macro": 0.4875,
-  "exact_match_rate": 0.4471,
+  "core_f1_macro": 0.6483,
+  "overall_f1_macro": 0.5045,
+  "exact_match_rate": 0.4676,
   "hallucination_rate": 0.0,
   "unsupported_quote_count": 0,
-  "filled_field_count": 141,
+  "filled_field_count": 148,
   "false_fill_rate": 0.0,
   "false_fill_count": 0,
   "absent_gold_count": 42,
   "correction_rate": null,
-  "latency_p50_ms": 10.25,
-  "latency_p95_ms": 76.12,
-  "latency_mean_ms": 31.32,
+  "latency_p50_ms": 3.94,
+  "latency_p95_ms": 23.21,
+  "latency_mean_ms": 12.81,
   "total_cost_usd": 0.0,
   "mean_cost_usd": 0.0,
+  "error_count": 0,
   "per_field": {
     "position": {
       "tp": 0,
@@ -136,16 +137,16 @@
       "false_fills": 0
     },
     "min_semester": {
-      "tp": 13,
+      "tp": 17,
       "fp": 0,
-      "fn": 6,
+      "fn": 2,
       "tn": 1,
-      "exact_matches": 14,
+      "exact_matches": 18,
       "total": 20,
       "precision": 1.0,
-      "recall": 0.6842,
-      "f1": 0.8125,
-      "exact_match_rate": 0.7,
+      "recall": 0.8947,
+      "f1": 0.9444,
+      "exact_match_rate": 0.9,
       "unsupported_quotes": 0,
       "false_fills": 0
     },
@@ -164,30 +165,30 @@
       "false_fills": 0
     },
     "min_gpa": {
-      "tp": 7,
+      "tp": 9,
       "fp": 0,
-      "fn": 5,
+      "fn": 3,
       "tn": 8,
-      "exact_matches": 15,
+      "exact_matches": 17,
       "total": 20,
       "precision": 1.0,
-      "recall": 0.5833,
-      "f1": 0.7368,
-      "exact_match_rate": 0.75,
+      "recall": 0.75,
+      "f1": 0.8571,
+      "exact_match_rate": 0.85,
       "unsupported_quotes": 0,
       "false_fills": 0
     },
     "required_documents": {
-      "tp": 36,
+      "tp": 39,
       "fp": 5,
-      "fn": 18,
+      "fn": 15,
       "tn": 0,
-      "exact_matches": 9,
+      "exact_matches": 10,
       "total": 20,
-      "precision": 0.878,
-      "recall": 0.6667,
-      "f1": 0.7579,
-      "exact_match_rate": 0.45,
+      "precision": 0.8864,
+      "recall": 0.7222,
+      "f1": 0.7959,
+      "exact_match_rate": 0.5,
       "unsupported_quotes": 0,
       "false_fills": 0
     },
@@ -271,8 +272,7 @@
           "format": "daftar",
           "lang": "id",
           "failed_core_fields": [
-            "deadline",
-            "required_documents"
+            "deadline"
           ],
           "hallucinated_fields": [],
           "false_fill_fields": []
@@ -284,7 +284,6 @@
           "lang": "en",
           "failed_core_fields": [
             "accepted_majors",
-            "min_gpa",
             "required_documents"
           ],
           "hallucinated_fields": [],
@@ -320,7 +319,6 @@
           "lang": "en",
           "failed_core_fields": [
             "accepted_majors",
-            "min_gpa",
             "required_documents"
           ],
           "hallucinated_fields": [],
@@ -411,7 +409,6 @@
           "lang": "mixed",
           "failed_core_fields": [
             "deadline",
-            "min_semester",
             "accepted_majors",
             "required_documents"
           ],
@@ -461,7 +458,6 @@
           "lang": "id",
           "failed_core_fields": [
             "deadline",
-            "min_semester",
             "accepted_majors",
             "required_documents"
           ],
@@ -477,7 +473,6 @@
           "lang": "id",
           "failed_core_fields": [
             "deadline",
-            "min_semester",
             "accepted_majors",
             "min_gpa"
           ],
@@ -491,7 +486,6 @@
           "lang": "en",
           "failed_core_fields": [
             "deadline",
-            "min_semester",
             "accepted_majors",
             "min_gpa",
             "required_documents"
@@ -536,7 +530,6 @@
           "lang": "en",
           "failed_core_fields": [
             "accepted_majors",
-            "min_gpa",
             "required_documents"
           ],
           "hallucinated_fields": [],
@@ -549,7 +542,6 @@
           "lang": "en",
           "failed_core_fields": [
             "deadline",
-            "min_semester",
             "accepted_majors",
             "min_gpa",
             "required_documents"
@@ -576,7 +568,6 @@
           "lang": "en",
           "failed_core_fields": [
             "accepted_majors",
-            "min_gpa",
             "required_documents"
           ],
           "hallucinated_fields": [],
@@ -590,8 +581,7 @@
           "format": "daftar",
           "lang": "id",
           "failed_core_fields": [
-            "deadline",
-            "required_documents"
+            "deadline"
           ],
           "hallucinated_fields": [],
           "false_fill_fields": []
@@ -616,7 +606,6 @@
           "lang": "id",
           "failed_core_fields": [
             "deadline",
-            "min_semester",
             "accepted_majors",
             "min_gpa"
           ],
@@ -716,7 +705,6 @@
           "lang": "id",
           "failed_core_fields": [
             "deadline",
-            "min_semester",
             "accepted_majors",
             "required_documents"
           ],
@@ -732,7 +720,6 @@
           "lang": "mixed",
           "failed_core_fields": [
             "deadline",
-            "min_semester",
             "accepted_majors",
             "required_documents"
           ],
