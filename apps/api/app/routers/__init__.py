@@ -7,6 +7,7 @@ from app.routers.internal import router as internal_router
 from app.routers.me import router as me_router
 from app.routers.plan import router as plan_router
 from app.routers.postings import router as postings_router
+from app.routers.practice import router as practice_router
 from app.routers.reminders import router as reminders_router
 
 api_router = APIRouter(prefix="/v1")
@@ -15,5 +16,6 @@ api_router.include_router(postings_router)
 api_router.include_router(plan_router)
 api_router.include_router(reminders_router)
 api_router.include_router(me_router)
+api_router.include_router(practice_router)
 
 __all__ = ["api_router", "internal_router"]

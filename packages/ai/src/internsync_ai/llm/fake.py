@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import AsyncIterator, Iterable
 from typing import Any
 
 from .errors import LLMUnavailable
@@ -43,6 +43,18 @@ class FakeLLMClient:
     ) -> LLMResult:
         self.calls.append({"kind": "chat", "messages": messages, "model": model})
         return self._next()
+
+    async def stream_chat(
+        self,
+        messages: list[dict[str, str]],
+        *,
+        model: str | None = None,
+    ) -> AsyncIterator[str]:
+        self.calls.append({"kind": "stream_chat", "messages": messages, "model": model})
+        result = self._next()
+        words = result.text.split(" ")
+        for idx, word in enumerate(words):
+            yield word if idx == 0 else f" {word}"
 
     def _next(self) -> LLMResult:
         if not self._responses:

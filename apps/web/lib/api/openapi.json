@@ -640,6 +640,224 @@
         }
       }
     },
+    "/v1/practice/sessions": {
+      "post": {
+        "tags": [
+          "practice"
+        ],
+        "summary": "Create Practice Session",
+        "operationId": "create_practice_session_v1_practice_sessions_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CreatePracticeSessionRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sesi latihan dimulai",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatePracticeSessionOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized (tamu harus masuk)"
+          },
+          "404": {
+            "description": "not_found (lowongan bukan milik pengguna)"
+          },
+          "422": {
+            "description": "validation_error"
+          },
+          "429": {
+            "description": "rate_limited (maks 10 sesi/hari)"
+          },
+          "503": {
+            "description": "internal_error"
+          }
+        }
+      }
+    },
+    "/v1/practice/sessions/{session_id}/turns": {
+      "post": {
+        "tags": [
+          "practice"
+        ],
+        "summary": "Create Practice Turn",
+        "operationId": "create_practice_turn_v1_practice_sessions__session_id__turns_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PracticeTurnRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Aliran SSE pertanyaan penguji berikutnya (event: token & done)",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/event-stream": {}
+            }
+          },
+          "401": {
+            "description": "unauthorized"
+          },
+          "404": {
+            "description": "not_found"
+          },
+          "409": {
+            "description": "conflict (sesi sudah selesai)"
+          },
+          "422": {
+            "description": "validation_error"
+          },
+          "429": {
+            "description": "rate_limited"
+          },
+          "503": {
+            "description": "budget_exhausted / internal_error"
+          }
+        }
+      }
+    },
+    "/v1/practice/sessions/{session_id}/finish": {
+      "post": {
+        "tags": [
+          "practice"
+        ],
+        "summary": "Finish Practice Session",
+        "operationId": "finish_practice_session_v1_practice_sessions__session_id__finish_post",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rangkuman struktur dan metrik penyampaian sesi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinishPracticeSessionOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized"
+          },
+          "404": {
+            "description": "not_found"
+          },
+          "429": {
+            "description": "rate_limited"
+          },
+          "503": {
+            "description": "internal_error"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/internal/cron/reminders": {
       "post": {
         "tags": [
@@ -794,6 +1012,99 @@
           "field"
         ],
         "title": "Correction"
+      },
+      "CreatePracticeSessionOut": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Session Id"
+          },
+          "scenario": {
+            "type": "string",
+            "enum": [
+              "wawancara",
+              "sidang",
+              "presentasi"
+            ],
+            "title": "Scenario"
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "ramah",
+              "standar",
+              "tegas"
+            ],
+            "title": "Style"
+          },
+          "persona": {
+            "$ref": "#/components/schemas/PersonaInfo"
+          },
+          "first_question": {
+            "type": "string",
+            "title": "First Question"
+          },
+          "store_transcript": {
+            "type": "boolean",
+            "title": "Store Transcript"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "session_id",
+          "scenario",
+          "style",
+          "persona",
+          "first_question",
+          "store_transcript"
+        ],
+        "title": "CreatePracticeSessionOut"
+      },
+      "CreatePracticeSessionRequest": {
+        "properties": {
+          "scenario": {
+            "type": "string",
+            "enum": [
+              "wawancara",
+              "sidang",
+              "presentasi"
+            ],
+            "title": "Scenario",
+            "default": "wawancara"
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "ramah",
+              "standar",
+              "tegas"
+            ],
+            "title": "Style",
+            "default": "standar"
+          },
+          "posting_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posting Id"
+          },
+          "store_transcript": {
+            "type": "boolean",
+            "title": "Store Transcript",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CreatePracticeSessionRequest"
       },
       "CriterionOut": {
         "properties": {
@@ -1220,6 +1531,25 @@
         ],
         "title": "ExtractionStored"
       },
+      "FinishPracticeSessionOut": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Session Id"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/PracticeSummary"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "session_id",
+          "summary"
+        ],
+        "title": "FinishPracticeSessionOut"
+      },
       "GuestConfirmRequest": {
         "properties": {
           "corrections": {
@@ -1277,6 +1607,26 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "PersonaInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "voice": {
+            "type": "string",
+            "title": "Voice",
+            "default": "id-ID"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "PersonaInfo",
+        "description": "Metadata returned to the client when starting a practice session."
       },
       "PlanOut": {
         "properties": {
@@ -1371,6 +1721,75 @@
         },
         "type": "object",
         "title": "PlanRequest"
+      },
+      "PracticeSummary": {
+        "properties": {
+          "tempo": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Tempo"
+          },
+          "fillers": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Fillers"
+          },
+          "pauses": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Pauses"
+          },
+          "duration_total_s": {
+            "type": "number",
+            "title": "Duration Total S"
+          },
+          "turns_answered": {
+            "type": "integer",
+            "title": "Turns Answered"
+          },
+          "structure": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Structure"
+          },
+          "advice": {
+            "type": "string",
+            "title": "Advice"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tempo",
+          "fillers",
+          "pauses",
+          "duration_total_s",
+          "turns_answered",
+          "structure",
+          "advice"
+        ],
+        "title": "PracticeSummary",
+        "description": "End-of-session summary persisted in practice_sessions.summary (docs/05 §5)."
+      },
+      "PracticeTurnRequest": {
+        "properties": {
+          "transcript": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Transcript"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/TurnMetrics"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "transcript"
+        ],
+        "title": "PracticeTurnRequest",
+        "description": "Spoken/typed transcript + client metrics only; audio is never accepted."
       },
       "SkillBreakdownOut": {
         "properties": {
@@ -1483,6 +1902,42 @@
           "urgent"
         ],
         "title": "TaskOut"
+      },
+      "TurnMetrics": {
+        "properties": {
+          "wpm": {
+            "type": "number",
+            "maximum": 500.0,
+            "minimum": 0.0,
+            "title": "Wpm",
+            "default": 0.0
+          },
+          "pauses": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 0.0,
+            "title": "Pauses",
+            "default": 0
+          },
+          "fillers": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 0.0,
+            "title": "Fillers",
+            "default": 0
+          },
+          "duration_s": {
+            "type": "number",
+            "maximum": 3600.0,
+            "minimum": 0.0,
+            "title": "Duration S",
+            "default": 0.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "TurnMetrics",
+        "description": "Client-computed speech delivery metrics for a single user answer (no audio)."
       },
       "ValidationError": {
         "properties": {

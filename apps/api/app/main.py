@@ -21,6 +21,7 @@ from app.guest_ticket import GuestTickets
 from app.logging import configure_logging
 from app.middleware import RequestIdMiddleware, SecurityHeadersMiddleware
 from app.plan_service import PlanService
+from app.practice_service import PracticeService
 from app.providers import build_llm_client, build_usage_service
 from app.ratelimit import limiter, rate_limit_handler
 from app.reminder_service import ReminderService
@@ -48,6 +49,9 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.eligibility_service = EligibilityService(admin=admin)
     app.state.plan_service = PlanService(admin=admin)
     app.state.export_service = ExportService(admin=admin)
+    app.state.practice_service = PracticeService(
+        settings=settings, admin=admin, client=client, usage=usage
+    )
     app.state.admin = admin
     sender: EmailSender | None = None
     if settings.email_provider == "fake":

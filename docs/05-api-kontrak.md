@@ -93,16 +93,22 @@ Setiap tabel diambil dengan `user_id = pengguna` dan urutan tetap (`created_at` 
 CRUD profil, aplikasi, tugas, consent: langsung via Supabase (bukan endpoint FastAPI).
 
 ## 5. Ruang Latihan
+Semua endpoint wajib Bearer pengguna (`401 unauthorized` untuk tamu), menolak bidang tak dikenal/audio (`extra="forbid"` → `422`), dan tidak pernah membaca tabel `profiles`.
 ### `POST /v1/practice/sessions`
+Batas laju: `10/hari` (diperiksa di DB dan rate limiter; sesi ke-11 dalam satu hari UTC → `429 rate_limited`).
 ```json
 { "scenario": "sidang", "style": "standar", "posting_id": null, "store_transcript": false }
 ```
-→ `{ "session_id": "uuid", "persona": {"name": "Dosen penguji", "voice": "id-ID"}, "first_question": "…" }`
+→ `{ "session_id": "uuid", "scenario": "sidang", "style": "standar", "persona": {"name": "Dosen penguji", "voice": "id-ID"}, "first_question": "…", "store_transcript": false }`
+- Bila `posting_id` diisi dan bukan milik pengguna → `404 not_found`; bila milik pengguna dan `scenario="wawancara"`, bank 3 pertanyaan disesuaikan dengan posisi & keterampilan wajib lowongan.
+- Gerbang ganda persetujuan (`C19`): `store_transcript` efektif menjadi `true` **hanya** bila permintaan `store_transcript: true` **dan** baris `consents` terbaru untuk `store_practice_transcript` bernilai `granted=true`. Bila tidak, `practice_turns` tidak pernah ditulis (0 baris).
 ### `POST /v1/practice/sessions/{id}/turns` (SSE)
+Batas laju: `120/jam`. Sesi bukan milik pengguna → `404 not_found`; sesi sudah selesai → `409 conflict`; anggaran AI harian penuh → `503 budget_exhausted` (dikembalikan sebagai `application/problem+json` sebelum stream dibuka).
 Masukan: `{ "transcript": "…", "metrics": {"wpm": 128, "pauses": 6, "fillers": 9, "duration_s": 42} }`.
-Aliran `text/event-stream`: event `token` (potongan teks pertanyaan), event `done` `{ "question": "…", "turn": 2, "finished": false }`.
+Aliran `text/event-stream`: event `token` (`{"text": "…"}`), diikuti event `done` (`{ "question": "…", "turn": 2, "finished": false }`). Setiap pemanggilan LLM dicatat ke `llm_usage` (`kind='dialog'`).
 ### `POST /v1/practice/sessions/{id}/finish`
-→ `{ "summary": {"tempo": {...}, "fillers": {...}, "pauses": {...}, "structure": {"score": 2, "of": 4, "notes": "…"}, "advice": "…"} }`
+Batas laju: `30/jam`. Idempoten (memanggil ulang pada sesi yang sudah selesai mengembalikan `summary` tersimpan). Menjalankan rubrik berskema (`schema/rubric.schema.json`, `kind='rubric'`) + agregasi metrik penyampaian, menyimpan `ended_at` dan `summary` di `practice_sessions`, lalu langsung menghapus konteks transkrip sementara dari memori server.
+→ `{ "session_id": "uuid", "summary": {"tempo": {"avg_wpm": 128.0, "min_wpm": 128.0, "max_wpm": 128.0, "status": "ideal"}, "fillers": {"total": 9, "per_minute": 12.86}, "pauses": {"total": 6, "avg_per_turn": 6.0}, "duration_total_s": 42.0, "turns_answered": 1, "structure": {"scenario": "sidang", "score": 2, "of": 4, "parts": [...], "notes": "…"}, "advice": "…"} }`
 
 ## 6. Internal
 - `POST /internal/cron/reminders` (header `x-cron-secret`): memilih `reminders` jatuh tempo (`send_on <= hari ini`, `sent_at` kosong, lamaran berstatus `saved`/`preparing`/`ready`, consent `reminders` aktif), mengirim satu email per `(lamaran, jenis)` lewat Resend (atau `FakeSender` bila `EMAIL_PROVIDER=fake`), menandai `sent_at` (galat dicatat di `error` dan dicoba lagi). Respons `{ "sent": n, "failed": n, "skipped": n }`. Idempoten; `401 unauthorized` bila header salah, `503` bila email belum dikonfigurasi.

@@ -23,6 +23,9 @@ from app.ratelimit import (
     ELIGIBILITY_LIMIT,
     EXPORT_LIMIT,
     PLAN_LIMIT,
+    PRACTICE_FINISH_LIMIT,
+    PRACTICE_SESSION_LIMIT,
+    PRACTICE_TURN_LIMIT,
     UNSUBSCRIBE_LIMIT,
     USER_EXTRACTION_LIMIT,
     limiter,
@@ -166,6 +169,9 @@ def test_every_expensive_endpoint_has_a_rate_limit_configured() -> None:
         "app.routers.me.export_me": EXPORT_LIMIT,
         "app.routers.me.delete_me": DELETE_ACCOUNT_LIMIT,
         "app.routers.reminders.unsubscribe": UNSUBSCRIBE_LIMIT,
+        "app.routers.practice.create_practice_session": PRACTICE_SESSION_LIMIT,
+        "app.routers.practice.create_practice_turn": PRACTICE_TURN_LIMIT,
+        "app.routers.practice.finish_practice_session": PRACTICE_FINISH_LIMIT,
     }
     registered = limiter._route_limits
     for route_key in expected:

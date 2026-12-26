@@ -40,7 +40,7 @@ class SupabaseUsageStore(UsageStore):
             "llm_usage",
             [
                 {
-                    "kind": "extract",
+                    "kind": record.kind,
                     "model": record.model,
                     "input_tokens": record.input_tokens,
                     "output_tokens": record.output_tokens,
