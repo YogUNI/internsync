@@ -58,7 +58,7 @@ async def test_practice_session_enforces_consent_gate_and_user_isolation(
         ]
     )
     app = _app(settings(), client=fake_llm)
-    other_id = await ephemeral_user(admin)
+    other_id = await ephemeral_user()
     try:
         with TestClient(app) as client:
             # 1. Default consent OFF -> store_transcript=True must be downgraded to False
@@ -140,4 +140,4 @@ async def test_practice_session_enforces_consent_gate_and_user_isolation(
             )
             assert len(turns_on) >= 2
     finally:
-        await delete_user(admin, other_id)
+        await delete_user(other_id)
