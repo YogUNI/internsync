@@ -156,6 +156,37 @@ const WORK_MODE_LABELS: Record<string, string> = {
   wfh: "Remote (WFH)",
 };
 
+export const PROGRAM_TYPE_LABELS: Record<string, string> = {
+  mandiri: "Magang mandiri",
+  wajib_kuliah: "Magang wajib kuliah / KP",
+  program_resmi: "Program resmi (MSIB / Magang BUMN)",
+  tidak_jelas: "Belum jelas",
+};
+
+export type ValidJobType = "mandiri" | "wajib_kuliah" | "program_resmi" | "tidak_jelas";
+
+const VALID_JOB_TYPES = new Set<string>([
+  "mandiri",
+  "wajib_kuliah",
+  "program_resmi",
+  "tidak_jelas",
+]);
+
+export function effectiveJobType(
+  result: RequirementsResult,
+  draft: Partial<Record<FieldName, unknown>> = {},
+): ValidJobType {
+  const raw =
+    "program_type" in draft ? draft.program_type : result.program_type?.value;
+  if (typeof raw === "string") {
+    const normalized = raw.trim().toLowerCase();
+    if (VALID_JOB_TYPES.has(normalized)) {
+      return normalized as ValidJobType;
+    }
+  }
+  return "tidak_jelas";
+}
+
 export function formatIndonesianDate(iso: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
   if (!match) return iso;
@@ -213,6 +244,10 @@ export function formatFieldValue(name: FieldName, field: FieldView): string {
   }
   if (name === "work_mode") {
     const mapped = WORK_MODE_LABELS[String(value).trim().toLowerCase()];
+    if (mapped) return mapped;
+  }
+  if (name === "program_type") {
+    const mapped = PROGRAM_TYPE_LABELS[String(value).trim().toLowerCase()];
     if (mapped) return mapped;
   }
   return String(value);

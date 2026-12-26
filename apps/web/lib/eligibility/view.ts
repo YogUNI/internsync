@@ -113,9 +113,16 @@ export function banner(run: EligibilityRun): {
   };
 }
 
-/** The engine reports an empty profile as `profile_missing` on every subject. */
+/** True only when the user has not filled any evaluated profile field yet.
+ *  Prevents locking out the entire ledger when only one optional field (e.g. IPK) is blank. */
 export function profileIsEmpty(run: EligibilityRun): boolean {
-  return run.criteria.some((item) => item.reason_code === "profile_missing");
+  const evaluated = run.criteria.filter(
+    (item) =>
+      item.reason_code !== "requirement_not_stated" &&
+      item.status !== "not_applicable",
+  );
+  if (evaluated.length === 0) return false;
+  return evaluated.every((item) => item.reason_code === "profile_missing");
 }
 
 export function skillScorePercent(score: number): number {

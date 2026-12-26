@@ -153,6 +153,8 @@ export function EligibilityClient({ postingId }: { postingId: string }) {
       run={query.data}
       postingId={postingId}
       posting={posting}
+      onRecheck={() => void query.refetch()}
+      rechecking={query.isFetching}
     />
   );
 }

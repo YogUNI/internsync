@@ -1,5 +1,6 @@
 "use client";
 
+import { QueryClientContext } from "@tanstack/react-query";
 import {
   Check,
   Download,
@@ -12,7 +13,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useContext, useState, type FormEvent } from "react";
 
 import { DataFlowNote } from "@/components/domain/data-flow-note";
 import {
@@ -37,6 +38,7 @@ import { DOCUMENT_OPTIONS } from "@/lib/data/documents";
 import { downloadJson, exportFilename } from "@/lib/export";
 import {
   buildProfilePayload,
+  gpaError,
   semesterError,
   type ProfilePayload,
 } from "@/lib/profile/schema";
@@ -61,13 +63,22 @@ export function AkunForm({
   initial: {
     programName: string;
     semester: string;
+    finalYear?: boolean;
+    gpa?: string;
+    interests?: string[];
     skills: string[];
     documents: string[];
   };
   initialConsents: Record<ConsentPurpose, boolean>;
 }) {
+  const queryClient = useContext(QueryClientContext);
   const [programName, setProgramName] = useState(initial.programName);
   const [semester, setSemester] = useState(initial.semester);
+  const [finalYear, setFinalYear] = useState(Boolean(initial.finalYear));
+  const [gpa, setGpa] = useState(initial.gpa ?? "");
+  const [interestsText, setInterestsText] = useState(
+    (initial.interests ?? []).join(", "),
+  );
   const [skillsText, setSkillsText] = useState(initial.skills.join(", "));
   const [documents, setDocuments] = useState(initial.documents);
   const [consents, setConsents] = useState(initialConsents);
@@ -101,10 +112,12 @@ export function AkunForm({
     setDeleting(true);
     setDeleteError(null);
     try {
-      // Sign out while the token is still valid: GoTrue rejects logout for a user
-      // that no longer exists, which would leave a console error behind.
-      await createClient().auth.signOut({ scope: "local" });
+      // Delete on the server first so any transient error (503/429/network) keeps
+      // the local session intact and allows the user to retry cleanly (docs/15 P1-17).
       await deleteAccount(token);
+      await createClient()
+        .auth.signOut({ scope: "local" })
+        .catch(() => {});
       show(copy.danger.deleted);
       router.replace("/");
     } catch (deleteFailure) {
@@ -137,6 +150,12 @@ export function AkunForm({
       setNotice(null);
       return;
     }
+    const gpaMessage = gpaError(gpa);
+    if (gpaMessage) {
+      setError(gpaMessage);
+      setNotice(null);
+      return;
+    }
 
     setSavingProfile(true);
     setError(null);
@@ -145,6 +164,9 @@ export function AkunForm({
     const payload: ProfilePayload = buildProfilePayload({
       programName,
       semester,
+      finalYear,
+      gpa,
+      interests: interestsText.split(","),
       skills: skillsText.split(","),
       documents,
     });
@@ -160,6 +182,8 @@ export function AkunForm({
       return;
     }
     setSkillsText(payload.skills.join(", "));
+    setInterestsText(payload.interests.join(", "));
+    void queryClient?.invalidateQueries({ queryKey: ["eligibility"] });
     setNotice(copy.profile.saved);
   }
 
@@ -182,6 +206,7 @@ export function AkunForm({
       return;
     }
     setConsents((current) => ({ ...current, [purpose]: next }));
+    void queryClient?.invalidateQueries({ queryKey: ["consents"] });
   }
 
   return (
@@ -298,6 +323,67 @@ export function AkunForm({
                   ))}
                 </select>
               </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="gpa"
+                  className="font-body text-sm font-medium text-ink"
+                >
+                  IPK terakhir (opsional)
+                </label>
+                <input
+                  id="gpa"
+                  type="text"
+                  inputMode="decimal"
+                  value={gpa}
+                  onChange={(event) => setGpa(event.target.value)}
+                  placeholder="Contoh: 3,45"
+                  className="min-h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink"
+                />
+                <p className="font-body text-xs text-ink-muted">
+                  Skala 0,00–4,00. Dipakai hanya untuk cek kelayakan IPK secara
+                  lokal; tidak pernah dikirim ke AI.
+                </p>
+              </div>
+
+              <div className="flex flex-col justify-center gap-1.5">
+                <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm border border-line bg-white px-3 font-body text-sm text-ink transition-colors hover:border-line-strong has-checked:border-blue has-checked:bg-cloud">
+                  <input
+                    id="final-year"
+                    type="checkbox"
+                    checked={finalYear}
+                    onChange={(event) => setFinalYear(event.target.checked)}
+                    className="size-4 accent-blue"
+                  />
+                  Saya mahasiswa tingkat akhir (D3/D4/S1)
+                </label>
+                <p className="font-body text-xs text-ink-muted">
+                  Aktifkan bila kamu sudah di semester akhir agar syarat
+                  &ldquo;tingkat akhir&rdquo; cocok otomatis.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="interests"
+                className="font-body text-sm font-medium text-ink"
+              >
+                Minat bidang magang (opsional)
+              </label>
+              <input
+                id="interests"
+                value={interestsText}
+                onChange={(event) => setInterestsText(event.target.value)}
+                placeholder="Contoh: data analytics, public relations, ui/ux"
+                className="min-h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink"
+              />
+              <p className="font-body text-xs text-ink-muted">
+                Pisahkan dengan koma (maksimal 10). Membantu skor kecocokan
+                bidang lowongan.
+              </p>
             </div>
 
             <div className="flex flex-col gap-1.5">

@@ -34,6 +34,7 @@ def profile_from_row(row: dict[str, Any] | None) -> Profile:
 
     return Profile(
         semester=int(semester) if semester is not None else None,
+        final_year=bool(row.get("final_year", False)),
         gpa=float(gpa) if gpa is not None else None,
         program_name=str(row["program_name"]) if row.get("program_name") else None,
         documents_owned=documents_owned,

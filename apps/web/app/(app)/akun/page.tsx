@@ -14,7 +14,7 @@ async function AkunContent() {
   const [profileResult, consentResult] = await Promise.all([
     supabase
       .from("profiles")
-      .select("program_name, semester, skills, documents_owned")
+      .select("program_name, semester, final_year, gpa, interests, skills, documents_owned")
       .eq("user_id", user.id)
       .maybeSingle(),
     supabase
@@ -33,6 +33,9 @@ async function AkunContent() {
       initial={{
         programName: profile?.program_name ?? "",
         semester: profile?.semester ? String(profile.semester) : "",
+        finalYear: Boolean(profile?.final_year),
+        gpa: profile?.gpa != null ? String(profile.gpa).replace(".", ",") : "",
+        interests: profile?.interests ?? [],
         skills: profile?.skills ?? [],
         documents: profile?.documents_owned ?? [],
       }}

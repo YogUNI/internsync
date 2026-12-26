@@ -1,15 +1,21 @@
 "use client";
 
+import { QueryClientContext } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Check, Plus, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useContext, useState, type FormEvent } from "react";
 
 import { onboardingCopy as copy } from "@/lib/copy/onboarding";
 import { DOCUMENT_OPTIONS } from "@/lib/data/documents";
 import skillsData from "@/lib/data/skills.json";
-import { normalizeSkills, semesterError } from "@/lib/profile/schema";
+import {
+  gpaError,
+  normalizeSkills,
+  parseGpa,
+  semesterError,
+} from "@/lib/profile/schema";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +25,9 @@ const MAX_SKILLS = 20;
 export type StartingProfile = {
   programName: string;
   semester: string;
+  finalYear?: boolean;
+  gpa?: string;
+  interests?: string[];
   skills: string[];
   documents: string[];
 };
@@ -37,9 +46,12 @@ export function MulaiWizard({
   initial: StartingProfile;
 }) {
   const router = useRouter();
+  const queryClient = useContext(QueryClientContext);
   const [step, setStep] = useState(1);
   const [programName, setProgramName] = useState(initial.programName);
   const [semester, setSemester] = useState(initial.semester);
+  const [finalYear, setFinalYear] = useState(Boolean(initial.finalYear));
+  const [gpa, setGpa] = useState(initial.gpa ?? "");
   const [skills, setSkills] = useState(initial.skills);
   const [documents, setDocuments] = useState(initial.documents);
   const [customSkill, setCustomSkill] = useState("");
@@ -62,7 +74,7 @@ export function MulaiWizard({
     event.preventDefault();
 
     if (step === 1) {
-      const message = semesterError(semester);
+      const message = semesterError(semester) ?? gpaError(gpa);
       if (message) {
         setError(message);
         return;
@@ -87,6 +99,8 @@ export function MulaiWizard({
         user_id: userId,
         program_name: programName.trim() || null,
         semester: semester === "" ? null : Number(semester),
+        final_year: finalYear,
+        gpa: parseGpa(gpa),
         skills: normalizeSkills(skills, MAX_SKILLS),
         documents_owned: documents,
       },
@@ -99,6 +113,7 @@ export function MulaiWizard({
       return;
     }
 
+    void queryClient?.invalidateQueries({ queryKey: ["eligibility"] });
     router.push("/beranda");
     router.refresh();
   }
@@ -228,6 +243,41 @@ export function MulaiWizard({
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="gpa"
+                  className="font-body text-sm font-medium text-ink"
+                >
+                  IPK terakhir (opsional)
+                </label>
+                <input
+                  id="gpa"
+                  name="gpa"
+                  type="text"
+                  inputMode="decimal"
+                  value={gpa}
+                  onChange={(event) => setGpa(event.target.value)}
+                  placeholder="Contoh: 3,45"
+                  className="min-h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink"
+                />
+              </div>
+
+              <div className="flex items-end">
+                <label className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-sm border border-line bg-white px-3 font-body text-sm text-ink transition-colors hover:border-line-strong has-checked:border-blue has-checked:bg-cloud">
+                  <input
+                    id="final-year"
+                    name="final_year"
+                    type="checkbox"
+                    checked={finalYear}
+                    onChange={(event) => setFinalYear(event.target.checked)}
+                    className="size-4 accent-blue"
+                  />
+                  Saya tingkat akhir
+                </label>
+              </div>
             </div>
           </section>
         ) : null}
