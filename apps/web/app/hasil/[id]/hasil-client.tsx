@@ -16,6 +16,7 @@ import {
   type Correction,
   type RequirementsResult,
 } from "@/lib/api/client";
+import type { ValidJobType } from "@/lib/api/fields";
 import { problemMessage } from "@/lib/api/problem";
 import { useAccessToken } from "@/lib/auth/use-access-token";
 import { sourceTextPayload } from "@/lib/consents";
@@ -51,12 +52,18 @@ export default function HasilClient({ id }: { id: string }) {
   });
 
   const confirm = useMutation({
-    mutationFn: (corrections: Correction[]) =>
+    mutationFn: ({
+      corrections,
+      jobType,
+    }: {
+      corrections: Correction[];
+      jobType: ValidJobType;
+    }) =>
       confirmExtraction(
         id,
         {
           corrections,
-          job_type: "tidak_jelas",
+          job_type: jobType,
           source_text: sourceTextPayload(consents.store_posting_text, sourceText),
         },
         token as string,
@@ -149,8 +156,8 @@ export default function HasilClient({ id }: { id: string }) {
         confirming={confirm.isPending}
         confirmed={extraction.status === "confirmed"}
         notice={consentNotice}
-        onConfirm={async (corrections) => {
-          await confirm.mutateAsync(corrections);
+        onConfirm={async (corrections, jobType) => {
+          await confirm.mutateAsync({ corrections, jobType });
         }}
       />
       {confirm.error ? (

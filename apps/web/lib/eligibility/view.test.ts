@@ -153,8 +153,9 @@ describe("eligibility view helpers", () => {
     expect(rows[1]).toMatchObject({ viaLabel: "Belum cocok" });
   });
 
-  it("detects an empty profile", () => {
-    expect(profileIsEmpty(run())).toBe(true);
+  it("detects an empty profile only when every evaluated criterion is profile_missing", () => {
+    // Partial profile (semester pass + portofolio fail + only gpa missing) must NOT lock out the ledger.
+    expect(profileIsEmpty(run())).toBe(false);
     expect(
       profileIsEmpty(
         run({
@@ -162,16 +163,25 @@ describe("eligibility view helpers", () => {
             {
               criterion: "min_semester",
               kind: "hard",
-              status: "pass",
+              status: "unknown",
+              requirement: "minimal semester 5",
+              profile_value: "",
+              reason_code: "profile_missing",
+              action_code: "complete_profile",
+            },
+            {
+              criterion: "accepted_majors",
+              kind: "hard",
+              status: "not_applicable",
               requirement: "",
-              profile_value: "6",
-              reason_code: "semester_ok",
+              profile_value: "",
+              reason_code: "requirement_not_stated",
               action_code: null,
             },
           ],
         }),
       ),
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it("clamps percentages", () => {

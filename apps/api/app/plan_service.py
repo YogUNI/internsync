@@ -144,6 +144,16 @@ class PlanService:
             },
         )
         if found is not None:
+            if found.get("status") == "saved":
+                patch: dict[str, Any] = {"status": "preparing"}
+                if not found.get("deadline") and deadline is not None:
+                    patch["deadline"] = deadline.isoformat()
+                updated = await self._admin.update(
+                    "applications",
+                    params={"id": f"eq.{found['id']}", "user_id": f"eq.{user_id}"},
+                    values=patch,
+                )
+                return updated[0] if updated else {**found, **patch}
             return found
         try:
             rows = await self._admin.insert(

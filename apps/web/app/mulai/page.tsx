@@ -14,7 +14,7 @@ async function MulaiContent() {
   const supabase = await createClient();
   const { data } = await supabase
     .from("profiles")
-    .select("program_name, semester, skills, documents_owned")
+    .select("program_name, semester, final_year, gpa, interests, skills, documents_owned")
     .eq("user_id", user.id)
     .maybeSingle();
 
@@ -24,6 +24,9 @@ async function MulaiContent() {
       initial={{
         programName: data?.program_name ?? "",
         semester: data?.semester ? String(data.semester) : "",
+        finalYear: Boolean(data?.final_year),
+        gpa: data?.gpa != null ? String(data.gpa).replace(".", ",") : "",
+        interests: data?.interests ?? [],
         skills: data?.skills ?? [],
         documents: data?.documents_owned ?? [],
       }}

@@ -220,11 +220,12 @@ describe("HasilView (S2 Lembar Bedah)", () => {
     expect(within(gpaCard).getByText("3,25")).toBeInTheDocument();
     expect(screen.getByText("1 koreksi siap disimpan.")).toBeInTheDocument();
 
-    // Confirm sends exact Correction payload
+    // Confirm sends exact Correction payload + effective job_type
     fireEvent.click(screen.getByRole("button", { name: "Konfirmasi hasil" }));
-    expect(onConfirm).toHaveBeenCalledWith([
-      { field: "min_gpa", new_value: 3.25 },
-    ]);
+    expect(onConfirm).toHaveBeenCalledWith(
+      [{ field: "min_gpa", new_value: 3.25 }],
+      "tidak_jelas",
+    );
 
     // Per-field undo restores original value
     fireEvent.click(

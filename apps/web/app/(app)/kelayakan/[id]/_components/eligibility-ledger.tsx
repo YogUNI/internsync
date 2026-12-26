@@ -51,21 +51,32 @@ export function EligibilityLedger({
   run,
   postingId,
   posting,
+  onRecheck,
+  rechecking = false,
 }: {
   run: EligibilityRun;
   postingId: string;
   posting?: PostingMeta | null;
+  onRecheck?: () => void;
+  rechecking?: boolean;
 }) {
   const summary = banner(run);
   const criteria = criteriaView(run, postingId);
   const skills = skillRows(run);
-  const passCount = criteria.filter((item) => item.status === "pass").length;
-  const failCount = criteria.filter((item) => item.status === "fail").length;
-  const unknownCount = criteria.filter(
+  const applicableCriteria = criteria.filter(
+    (item) => item.status !== "not_applicable",
+  );
+  const passCount = applicableCriteria.filter(
+    (item) => item.status === "pass",
+  ).length;
+  const failCount = applicableCriteria.filter(
+    (item) => item.status === "fail",
+  ).length;
+  const unknownCount = applicableCriteria.filter(
     (item) => item.status === "unknown",
   ).length;
-  const passPct = criteria.length
-    ? Math.round((passCount / criteria.length) * 100)
+  const passPct = applicableCriteria.length
+    ? Math.round((passCount / applicableCriteria.length) * 100)
     : 0;
   const skillPct = skillScorePercent(run.skill_score);
 
@@ -111,6 +122,16 @@ export function EligibilityLedger({
               <FileSearch className="size-4" aria-hidden="true" />
               Lihat lembar bedah
             </Link>
+          ) : null}
+          {onRecheck ? (
+            <button
+              type="button"
+              onClick={onRecheck}
+              disabled={rechecking}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-sm border border-line bg-white px-3 font-body text-sm font-medium text-navy transition-colors hover:border-line-strong hover:bg-cloud disabled:opacity-60"
+            >
+              {rechecking ? "Memeriksa…" : "Periksa ulang"}
+            </button>
           ) : null}
         </div>
 
@@ -340,7 +361,7 @@ export function EligibilityLedger({
                                     {item.skill}
                                   </td>
                                   <td className="py-2 pr-3 font-mono text-ink-muted">
-                                    {item.weight.toFixed(2)}
+                                    {item.weight.toFixed(2).replace(".", ",")}
                                   </td>
                                   <td className="py-2 pr-3 font-mono text-ink-muted">
                                     {matchPercent(item.match)}%

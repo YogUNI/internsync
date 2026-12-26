@@ -1,9 +1,12 @@
-/** Guest extraction kept in this tab only (docs/10 3.10 §6). */
+/** Guest extraction kept in browser storage with a strict 60-minute TTL (ADR 0005, docs/15 P0-07).
+ *  Uses localStorage so clicking an email magic link in a new tab preserves the ticket & draft edits. */
 
 import type { ExtractionRef, RequirementsResult } from "@/lib/api/client";
+import type { FieldName } from "@/lib/api/fields";
 
 const GUEST_KEY = "internsync:guest-extraction";
 const TEXT_PREFIX = "internsync:text:";
+const GUEST_TTL_MS = 60 * 60 * 1000;
 
 export type GuestExtraction = {
   ticket: string;
@@ -11,9 +14,19 @@ export type GuestExtraction = {
   pipeline_version: string;
   text: string;
   created_at: string;
+  draft?: Partial<Record<FieldName, unknown>>;
 };
 
-function storage(): Storage | null {
+function persistentStorage(): Storage | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function tabStorage(): Storage | null {
   if (typeof window === "undefined") return null;
   try {
     return window.sessionStorage;
@@ -33,34 +46,50 @@ export function saveGuestExtraction(
     text,
     created_at: new Date().toISOString(),
   };
-  storage()?.setItem(GUEST_KEY, JSON.stringify(stored));
+  persistentStorage()?.setItem(GUEST_KEY, JSON.stringify(stored));
   return stored;
 }
 
 export function readGuestExtraction(): GuestExtraction | null {
-  const raw = storage()?.getItem(GUEST_KEY);
+  const store = persistentStorage();
+  const raw = store?.getItem(GUEST_KEY) ?? tabStorage()?.getItem(GUEST_KEY);
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as GuestExtraction;
     if (!parsed.ticket || typeof parsed.result !== "object") return null;
+    const createdMs = Date.parse(parsed.created_at ?? "");
+    if (!Number.isNaN(createdMs) && Date.now() - createdMs > GUEST_TTL_MS) {
+      clearGuestExtraction();
+      return null;
+    }
     return parsed;
   } catch {
     return null;
   }
 }
 
+export function saveGuestDraft(draft: Partial<Record<FieldName, unknown>>): void {
+  const current = readGuestExtraction();
+  if (!current) return;
+  persistentStorage()?.setItem(
+    GUEST_KEY,
+    JSON.stringify({ ...current, draft }),
+  );
+}
+
 export function clearGuestExtraction(): void {
-  storage()?.removeItem(GUEST_KEY);
+  persistentStorage()?.removeItem(GUEST_KEY);
+  tabStorage()?.removeItem(GUEST_KEY);
 }
 
 export function saveSourceText(id: string, text: string): void {
-  storage()?.setItem(`${TEXT_PREFIX}${id}`, text);
+  tabStorage()?.setItem(`${TEXT_PREFIX}${id}`, text);
 }
 
 export function readSourceText(id: string): string | undefined {
-  return storage()?.getItem(`${TEXT_PREFIX}${id}`) ?? undefined;
+  return tabStorage()?.getItem(`${TEXT_PREFIX}${id}`) ?? undefined;
 }
 
 export function clearSourceText(id: string): void {
-  storage()?.removeItem(`${TEXT_PREFIX}${id}`);
+  tabStorage()?.removeItem(`${TEXT_PREFIX}${id}`);
 }

@@ -33,7 +33,9 @@ import {
   LIST_FIELDS,
   MAX_CORRECTIONS,
   NUMBER_FIELDS,
+  PROGRAM_TYPE_LABELS,
   buildCorrections,
+  effectiveJobType,
   fieldEntries,
   formatFieldValue,
   inputValueOf,
@@ -43,6 +45,7 @@ import {
   statusMeta,
   summarizeFields,
   type FieldName,
+  type ValidJobType,
 } from "@/lib/api/fields";
 import { cn } from "@/lib/utils";
 
@@ -60,6 +63,8 @@ export function HasilView({
   confirming,
   confirmed,
   notice,
+  initialDraft,
+  onDraftChange,
 }: {
   result: RequirementsResult;
   sourceText?: string;
@@ -68,12 +73,16 @@ export function HasilView({
   latencyMs?: number | null;
   signedIn: boolean;
   signInHref: string;
-  onConfirm: (corrections: Correction[]) => Promise<void>;
+  onConfirm: (corrections: Correction[], jobType: ValidJobType) => Promise<void>;
   confirming: boolean;
   confirmed: boolean;
   notice?: ReactNode;
+  initialDraft?: Partial<Record<FieldName, unknown>>;
+  onDraftChange?: (draft: Partial<Record<FieldName, unknown>>) => void;
 }) {
-  const [draft, setDraft] = useState<Partial<Record<FieldName, unknown>>>({});
+  const [draft, setDraft] = useState<Partial<Record<FieldName, unknown>>>(
+    () => initialDraft ?? {},
+  );
   const [editing, setEditing] = useState<FieldName | null>(null);
   const [raw, setRaw] = useState("");
   const [active, setActive] = useState<FieldName | null>(null);
@@ -93,6 +102,10 @@ export function HasilView({
       }
     };
   }, []);
+
+  useEffect(() => {
+    onDraftChange?.(draft);
+  }, [draft, onDraftChange]);
 
   const entries = useMemo(() => fieldEntries(result), [result]);
   const entryMap = useMemo(
@@ -629,39 +642,71 @@ export function HasilView({
                       </div>
                     </header>
 
-                    {isEditingThis ? (
+                    {isEditingThis && !confirmed ? (
                       <div className="flex flex-col gap-2.5">
                         <label className="sr-only" htmlFor={`edit-${name}`}>
                           Nilai baru untuk {label}
                         </label>
-                        <input
-                          id={`edit-${name}`}
-                          type={
-                            DATE_FIELDS.has(name)
-                              ? "date"
-                              : NUMBER_FIELDS.has(name)
-                                ? "number"
-                                : "text"
-                          }
-                          inputMode={
-                            NUMBER_FIELDS.has(name) ? "decimal" : undefined
-                          }
-                          step={name === "min_gpa" ? "0.01" : undefined}
-                          value={raw}
-                          onChange={(event) => setRaw(event.target.value)}
-                          onKeyDown={(event) => {
-                            if (event.key === "Enter") {
-                              event.preventDefault();
-                              saveEdit();
+                        {name === "work_mode" ? (
+                          <select
+                            id={`edit-${name}`}
+                            value={raw}
+                            onChange={(event) => setRaw(event.target.value)}
+                            autoFocus
+                            className="min-h-11 w-full rounded-sm border border-line-strong bg-white px-3 font-body text-base text-ink"
+                          >
+                            <option value="">Tidak disebutkan</option>
+                            <option value="onsite">Onsite (WFO)</option>
+                            <option value="hybrid">Hybrid</option>
+                            <option value="remote">Remote (WFH)</option>
+                          </select>
+                        ) : name === "program_type" ? (
+                          <select
+                            id={`edit-${name}`}
+                            value={raw}
+                            onChange={(event) => setRaw(event.target.value)}
+                            autoFocus
+                            className="min-h-11 w-full rounded-sm border border-line-strong bg-white px-3 font-body text-base text-ink"
+                          >
+                            <option value="">Tidak disebutkan</option>
+                            {Object.entries(PROGRAM_TYPE_LABELS).map(
+                              ([val, textLabel]) => (
+                                <option key={val} value={val}>
+                                  {textLabel}
+                                </option>
+                              ),
+                            )}
+                          </select>
+                        ) : (
+                          <input
+                            id={`edit-${name}`}
+                            type={
+                              DATE_FIELDS.has(name)
+                                ? "date"
+                                : NUMBER_FIELDS.has(name)
+                                  ? "number"
+                                  : "text"
                             }
-                            if (event.key === "Escape") {
-                              setEditing(null);
-                              setError(null);
+                            inputMode={
+                              NUMBER_FIELDS.has(name) ? "decimal" : undefined
                             }
-                          }}
-                          autoFocus
-                          className="min-h-11 w-full rounded-sm border border-line-strong bg-white px-3 font-body text-base text-ink"
-                        />
+                            step={name === "min_gpa" ? "0.01" : undefined}
+                            value={raw}
+                            onChange={(event) => setRaw(event.target.value)}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") {
+                                event.preventDefault();
+                                saveEdit();
+                              }
+                              if (event.key === "Escape") {
+                                setEditing(null);
+                                setError(null);
+                              }
+                            }}
+                            autoFocus
+                            className="min-h-11 w-full rounded-sm border border-line-strong bg-white px-3 font-body text-base text-ink"
+                          />
+                        )}
                         <p className="font-body text-xs text-ink-muted">
                           {LIST_FIELDS.has(name)
                             ? "Pisahkan dengan koma. Kosongkan untuk menandai belum disebutkan."
@@ -700,30 +745,32 @@ export function HasilView({
                         <p className="font-body text-sm text-ink-muted">
                           Tidak ada di lowongan. Isi sendiri bila kamu tahu.
                         </p>
-                        <div className="flex items-center gap-1">
-                          {edited ? (
+                        {!confirmed ? (
+                          <div className="flex items-center gap-1">
+                            {edited ? (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => undoField(name)}
+                                aria-label={`Urungkan ubahan ${label}`}
+                              >
+                                <RotateCcw className="size-4" aria-hidden="true" />
+                                Urungkan
+                              </Button>
+                            ) : null}
                             <Button
                               type="button"
-                              variant="ghost"
+                              variant="outline"
                               size="sm"
-                              onClick={() => undoField(name)}
-                              aria-label={`Urungkan ubahan ${label}`}
+                              onClick={() => startEdit(name)}
+                              aria-label={`Ubah ${label}`}
                             >
-                              <RotateCcw className="size-4" aria-hidden="true" />
-                              Urungkan
+                              <Pencil className="size-4" aria-hidden="true" />
+                              Isi sendiri
                             </Button>
-                          ) : null}
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => startEdit(name)}
-                            aria-label={`Ubah ${label}`}
-                          >
-                            <Pencil className="size-4" aria-hidden="true" />
-                            Isi sendiri
-                          </Button>
-                        </div>
+                          </div>
+                        ) : null}
                       </div>
                     ) : (
                       <>
@@ -1053,7 +1100,9 @@ export function HasilView({
           ) : signedIn ? (
             <Button
               type="button"
-              onClick={() => void onConfirm(corrections)}
+              onClick={() =>
+                void onConfirm(corrections, effectiveJobType(result, draft))
+              }
               disabled={confirming || corrections.length > MAX_CORRECTIONS}
               aria-busy={confirming}
               className="shrink-0 sm:min-w-44"

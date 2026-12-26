@@ -13,12 +13,14 @@ import {
   confirmGuestExtraction,
   type Correction,
 } from "@/lib/api/client";
+import type { ValidJobType } from "@/lib/api/fields";
 import { problemMessage } from "@/lib/api/problem";
 import { useAccessToken } from "@/lib/auth/use-access-token";
 import { sourceTextPayload } from "@/lib/consents";
 import {
   clearGuestExtraction,
   readGuestExtraction,
+  saveGuestDraft,
   type GuestExtraction,
 } from "@/lib/extraction/session-store";
 import { useConsents } from "@/lib/hooks/use-consents";
@@ -44,12 +46,18 @@ export default function GuestHasilPage() {
   }, []);
 
   const confirm = useMutation({
-    mutationFn: (corrections: Correction[]) =>
+    mutationFn: ({
+      corrections,
+      jobType,
+    }: {
+      corrections: Correction[];
+      jobType: ValidJobType;
+    }) =>
       confirmGuestExtraction(
         {
           ticket: data?.ticket ?? "",
           corrections,
-          job_type: "tidak_jelas",
+          job_type: jobType,
           source_text: sourceTextPayload(consents.store_posting_text, data?.text),
         },
         token as string,
@@ -126,8 +134,10 @@ export default function GuestHasilPage() {
         confirming={confirm.isPending}
         confirmed={false}
         notice={guestNotice}
-        onConfirm={async (corrections) => {
-          await confirm.mutateAsync(corrections);
+        initialDraft={data.draft}
+        onDraftChange={saveGuestDraft}
+        onConfirm={async (corrections, jobType) => {
+          await confirm.mutateAsync({ corrections, jobType });
         }}
       />
       {confirm.error ? (

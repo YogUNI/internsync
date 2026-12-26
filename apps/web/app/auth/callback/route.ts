@@ -6,12 +6,24 @@ import { createClient } from "@/lib/supabase/server";
 export async function GET(request: NextRequest) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
-  const next = safeNextPath(url.searchParams.get("next"));
+  const rawNext = url.searchParams.get("next");
+  const next = safeNextPath(rawNext, "/beranda");
 
   if (code) {
     const supabase = await createClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
+      // Send brand-new users without an explicit destination straight to /mulai onboarding.
+      if (!rawNext && data.user) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("user_id")
+          .eq("user_id", data.user.id)
+          .maybeSingle();
+        if (!profile) {
+          return NextResponse.redirect(new URL("/mulai", url.origin));
+        }
+      }
       return NextResponse.redirect(new URL(next, url.origin));
     }
   }
