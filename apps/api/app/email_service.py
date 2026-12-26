@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import time
 import uuid
 from dataclasses import dataclass
 from typing import Protocol
@@ -83,27 +84,43 @@ class FakeSender:
         return f"fake-{len(self.sent)}"
 
 
+UNSUBSCRIBE_TTL_DAYS = 30
+
+
 def sign_unsubscribe(token_payload: str, secret: str) -> str:
     digest = hmac.new(secret.encode("utf-8"), token_payload.encode("utf-8"), hashlib.sha256)
     return base64.urlsafe_b64encode(digest.digest()).decode("ascii").rstrip("=")
 
 
-def unsubscribe_token(user_id: uuid.UUID | str, secret: str) -> str:
-    payload = f"{user_id}|reminders"
+def unsubscribe_token(
+    user_id: uuid.UUID | str,
+    secret: str,
+    *,
+    ttl_days: int = UNSUBSCRIBE_TTL_DAYS,
+    now: float | None = None,
+) -> str:
+    exp = int((now if now is not None else time.time()) + ttl_days * 86400)
+    payload = f"{user_id}|reminders|{exp}"
     return f"{payload}|{sign_unsubscribe(payload, secret)}"
 
 
-def verify_unsubscribe_token(token: str, secret: str) -> uuid.UUID | None:
+def verify_unsubscribe_token(
+    token: str, secret: str, *, now: float | None = None
+) -> uuid.UUID | None:
     parts = token.split("|")
-    if len(parts) != 3 or not secret:
+    if len(parts) != 4 or not secret:
         return None
-    raw_id, purpose, signature = parts
+    raw_id, purpose, raw_exp, signature = parts
     if purpose != "reminders":
         return None
-    expected = sign_unsubscribe(f"{raw_id}|{purpose}", secret)
+    expected = sign_unsubscribe(f"{raw_id}|{purpose}|{raw_exp}", secret)
     if not hmac.compare_digest(expected, signature):
         return None
     try:
+        exp = int(raw_exp)
+        current = int(now if now is not None else time.time())
+        if exp < current:
+            return None
         return uuid.UUID(raw_id)
     except ValueError:
         return None

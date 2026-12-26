@@ -150,14 +150,15 @@ async def test_cron_sends_one_email_per_kind_and_skips_applied(
     first = await service.run(today=date(2026, 12, 25))
     rows_one = await _reminders(admin, app_one)
     sent_kinds = sorted(r["kind"] for r in rows_one if r["sent_at"] is not None)
-    assert sent_kinds == ["d3", "d7"]
+    # Both d7 and d3 were due on 2026-12-25: only the closest (d3) is sent; missed d7 is cleaned up.
+    assert sent_kinds == ["d3"]
     assert first.failed == 0
-    assert first.sent >= 2
+    assert first.sent >= 1
 
     second = await service.run(today=date(2026, 12, 25))
     assert second.sent == 0
     rows_after = await _reminders(admin, app_one)
-    assert sorted(r["kind"] for r in rows_after if r["sent_at"] is not None) == ["d3", "d7"]
+    assert sorted(r["kind"] for r in rows_after if r["sent_at"] is not None) == ["d3"]
 
     # The `applied` application never produced a reminder row.
     assert await _reminders(admin, app_two) == []
@@ -183,7 +184,13 @@ async def test_unsubscribe_endpoint_revokes_and_clears_reminders(
     token = unsubscribe_token(user_id, SECRET)
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-        response = await client.get("/v1/email/unsubscribe", params={"token": token})
+        confirm_page = await client.get("/v1/email/unsubscribe", params={"token": token})
+        assert confirm_page.status_code == 200
+        assert "Matikan pengingat" in confirm_page.text
+        # GET does not revoke consent yet.
+        assert len(await _reminders(admin, application_id)) == 3
+
+        response = await client.post("/v1/email/unsubscribe", data={"token": token})
     assert response.status_code == 200
     assert "Pengingat dimatikan" in response.text
 

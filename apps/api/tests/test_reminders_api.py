@@ -32,10 +32,15 @@ class StubReminderService:
 class RecordingAdmin:
     def __init__(self) -> None:
         self.inserted: list[tuple[str, list[dict[str, Any]]]] = []
+        self.rpc_calls: list[tuple[str, dict[str, Any]]] = []
 
     async def insert(self, table: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         self.inserted.append((table, rows))
         return rows
+
+    async def rpc(self, fn: str, params: dict[str, Any]) -> Any:
+        self.rpc_calls.append((fn, params))
+        return {"posters_deleted": 2, "llm_usage_deleted": 5, "audit_logs_deleted": 1}
 
 
 def _app(**overrides: Any) -> FastAPI:
@@ -81,15 +86,22 @@ def test_cron_without_email_config_returns_503() -> None:
     assert response.json()["title"] == "Email belum dikonfigurasi"
 
 
-def test_unsubscribe_link_writes_revoked_consent() -> None:
+def test_unsubscribe_get_renders_confirmation_without_mutating_and_post_revokes() -> None:
     app = _app()
     client = TestClient(app)
     user_id = uuid.uuid4()
-    response = client.get(
-        "/v1/email/unsubscribe", params={"token": unsubscribe_token(user_id, SECRET)}
-    )
-    assert response.status_code == 200
-    assert "Pengingat dimatikan" in response.text
+    tok = unsubscribe_token(user_id, SECRET)
+
+    # GET renders safe confirmation form (antivirus prefetch cannot revoke consent).
+    get_res = client.get("/v1/email/unsubscribe", params={"token": tok})
+    assert get_res.status_code == 200
+    assert "Matikan pengingat" in get_res.text
+    assert app.state.admin.inserted == []
+
+    # POST actually revokes consent.
+    post_res = client.post("/v1/email/unsubscribe", data={"token": tok})
+    assert post_res.status_code == 200
+    assert "Pengingat dimatikan" in post_res.text
     table, rows = app.state.admin.inserted[0]
     assert table == "consents"
     assert rows == [
@@ -100,6 +112,16 @@ def test_unsubscribe_link_writes_revoked_consent() -> None:
             "granted": False,
         }
     ]
+
+
+def test_retention_cron_requires_secret_and_calls_purge_rpc() -> None:
+    app = _app()
+    client = TestClient(app)
+    assert client.post("/internal/cron/retention").status_code == 401
+    res = client.post("/internal/cron/retention", headers={"x-cron-secret": SECRET})
+    assert res.status_code == 200
+    assert res.json() == {"posters_deleted": 2, "llm_usage_deleted": 5, "audit_logs_deleted": 1}
+    assert app.state.admin.rpc_calls == [("purge_expired_data", {})]
 
 
 def test_unsubscribe_rejects_bad_token() -> None:

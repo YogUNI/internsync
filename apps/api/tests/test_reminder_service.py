@@ -175,8 +175,9 @@ async def test_revoked_consent_sends_nothing() -> None:
 
     result = await _service(admin, sender).run(today=date(2026, 12, 21))
     assert result.sent == 0
+    assert result.skipped == 1
     assert sender.sent == []
-    assert admin.reminders[row["id"]]["sent_at"] is None
+    assert row["id"] in admin.deleted
 
 
 async def test_not_due_yet_is_left_alone() -> None:
@@ -208,3 +209,36 @@ async def test_provider_failure_records_error_for_retry() -> None:
     retry = await _service(admin, sender).run(today=date(2026, 12, 21))
     assert retry.sent == 1
     assert admin.reminders[row["id"]]["error"] is None
+
+
+def test_expired_unsubscribe_token_is_rejected() -> None:
+    user_id = uuid.uuid4()
+    token = unsubscribe_token(user_id, SECRET, ttl_days=1, now=1_000_000)
+    assert verify_unsubscribe_token(token, SECRET, now=1_000_000 + 3600) == user_id
+    assert verify_unsubscribe_token(token, SECRET, now=1_000_000 + 90_000) is None
+
+
+async def test_overdue_reminders_send_only_closest_and_skip_expired_deadline() -> None:
+    user_id = str(uuid.uuid4())
+    app_id = str(uuid.uuid4())
+    r_d7 = _row("d7", send_on="2026-12-20", user_id=user_id)
+    r_d3 = _row("d3", send_on="2026-12-24", user_id=user_id)
+    r_d7["application_id"] = app_id
+    r_d3["application_id"] = app_id
+    r_expired = _row("d1", send_on="2026-12-19", user_id=user_id)
+    r_expired["applications"]["deadline"] = "2026-12-20"
+    r_foreign = _row("d3", send_on="2026-12-24", user_id=user_id)
+    r_foreign["applications"]["postings"]["user_id"] = str(uuid.uuid4())
+
+    admin = FakeAdmin([r_d7, r_d3, r_expired, r_foreign], consents={user_id: True})
+    admin.users[user_id] = "uji@internsync.test"
+    sender = FakeSender()
+
+    result = await _service(admin, sender).run(today=date(2026, 12, 25))
+    assert result.sent == 1
+    assert result.skipped == 3
+    assert len(sender.sent) == 1
+    assert "3 hari" in sender.sent[0].subject
+    assert r_d7["id"] in admin.deleted
+    assert r_expired["id"] in admin.deleted
+    assert r_foreign["id"] in admin.deleted

@@ -125,10 +125,17 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Unsubscribe */
-        get: operations["unsubscribe_v1_email_unsubscribe_get"];
+        /**
+         * Unsubscribe Confirm Page
+         * @description Render confirmation form on GET so email link-scanners cannot revoke consent.
+         */
+        get: operations["unsubscribe_confirm_page_v1_email_unsubscribe_get"];
         put?: never;
-        post?: never;
+        /**
+         * Unsubscribe Execute
+         * @description Revoke `reminders` consent via POST form or RFC 8058 One-Click Unsubscribe.
+         */
+        post: operations["unsubscribe_execute_v1_email_unsubscribe_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -237,6 +244,26 @@ export interface paths {
         put?: never;
         /** Run Reminders */
         post: operations["run_reminders_internal_cron_reminders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/cron/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Retention
+         * @description Purge posters > 1 hour and llm_usage/audit_logs > 90 days (docs/08 §4, docs/15 P1-10).
+         */
+        post: operations["run_retention_internal_cron_retention_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1102,7 +1129,7 @@ export interface operations {
             };
         };
     };
-    unsubscribe_v1_email_unsubscribe_get: {
+    unsubscribe_confirm_page_v1_email_unsubscribe_get: {
         parameters: {
             query?: {
                 token?: string;
@@ -1122,7 +1149,7 @@ export interface operations {
                     "text/html": string;
                 };
             };
-            /** @description tautan tidak sah */
+            /** @description tautan tidak sah atau kedaluwarsa */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1140,6 +1167,65 @@ export interface operations {
             };
             /** @description rate_limited */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description layanan tidak tersedia */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unsubscribe_execute_v1_email_unsubscribe_post: {
+        parameters: {
+            query?: {
+                token?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description tautan tidak sah atau kedaluwarsa */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description layanan tidak tersedia */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1492,6 +1578,42 @@ export interface operations {
                 content?: never;
             };
             /** @description email belum dikonfigurasi */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    run_retention_internal_cron_retention_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ringkasan penghapusan data kedaluwarsa */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description unauthorized (x-cron-secret) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description database belum dikonfigurasi */
             503: {
                 headers: {
                     [name: string]: unknown;

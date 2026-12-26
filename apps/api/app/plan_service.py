@@ -104,7 +104,7 @@ class PlanService:
 
         application = await self._ensure_application(posting_id, user_id, deadline)
         application_id = uuid.UUID(str(application["id"]))
-        existing_rows = await self._tasks(application_id)
+        existing_rows = await self._tasks(application_id, user_id)
 
         if existing_rows and not regenerate:
             return self._payload(application, posting_id, existing_rows)
@@ -126,9 +126,10 @@ class PlanService:
         if guide_extraction_id is not None:
             # Langkah sudah menjadi tugas; teks panduan tidak perlu disimpan.
             await self._admin.delete(
-                "extractions", params={"id": f"eq.{guide_extraction_id}"}
+                "extractions",
+                params={"id": f"eq.{guide_extraction_id}", "user_id": f"eq.{user_id}"},
             )
-        rows = await self._tasks(application_id)
+        rows = await self._tasks(application_id, user_id)
         return self._payload(application, posting_id, rows)
 
     async def _ensure_application(
@@ -169,12 +170,15 @@ class PlanService:
             return again
         return rows[0]
 
-    async def _tasks(self, application_id: uuid.UUID) -> list[dict[str, Any]]:
+    async def _tasks(
+        self, application_id: uuid.UUID, user_id: uuid.UUID
+    ) -> list[dict[str, Any]]:
         assert self._admin is not None
         return await self._admin.select(
             "tasks",
             params={
                 "application_id": f"eq.{application_id}",
+                "user_id": f"eq.{user_id}",
                 "order": "sort_order.asc",
             },
         )
@@ -259,6 +263,7 @@ class PlanService:
 
         params = {
             "application_id": f"eq.{application_id}",
+            "user_id": f"eq.{user_id}",
             "source": "neq.user",
             "status": "neq.done",
         }

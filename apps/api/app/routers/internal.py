@@ -35,3 +35,28 @@ async def run_reminders(
         )
     result = await service.run(today=datetime.now(UTC).date())
     return {"sent": result.sent, "failed": result.failed, "skipped": result.skipped}
+
+
+@router.post(
+    "/cron/retention",
+    responses={
+        200: {"description": "Ringkasan penghapusan data kedaluwarsa"},
+        401: {"description": "unauthorized (x-cron-secret)"},
+        503: {"description": "database belum dikonfigurasi"},
+    },
+)
+async def run_retention(
+    request: Request,
+    _: None = Depends(require_cron_secret),
+) -> dict[str, Any]:
+    """Purge posters > 1 hour and llm_usage/audit_logs > 90 days (docs/08 §4, docs/15 P1-10)."""
+    admin: Any = getattr(request.app.state, "admin", None)
+    if admin is None:
+        raise ProblemError(
+            503,
+            "internal_error",
+            "Database belum dikonfigurasi",
+            "Layanan database belum siap.",
+        )
+    summary = await admin.rpc("purge_expired_data", {})
+    return dict(summary) if isinstance(summary, dict) else {"result": summary}

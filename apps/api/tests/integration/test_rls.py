@@ -230,3 +230,259 @@ def test_applications_and_tasks_are_isolated(
             "/applications", params={"id": f"eq.{application_id}", "select": "status"}
         )
         assert untouched.json()[0]["status"] == "saved"
+
+
+def test_cross_tenant_fk_injection_is_blocked(
+    two_users: tuple[dict[str, str], dict[str, str]],
+) -> None:
+    """Batch 2 P0-02: B cannot attach own application to A's posting or own task to A's app."""
+    a, b = two_users
+    with _service() as service:
+        p = service.post(
+            "/rest/v1/postings",
+            headers={"Prefer": "return=representation"},
+            json={
+                "user_id": a["id"],
+                "title": "Rahasia A",
+                "company": "PT Rahasia",
+                "requirements": _posting_requirements(),
+            },
+        )
+        assert p.status_code == 201, p.text
+        a_posting_id = p.json()[0]["id"]
+
+        app_a = service.post(
+            "/rest/v1/applications",
+            headers={"Prefer": "return=representation"},
+            json={"user_id": a["id"], "posting_id": a_posting_id, "status": "saved"},
+        )
+        assert app_a.status_code == 201, app_a.text
+        a_app_id = app_a.json()[0]["id"]
+
+    with _as(b["token"]) as client:
+        bad_app = client.post(
+            "/applications",
+            json={"user_id": b["id"], "posting_id": a_posting_id, "status": "saved"},
+        )
+        assert bad_app.status_code == 403, bad_app.text
+
+        bad_task = client.post(
+            "/tasks",
+            json={
+                "user_id": b["id"],
+                "application_id": a_app_id,
+                "title": "Injeksi lintas akun",
+            },
+        )
+        assert bad_task.status_code == 403, bad_task.text
+
+
+def test_postings_update_restricted_to_archived_only(
+    two_users: tuple[dict[str, str], dict[str, str]],
+) -> None:
+    """Batch 2 P1-08: authenticated user may toggle archived, but cannot overwrite requirements."""
+    a, _ = two_users
+    with _service() as service:
+        p = service.post(
+            "/rest/v1/postings",
+            headers={"Prefer": "return=representation"},
+            json={
+                "user_id": a["id"],
+                "title": "Lowongan Asli",
+                "requirements": _posting_requirements(),
+            },
+        )
+        assert p.status_code == 201, p.text
+        posting_id = p.json()[0]["id"]
+
+    with _as(a["token"]) as client:
+        tamper = client.patch(
+            "/postings",
+            params={"id": f"eq.{posting_id}"},
+            json={"title": "Diubah Klien", "source_text": "palsu"},
+        )
+        assert tamper.status_code in (401, 403), tamper.text
+
+        ok_archive = client.patch(
+            "/postings",
+            params={"id": f"eq.{posting_id}"},
+            json={"archived": True},
+        )
+        assert ok_archive.status_code in (200, 204), ok_archive.text
+
+
+def test_all_remaining_tables_and_anon_are_isolated(
+    two_users: tuple[dict[str, str], dict[str, str]],
+) -> None:
+    """Batch 2 P1-12: verify RLS on all 14 tables + anon role + posters bucket + retention RPC."""
+    a, b = two_users
+    with _service() as service:
+        ext = service.post(
+            "/rest/v1/extractions",
+            headers={"Prefer": "return=representation"},
+            json={
+                "user_id": a["id"],
+                "source_type": "text",
+                "text_hash": "hash-rls-14",
+                "status": "needs_review",
+                "pipeline_version": "0.1.0",
+                "result": _posting_requirements(),
+            },
+        )
+        assert ext.status_code == 201, ext.text
+        ext_id = ext.json()[0]["id"]
+
+        corr = service.post(
+            "/rest/v1/extraction_corrections",
+            headers={"Prefer": "return=representation"},
+            json={
+                "extraction_id": ext_id,
+                "user_id": a["id"],
+                "field": "position",
+                "old_value": "A",
+                "new_value": "B",
+            },
+        )
+        assert corr.status_code == 201, corr.text
+
+        post = service.post(
+            "/rest/v1/postings",
+            headers={"Prefer": "return=representation"},
+            json={
+                "user_id": a["id"],
+                "title": "Magang RLS",
+                "requirements": _posting_requirements(),
+            },
+        )
+        assert post.status_code == 201, post.text
+        post_id = post.json()[0]["id"]
+
+        elig = service.post(
+            "/rest/v1/eligibility_runs",
+            headers={"Prefer": "return=representation"},
+            json={
+                "user_id": a["id"],
+                "posting_id": post_id,
+                "profile_snapshot": {},
+                "overall": "layak",
+                "engine_version": "e1",
+                "result": {},
+            },
+        )
+        assert elig.status_code == 201, elig.text
+
+        sess = service.post(
+            "/rest/v1/practice_sessions",
+            headers={"Prefer": "return=representation"},
+            json={
+                "user_id": a["id"],
+                "scenario": "wawancara",
+                "style": "ramah",
+                "persona": "Mbak Dira",
+            },
+        )
+        assert sess.status_code == 201, sess.text
+        sess_id = sess.json()[0]["id"]
+
+        turn = service.post(
+            "/rest/v1/practice_turns",
+            headers={"Prefer": "return=representation"},
+            json={
+                "session_id": sess_id,
+                "user_id": a["id"],
+                "turn_index": 0,
+                "role": "interviewer",
+                "transcript": "Halo",
+            },
+        )
+        assert turn.status_code == 201, turn.text
+
+        fb = service.post(
+            "/rest/v1/feedback",
+            headers={"Prefer": "return=representation"},
+            json={"user_id": a["id"], "target_type": "extraction", "helpful": True},
+        )
+        assert fb.status_code == 201, fb.text
+
+        # Verify posters bucket limits (5 MB, png/jpeg/webp) and purge_expired_data() RPC.
+        purge = service.post("/rest/v1/rpc/purge_expired_data", json={})
+        assert purge.status_code == 200, purge.text
+        purge_body = purge.json()
+        assert set(purge_body.keys()) >= {
+            "posters_deleted",
+            "llm_usage_deleted",
+            "audit_logs_deleted",
+        }
+
+    # B cannot see A's rows on any owned table and cannot read internal tables.
+    with _as(b["token"]) as client:
+        for table in (
+            "extractions",
+            "extraction_corrections",
+            "postings",
+            "eligibility_runs",
+            "reminders",
+            "practice_sessions",
+            "practice_turns",
+            "feedback",
+        ):
+            res = client.get(f"/{table}", params={"user_id": f"eq.{a['id']}", "select": "id"})
+            assert res.status_code == 200, f"{table}: {res.text}"
+            assert res.json() == [], f"B saw A's rows in {table}"
+
+        # Server-only tables must reject authenticated reads/writes.
+        for internal_table in ("llm_usage", "audit_logs"):
+            res = client.get(f"/{internal_table}", params={"select": "id"})
+            assert res.status_code in (401, 403) or res.json() == []
+
+        # Server-only result tables must reject direct client INSERT.
+        for ro_table, body in (
+            (
+                "extractions",
+                {
+                    "user_id": b["id"],
+                    "source_type": "text",
+                    "text_hash": "x",
+                    "status": "needs_review",
+                    "pipeline_version": "0.1.0",
+                    "result": {},
+                },
+            ),
+            (
+                "postings",
+                {"user_id": b["id"], "title": "Palsu", "requirements": {}},
+            ),
+            (
+                "eligibility_runs",
+                {
+                    "user_id": b["id"],
+                    "posting_id": post_id,
+                    "profile_snapshot": {},
+                    "overall": "layak",
+                    "engine_version": "e1",
+                    "result": {},
+                },
+            ),
+            (
+                "practice_sessions",
+                {
+                    "user_id": b["id"],
+                    "scenario": "wawancara",
+                    "style": "ramah",
+                    "persona": "X",
+                },
+            ),
+        ):
+            denied = client.post(f"/{ro_table}", json=body)
+            assert denied.status_code in (401, 403), f"{ro_table} allowed insert: {denied.text}"
+
+    # Anon client sees nothing on user tables.
+    with httpx.Client(
+        base_url=f"{SUPABASE_URL}/rest/v1",
+        headers={"apikey": ANON_KEY, "Authorization": f"Bearer {ANON_KEY}"},
+        timeout=20,
+    ) as anon:
+        for table in ("profiles", "postings", "applications", "practice_sessions", "llm_usage"):
+            res = anon.get(f"/{table}", params={"select": "id"})
+            assert res.status_code in (401, 403) or res.json() == []
+

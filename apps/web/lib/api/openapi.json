@@ -453,8 +453,9 @@
         "tags": [
           "reminders"
         ],
-        "summary": "Unsubscribe",
-        "operationId": "unsubscribe_v1_email_unsubscribe_get",
+        "summary": "Unsubscribe Confirm Page",
+        "description": "Render confirmation form on GET so email link-scanners cannot revoke consent.",
+        "operationId": "unsubscribe_confirm_page_v1_email_unsubscribe_get",
         "parameters": [
           {
             "name": "token",
@@ -479,10 +480,64 @@
             }
           },
           "400": {
-            "description": "tautan tidak sah"
+            "description": "tautan tidak sah atau kedaluwarsa"
           },
           "429": {
             "description": "rate_limited"
+          },
+          "503": {
+            "description": "layanan tidak tersedia"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "reminders"
+        ],
+        "summary": "Unsubscribe Execute",
+        "description": "Revoke `reminders` consent via POST form or RFC 8058 One-Click Unsubscribe.",
+        "operationId": "unsubscribe_execute_v1_email_unsubscribe_post",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "tautan tidak sah atau kedaluwarsa"
+          },
+          "429": {
+            "description": "rate_limited"
+          },
+          "503": {
+            "description": "layanan tidak tersedia"
           },
           "422": {
             "description": "Validation Error",
@@ -902,6 +957,41 @@
           },
           "503": {
             "description": "email belum dikonfigurasi"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/internal/cron/retention": {
+      "post": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Run Retention",
+        "description": "Purge posters > 1 hour and llm_usage/audit_logs > 90 days (docs/08 \u00a74, docs/15 P1-10).",
+        "operationId": "run_retention_internal_cron_retention_post",
+        "responses": {
+          "200": {
+            "description": "Ringkasan penghapusan data kedaluwarsa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Run Retention Internal Cron Retention Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized (x-cron-secret)"
+          },
+          "503": {
+            "description": "database belum dikonfigurasi"
           }
         },
         "security": [
