@@ -50,6 +50,18 @@ export function saveGuestExtraction(
   return stored;
 }
 
+export function saveManualGuestExtraction(text: string): GuestExtraction {
+  const stored: GuestExtraction = {
+    ticket: "manual-fallback",
+    result: {} as RequirementsResult,
+    pipeline_version: "manual",
+    text,
+    created_at: new Date().toISOString(),
+  };
+  persistentStorage()?.setItem(GUEST_KEY, JSON.stringify(stored));
+  return stored;
+}
+
 export function readGuestExtraction(): GuestExtraction | null {
   const store = persistentStorage();
   const raw = store?.getItem(GUEST_KEY) ?? tabStorage()?.getItem(GUEST_KEY);

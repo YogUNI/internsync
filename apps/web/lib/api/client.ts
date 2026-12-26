@@ -80,6 +80,46 @@ export function createExtraction(
   );
 }
 
+export function createExtractionFromUrl(
+  url: string,
+  token?: string | null,
+  signal?: AbortSignal,
+): Promise<ExtractionResponse> {
+  return request<ExtractionResponse>(
+    "/v1/extractions",
+    {
+      method: "POST",
+      body: JSON.stringify({ source_type: "url", url, save: true }),
+      signal,
+    },
+    token,
+  );
+}
+
+export type PosterMime = "image/png" | "image/jpeg" | "image/webp";
+
+export function createExtractionFromImage(
+  imageBase64: string,
+  imageMime: PosterMime,
+  token?: string | null,
+  signal?: AbortSignal,
+): Promise<ExtractionResponse> {
+  return request<ExtractionResponse>(
+    "/v1/extractions",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        source_type: "image",
+        image_base64: imageBase64,
+        image_mime: imageMime,
+        save: true,
+      }),
+      signal,
+    },
+    token,
+  );
+}
+
 export function fetchExtraction(
   id: string,
   token: string,

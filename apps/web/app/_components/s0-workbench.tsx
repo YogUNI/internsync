@@ -1,59 +1,169 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { FileText } from "lucide-react";
+import { FileText, Image as ImageIcon, Link2, Upload, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 
 import { ErrorState } from "@/components/domain/error-state";
 import { PasteBox } from "@/components/domain/paste-box";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { createExtraction, isGuestResponse } from "@/lib/api/client";
+import {
+  createExtraction,
+  createExtractionFromImage,
+  createExtractionFromUrl,
+  isGuestResponse,
+  type PosterMime,
+} from "@/lib/api/client";
 import { canFillManually, problemMessage } from "@/lib/api/problem";
 import { useAccessToken } from "@/lib/auth/use-access-token";
 import { SAMPLE_POSTING_TEXT } from "@/lib/copy/landing";
 import {
   saveGuestExtraction,
+  saveManualGuestExtraction,
   saveSourceText,
 } from "@/lib/extraction/session-store";
+import { cn } from "@/lib/utils";
 
 const MIN_LENGTH = 40;
 const MAX_LENGTH = 30_000;
+const MAX_POSTER_BYTES = 5 * 1024 * 1024;
+const ALLOWED_MIMES = new Set<string>(["image/png", "image/jpeg", "image/webp"]);
+
+type InputMode = "text" | "url" | "image";
+
+type Submission =
+  | { mode: "text"; text: string }
+  | { mode: "url"; url: string }
+  | { mode: "image"; base64: string; mime: PosterMime; fileName: string };
 
 export function S0Workbench() {
+  const [mode, setMode] = useState<InputMode>("text");
   const [text, setText] = useState("");
+  const [url, setUrl] = useState("");
+  const [poster, setPoster] = useState<{
+    base64: string;
+    mime: PosterMime;
+    name: string;
+    sizeKb: number;
+  } | null>(null);
+  const [posterError, setPosterError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const router = useRouter();
   const { token } = useAccessToken();
   const { show } = useToast();
 
   const mutation = useMutation({
-    mutationFn: (source: string) => createExtraction(source, token),
-    onSuccess: (response, source) => {
+    mutationFn: (payload: Submission) => {
+      if (payload.mode === "url") {
+        return createExtractionFromUrl(payload.url, token);
+      }
+      if (payload.mode === "image") {
+        return createExtractionFromImage(payload.base64, payload.mime, token);
+      }
+      return createExtraction(payload.text, token);
+    },
+    onSuccess: (response, payload) => {
+      const sourceText =
+        payload.mode === "text"
+          ? payload.text
+          : payload.mode === "url"
+            ? payload.url
+            : `Poster: ${payload.fileName}`;
       if (isGuestResponse(response)) {
-        saveGuestExtraction(response, source);
+        saveGuestExtraction(response, sourceText);
         router.push("/hasil/tamu");
         return;
       }
-      saveSourceText(response.id, source);
+      saveSourceText(response.id, sourceText);
       router.push(`/hasil/${response.id}`);
     },
   });
 
   const reading = mutation.isPending;
+  const trimmedUrl = url.trim();
+  const validUrl =
+    /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(trimmedUrl) &&
+    trimmedUrl.length <= 2048;
+
   const canSubmit =
-    text.trim().length >= MIN_LENGTH && text.length <= MAX_LENGTH && !reading;
+    !reading &&
+    (mode === "text"
+      ? text.trim().length >= MIN_LENGTH && text.length <= MAX_LENGTH
+      : mode === "url"
+        ? validUrl
+        : poster !== null);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canSubmit) return;
-    mutation.mutate(text);
+    if (mode === "text") {
+      mutation.mutate({ mode: "text", text });
+    } else if (mode === "url") {
+      mutation.mutate({ mode: "url", url: trimmedUrl });
+    } else if (poster) {
+      mutation.mutate({
+        mode: "image",
+        base64: poster.base64,
+        mime: poster.mime,
+        fileName: poster.name,
+      });
+    }
   }
 
   function handleFillSample() {
+    setMode("text");
     setText(SAMPLE_POSTING_TEXT);
     show("Contoh lowongan PR Intern dimuat. Klik Baca lowongan untuk mencoba.");
   }
+
+  function handlePosterChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    setPosterError(null);
+    if (!file) return;
+    if (!ALLOWED_MIMES.has(file.type)) {
+      setPosterError("Format poster harus PNG, JPG, atau WebP.");
+      return;
+    }
+    if (file.size > MAX_POSTER_BYTES) {
+      setPosterError("Ukuran poster maksimal 5 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      const base64 = result.includes(",") ? result.split(",", 2)[1] : result;
+      if (!base64) {
+        setPosterError("Gagal membaca file poster. Coba pilih ulang.");
+        return;
+      }
+      setPoster({
+        base64,
+        mime: file.type as PosterMime,
+        name: file.name,
+        sizeKb: Math.max(1, Math.round(file.size / 1024)),
+      });
+    };
+    reader.onerror = () => {
+      setPosterError("Gagal membaca file poster.");
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function handleManualFallback() {
+    const fallbackText =
+      mode === "text" ? text : mode === "url" ? trimmedUrl : (poster?.name ?? "");
+    saveManualGuestExtraction(fallbackText);
+    router.push("/hasil/tamu");
+  }
+
+  const tabs: { key: InputMode; label: string; icon: typeof FileText }[] = [
+    { key: "text", label: "Tempel teks", icon: FileText },
+    { key: "url", label: "Tautan publik", icon: Link2 },
+    { key: "image", label: "Unggah poster", icon: ImageIcon },
+  ];
 
   return (
     <form
@@ -62,27 +172,150 @@ export function S0Workbench() {
       className="flex flex-col gap-3 rounded-lg border border-line bg-white p-4 shadow-card sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-mono text-xs text-ink-muted">
-          Teks lowongan magang (ID / EN)
-        </span>
-        <button
-          type="button"
-          onClick={handleFillSample}
-          disabled={reading}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-sm px-2.5 font-body text-xs font-semibold text-action transition-colors hover:bg-cloud active:scale-[0.98] disabled:opacity-50"
+        <div
+          role="tablist"
+          aria-label="Cara memasukkan lowongan"
+          className="inline-flex flex-wrap gap-1 rounded-sm border border-line bg-cloud p-1"
         >
-          <FileText className="size-4" strokeWidth={1.75} aria-hidden="true" />
-          Isi contoh lowongan
-        </button>
+          {tabs.map(({ key, label, icon: Icon }) => {
+            const active = mode === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                disabled={reading}
+                onClick={() => {
+                  setMode(key);
+                  setPosterError(null);
+                  mutation.reset();
+                }}
+                className={cn(
+                  "inline-flex min-h-11 items-center gap-1.5 rounded-sm px-3 font-body text-xs font-semibold transition-colors",
+                  active
+                    ? "bg-white text-navy shadow-card"
+                    : "text-ink-muted hover:text-navy",
+                )}
+              >
+                <Icon className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
+        {mode === "text" ? (
+          <button
+            type="button"
+            onClick={handleFillSample}
+            disabled={reading}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-sm px-2.5 font-body text-xs font-semibold text-action transition-colors hover:bg-cloud active:scale-[0.98] disabled:opacity-50"
+          >
+            <FileText className="size-4" strokeWidth={1.75} aria-hidden="true" />
+            Isi contoh lowongan
+          </button>
+        ) : null}
       </div>
 
-      <PasteBox
-        value={text}
-        onChange={setText}
-        maxLength={MAX_LENGTH}
-        label="Lowongan"
-        placeholder="Tempel teks lowongan di sini. Sertakan syarat dan tenggatnya bila ada…"
-      />
+      {mode === "text" ? (
+        <PasteBox
+          value={text}
+          onChange={setText}
+          maxLength={MAX_LENGTH}
+          label="Lowongan"
+          placeholder="Tempel teks lowongan di sini. Sertakan syarat dan tenggatnya bila ada…"
+        />
+      ) : null}
+
+      {mode === "url" ? (
+        <div className="flex flex-col gap-2">
+          <label
+            htmlFor="posting-url"
+            className="font-body text-sm font-medium text-ink"
+          >
+            Tautan halaman lowongan publik
+          </label>
+          <input
+            id="posting-url"
+            type="url"
+            value={url}
+            onChange={(event) => setUrl(event.target.value)}
+            placeholder="https://perusahaan.id/karir/magang-data-analyst"
+            className="min-h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink"
+          />
+          <p className="font-body text-xs text-ink-muted">
+            Berfungsi untuk halaman karir publik tanpa login. Untuk Instagram
+            atau LinkedIn yang butuh login, salin teksnya atau unggah posternya.
+          </p>
+        </div>
+      ) : null}
+
+      {mode === "image" ? (
+        <div className="flex flex-col gap-2">
+          <input
+            ref={fileInputRef}
+            id="poster-upload"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            onChange={handlePosterChange}
+            className="sr-only"
+          />
+          {poster ? (
+            <div className="flex items-center justify-between gap-3 rounded-sm border border-blue/40 bg-cloud px-4 py-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <ImageIcon
+                  className="size-5 shrink-0 text-action"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <p className="truncate font-body text-sm font-semibold text-navy">
+                    {poster.name}
+                  </p>
+                  <p className="font-mono text-xs text-ink-muted">
+                    {poster.mime.replace("image/", "").toUpperCase()} ·{" "}
+                    {poster.sizeKb} KB · tidak disimpan ke server
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setPoster(null);
+                  if (fileInputRef.current) fileInputRef.current.value = "";
+                }}
+                aria-label="Hapus poster terpilih"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-sm text-ink-muted hover:bg-white hover:text-navy"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="flex min-h-36 flex-col items-center justify-center gap-2 rounded-sm border-2 border-dashed border-line-strong bg-cloud/60 px-4 py-6 text-center transition-colors hover:border-blue hover:bg-cloud"
+            >
+              <Upload
+                className="size-6 text-action"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span className="font-body text-sm font-semibold text-navy">
+                Pilih poster lowongan (PNG, JPG, WebP)
+              </span>
+              <span className="font-body text-xs text-ink-muted">
+                Maksimal 5 MB. Poster dibaca langsung lalu tidak disimpan.
+              </span>
+            </button>
+          )}
+          {posterError ? (
+            <p role="alert" className="font-body text-xs font-medium text-danger">
+              {posterError}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
         <Button
@@ -91,16 +324,14 @@ export function S0Workbench() {
           aria-busy={reading}
           className="min-w-40 active:scale-[0.98]"
         >
-          {reading ? "Membaca…" : "Baca lowongan"}
+          {reading
+            ? "Membaca…"
+            : mode === "image"
+              ? "Baca poster"
+              : mode === "url"
+                ? "Baca tautan"
+                : "Baca lowongan"}
         </Button>
-
-        <button
-          type="button"
-          onClick={() => show("Unggah poster segera hadir.")}
-          className="min-h-11 font-body text-sm text-ink-muted underline underline-offset-4 hover:text-navy"
-        >
-          atau unggah poster (segera hadir)
-        </button>
       </div>
 
       <div aria-live="polite" className="min-h-5">
@@ -115,8 +346,11 @@ export function S0Workbench() {
           </div>
         ) : (
           <p className="font-body text-xs text-ink-muted">
-            Minimal {MIN_LENGTH} karakter. Tanpa akun, hasil tetap bisa dicoba
-            selama 60 menit dan teks tidak disimpan tanpa izinmu.
+            {mode === "text"
+              ? `Minimal ${MIN_LENGTH} karakter. Tanpa akun, hasil tetap bisa dicoba selama 60 menit dan teks tidak disimpan tanpa izinmu.`
+              : mode === "url"
+                ? "Tautan diambil secara aman tanpa scraping; tidak menyimpan data pribadi."
+                : "Poster dibaca untuk mengekstrak syaratnya dan tidak disimpan permanen."}
           </p>
         )}
       </div>
@@ -127,15 +361,31 @@ export function S0Workbench() {
           description={problemMessage(mutation.error)}
           action={
             canFillManually(mutation.error) ? (
-              <p className="font-body text-sm text-ink">
-                Sementara ini kamu bisa mencatat syaratnya sendiri setelah masuk
-                ke akunmu.
-              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleManualFallback}
+                >
+                  Isi manual di Lembar Bedah
+                </Button>
+              </div>
             ) : (
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => mutation.mutate(text)}
+                onClick={() => {
+                  if (mode === "text") mutation.mutate({ mode: "text", text });
+                  else if (mode === "url")
+                    mutation.mutate({ mode: "url", url: trimmedUrl });
+                  else if (poster)
+                    mutation.mutate({
+                      mode: "image",
+                      base64: poster.base64,
+                      mime: poster.mime,
+                      fileName: poster.name,
+                    });
+                }}
                 disabled={!canSubmit}
               >
                 Coba lagi

@@ -86,6 +86,43 @@ class OpenAICompatibleClient:
         response = await self._post("/chat/completions", payload)
         return self._parse(response)
 
+    async def extract_image(
+        self,
+        image_base64: str,
+        mime_type: str,
+        schema: dict[str, Any],
+        prompt_vars: dict[str, str],
+        model: str | None = None,
+    ) -> LLMResult:
+        """Multimodal JSON extraction for internship posters (OpenAI-compatible image_url)."""
+        system = prompt_vars.get("system")
+        user = prompt_vars.get("user")
+        if not system or not user:
+            raise ValueError("prompt_vars harus berisi 'system' dan 'user'")
+
+        payload: dict[str, Any] = {
+            "model": model or self._model,
+            "temperature": 0,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": system},
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": user},
+                        {
+                            "type": "image_url",
+                            "image_url": {
+                                "url": f"data:{mime_type};base64,{image_base64}"
+                            },
+                        },
+                    ],
+                },
+            ],
+        }
+        response = await self._post("/chat/completions", payload)
+        return self._parse(response)
+
     async def chat(
         self,
         messages: list[dict[str, str]],

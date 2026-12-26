@@ -11,7 +11,7 @@
           "extractions"
         ],
         "summary": "Create Extraction",
-        "description": "Text/URL is processed synchronously; images (202/polling) are not enabled yet.",
+        "description": "Text, public URL, and poster images (\u2264 5 MB) are processed synchronously.",
         "operationId": "create_extraction_v1_extractions_post",
         "parameters": [
           {
@@ -149,6 +149,9 @@
           },
           "404": {
             "description": "not_found"
+          },
+          "429": {
+            "description": "rate_limited"
           },
           "422": {
             "description": "Validation Error",
@@ -1512,6 +1515,33 @@
               }
             ],
             "title": "Image Path"
+          },
+          "image_base64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Base64"
+          },
+          "image_mime": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "image/png",
+                  "image/jpeg",
+                  "image/webp"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Mime"
           },
           "save": {
             "type": "boolean",

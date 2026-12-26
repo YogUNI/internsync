@@ -21,7 +21,36 @@ SECURITY_HEADERS: tuple[tuple[str, str], ...] = (
     ("X-Frame-Options", "DENY"),
 )
 
+# 8 MB accommodates 5 MB posters encoded in base64 (~6.7 MB) plus JSON wrapper.
+MAX_REQUEST_BODY_BYTES = 8 * 1024 * 1024
+
 _logger = get_logger("internsync.http")
+
+
+class BodySizeLimitMiddleware(BaseHTTPMiddleware):
+    """Reject oversized HTTP request bodies with 413 payload_too_large (docs/05 §1)."""
+
+    async def dispatch(
+        self,
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        content_length = request.headers.get("content-length")
+        if content_length:
+            try:
+                if int(content_length) > MAX_REQUEST_BODY_BYTES:
+                    from app.errors import problem_response
+
+                    return problem_response(
+                        request,
+                        status=413,
+                        code="payload_too_large",
+                        title="Payload too large",
+                        detail="Ukuran permintaan melebihi batas maksimal 8 MB.",
+                    )
+            except ValueError:
+                pass
+        return await call_next(request)
 
 
 def sanitize_request_id(raw: str | None) -> str:

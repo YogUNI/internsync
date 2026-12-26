@@ -15,7 +15,7 @@ export interface paths {
         put?: never;
         /**
          * Create Extraction
-         * @description Text/URL is processed synchronously; images (202/polling) are not enabled yet.
+         * @description Text, public URL, and poster images (≤ 5 MB) are processed synchronously.
          */
         post: operations["create_extraction_v1_extractions_post"];
         delete?: never;
@@ -525,6 +525,10 @@ export interface components {
             url?: string | null;
             /** Image Path */
             image_path?: string | null;
+            /** Image Base64 */
+            image_base64?: string | null;
+            /** Image Mime */
+            image_mime?: ("image/png" | "image/jpeg" | "image/webp") | null;
             /**
              * Save
              * @default true
@@ -880,6 +884,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

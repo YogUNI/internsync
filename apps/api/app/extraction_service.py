@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import hashlib
 import time
 import uuid
 from dataclasses import dataclass
@@ -14,12 +16,13 @@ from internsync_ai.llm import LLMClient, UsageService
 from internsync_ai.llm import errors as llm_errors
 from internsync_ai.models import JobRequirements
 from internsync_ai.preprocess.fetch_url import FetchError, fetch_url
+from internsync_ai.tier3_llm.extract_image import extract_from_image
 
 from app.ai_gate import decide_gate, record_usage
 from app.config import Settings
 from app.db import SupabaseAdmin
 from app.errors import ProblemError
-from app.schemas.extraction import MAX_TEXT_CHARS, ExtractionRequest
+from app.schemas.extraction import MAX_IMAGE_BYTES, MAX_TEXT_CHARS, ExtractionRequest
 
 REUSABLE_STATUSES = ("confirmed", "needs_review")
 GUIDE_PIPELINE_VERSION = "0.1.0-guide"
@@ -47,6 +50,40 @@ def normalize_source_text(request: ExtractionRequest) -> str:
             422, "validation_error", "Validation error", "Teks/tautan kosong."
         )
     return text
+
+
+def validate_image_payload(request: ExtractionRequest) -> tuple[str, str, str]:
+    """Validate base64 poster payload (≤ 5 MB, png/jpeg/webp) and return (b64, mime, sha256)."""
+    raw_b64 = (request.image_base64 or "").strip()
+    mime = request.image_mime
+    if not raw_b64 or not mime:
+        raise ProblemError(
+            422,
+            "validation_error",
+            "Validation error",
+            "Poster dan tipe gambar (PNG/JPG/WebP) wajib diisi.",
+        )
+    if "," in raw_b64 and raw_b64.startswith("data:"):
+        raw_b64 = raw_b64.split(",", 1)[1].strip()
+    try:
+        decoded = base64.b64decode(raw_b64, validate=True)
+    except ValueError as exc:
+        raise ProblemError(
+            422, "validation_error", "Validation error", "Data poster tidak valid."
+        ) from exc
+    if not decoded:
+        raise ProblemError(
+            422, "validation_error", "Validation error", "Poster kosong."
+        )
+    if len(decoded) > MAX_IMAGE_BYTES:
+        raise ProblemError(
+            413,
+            "payload_too_large",
+            "Payload too large",
+            "Ukuran poster melebihi batas 5 MB.",
+        )
+    digest = hashlib.sha256(decoded).hexdigest()
+    return raw_b64, mime, digest
 
 
 async def resolve_source_text(request: ExtractionRequest) -> str:
@@ -99,8 +136,15 @@ class ExtractionService:
         from internsync_ai.preprocess.hash import text_hash as compute_text_hash
 
         started = time.perf_counter()
-        text = source_text if source_text is not None else await resolve_source_text(request)
-        digest = text_hash or compute_text_hash(text)
+        image_b64 = ""
+        image_mime = ""
+        text = ""
+        if request.source_type == "image":
+            image_b64, image_mime, image_digest = validate_image_payload(request)
+            digest = text_hash or image_digest
+        else:
+            text = source_text if source_text is not None else await resolve_source_text(request)
+            digest = text_hash or compute_text_hash(text)
         doc_kind = request.doc_kind
 
         cached = (
@@ -121,7 +165,27 @@ class ExtractionService:
         client = self._client if gate.allowed else None
 
         try:
-            if doc_kind == "panduan":
+            if request.source_type == "image":
+                if not gate.allowed:
+                    raise ProblemError(
+                        503,
+                        "budget_exhausted",
+                        "Budget exhausted",
+                        "Kuota pembacaan poster harian sedang penuh. Kamu bisa mengisi manual.",
+                    )
+                if client is None:
+                    raise ProblemError(
+                        502,
+                        "llm_unavailable",
+                        "LLM unavailable",
+                        "Pembacaan poster otomatis sedang tidak tersedia. "
+                        "Kamu bisa mengisi manual.",
+                    )
+                img_out = await extract_from_image(client, image_b64, image_mime)
+                result = to_result_dict(img_out.requirements)
+                llm_results = img_out.results
+                pipeline_version = img_out.pipeline_version
+            elif doc_kind == "panduan":
                 result, llm_results, pipeline_version = await self._run_guide(
                     text, client
                 )
@@ -138,7 +202,7 @@ class ExtractionService:
         cost = await self._record_calls(llm_results)
         latency_ms = int((time.perf_counter() - started) * 1000)
 
-        if self._admin is None or user_id is None:
+        if self._admin is None or user_id is None or not request.save:
             return ExtractionOutcome(
                 id=uuid.UUID(int=0),
                 status="needs_review",

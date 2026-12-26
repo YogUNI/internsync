@@ -35,6 +35,26 @@ class FakeLLMClient:
         )
         return self._next()
 
+    async def extract_image(
+        self,
+        image_base64: str,
+        mime_type: str,
+        schema: dict[str, Any],
+        prompt_vars: dict[str, str],
+        model: str | None = None,
+    ) -> LLMResult:
+        self.calls.append(
+            {
+                "kind": "extract_image",
+                "mime_type": mime_type,
+                "image_bytes_len": len(image_base64),
+                "schema": schema,
+                "prompt_vars": prompt_vars,
+                "model": model,
+            }
+        )
+        return self._next()
+
     async def chat(
         self,
         messages: list[dict[str, str]],
