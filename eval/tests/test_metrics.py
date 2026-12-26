@@ -20,6 +20,7 @@ from metrics import (
     check_regression,
     evaluate_predictions,
     percentile,
+    render_comparison_table,
     render_markdown_report,
 )
 
@@ -279,6 +280,11 @@ def test_correction_rate_and_regression_gate() -> None:
     assert "0.1" not in md or "base" in md
     assert "F1 bidang inti" in md
     assert "required_documents" in md
+
+    cmp_md = render_comparison_table([baseline, regressed])
+    assert "`base`" in cmp_md
+    assert "`cand`" in cmp_md
+    assert "| `min_gpa` |" in cmp_md
 
 
 def test_percentile_handles_empty_and_sorted_values() -> None:

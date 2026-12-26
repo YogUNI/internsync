@@ -57,6 +57,7 @@ class ExamplePrediction:
     latency_ms: float
     cost_usd: float
     tiers: list[str]
+    llm_error: str | None = None
 
 
 class FieldMetrics(BaseModel):
@@ -104,6 +105,7 @@ class EvalReport(BaseModel):
     latency_mean_ms: float
     total_cost_usd: float
     mean_cost_usd: float
+    error_count: int = 0
     per_field: dict[str, FieldMetrics]
     failure_groups: dict[str, dict[str, list[dict[str, Any]]]]
 
@@ -357,6 +359,7 @@ def evaluate_predictions(
     latencies = [p.latency_ms for p in predictions]
     total_cost = round(sum(p.cost_usd for p in predictions), 6)
     mean_cost = round(total_cost / len(predictions), 6) if predictions else 0.0
+    error_count = sum(1 for p in predictions if p.llm_error is not None)
 
     return EvalReport(
         pipeline_version=pipeline_version,
@@ -380,6 +383,7 @@ def evaluate_predictions(
         latency_mean_ms=round(sum(latencies) / len(latencies), 2) if latencies else 0.0,
         total_cost_usd=total_cost,
         mean_cost_usd=mean_cost,
+        error_count=error_count,
         per_field=per_field,
         failure_groups={
             "by_format": dict(sorted(by_format.items())),
@@ -463,6 +467,10 @@ def render_markdown_report(
             f"| Biaya total / rata-rata | **${report.total_cost_usd:.6f} / "
             f"${report.mean_cost_usd:.6f}** | USD per ekstraksi |"
         ),
+        (
+            f"| Galat LLM (fallback) | **{report.error_count}/{report.example_count}** "
+            "| Makin kecil makin baik |"
+        ),
         "",
         "## Metrik per Bidang (17 bidang)",
         (
@@ -508,5 +516,40 @@ def render_markdown_report(
             lines.append("- **GAGAL:**")
             for reason in regression_failures:
                 lines.append(f"  - {reason}")
+
+    return "\n".join(lines) + "\n"
+
+
+def render_comparison_table(
+    reports: list[EvalReport],
+    *,
+    title: str = "Perbandingan Evaluasi & Ablasi (`docs/09` §5)",
+) -> str:
+    """Render a side-by-side Markdown comparison table across multiple EvalReports."""
+    lines: list[str] = [
+        f"# {title}",
+        "",
+        (
+            "| Versi / Kandidat | Tiers | n | F1 Inti (5) | F1 Semua (17) | Exact | "
+            "Halusinasi | False Fill | Galat LLM | p50 (ms) | p95 (ms) | Biaya/eks (USD) |"
+        ),
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for r in reports:
+        lines.append(
+            f"| `{r.pipeline_version}` | `{','.join(r.tiers)}` | {r.example_count} | "
+            f"**{r.core_f1_macro:.4f}** | {r.overall_f1_macro:.4f} | "
+            f"{r.exact_match_rate * 100:.1f}% | {r.hallucination_rate * 100:.2f}% | "
+            f"{r.false_fill_rate * 100:.2f}% | {r.error_count} | "
+            f"{r.latency_p50_ms:.1f} | {r.latency_p95_ms:.1f} | ${r.mean_cost_usd:.6f} |"
+        )
+
+    lines.extend(["", "## F1 Bidang Inti per Kandidat (`docs/09` §4)"])
+    header = "| Bidang Inti | " + " | ".join(f"`{r.pipeline_version}`" for r in reports) + " |"
+    sep = "|---|" + "---:|" * len(reports)
+    lines.extend([header, sep])
+    for field_name in CORE_EVAL_FIELDS:
+        cells = " | ".join(f"{r.per_field[field_name].f1:.4f}" for r in reports)
+        lines.append(f"| `{field_name}` | {cells} |")
 
     return "\n".join(lines) + "\n"

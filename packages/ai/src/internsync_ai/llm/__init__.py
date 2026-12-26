@@ -8,7 +8,13 @@ from .errors import (
 )
 from .fake import FakeLLMClient
 from .openai_compatible import OpenAICompatibleClient
-from .pricing import DEFAULT_PRICES, Price, cost_usd
+from .pricing import (
+    DEFAULT_PRICES,
+    Price,
+    cost_usd,
+    normalize_model_name,
+    resolve_price,
+)
 from .types import LLMClient, LLMResult
 from .usage import InMemoryUsageStore, UsageRecord, UsageService, UsageStore
 
@@ -28,4 +34,6 @@ __all__ = [
     "UsageService",
     "UsageStore",
     "cost_usd",
+    "normalize_model_name",
+    "resolve_price",
 ]

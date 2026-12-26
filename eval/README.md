@@ -11,6 +11,7 @@ Infrastruktur evaluasi dan golden set INTERNSYNC (`docs/09-pengujian-evaluasi.md
 - `metrics.py` — perhitungan deterministik exact match, F1 per bidang (17 bidang + 5 bidang inti `docs/09` §4), halusinasi kutipan, false fill, koreksi pengguna (opsional), latensi p50/p95, biaya USD, pengelompokan kasus gagal per format/bahasa, gerbang regresi, dan renderer laporan Markdown.
 - `harness.py` — CLI evaluasi (`--set`, `--tiers`, `--seed`, `--pipeline-version`, `--baseline`, `--max-f1-drop`, `--max-hallucination`, `--corrections`, `--model`) yang menjalankan pipeline pada golden set dan menulis `reports/<pipeline_version>.{json,md}`.
 - `reports/0.1.0-rules-smoke.{json,md}` & `reports/smoke-baseline.json` — laporan baseline Tier 1 (`rules`) pada 20 lowongan smoke dan berkas pembanding regresi CI.
+- `reports/0.1.0-cascade-gemini-*.{json,md}`, `reports/0.1.0-llm-gemini-3.5-flash-lite.{json,md}`, & `reports/jalur-a-comparison.md` — arsip benchmark nyata Jalur A (3 kandidat Gemini + ablasi `rules` vs `llm` vs `rules,llm`; dasar ADR 0011).
 - `tests/` — `test_loader.py` (8 tes), `test_metrics.py` (5 tes), `test_harness.py` (5 tes).
 
 ## Format setiap baris JSONL
@@ -53,7 +54,10 @@ make eval-smoke
 make eval-full
 
 # Ablasi / cascade dengan LLM (membutuhkan LLM_API_KEY & LLM_BASE_URL di env)
-cd eval && uv run python harness.py --set smoke --tiers rules,llm --model <model>
+cd eval && uv run python harness.py --set golden --tiers rules,llm --model gemini-3.5-flash-lite --delay-ms 300
+
+# Susun tabel perbandingan Markdown dari beberapa laporan JSON
+cd eval && uv run python harness.py --compare reports/0.1.0-rules-smoke.json reports/0.1.0-cascade-gemini-3.5-flash-lite.json --compare-out reports/jalur-a-comparison.md
 ```
 
 Memperbarui `GOLDEN.sha256` **hanya** boleh dilakukan setelah keputusan ADR (mis. ekspansi 7.3):

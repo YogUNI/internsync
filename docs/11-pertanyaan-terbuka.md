@@ -26,7 +26,7 @@ Setiap butir punya **Default** yang boleh dipakai agen agar kerja tetap jalan. T
 ## C. Teknis
 | # | Pertanyaan | Opsi | Default | Blokir |
 |---|---|---|---|---|
-| C1 | Penyedia dan model LLM, anggaran API | 2–3 kandidat multimodal; pilih lewat golden set | Pilih setelah 7.4; batas harian rendah | F3, F7 |
+| C1 | Penyedia dan model LLM, anggaran API | 2–3 kandidat multimodal; pilih lewat golden set | **Diputuskan baseline awal (ADR 0011):** Google Gemini OpenAI-compatible + `LLM_MODEL_EXTRACT=gemini-3.5-flash-lite` (`core_f1=0,9105`, halusinasi `0%`, `$0,0034`/ekstraksi pada seed v0 n=20; batas harian `$2`); verifikasi ulang setelah ekspansi 7.3 | F3, F7 |
 | C2 | Hosting API | Fly.io `sin` / Render Singapura / Railway | Fly.io `sin` | F9 |
 | C3 | Metode masuk | Magic link / Google / keduanya | Magic link | F1 |
 | C4 | Pengingat: pg_cron+pg_net atau GitHub Actions terjadwal | Keduanya valid | pg_cron | F5 |

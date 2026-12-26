@@ -197,3 +197,35 @@ def test_cli_writes_json_and_markdown_reports_and_enforces_baseline(tmp_path: Pa
         ]
     )
     assert fail_code == 2
+
+    cmp_out = tmp_path / "comparison.md"
+    cmp_code = main(
+        [
+            "--compare",
+            str(json_path),
+            str(strict_baseline),
+            "--compare-out",
+            str(cmp_out),
+        ]
+    )
+    assert cmp_code == 0
+    assert cmp_out.exists()
+    assert "ci-test" in cmp_out.read_text(encoding="utf-8")
+
+
+async def test_cascade_records_llm_error_and_falls_back_to_rules() -> None:
+    examples = load_golden_set(DEFAULT_SMOKE_PATH)[:1]
+    # Empty FakeLLMClient raises LLMUnavailable -> must fall back to Tier 1 rules & count 1 error
+    client = FakeLLMClient(responses=[])
+    report = await run_evaluation(
+        examples,
+        tiers=["rules", "llm"],
+        dataset_name="smoke-err",
+        pipeline_version="0.1.0-err",
+        seed=42,
+        client=client,
+        model="gemini-2.5-flash-lite",
+    )
+    assert report.error_count == 1
+    assert report.hallucination_rate == 0.0
+    assert report.per_field["min_semester"].tp == 1
