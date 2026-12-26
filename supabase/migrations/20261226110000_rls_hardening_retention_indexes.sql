@@ -44,7 +44,10 @@ update storage.buckets
        allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp']
  where id = 'posters';
 
--- 4. Retention & auto-purge function (posters > 1 hour; llm_usage & audit_logs > 90 days)
+-- 4. Retention & auto-purge function:
+--    - Deletes llm_usage & audit_logs older than 90 days directly in SQL.
+--    - Returns expired poster paths (> 1 hour) so the API removes them via the
+--      Supabase Storage API (Supabase blocks direct DELETE on storage.objects).
 create or replace function public.purge_expired_data()
 returns jsonb
 language plpgsql
@@ -52,14 +55,15 @@ security definer
 set search_path = public, storage
 as $$
 declare
-  v_posters integer := 0;
+  v_poster_paths text[] := array[]::text[];
   v_llm_usage integer := 0;
   v_audit_logs integer := 0;
 begin
-  delete from storage.objects
+  select coalesce(array_agg(name), array[]::text[])
+    into v_poster_paths
+    from storage.objects
    where bucket_id = 'posters'
      and created_at < now() - interval '1 hour';
-  get diagnostics v_posters = row_count;
 
   delete from public.llm_usage
    where created_at < now() - interval '90 days';
@@ -70,7 +74,7 @@ begin
   get diagnostics v_audit_logs = row_count;
 
   return jsonb_build_object(
-    'posters_deleted', v_posters,
+    'expired_poster_paths', to_jsonb(v_poster_paths),
     'llm_usage_deleted', v_llm_usage,
     'audit_logs_deleted', v_audit_logs
   );

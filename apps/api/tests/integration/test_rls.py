@@ -407,12 +407,12 @@ def test_all_remaining_tables_and_anon_are_isolated(
         )
         assert fb.status_code == 201, fb.text
 
-        # Verify posters bucket limits (5 MB, png/jpeg/webp) and purge_expired_data() RPC.
+        # Verify purge_expired_data() RPC returns retention summary & expired poster paths.
         purge = service.post("/rest/v1/rpc/purge_expired_data", json={})
         assert purge.status_code == 200, purge.text
         purge_body = purge.json()
         assert set(purge_body.keys()) >= {
-            "posters_deleted",
+            "expired_poster_paths",
             "llm_usage_deleted",
             "audit_logs_deleted",
         }

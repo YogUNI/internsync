@@ -129,6 +129,19 @@ class SupabaseAdmin:
         body: Any = response.json()
         return dict(body) if isinstance(body, dict) else None
 
+    async def delete_storage_objects(self, bucket: str, paths: list[str]) -> int:
+        """Delete objects via Supabase Storage API (direct SQL delete is blocked)."""
+        if not paths:
+            return 0
+        response = await self._client.request(
+            "DELETE",
+            f"{self._url}/storage/v1/object/{bucket}",
+            json={"prefixes": paths},
+        )
+        if response.status_code >= 400:
+            raise SupabaseError(f"hapus objek storage {bucket} gagal: {response.status_code}")
+        return len(paths)
+
 
 def user_scoped_client(settings: Settings, access_token: str) -> httpx.AsyncClient:
     """A client that acts *as the user*; RLS decides what is visible (docs/08 §4)."""

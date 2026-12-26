@@ -40,7 +40,15 @@ class RecordingAdmin:
 
     async def rpc(self, fn: str, params: dict[str, Any]) -> Any:
         self.rpc_calls.append((fn, params))
-        return {"posters_deleted": 2, "llm_usage_deleted": 5, "audit_logs_deleted": 1}
+        return {
+            "expired_poster_paths": ["u1/a.png", "u1/b.jpg"],
+            "llm_usage_deleted": 5,
+            "audit_logs_deleted": 1,
+        }
+
+    async def delete_storage_objects(self, bucket: str, paths: list[str]) -> int:
+        assert bucket == "posters"
+        return len(paths)
 
 
 def _app(**overrides: Any) -> FastAPI:

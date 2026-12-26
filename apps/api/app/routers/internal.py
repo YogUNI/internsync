@@ -59,4 +59,17 @@ async def run_retention(
             "Layanan database belum siap.",
         )
     summary = await admin.rpc("purge_expired_data", {})
-    return dict(summary) if isinstance(summary, dict) else {"result": summary}
+    if not isinstance(summary, dict):
+        return {"result": summary}
+    raw_paths = summary.get("expired_poster_paths")
+    paths = [str(p) for p in raw_paths] if isinstance(raw_paths, list) else []
+    posters_deleted = (
+        await admin.delete_storage_objects("posters", paths)
+        if paths and hasattr(admin, "delete_storage_objects")
+        else 0
+    )
+    return {
+        "posters_deleted": posters_deleted,
+        "llm_usage_deleted": int(summary.get("llm_usage_deleted") or 0),
+        "audit_logs_deleted": int(summary.get("audit_logs_deleted") or 0),
+    }
