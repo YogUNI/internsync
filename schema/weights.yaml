@@ -1,4 +1,4 @@
-# Bobot skor keterampilan (docs/03 §4, docs/10 4.3).
+# Bobot skor keterampilan (docs/03 §4–5, docs/10 4.3 & 7.6, ADR 0012).
 # Nilai awal; validasi pakar sebelum rilis. Bobot `pengalaman` sengaja tidak ada
 # karena profil MVP tidak punya field itu (ditambahkan lagi hanya lewat ADR).
 version: 1
@@ -7,6 +7,6 @@ weights:
   preferred_skill: 0.2     # keterampilan diutamakan (nilai tambah)
   interest: 0.2            # minat bidang vs field_area lowongan
 embedding:
-  enabled: false           # USE_EMBEDDINGS: nyalakan hanya setelah model dipilih
-  threshold: 0.82          # cosine minimum untuk skor 0.5
-  model: intfloat/multilingual-e5-small
+  enabled: false           # USE_EMBEDDINGS: tetap mati di MVP (ADR 0012, C7); nyalakan via env + runtime lokal
+  threshold: 0.74          # disetel dari 100 pasangan (eval/reports/skill-matching-tuning.md): P=0.9722, F1=0.8140, hard-neg FP=1
+  model: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2

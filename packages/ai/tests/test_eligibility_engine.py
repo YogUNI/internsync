@@ -49,7 +49,8 @@ def test_default_weights_match_the_spec() -> None:
     assert weights.required_skill == 0.5
     assert weights.preferred_skill == 0.2
     assert weights.interest == 0.2
-    assert weights.embedding_threshold == 0.82
+    assert weights.embedding_threshold == 0.74
+    assert weights.embedding_model == "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     assert weights.embedding_enabled is False
 
 

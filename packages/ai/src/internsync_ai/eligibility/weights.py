@@ -17,8 +17,8 @@ class Weights:
     preferred_skill: float = 0.2
     interest: float = 0.2
     embedding_enabled: bool = False
-    embedding_threshold: float = 0.82
-    embedding_model: str = "intfloat/multilingual-e5-small"
+    embedding_threshold: float = 0.74
+    embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
     def __post_init__(self) -> None:
         for name in ("required_skill", "preferred_skill", "interest"):
@@ -43,8 +43,13 @@ def load_weights() -> Weights:
             preferred_skill=float(weights["preferred_skill"]),
             interest=float(weights["interest"]),
             embedding_enabled=bool(embedding.get("enabled", False)),
-            embedding_threshold=float(embedding.get("threshold", 0.82)),
-            embedding_model=str(embedding.get("model", "intfloat/multilingual-e5-small")),
+            embedding_threshold=float(embedding.get("threshold", 0.74)),
+            embedding_model=str(
+                embedding.get(
+                    "model",
+                    "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+                )
+            ),
         )
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError(f"weights.yaml tidak lengkap: {path}") from exc

@@ -7,12 +7,15 @@ Infrastruktur evaluasi dan golden set INTERNSYNC (`docs/09-pengujian-evaluasi.md
 - `golden/golden.jsonl` — golden set berlabel manual (saat ini **seed v0: 20 lowongan** beragam dari 20 organisasi berbeda, mencakup 4 format `paragraf | daftar | poster | tabel` dan 3 bahasa `id | en | mixed`; siap diperluas ke 100–150 lowongan berlabel ganda pada Fase 7.3). **Tidak pernah dipakai melatih model.**
 - `golden/smoke.jsonl` — subset smoke 20 lowongan untuk CI cepat (`make eval-smoke` di Fase 7.2).
 - `golden/GOLDEN.sha256` — kunci integritas SHA-256 atas `golden.jsonl` dan `smoke.jsonl`. CI gagal bila berkas diubah tanpa memperbarui kunci (perubahan isi golden set wajib ADR sesuai `docs/09` §3).
+- `golden/skill_pairs.jsonl` & `golden/SKILL_PAIRS.sha256` — 100 pasangan `(keterampilan profil, keterampilan syarat)` berlabel manual (25 `exact_alias`, 25 `semantic_close`, 30 `hard_negative`, 20 `unrelated`) terkunci SHA-256 untuk penyetelan ambang kecocokan keterampilan (Fase 7.6).
+- `skill_eval.py` — validator `SKILL_PAIRS.sha256`, evaluator `alias-only`, dan sapuan ambang cosine embedding (`--check`, `--sweep-vectors`, `--out-prefix`).
+- `reports/skill-matching-tuning.{json,md}` — laporan perbandingan `alias-only` vs `intfloat/multilingual-e5-small` vs `paraphrase-multilingual-MiniLM-L12-v2` (dasar ADR 0012).
 - `loader.py` — pemuat, validator Pydantic v2 + JSON Schema, pemeriksa `GOLDEN.sha256`, dan pemeriksa disjoint organisasi (`check_org_disjoint`).
 - `metrics.py` — perhitungan deterministik exact match, F1 per bidang (17 bidang + 5 bidang inti `docs/09` §4), halusinasi kutipan, false fill, koreksi pengguna (opsional), latensi p50/p95, biaya USD, pengelompokan kasus gagal per format/bahasa, gerbang regresi, dan renderer laporan Markdown.
 - `harness.py` — CLI evaluasi (`--set`, `--tiers`, `--seed`, `--pipeline-version`, `--baseline`, `--max-f1-drop`, `--max-hallucination`, `--corrections`, `--model`) yang menjalankan pipeline pada golden set dan menulis `reports/<pipeline_version>.{json,md}`.
 - `reports/0.1.0-rules-smoke.{json,md}` & `reports/smoke-baseline.json` — laporan baseline Tier 1 (`rules`) pada 20 lowongan smoke dan berkas pembanding regresi CI.
 - `reports/0.1.0-cascade-gemini-*.{json,md}`, `reports/0.1.0-llm-gemini-3.5-flash-lite.{json,md}`, & `reports/jalur-a-comparison.md` — arsip benchmark nyata Jalur A (3 kandidat Gemini + ablasi `rules` vs `llm` vs `rules,llm`; dasar ADR 0011).
-- `tests/` — `test_loader.py` (8 tes), `test_metrics.py` (5 tes), `test_harness.py` (5 tes).
+- `tests/` — `test_loader.py` (8 tes), `test_metrics.py` (5 tes), `test_harness.py` (6 tes), `test_skill_eval.py` (5 tes).
 
 ## Format setiap baris JSONL
 ```json
@@ -43,6 +46,7 @@ uv run pytest -q
 uv run ruff check .
 uv run mypy
 uv run python loader.py --check
+uv run python skill_eval.py --check
 ```
 
 Menjalankan harness evaluasi & gerbang regresi (`Makefile`):
