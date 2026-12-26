@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
 from .errors import BudgetExhausted, UnknownModelPrice
-from .pricing import DEFAULT_PRICES, Price, cost_usd
+from .pricing import DEFAULT_PRICES, Price, cost_usd, resolve_price
 from .types import LLMResult
 
 
@@ -64,10 +64,10 @@ class UsageService:
         return await self._store.spent_today_usd()
 
     def price_for(self, model: str) -> Price:
-        try:
-            return self._prices[model]
-        except KeyError as exc:
-            raise UnknownModelPrice(model) from exc
+        price = resolve_price(model, self._prices)
+        if price is None:
+            raise UnknownModelPrice(model)
+        return price
 
     async def record(self, result: LLMResult) -> UsageRecord:
         price = self.price_for(result.model)

@@ -1,0 +1,680 @@
+{
+  "pipeline_version": "0.1.0-llm-gemini-3.5-flash-lite",
+  "dataset_name": "golden",
+  "tiers": [
+    "llm"
+  ],
+  "seed": 42,
+  "generated_at": "2026-12-26T01:59:41+00:00",
+  "example_count": 20,
+  "core_f1_macro": 0.8605,
+  "overall_f1_macro": 0.8662,
+  "exact_match_rate": 0.7971,
+  "hallucination_rate": 0.0,
+  "unsupported_quote_count": 0,
+  "filled_field_count": 266,
+  "false_fill_rate": 0.0238,
+  "false_fill_count": 1,
+  "absent_gold_count": 42,
+  "correction_rate": null,
+  "latency_p50_ms": 2606.13,
+  "latency_p95_ms": 2975.32,
+  "latency_mean_ms": 2433.43,
+  "total_cost_usd": 0.077142,
+  "mean_cost_usd": 0.003857,
+  "error_count": 2,
+  "per_field": {
+    "position": {
+      "tp": 18,
+      "fp": 0,
+      "fn": 2,
+      "tn": 0,
+      "exact_matches": 18,
+      "total": 20,
+      "precision": 1.0,
+      "recall": 0.9,
+      "f1": 0.9474,
+      "exact_match_rate": 0.9,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "company": {
+      "tp": 18,
+      "fp": 0,
+      "fn": 2,
+      "tn": 0,
+      "exact_matches": 18,
+      "total": 20,
+      "precision": 1.0,
+      "recall": 0.9,
+      "f1": 0.9474,
+      "exact_match_rate": 0.9,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "field_area": {
+      "tp": 12,
+      "fp": 6,
+      "fn": 8,
+      "tn": 0,
+      "exact_matches": 11,
+      "total": 20,
+      "precision": 0.6667,
+      "recall": 0.6,
+      "f1": 0.6316,
+      "exact_match_rate": 0.55,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "location": {
+      "tp": 14,
+      "fp": 1,
+      "fn": 2,
+      "tn": 4,
+      "exact_matches": 18,
+      "total": 20,
+      "precision": 0.9333,
+      "recall": 0.875,
+      "f1": 0.9032,
+      "exact_match_rate": 0.9,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "work_mode": {
+      "tp": 17,
+      "fp": 1,
+      "fn": 2,
+      "tn": 0,
+      "exact_matches": 17,
+      "total": 20,
+      "precision": 0.9444,
+      "recall": 0.8947,
+      "f1": 0.9189,
+      "exact_match_rate": 0.85,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "duration_months": {
+      "tp": 16,
+      "fp": 0,
+      "fn": 3,
+      "tn": 1,
+      "exact_matches": 17,
+      "total": 20,
+      "precision": 1.0,
+      "recall": 0.8421,
+      "f1": 0.9143,
+      "exact_match_rate": 0.85,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "start_date": {
+      "tp": 13,
+      "fp": 0,
+      "fn": 1,
+      "tn": 6,
+      "exact_matches": 19,
+      "total": 20,
+      "precision": 1.0,
+      "recall": 0.9286,
+      "f1": 0.963,
+      "exact_match_rate": 0.95,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "deadline": {
+      "tp": 17,
+      "fp": 0,
+      "fn": 2,
+      "tn": 1,
+      "exact_matches": 17,
+      "total": 20,
+      "precision": 1.0,
+      "recall": 0.8947,
+      "f1": 0.9444,
+      "exact_match_rate": 0.85,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "min_semester": {
+      "tp": 15,
+      "fp": 0,
+      "fn": 4,
+      "tn": 1,
+      "exact_matches": 16,
+      "total": 20,
+      "precision": 1.0,
+      "recall": 0.7895,
+      "f1": 0.8824,
+      "exact_match_rate": 0.8,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "accepted_majors": {
+      "tp": 41,
+      "fp": 1,
+      "fn": 4,
+      "tn": 1,
+      "exact_matches": 17,
+      "total": 20,
+      "precision": 0.9762,
+      "recall": 0.9111,
+      "f1": 0.9425,
+      "exact_match_rate": 0.85,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "min_gpa": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 1,
+      "tn": 8,
+      "exact_matches": 19,
+      "total": 20,
+      "precision": 1.0,
+      "recall": 0.9167,
+      "f1": 0.9565,
+      "exact_match_rate": 0.95,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "required_documents": {
+      "tp": 30,
+      "fp": 20,
+      "fn": 24,
+      "tn": 0,
+      "exact_matches": 5,
+      "total": 20,
+      "precision": 0.6,
+      "recall": 0.5556,
+      "f1": 0.5769,
+      "exact_match_rate": 0.25,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "required_skills": {
+      "tp": 50,
+      "fp": 4,
+      "fn": 12,
+      "tn": 0,
+      "exact_matches": 14,
+      "total": 20,
+      "precision": 0.9259,
+      "recall": 0.8065,
+      "f1": 0.8621,
+      "exact_match_rate": 0.7,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "preferred_skills": {
+      "tp": 12,
+      "fp": 7,
+      "fn": 12,
+      "tn": 5,
+      "exact_matches": 11,
+      "total": 20,
+      "precision": 0.6316,
+      "recall": 0.5,
+      "f1": 0.5581,
+      "exact_match_rate": 0.55,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "program_type": {
+      "tp": 9,
+      "fp": 1,
+      "fn": 0,
+      "tn": 10,
+      "exact_matches": 19,
+      "total": 20,
+      "precision": 0.9,
+      "recall": 1.0,
+      "f1": 0.9474,
+      "exact_match_rate": 0.95,
+      "unsupported_quotes": 0,
+      "false_fills": 1
+    },
+    "benefits": {
+      "tp": 30,
+      "fp": 1,
+      "fn": 7,
+      "tn": 5,
+      "exact_matches": 17,
+      "total": 20,
+      "precision": 0.9677,
+      "recall": 0.8108,
+      "f1": 0.8824,
+      "exact_match_rate": 0.85,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    },
+    "contact": {
+      "tp": 18,
+      "fp": 0,
+      "fn": 2,
+      "tn": 0,
+      "exact_matches": 18,
+      "total": 20,
+      "precision": 1.0,
+      "recall": 0.9,
+      "f1": 0.9474,
+      "exact_match_rate": 0.9,
+      "unsupported_quotes": 0,
+      "false_fills": 0
+    }
+  },
+  "failure_groups": {
+    "by_format": {
+      "daftar": [
+        {
+          "id": "g-001",
+          "org": "PT Aksara Media Nusantara",
+          "format": "daftar",
+          "lang": "id",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-005",
+          "org": "KaryaCloud Technologies",
+          "format": "daftar",
+          "lang": "en",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-009",
+          "org": "PT Sehat Farma Pratama",
+          "format": "daftar",
+          "lang": "id",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-011",
+          "org": "PintarBelajar EdTech",
+          "format": "daftar",
+          "lang": "mixed",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-015",
+          "org": "TaniPintar Agritech",
+          "format": "daftar",
+          "lang": "en",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        }
+      ],
+      "paragraf": [
+        {
+          "id": "g-002",
+          "org": "CV Bintang Logistik Indonesia",
+          "format": "paragraf",
+          "lang": "id",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-006",
+          "org": "PT Sinar Fintech Sejahtera",
+          "format": "paragraf",
+          "lang": "mixed",
+          "failed_core_fields": [
+            "accepted_majors"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": [
+            "program_type"
+          ]
+        },
+        {
+          "id": "g-010",
+          "org": "Yayasan Rimba Lestari",
+          "format": "paragraf",
+          "lang": "id",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-014",
+          "org": "Firma Hukum Cakrawala & Rekan",
+          "format": "paragraf",
+          "lang": "id",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-019",
+          "org": "PT Pasar Digital Mandiri",
+          "format": "paragraf",
+          "lang": "id",
+          "failed_core_fields": [
+            "deadline",
+            "min_semester",
+            "accepted_majors",
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        }
+      ],
+      "poster": [
+        {
+          "id": "g-003",
+          "org": "Ruang Kreasi Studio",
+          "format": "poster",
+          "lang": "mixed",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-012",
+          "org": "NusaPixel Game Studio",
+          "format": "poster",
+          "lang": "en",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-020",
+          "org": "PT Presisi Otomotif Raya",
+          "format": "poster",
+          "lang": "id",
+          "failed_core_fields": [
+            "deadline",
+            "min_semester",
+            "accepted_majors",
+            "min_gpa",
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        }
+      ],
+      "tabel": [
+        {
+          "id": "g-004",
+          "org": "PT Energi Nusantara Persero",
+          "format": "tabel",
+          "lang": "id",
+          "failed_core_fields": [
+            "min_semester"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-008",
+          "org": "Merdeka Strategy Partners",
+          "format": "tabel",
+          "lang": "en",
+          "failed_core_fields": [
+            "min_semester",
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-013",
+          "org": "Direktorat Riset Ekonomi Daerah",
+          "format": "tabel",
+          "lang": "id",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-017",
+          "org": "Atelier Ruang Teduh",
+          "format": "tabel",
+          "lang": "mixed",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        }
+      ]
+    },
+    "by_lang": {
+      "en": [
+        {
+          "id": "g-005",
+          "org": "KaryaCloud Technologies",
+          "format": "daftar",
+          "lang": "en",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-008",
+          "org": "Merdeka Strategy Partners",
+          "format": "tabel",
+          "lang": "en",
+          "failed_core_fields": [
+            "min_semester",
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-012",
+          "org": "NusaPixel Game Studio",
+          "format": "poster",
+          "lang": "en",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-015",
+          "org": "TaniPintar Agritech",
+          "format": "daftar",
+          "lang": "en",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        }
+      ],
+      "id": [
+        {
+          "id": "g-001",
+          "org": "PT Aksara Media Nusantara",
+          "format": "daftar",
+          "lang": "id",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-002",
+          "org": "CV Bintang Logistik Indonesia",
+          "format": "paragraf",
+          "lang": "id",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-004",
+          "org": "PT Energi Nusantara Persero",
+          "format": "tabel",
+          "lang": "id",
+          "failed_core_fields": [
+            "min_semester"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-009",
+          "org": "PT Sehat Farma Pratama",
+          "format": "daftar",
+          "lang": "id",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-010",
+          "org": "Yayasan Rimba Lestari",
+          "format": "paragraf",
+          "lang": "id",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-013",
+          "org": "Direktorat Riset Ekonomi Daerah",
+          "format": "tabel",
+          "lang": "id",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-014",
+          "org": "Firma Hukum Cakrawala & Rekan",
+          "format": "paragraf",
+          "lang": "id",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-019",
+          "org": "PT Pasar Digital Mandiri",
+          "format": "paragraf",
+          "lang": "id",
+          "failed_core_fields": [
+            "deadline",
+            "min_semester",
+            "accepted_majors",
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-020",
+          "org": "PT Presisi Otomotif Raya",
+          "format": "poster",
+          "lang": "id",
+          "failed_core_fields": [
+            "deadline",
+            "min_semester",
+            "accepted_majors",
+            "min_gpa",
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        }
+      ],
+      "mixed": [
+        {
+          "id": "g-003",
+          "org": "Ruang Kreasi Studio",
+          "format": "poster",
+          "lang": "mixed",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-006",
+          "org": "PT Sinar Fintech Sejahtera",
+          "format": "paragraf",
+          "lang": "mixed",
+          "failed_core_fields": [
+            "accepted_majors"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": [
+            "program_type"
+          ]
+        },
+        {
+          "id": "g-011",
+          "org": "PintarBelajar EdTech",
+          "format": "daftar",
+          "lang": "mixed",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        },
+        {
+          "id": "g-017",
+          "org": "Atelier Ruang Teduh",
+          "format": "tabel",
+          "lang": "mixed",
+          "failed_core_fields": [
+            "required_documents"
+          ],
+          "hallucinated_fields": [],
+          "false_fill_fields": []
+        }
+      ]
+    }
+  }
+}

@@ -15,10 +15,13 @@ from typing import Any
 from internsync_ai.llm import (
     DEFAULT_PRICES,
     LLMClient,
+    LLMResponseError,
     LLMResult,
+    LLMUnavailable,
     OpenAICompatibleClient,
     Price,
     cost_usd,
+    resolve_price,
 )
 from internsync_ai.models import JOB_REQUIREMENT_FIELDS, empty_requirements
 from internsync_ai.pipeline import (
@@ -47,6 +50,7 @@ from metrics import (
     ExamplePrediction,
     check_regression,
     evaluate_predictions,
+    render_comparison_table,
     render_markdown_report,
 )
 
@@ -101,7 +105,7 @@ def resolve_dataset(set_arg: str) -> tuple[str, Path]:
 def _sum_llm_cost(results: list[LLMResult], prices: Mapping[str, Price]) -> float:
     total = 0.0
     for item in results:
-        price = prices.get(item.model)
+        price = resolve_price(item.model, prices)
         if price is not None:
             total += cost_usd(price, item.input_tokens, item.output_tokens)
     return total
@@ -128,18 +132,31 @@ async def run_single_example(
 
     cleaned = clean(example.text)
     t0 = time.perf_counter()
+    llm_error: str | None = None
 
     if "rules" in tiers:
-        result = await run_pipeline(
-            example.text,
-            client=client if "llm" in tiers else None,
-            budget_ok="llm" in tiers,
-            model=model,
-            ner=ner if "ner" in tiers else None,
-        )
-        requirements = result.requirements
-        used_tiers = result.tiers
-        llm_results = result.llm_results
+        try:
+            result = await run_pipeline(
+                example.text,
+                client=client if "llm" in tiers else None,
+                budget_ok="llm" in tiers,
+                model=model,
+                ner=ner if "ner" in tiers else None,
+            )
+            requirements = result.requirements
+            used_tiers = result.tiers
+            llm_results = result.llm_results
+        except (LLMResponseError, LLMUnavailable) as exc:
+            llm_error = f"{type(exc).__name__}: {exc}"
+            fallback = await run_pipeline(
+                example.text,
+                client=None,
+                budget_ok=False,
+                ner=ner if "ner" in tiers else None,
+            )
+            requirements = fallback.requirements
+            used_tiers = fallback.tiers
+            llm_results = []
     else:
         # Ablation without Tier 1 rules: NER only, LLM only, or NER + LLM
         requirements = empty_requirements()
@@ -149,19 +166,22 @@ async def run_single_example(
             requirements = merge_requirements(requirements, ner(cleaned))
             used_tiers.append("tier2")
         if "llm" in tiers and client is not None:
-            tier3 = await extract_fields(
-                client,
-                cleaned,
-                list(JOB_REQUIREMENT_FIELDS),
-                model=model,
-            )
-            normalized = {
-                name: normalize_field(name, value)
-                for name, value in tier3.fields.items()
-            }
-            requirements = merge_requirements(requirements, normalized)
-            llm_results = tier3.results
-            used_tiers.append("tier3")
+            try:
+                tier3 = await extract_fields(
+                    client,
+                    cleaned,
+                    list(JOB_REQUIREMENT_FIELDS),
+                    model=model,
+                )
+                normalized = {
+                    name: normalize_field(name, value)
+                    for name, value in tier3.fields.items()
+                }
+                requirements = merge_requirements(requirements, normalized)
+                llm_results = tier3.results
+                used_tiers.append("tier3")
+            except (LLMResponseError, LLMUnavailable) as exc:
+                llm_error = f"{type(exc).__name__}: {exc}"
         requirements = normalize_requirements(verify_evidence(requirements, cleaned))
 
     latency_ms = (time.perf_counter() - t0) * 1000.0
@@ -174,6 +194,7 @@ async def run_single_example(
         latency_ms=latency_ms,
         cost_usd=total_cost,
         tiers=used_tiers,
+        llm_error=llm_error,
     )
 
 
@@ -189,10 +210,13 @@ async def run_evaluation(
     ner: Tier2Fn | None = None,
     corrections: Mapping[str, int] | None = None,
     prices: Mapping[str, Price] = DEFAULT_PRICES,
+    delay_ms: int = 0,
 ) -> EvalReport:
     """Run the extraction harness across all provided golden examples."""
     predictions: list[ExamplePrediction] = []
-    for example in examples:
+    for idx, example in enumerate(examples):
+        if idx > 0 and delay_ms > 0:
+            await asyncio.sleep(delay_ms / 1000.0)
         pred = await run_single_example(
             example,
             tiers=tiers,
@@ -328,6 +352,25 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Override nama model LLM saat tier 'llm' aktif.",
     )
     parser.add_argument(
+        "--delay-ms",
+        type=int,
+        default=0,
+        help="Jeda antar lowongan (ms) agar tidak melewati batas laju penyedia LLM.",
+    )
+    parser.add_argument(
+        "--compare",
+        nargs="+",
+        type=Path,
+        default=None,
+        help="Susun tabel perbandingan Markdown dari daftar berkas laporan JSON.",
+    )
+    parser.add_argument(
+        "--compare-out",
+        type=Path,
+        default=None,
+        help="Berkas keluaran Markdown untuk mode --compare.",
+    )
+    parser.add_argument(
         "--no-verify-lock",
         action="store_true",
         help="Lewati verifikasi GOLDEN.sha256 (hanya untuk berkas uji khusus).",
@@ -337,6 +380,24 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
+    if args.compare:
+        try:
+            reports = [
+                EvalReport.model_validate_json(path.read_text(encoding="utf-8"))
+                for path in args.compare
+            ]
+        except (ValueError, OSError) as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
+        table_md = render_comparison_table(reports)
+        if args.compare_out is not None:
+            args.compare_out.parent.mkdir(parents=True, exist_ok=True)
+            args.compare_out.write_text(table_md, encoding="utf-8", newline="\n")
+            print(f"Tabel perbandingan ditulis ke: {args.compare_out}")
+        else:
+            print(table_md)
+        return 0
+
     try:
         tiers = parse_tiers(args.tiers)
         dataset_name, dataset_path = resolve_dataset(args.dataset)
@@ -370,6 +431,7 @@ def main(argv: list[str] | None = None) -> int:
                 client=client,
                 model=args.model,
                 corrections=corrections,
+                delay_ms=args.delay_ms,
             )
         finally:
             if client is not None:
