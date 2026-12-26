@@ -175,6 +175,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/practice/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Practice Session */
+        post: operations["create_practice_session_v1_practice_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/practice/sessions/{session_id}/turns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Practice Turn */
+        post: operations["create_practice_turn_v1_practice_sessions__session_id__turns_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/practice/sessions/{session_id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finish Practice Session */
+        post: operations["finish_practice_session_v1_practice_sessions__session_id__finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/cron/reminders": {
         parameters: {
             query?: never;
@@ -257,6 +308,51 @@ export interface components {
             field: string;
             /** New Value */
             new_value?: unknown;
+        };
+        /** CreatePracticeSessionOut */
+        CreatePracticeSessionOut: {
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /**
+             * Scenario
+             * @enum {string}
+             */
+            scenario: "wawancara" | "sidang" | "presentasi";
+            /**
+             * Style
+             * @enum {string}
+             */
+            style: "ramah" | "standar" | "tegas";
+            persona: components["schemas"]["PersonaInfo"];
+            /** First Question */
+            first_question: string;
+            /** Store Transcript */
+            store_transcript: boolean;
+        };
+        /** CreatePracticeSessionRequest */
+        CreatePracticeSessionRequest: {
+            /**
+             * Scenario
+             * @default wawancara
+             * @enum {string}
+             */
+            scenario: "wawancara" | "sidang" | "presentasi";
+            /**
+             * Style
+             * @default standar
+             * @enum {string}
+             */
+            style: "ramah" | "standar" | "tegas";
+            /** Posting Id */
+            posting_id?: string | null;
+            /**
+             * Store Transcript
+             * @default false
+             */
+            store_transcript: boolean;
         };
         /** CriterionOut */
         CriterionOut: {
@@ -445,6 +541,15 @@ export interface components {
              */
             created_at: string;
         };
+        /** FinishPracticeSessionOut */
+        FinishPracticeSessionOut: {
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            summary: components["schemas"]["PracticeSummary"];
+        };
         /** GuestConfirmRequest */
         GuestConfirmRequest: {
             /** Corrections */
@@ -464,6 +569,19 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * PersonaInfo
+         * @description Metadata returned to the client when starting a practice session.
+         */
+        PersonaInfo: {
+            /** Name */
+            name: string;
+            /**
+             * Voice
+             * @default id-ID
+             */
+            voice: string;
         };
         /** PlanOut */
         PlanOut: {
@@ -495,6 +613,43 @@ export interface components {
              * @default false
              */
             regenerate: boolean;
+        };
+        /**
+         * PracticeSummary
+         * @description End-of-session summary persisted in practice_sessions.summary (docs/05 §5).
+         */
+        PracticeSummary: {
+            /** Tempo */
+            tempo: {
+                [key: string]: unknown;
+            };
+            /** Fillers */
+            fillers: {
+                [key: string]: unknown;
+            };
+            /** Pauses */
+            pauses: {
+                [key: string]: unknown;
+            };
+            /** Duration Total S */
+            duration_total_s: number;
+            /** Turns Answered */
+            turns_answered: number;
+            /** Structure */
+            structure: {
+                [key: string]: unknown;
+            };
+            /** Advice */
+            advice: string;
+        };
+        /**
+         * PracticeTurnRequest
+         * @description Spoken/typed transcript + client metrics only; audio is never accepted.
+         */
+        PracticeTurnRequest: {
+            /** Transcript */
+            transcript: string;
+            metrics?: components["schemas"]["TurnMetrics"];
         };
         /** SkillBreakdownOut */
         SkillBreakdownOut: {
@@ -536,6 +691,32 @@ export interface components {
             sort_order: number;
             /** Urgent */
             urgent: boolean;
+        };
+        /**
+         * TurnMetrics
+         * @description Client-computed speech delivery metrics for a single user answer (no audio).
+         */
+        TurnMetrics: {
+            /**
+             * Wpm
+             * @default 0
+             */
+            wpm: number;
+            /**
+             * Pauses
+             * @default 0
+             */
+            pauses: number;
+            /**
+             * Fillers
+             * @default 0
+             */
+            fillers: number;
+            /**
+             * Duration S
+             * @default 0
+             */
+            duration_s: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -1052,6 +1233,199 @@ export interface operations {
             };
             /** @description unauthorized (tamu harus masuk) */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description internal_error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_practice_session_v1_practice_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreatePracticeSessionRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Sesi latihan dimulai */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatePracticeSessionOut"];
+                };
+            };
+            /** @description unauthorized (tamu harus masuk) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not_found (lowongan bukan milik pengguna) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description rate_limited (maks 10 sesi/hari) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description internal_error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_practice_turn_v1_practice_sessions__session_id__turns_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeTurnRequest"];
+            };
+        };
+        responses: {
+            /** @description Aliran SSE pertanyaan penguji berikutnya (event: token & done) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description conflict (sesi sudah selesai) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description budget_exhausted / internal_error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    finish_practice_session_v1_practice_sessions__session_id__finish_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rangkuman struktur dan metrik penyampaian sesi */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinishPracticeSessionOut"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not_found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

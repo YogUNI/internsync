@@ -25,6 +25,10 @@ EXPORT_LIMIT = "12/hour"
 DELETE_ACCOUNT_LIMIT = "6/hour"
 # Public unsubscribe link writes to consents; cap per IP to prevent abuse.
 UNSUBSCRIBE_LIMIT = "30/hour"
+# Practice Room limits (docs/05 §1, docs/07 §11): 10 sessions/day enforced in DB + rate limit.
+PRACTICE_SESSION_LIMIT = "10/day"
+PRACTICE_TURN_LIMIT = "120/hour"
+PRACTICE_FINISH_LIMIT = "30/hour"
 
 
 def build_limiter(settings: Settings) -> Limiter:

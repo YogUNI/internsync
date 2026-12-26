@@ -16,6 +16,7 @@ class UsageRecord:
     input_tokens: int
     output_tokens: int
     cost_usd: float
+    kind: str = "extract"
 
 
 @runtime_checkable
@@ -69,13 +70,14 @@ class UsageService:
             raise UnknownModelPrice(model)
         return price
 
-    async def record(self, result: LLMResult) -> UsageRecord:
+    async def record(self, result: LLMResult, *, kind: str = "extract") -> UsageRecord:
         price = self.price_for(result.model)
         record = UsageRecord(
             model=result.model,
             input_tokens=result.input_tokens,
             output_tokens=result.output_tokens,
             cost_usd=cost_usd(price, result.input_tokens, result.output_tokens),
+            kind=kind,
         )
         await self._store.record(record)
         return record
