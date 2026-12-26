@@ -364,9 +364,8 @@ def test_all_remaining_tables_and_anon_are_isolated(
                 "user_id": a["id"],
                 "posting_id": post_id,
                 "profile_snapshot": {},
-                "overall": "layak",
                 "engine_version": "e1",
-                "result": {},
+                "result": {"overall": "layak"},
             },
         )
         assert elig.status_code == 201, elig.text
@@ -458,9 +457,8 @@ def test_all_remaining_tables_and_anon_are_isolated(
                     "user_id": b["id"],
                     "posting_id": post_id,
                     "profile_snapshot": {},
-                    "overall": "layak",
                     "engine_version": "e1",
-                    "result": {},
+                    "result": {"overall": "layak"},
                 },
             ),
             (
