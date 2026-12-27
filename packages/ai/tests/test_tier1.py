@@ -75,3 +75,26 @@ def test_ambiguous_deadline_is_flagged() -> None:
     fields = tier1("Batas akhir: 20 Des", today=TODAY)
     assert fields["deadline"].status == "ambigu"
     assert fields["deadline"].value == "2026-12-20"
+
+
+def test_contact_trims_sentence_period_and_skills_ignore_major_names() -> None:
+    text = (
+        "Jurusan Desain Komunikasi Visual atau Ilmu Komunikasi; "
+        "menguasai Figma (nilai tambah: Canva). "
+        "Kirim ke karir@kreatifdigital.id."
+    )
+    fields = tier1(text, today=TODAY)
+    assert fields["contact"].value == "karir@kreatifdigital.id"
+    assert fields["required_skills"].value == ["figma"]
+    assert fields["preferred_skills"].value == ["canva"]
+
+
+def test_benefit_certificate_is_not_counted_as_required_document() -> None:
+    text = (
+        "Berkas & Benefit:\n"
+        "- CV terbaru\n"
+        "- Portofolio karya\n"
+        "- Benefit: Uang saku bulanan & sertifikat magang\n"
+    )
+    fields = tier1(text, today=TODAY)
+    assert fields["required_documents"].value == ["cv", "portofolio"]

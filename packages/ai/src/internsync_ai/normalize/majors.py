@@ -64,3 +64,18 @@ def extract_majors(text: str) -> list[str]:
         if key not in found:
             found.append(key)
     return found
+
+
+def strip_major_mentions(text: str) -> str:
+    """Replace multi-word major names (e.g. 'Desain Komunikasi Visual') with spaces.
+
+    Prevents single-word skill aliases like 'komunikasi' from firing on major names.
+    """
+    multi_word = sorted((a for a in _alias_map() if " " in a), key=len, reverse=True)
+    if not multi_word:
+        return text
+    pattern = re.compile(
+        "|".join(rf"(?<![a-z0-9]){_flexible(alias)}(?![a-z0-9])" for alias in multi_word),
+        re.IGNORECASE,
+    )
+    return pattern.sub(" ", text)
