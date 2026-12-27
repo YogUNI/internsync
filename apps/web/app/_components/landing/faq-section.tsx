@@ -9,35 +9,30 @@ import {
 } from "@/components/ui/accordion";
 import { FAQ_ITEMS } from "@/lib/copy/landing";
 
-/** Authentic FAQ drawn directly from real product constraints & docs/11 questions. */
+/** Honest FAQ answering real student questions in plain Indonesian. */
 export function FaqSection() {
   return (
     <section
       id="pertanyaan"
       aria-labelledby="heading-faq"
-      className="border-t border-line bg-white py-12 sm:py-16"
+      className="bg-white py-14 sm:py-20"
     >
-      <div className="mx-auto grid max-w-[1200px] gap-8 px-4 sm:px-8 lg:grid-cols-12 lg:px-10">
+      <div className="mx-auto grid max-w-[1120px] gap-8 px-4 sm:px-8 lg:grid-cols-12">
         <div className="flex flex-col justify-between gap-6 lg:col-span-4">
           <div>
             <h2
               id="heading-faq"
-              className="text-balance font-head text-2xl leading-[1.15] text-navy sm:text-4xl"
+              className="text-balance font-head text-3xl leading-[1.15] tracking-tight text-navy"
             >
-              Pertanyaan yang paling sering muncul.
+              Pertanyaan yang sering ditanyakan.
             </h2>
-            <p className="mt-2.5 font-body text-sm leading-relaxed text-ink-muted">
-              Jawaban jujur soal cara kerja, batasan produk saat ini, dan
-              perlakuan datamu.
+            <p className="mt-3 font-body text-sm leading-relaxed text-ink-muted sm:text-base">
+              Jawaban jujur soal cara kerja, privasi data, dan batasan
+              INTERNSYNC.
             </p>
           </div>
           <div className="hidden lg:block">
-            <Mascot
-              pose="pointing"
-              alt=""
-              size={140}
-              className="w-32"
-            />
+            <Mascot pose="curious" alt="" size={136} className="w-32" />
           </div>
         </div>
 
@@ -46,7 +41,7 @@ export function FaqSection() {
             type="single"
             collapsible
             defaultValue={FAQ_ITEMS[0].id}
-            className="rounded-lg border border-line bg-white px-5 py-1"
+            className="rounded-2xl border border-line bg-cloud/35 px-5 py-1"
           >
             {FAQ_ITEMS.map((item) => (
               <AccordionItem key={item.id} value={item.id}>

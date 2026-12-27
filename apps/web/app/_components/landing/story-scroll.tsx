@@ -2,147 +2,106 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
-import { Mascot } from "@/components/brand/mascot";
 import { STORY_STAGES } from "@/lib/copy/landing";
 import { cn } from "@/lib/utils";
 
-const SVG_MILESTONES = [
-  { x: 40, label: "Hari ini", date: "25 Des", tone: "active" },
-  { x: 245, label: "Susun portofolio", date: "8 Jan", tone: "normal" },
-  { x: 455, label: "Rapikan CV", date: "11 Jan", tone: "normal" },
-  { x: 665, label: "Kirim lamaran", date: "18 Jan", tone: "normal" },
-  { x: 860, label: "Tenggat", date: "20 Jan", tone: "deadline" },
+const SHORT_TABS = [
+  "01 Bedah syarat",
+  "02 Cek kelayakan",
+  "03 Peta persiapan",
+  "04 Papan lamaran",
 ] as const;
 
 /**
- * Compact 4-stage interactive app showcase with REAL screenshots + deadline track.
+ * Clean, sculptural 4-stage interactive product showcase:
+ * horizontal segmented pill tabs above ONE focused real-screenshot stage.
  */
 export function StoryScrollSection() {
   const [activeIndex, setActiveIndex] = useState(0);
   const reduced = useReducedMotion();
-  const stepRefs = useRef<(HTMLButtonElement | null)[]>([]);
-
-  useEffect(() => {
-    if (typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            const idx = Number(entry.target.getAttribute("data-stage-index"));
-            if (!Number.isNaN(idx)) {
-              setActiveIndex(idx);
-            }
-          }
-        }
-      },
-      { rootMargin: "-30% 0px -45% 0px", threshold: 0.1 },
-    );
-
-    for (const el of stepRefs.current) {
-      if (el) observer.observe(el);
-    }
-    return () => observer.disconnect();
-  }, []);
-
   const current = STORY_STAGES[activeIndex] ?? STORY_STAGES[0];
 
   return (
     <section
       id="cara-kerja"
       aria-labelledby="heading-cara-kerja"
-      className="border-t border-line bg-white py-12 sm:py-16"
+      className="bg-white py-14 sm:py-20"
     >
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-8 px-4 sm:px-8 lg:px-10">
-        <div className="max-w-xl">
+      <div className="mx-auto flex max-w-[1120px] flex-col gap-8 px-4 sm:px-8">
+        <div className="mx-auto flex max-w-2xl flex-col items-center gap-3 text-center">
           <h2
             id="heading-cara-kerja"
-            className="text-balance font-head text-2xl leading-[1.15] text-navy sm:text-4xl"
+            className="text-balance font-head text-3xl leading-[1.15] tracking-tight text-navy sm:text-4xl"
           >
-            Empat layar nyata, dari teks sampai hari kirim.
+            Empat langkah sederhana, dari poster sampai hari kirim.
           </h2>
+          <p className="font-body text-base leading-relaxed text-ink-muted">
+            Pilih tiap tahap di bawah untuk melihat tampilan asli aplikasi
+            INTERNSYNC.
+          </p>
         </div>
 
-        <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
-          {/* Left: Interactive numbered stages */}
-          <div className="flex flex-col lg:col-span-4">
-            {STORY_STAGES.map((stage, idx) => {
-              const isActive = idx === activeIndex;
-              return (
-                <button
-                  key={stage.id}
-                  ref={(el) => {
-                    stepRefs.current[idx] = el;
-                  }}
-                  type="button"
-                  data-stage-index={idx}
-                  data-testid={`story-stage-${stage.id}`}
-                  aria-pressed={isActive}
-                  onClick={() => setActiveIndex(idx)}
-                  className={cn(
-                    "group grid min-h-11 grid-cols-[2.5rem_1fr] gap-3 border-t border-line py-4 text-left transition-colors last:border-b sm:py-5",
-                    isActive ? "bg-cloud/60" : "hover:bg-cloud/25",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "pl-2 font-mono text-xl leading-none font-normal transition-colors",
-                      isActive
-                        ? "text-action"
-                        : "text-ink-muted group-hover:text-navy",
-                    )}
-                  >
-                    {stage.number}
-                  </span>
+        {/* Sculpted horizontal pill switcher */}
+        <div
+          role="tablist"
+          aria-label="Tahap kerja INTERNSYNC"
+          className="mx-auto flex max-w-full flex-wrap justify-center gap-2 rounded-2xl border border-line bg-cloud/70 p-1.5 sm:rounded-pill"
+        >
+          {STORY_STAGES.map((stage, idx) => {
+            const isActive = idx === activeIndex;
+            return (
+              <button
+                key={stage.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                data-testid={`story-stage-${stage.id}`}
+                onClick={() => setActiveIndex(idx)}
+                className={cn(
+                  "min-h-11 rounded-pill px-4 font-body text-sm font-semibold transition-all",
+                  isActive
+                    ? "bg-navy text-white shadow-card"
+                    : "text-ink-muted hover:text-navy",
+                )}
+              >
+                {SHORT_TABS[idx] ?? stage.title}
+              </button>
+            );
+          })}
+        </div>
 
-                  <div className="flex flex-col gap-1 pr-3">
-                    <span className="font-mono text-xs text-ink-muted">
-                      {stage.routeLabel}
-                    </span>
-                    <h3
-                      className={cn(
-                        "font-head text-base leading-snug transition-colors sm:text-lg",
-                        isActive ? "text-navy" : "text-ink-muted",
-                      )}
-                    >
-                      {stage.title}
-                    </h3>
-                    <p className="font-body text-sm leading-relaxed text-ink-muted">
-                      {stage.summary}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
+        {/* Sculpted asymmetric product showcase stage */}
+        <div className="grid items-center gap-6 rounded-[28px] border border-line bg-cloud/55 p-5 sm:p-8 lg:grid-cols-12 lg:gap-8">
+          <div className="flex flex-col gap-4 lg:col-span-4">
+            <span className="inline-flex w-fit items-center rounded-pill bg-white px-3 py-1 font-mono text-xs font-medium text-action shadow-card">
+              internsync.app{current.routeLabel}
+            </span>
+            <h3 className="font-head text-2xl leading-snug text-navy">
+              {current.title}
+            </h3>
+            <p className="font-body text-sm leading-relaxed text-ink-muted sm:text-base">
+              {current.summary}
+            </p>
+            <p className="font-body text-sm leading-relaxed text-navy">
+              {current.detail}
+            </p>
           </div>
 
-          {/* Right: Real app screenshot showcase (no decorative corner brackets) */}
-          <div className="lg:sticky lg:top-24 lg:col-span-8">
-            <div className="rounded-lg border border-line-strong bg-cloud p-2.5 shadow-card sm:p-4">
-              <div className="mb-2.5 flex items-center justify-between gap-3 px-1">
-                <span className="inline-flex items-center gap-2 font-mono text-xs text-navy">
-                  <span className="rounded-sm bg-navy px-2 py-0.5 text-sky">
-                    {current.number}
-                  </span>
-                  <span>internsync.app{current.routeLabel}</span>
-                </span>
-                <span className="font-mono text-xs text-ink-muted">
-                  Tangkapan layar asli
-                </span>
-              </div>
-
-              <div className="relative aspect-[16/10] w-full overflow-hidden rounded-md border border-line bg-white">
+          <div className="lg:col-span-8">
+            <div className="overflow-hidden rounded-2xl border border-line-strong bg-white shadow-float">
+              <div className="relative aspect-[16/10] w-full bg-white">
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={current.id}
-                    initial={reduced ? { opacity: 1 } : { opacity: 0, y: 6 }}
+                    initial={reduced ? { opacity: 1 } : { opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={reduced ? { opacity: 1 } : { opacity: 0, y: -6 }}
+                    exit={reduced ? { opacity: 1 } : { opacity: 0, y: -8 }}
                     transition={
                       reduced
                         ? { duration: 0 }
-                        : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }
+                        : { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
                     }
                     className="h-full w-full"
                   >
@@ -157,142 +116,13 @@ export function StoryScrollSection() {
                   </motion.div>
                 </AnimatePresence>
               </div>
-
-              <p
-                data-testid="story-active-caption"
-                className="mt-2.5 px-1 font-body text-xs text-ink-muted"
-              >
-                {current.caption}
-              </p>
             </div>
-          </div>
-        </div>
-
-        {/* Scroll-drawn SVG deadline route signature with playful mascot */}
-        <div className="relative rounded-lg border border-line bg-cloud/60 p-5 sm:p-6">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="font-head text-base text-navy sm:text-lg">
-                Jalur mundur otomatis dari tanggal tenggat
-              </h3>
-              <p className="font-mono text-xs text-ink-muted">
-                Contoh tenggat 20 Jan 2027 · Pengingat H-7, H-3, H-1
-              </p>
-            </div>
-            <Mascot
-              pose="laptop"
-              alt=""
-              size={64}
-              className="hidden w-14 sm:block"
-            />
-          </div>
-
-          <div
-            className="overflow-x-auto pb-1"
-            tabIndex={0}
-            aria-label="Diagram jalur tenggat SVG"
-          >
-            <svg
-              viewBox="0 0 920 112"
-              className="h-auto w-full min-w-[640px]"
-              role="img"
-              aria-label="Garis jalur tenggat dari 25 Des menuju Susun portofolio 8 Jan, Rapikan CV 11 Jan, Kirim lamaran 18 Jan, dan Tenggat 20 Jan"
+            <p
+              data-testid="story-active-caption"
+              className="mt-2.5 text-right font-body text-xs text-ink-muted"
             >
-              <line
-                x1="40"
-                y1="44"
-                x2="860"
-                y2="44"
-                stroke="var(--line-strong)"
-                strokeWidth="3"
-                strokeLinecap="round"
-              />
-              <motion.path
-                d="M 40 44 L 860 44"
-                fill="none"
-                stroke="var(--blue)"
-                strokeWidth="3.5"
-                strokeLinecap="round"
-                initial={reduced ? { pathLength: 1 } : { pathLength: 0 }}
-                whileInView={{ pathLength: 1 }}
-                viewport={{ once: true, amount: 0.4 }}
-                transition={
-                  reduced
-                    ? { duration: 0 }
-                    : { duration: 0.9, ease: [0.22, 1, 0.36, 1] }
-                }
-              />
-
-              {SVG_MILESTONES.map((m, idx) => (
-                <g key={m.label}>
-                  {m.tone === "deadline" ? (
-                    <path
-                      d={`M ${m.x} 44 L ${m.x} 16 L ${m.x + 22} 23 L ${m.x} 30`}
-                      fill="var(--warn)"
-                      stroke="var(--warn)"
-                      strokeWidth="2"
-                      strokeLinejoin="round"
-                    />
-                  ) : null}
-
-                  <motion.circle
-                    cx={m.x}
-                    cy={44}
-                    r={m.tone === "active" ? 9 : 7}
-                    fill={
-                      m.tone === "active"
-                        ? "var(--blue)"
-                        : m.tone === "deadline"
-                          ? "var(--warn)"
-                          : "var(--white)"
-                    }
-                    stroke={
-                      m.tone === "deadline" ? "var(--warn)" : "var(--navy)"
-                    }
-                    strokeWidth="2.5"
-                    initial={reduced ? { scale: 1 } : { scale: 0 }}
-                    whileInView={{ scale: 1 }}
-                    viewport={{ once: true, amount: 0.4 }}
-                    transition={
-                      reduced
-                        ? { duration: 0 }
-                        : { duration: 0.25, delay: 0.12 + idx * 0.12 }
-                    }
-                  />
-
-                  <text
-                    x={m.x}
-                    y={76}
-                    textAnchor={
-                      idx === 0
-                        ? "start"
-                        : idx === SVG_MILESTONES.length - 1
-                          ? "end"
-                          : "middle"
-                    }
-                    fill="var(--navy)"
-                    className="font-body text-xs font-semibold"
-                  >
-                    {m.label}
-                  </text>
-                  <text
-                    x={m.x}
-                    y={96}
-                    textAnchor={
-                      idx === 0
-                        ? "start"
-                        : idx === SVG_MILESTONES.length - 1
-                          ? "end"
-                          : "middle"
-                    }
-                    fill="var(--ink-muted)"
-                    className="font-mono text-xs"
-                  >
-                    {m.date}
-                  </text>
-                </g>
-              ))}
-            </svg>
+              {current.caption}
+            </p>
           </div>
         </div>
       </div>
