@@ -14,6 +14,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 
+import { MetricBar } from "@/components/domain/metric-bar";
 import type { PracticeSummary } from "@/lib/api/practice";
 import { cn } from "@/lib/utils";
 
@@ -30,9 +31,9 @@ type PracticeSummaryViewProps = {
 };
 
 const TEMPO_LABELS: Record<string, { label: string; tone: string }> = {
-  ideal: { label: "Ideal (110–165 kpm)", tone: "bg-ok-bg text-ok" },
+  ideal: { label: "Ideal (110–170 kpm)", tone: "bg-ok-bg text-ok" },
   lambat: { label: "Agak pelan (< 110 kpm)", tone: "bg-warn-bg text-warn" },
-  cepat: { label: "Agak cepat (> 165 kpm)", tone: "bg-warn-bg text-warn" },
+  cepat: { label: "Agak cepat (> 170 kpm)", tone: "bg-warn-bg text-warn" },
   belum_terukur: { label: "Mode ketik / belum terukur", tone: "bg-cloud text-ink-muted" },
 };
 
@@ -101,7 +102,7 @@ export function PracticeSummaryView({
         <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
           <div className="flex min-w-0 flex-col gap-2">
             <p className="font-mono text-xs tracking-wide text-sky">
-              S8 · Rangkuman {scenarioLabel}
+              Rangkuman {scenarioLabel}
             </p>
             <h1 className="font-head text-2xl leading-tight text-white sm:text-3xl">
               Struktur jawaban: {score} dari {totalOf} bagian terpenuhi
@@ -194,6 +195,13 @@ export function PracticeSummaryView({
               Skor {score}/{totalOf}
             </span>
           </div>
+
+          <MetricBar
+            label="Kelengkapan struktur jawaban"
+            value={totalOf > 0 ? (score / totalOf) * 100 : 0}
+            display={`${score} / ${totalOf} bagian`}
+            hint="Diukur dari kelengkapan bagian utama yang muncul pada transkrip jawabanmu."
+          />
 
           <ul className="flex flex-col gap-3">
             {parts.map((part) => {

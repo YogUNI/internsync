@@ -8,7 +8,7 @@ from typing import Any
 from .types import TurnMetrics
 
 IDEAL_WPM_MIN = 110.0
-IDEAL_WPM_MAX = 165.0
+IDEAL_WPM_MAX = 170.0
 
 
 def tempo_status(avg_wpm: float) -> str:

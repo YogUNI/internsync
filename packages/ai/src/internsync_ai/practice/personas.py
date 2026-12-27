@@ -16,7 +16,7 @@ PERSONAS: dict[Scenario, PersonaInfo] = {
 RUBRIC_PARTS: dict[Scenario, tuple[str, ...]] = {
     "wawancara": ("situasi", "tugas", "aksi", "hasil"),
     "sidang": ("pertanyaan", "metode", "hasil", "keterbatasan"),
-    "presentasi": ("pesan", "bukti", "ajakan", "penutup"),
+    "presentasi": ("pesan", "bukti", "ajakan"),
 }
 
 DEFAULT_QUESTION_BANKS: dict[Scenario, tuple[str, ...]] = {

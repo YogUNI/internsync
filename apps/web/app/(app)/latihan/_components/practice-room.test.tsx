@@ -10,6 +10,7 @@ import { PracticeRoomClient } from "./practice-room-client";
 const mockCreateSession = vi.fn();
 const mockStreamTurn = vi.fn();
 const mockFinishSession = vi.fn();
+const mockSetConsent = vi.fn();
 
 vi.mock("@/lib/auth/use-access-token", () => ({
   useAccessToken: () => ({ token: "test-jwt", ready: true }),
@@ -23,6 +24,7 @@ vi.mock("@/lib/hooks/use-consents", () => ({
       store_practice_transcript: false,
     },
     loading: false,
+    setConsent: mockSetConsent,
   }),
 }));
 
@@ -184,5 +186,50 @@ describe("PracticeRoomClient S6 -> S7 -> S8 (docs/10 8.3)", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert").textContent).toMatch(/Terlalu banyak permintaan/i);
     });
+  });
+
+  it("renders past session history, inline consent toggle, and MetricBar in summary", async () => {
+    render(
+      <PracticeRoomClient
+        history={[
+          {
+            id: "hist-1",
+            scenario: "presentasi",
+            style: "ramah",
+            startedAt: "2026-12-26T08:00:00Z",
+            summary: {
+              tempo: { avg_wpm: 145, status: "ideal" },
+              fillers: { total: 1, per_minute: 2.0 },
+              pauses: { total: 1, avg_per_turn: 0.5 },
+              duration_total_s: 30,
+              turns_answered: 2,
+              structure: {
+                scenario: "presentasi",
+                score: 3,
+                of: 3,
+                parts: [
+                  { name: "pesan", present: 1, note: "Pesan utama jelas." },
+                  { name: "bukti", present: 1, note: "Menyebut data survei." },
+                  { name: "ajakan", present: 1, note: "Ajakan jelas." },
+                ],
+              },
+              advice: "Pertahankan struktur ringkas ini.",
+            },
+          },
+        ]}
+      />,
+    );
+
+    // Inline consent switch toggles store_practice_transcript
+    fireEvent.click(screen.getByRole("switch", { name: "Simpan transkrip latihan" }));
+    expect(mockSetConsent).toHaveBeenCalledWith("store_practice_transcript", true);
+
+    // Past history item opens summary with MetricBar
+    expect(screen.getByTestId("practice-history")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Lihat rangkuman" }));
+    expect(
+      screen.getByRole("heading", { name: /Struktur jawaban: 3 dari 3 bagian terpenuhi/i }),
+    ).toBeTruthy();
+    expect(screen.getByTestId("metric-bar")).toBeTruthy();
   });
 });

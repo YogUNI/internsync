@@ -47,9 +47,9 @@ class RubricPart(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    name: str
+    name: str = Field(min_length=1)
     present: Literal[0, 1]
-    note: str = ""
+    note: str = Field(default="", max_length=240)
 
 
 class RubricResult(BaseModel):
@@ -57,8 +57,8 @@ class RubricResult(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    parts: list[RubricPart]
-    advice: str
+    parts: list[RubricPart] = Field(min_length=1, max_length=6)
+    advice: str = Field(min_length=1, max_length=300)
 
 
 class PracticeSummary(BaseModel):
