@@ -38,13 +38,19 @@ export default function PrivasiPage() {
         <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-body text-sm">
           {privacyCopy.sections.map((section) => (
             <li key={section.id}>
-              <a href={`#${section.id}`} className="text-action underline">
+              <a
+                href={`#${section.id}`}
+                className="inline-flex min-h-11 items-center text-action underline"
+              >
                 {section.title}
               </a>
             </li>
           ))}
           <li>
-            <a href="#kontak" className="text-action underline">
+            <a
+              href="#kontak"
+              className="inline-flex min-h-11 items-center text-action underline"
+            >
               {privacyCopy.contact.title}
             </a>
           </li>
@@ -108,10 +114,10 @@ export default function PrivasiPage() {
       </section>
 
       <footer className="flex flex-wrap gap-x-4 gap-y-2 border-t border-line pt-4 font-body text-sm">
-        <Link href="/" className="text-action underline">
+        <Link href="/" className="inline-flex min-h-11 items-center text-action underline">
           Beranda
         </Link>
-        <Link href="/akun" className="text-action underline">
+        <Link href="/akun" className="inline-flex min-h-11 items-center text-action underline">
           Akun dan persetujuan
         </Link>
       </footer>

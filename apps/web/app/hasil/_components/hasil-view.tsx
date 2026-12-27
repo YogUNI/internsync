@@ -1070,7 +1070,7 @@ export function HasilView({
         berlaku.
       </p>
 
-      <div className="fixed inset-x-0 bottom-14 z-30 border-t border-line bg-white/95 px-4 py-2.5 shadow-float backdrop-blur sm:bottom-0 sm:px-6 sm:py-3">
+      <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t border-line bg-white/95 px-4 py-2.5 shadow-float backdrop-blur sm:bottom-0 sm:px-6 sm:py-3">
         <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-0.5">
             <p

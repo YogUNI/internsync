@@ -142,18 +142,27 @@ class SupabaseAdmin:
             raise SupabaseError(f"hapus objek storage {bucket} gagal: {response.status_code}")
         return len(paths)
 
-
-def user_scoped_client(settings: Settings, access_token: str) -> httpx.AsyncClient:
-    """A client that acts *as the user*; RLS decides what is visible (docs/08 §4)."""
-    return httpx.AsyncClient(
-        base_url=f"{settings.supabase_url.rstrip('/')}/rest/v1",
-        headers={
-            "apikey": settings.supabase_service_role_key,
-            "Authorization": f"Bearer {access_token}",
-            "Prefer": "return=representation",
-        },
-        timeout=20,
-    )
+    async def record_audit(
+        self,
+        *,
+        user_id: uuid.UUID | None,
+        action: str,
+        meta: dict[str, Any] | None = None,
+    ) -> None:
+        """Best-effort write to audit_logs for sensitive account/retention actions (no PII)."""
+        try:
+            await self.insert(
+                "audit_logs",
+                [
+                    {
+                        "user_id": str(user_id) if user_id is not None else None,
+                        "action": action,
+                        "meta": meta or {},
+                    }
+                ],
+            )
+        except Exception:
+            return
 
 
 def uuid_or_none(value: Any) -> uuid.UUID | None:

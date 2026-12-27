@@ -34,6 +34,9 @@ async def export_me(request: Request, response: Response, principal: CurrentUser
         raise ProblemError(503, "internal_error", "Service unavailable", "Layanan belum siap.")
 
     payload = await service.build(user_id=principal.user_id, email=principal.email)
+    admin: Any = getattr(request.app.state, "admin", None)
+    if admin is not None and callable(getattr(admin, "record_audit", None)):
+        await admin.record_audit(user_id=principal.user_id, action="export_account")
     response.headers["Content-Disposition"] = (
         f'attachment; filename="{ExportService.filename()}"'
     )
@@ -74,5 +77,7 @@ async def delete_me(
     if admin is None or not callable(getattr(admin, "delete_auth_user", None)):
         raise ProblemError(503, "internal_error", "Service unavailable", "Layanan belum siap.")
 
+    if callable(getattr(admin, "record_audit", None)):
+        await admin.record_audit(user_id=principal.user_id, action="delete_account")
     await admin.delete_auth_user(principal.user_id)
     return {"deleted": True}
