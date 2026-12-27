@@ -248,8 +248,8 @@ Dokumen ini menjadi **daftar induk perbaikan jujur** sebelum masuk ke deploy pub
 - **Perbaikan:** Tambahkan indikator status kesiapan email/cron di `/readyz` (opsional non-fatal di dev) dan selesaikan konfigurasi Resend + `CRON_SHARED_SECRET` + `API_PUBLIC_URL` + `pg_cron`/GitHub Actions di **Tahap 6 (Fase 9)**, sekaligus tampilkan catatan jujur di `/akun` selama email belum dikonfigurasi (`UX-13`).
 
 #### `MAT-08` (P2 — Tugas Lapangan Tim) — Ekspansi Golden Set 100–150 Lowongan Nyata & Pelatihan IndoBERT Nyata
-- **Lokasi:** `docs/annotation-guide.md`, `eval/inter_annotator.py`, `eval/eligibility_eval.py`, `eval/poster_eval.py`, `ml/train_ner_colab.ipynb`
-- **Masalah nyata:** Infrastruktur kode riset (Paket 2A & 2B) sudah siap, menunggu pengumpulan & anotasi ganda manual oleh tim (Cohen's κ ≥ 0,70, tanpa pra-label LLM untuk Golden Set) + pelatihan IndoBERT di Colab T4.
+- **Lokasi:** `docs/annotation-guide.md`, `eval/inter_annotator.py`, `eval/eligibility_eval.py`, `eval/poster_eval.py`, `ml/01_train_ner_indobert_rtx4060.ipynb` (menggantikan `ml/train_ner_colab.ipynb` sebagai jalur utama lokal)
+- **Masalah nyata:** Infrastruktur kode riset (Paket 2A & 2B) sudah siap, menunggu pengumpulan & anotasi ganda manual oleh tim (Cohen's κ ≥ 0,70, tanpa pra-label LLM untuk Golden Set) + pelatihan IndoBERT langsung di **GPU laptop lokal NVIDIA RTX 4060 (8 GB VRAM)** (dengan Colab T4 tetap didukung sebagai cadangan).
 
 ---
 
@@ -406,10 +406,41 @@ Setiap tahap wajib didahului rencana singkat + persetujuan `"lanjut"`, tes ditul
 ### Tahap 6 — Batch F: "Otak Asisten INTERNSYNC" (Conversational NLP Bahasa Mahasiswa + Agentic UI Hybrid)
 - **Cabang:** Dipisah 4 PR kecil terukur (jangan digabung sekaligus agar setiap lapisan teruji & bebas overfit):
   - **F1 (`feat/assistant-f1-slang-baseline-eval`):** `MAT-16` + Fondasi `MAT-17` — kamus normalisasi slang/singkatan/typo mahasiswa Indonesia, 12 intent + `out_of_scope`, ekstraktor slot deterministik, protokol aksi terketik (`action-protocol.ts`), dan kerangka evaluasi `eval/assistant_eval.py` + korpus awal ber-grouped split (`70/15/15`) dengan angka Baseline Tier A.
-  - **F2 (`feat/assistant-f2-ml-training-calibration`):** `MAT-17` — pipeline pelatihan anti-overfitting di `ml/assistant/` (Tier B: TF-IDF word+char n-gram + Calibrated Linear Classifier + CRF; Tier C opsional: IndoBERTweet Joint Intent+Slot ONNX INT8 CPU via Colab T4), kalibrasi keyakinan `τ` di validation set, laporan ablasi jujur `eval/reports/assistant-*.md` (`Intent Macro-F1`, `Slot F1`, `OOS-FTR ≤ 5%`, `ECE`, `P95 CPU`).
-  - **F3 (`feat/assistant-f3-hybrid-ui-action-log`):** `MAT-18` + `MAT-19` — komponen floating maskot launcher di kanan bawah `(app)` & `/hasil`, panel hybrid **Popout ↔ Full-Screen**, kartu animasi **Live Action Execution Log**, eksekutor aksi nyata + auto-navigasi halaman + tombol `Urungkan` 1-klik + konfirmasi eksplisit untuk aksi sensitif, serta quick-action chips sadar-konteks.
+  - **F2 (`feat/assistant-f2-ml-training-calibration`):** `MAT-17` — pipeline pelatihan anti-overfitting di `ml/assistant/` (Tier B: TF-IDF word+char n-gram + Calibrated Linear Classifier + CRF; Tier C opsional: IndoBERTweet Joint Intent+Slot ONNX INT8 CPU via notebook lokal GPU **RTX 4060**), kalibrasi keyakinan `τ` di validation set, laporan ablasi jujur `eval/reports/assistant-*.md` (`Intent Macro-F1`, `Slot F1`, `OOS-FTR ≤ 5%`, `ECE`, `P95 CPU`).
+  - **F3 (`feat/assistant-f3-hybrid-ui-action-log`):** `MAT-18` + `MAT-19` — komponen floating maskot launcher di kanan bawah `(app)` & `/hasil`, panel hybrid **Popout ↔ Full-Screen**, kartu animasi **Live Action Execution Log**, eksekutor aksi nyata + auto-navigasi halaman + tombol `Urungkan` 1-klik + konfirmasi eksplisit untuk aksi sensitif, serta quick-action chips sadar-konteks (plus opsi endpoint self-hosted `POST /v1/assistant/parse` dengan `ASSISTANT_MODEL_PATH` tanpa kirim data ke LLM eksternal & fallback otomatis ke Tier A browser).
   - **F4 (`feat/assistant-f4-hardening-ux-eval`):** uji E2E Playwright penuh alur ngobrol→ubah profil/pindah papan/tempel lowongan→auto-navigasi (desktop & mobile, `axe=0`, `ovX=0`, `prefers-reduced-motion`), plus integrasi model terbaik (Tier B/C) jika lulus seluruh ambang kualitas & latensi.
 - **Verifikasi wajib:** 0 pengiriman profil ke LLM eksternal (audit network Playwright), `OOS-FTR ≤ 5%`, seluruh aksi data mematuhi RLS & `canMove()`, uji `Urungkan` & konfirmasi aksi sensitif lulus, `axe = 0` di mode popout maupun full-screen.
+
+### Tahap 3.5 — Batch C2 (Opsional Visual Polish): Penyelarasan Visual Sisa Rute Kerja
+- **Cabang:** `feat/mat-c2-remaining-routes-studio-polish`
+- **Cakupan:** Rute `/`, `/masuk`, `/hasil`, `/papan`, `/akun`, `AppHeader`, dan `CvImportCard` sudah selaras penuh dengan bahasa desain studio baru (PR #90–#97). Sisa 5 rute kerja (`/beranda`, `/mulai`, `/kelayakan/[id]`, `/peta/[postingId]`, `/latihan`, `/privasi`) sudah mendapat `AppHeader` kapsul kaca buram, namun kartu hero, tombol, dan tipografi internalnya masih memakai geometri lama (`rounded-lg`). Batch C2 menyelaraskan seluruh rute sisa agar 100% seragam dari awal sampai akhir, diverifikasi Playwright + `axe = 0`.
+
+---
+
+## 3.5 Spesifikasi Pelatihan GPU Lokal (NVIDIA RTX 4060 8 GB) & Peta Notebook `.ipynb`
+
+Karena laptop tim dibekali **GPU NVIDIA RTX 4060 Laptop (8 GB VRAM, arsitektur Ada Lovelace — mendukung `bf16`, `fp16` Tensor Cores, & CUDA 12.x)**, seluruh proses pelatihan Deep Learning / NLP / ML / evaluasi CV dijalankan **langsung di lokal via file `.ipynb` (VS Code / Jupyter)** agar jauh lebih cepat (2–5 menit per seed), bebas putus sesi Colab, dan langsung terhubung ke folder `ml/`, `eval/`, dan `packages/ai/`.
+
+### Lingkungan Pelatihan Terisolasi (Wajib Terpisah dari Produksi — Aturan Emas #6)
+- **Venv khusus pelatihan:** `.venv-train` di folder `ml/` (jangan mencampur `torch`/`transformers`/`cuda` ke `apps/api` atau `packages/ai` agar image Docker produksi tetap ramping & ringan).
+- **Verifikasi GPU awal di cell 1 setiap notebook:** cek `nvidia-smi`, `torch.cuda.is_available() == True`, nama GPU (`RTX 4060`), dan total VRAM.
+- **Setelan Sweet-Spot RTX 4060 8 GB (Windows):**
+  - Presisi: `bf16=True` (stabil di Ada Lovelace, bebas *gradient underflow*) atau `fp16=True`.
+  - Memori aman 8 GB: `per_device_train_batch_size=16`, `gradient_accumulation_steps=2` (effective batch 32), `max_length=256–384`, aktifkan `gradient_checkpointing=True` bila panjang sekuens > 384.
+  - Khusus Windows: **`dataloader_num_workers=0`** untuk menghindari hang multiprocessing PyTorch di Windows.
+  - Anti-overfitting wajib: `early_stopping_patience=2..3`, `weight_decay=0.01`, `label_smoothing=0.05`, evaluasi **3 random seed** (`42, 1337, 2026`), dan cetak grafik **Train Loss vs Val Loss + Val Macro-F1 per epoch** (lampiran bukti ilmiah PKM-KI).
+
+### Peta 3 Notebook `.ipynb` Lokal (Siap Jalankan oleh Pemilik GPU)
+
+| # | Berkas Notebook (Target) | Domain & Tujuan | Model yang Dilatih / Diuji | Output Artefak Produksi |
+|---|---|---|---|---|
+| **1** | `ml/01_train_ner_indobert_rtx4060.ipynb` | **NLP / Deep Learning — Ekstraksi Syarat Lowongan (Tier 2 NER)** | Fine-tune `indobenchmark/indobert-base-p1` (14 entitas BIO, split per organisasi bebas bocor Golden Set) | `ml/artifacts/ner_indobert/model_int8.onnx` + `tokenizer/` + `model_card.json` → dipasang ke `NER_MODEL_PATH` |
+| **2** | `ml/02_train_assistant_nlp_rtx4060.ipynb` | **NLP / ML + DL — Otak Asisten INTERNSYNC (Batch F2)** | Ablasi jujur **Tier A** (Rule+Slang) vs **Tier B** (TF-IDF Word+Char + Calibrated Linear + CRF) vs **Tier C** (`indolem/indobertweet-base-uncased` Joint Intent+Slot), grouped split 70/15/15, kalibrasi ambang `τ` | `ml/artifacts/assistant/model_int8.onnx` (atau artefak Tier B bila menang efisiensi) + `model_card.json` + `eval/reports/assistant-*.md` → dipasang ke `ASSISTANT_MODEL_PATH` |
+| **3** | `ml/03_eval_poster_cv_ocr.ipynb` | **Computer Vision / OCR — Benchmark Poster Magang** | Evaluasi `eval/poster_eval.py` pada 30–50 poster nyata; eksperimen komparatif OCR lokal GPU (mis. PaddleOCR/EasyOCR) + Tier 1/NER vs Gemini Vision multimodal (keputusan adopsi OCR lokal wajib lewat ADR tersendiri) | `eval/reports/poster-benchmark-*.md` (tabel akurasi, latensi, & biaya per poster untuk laporan PKM-KI) |
+
+### Aturan Kebersihan Git untuk Artefak Model
+- File bobot berat (`ml/artifacts/**/*.pt`, `*.safetensors`, `*.onnx`, `*.bin`, `*.pkl`) **WAJIB masuk `.gitignore`** (tidak pernah di-commit ke repo git).
+- Yang **WAJIB di-commit ke git** untuk reproduksibilitas ilmiah: kode pelatihan (`ml/`), skrip evaluasi (`eval/`), checksum dataset (`*.sha256`), `model_card.json` (hyperparameter, seed, hash dataset, metrik held-out), dan laporan markdown (`eval/reports/*.md`). Bobot `.onnx` rilis disimpan lokal / GitHub Releases.
 
 ### Tahap 7 — Fase 9: Pengerasan Produksi & Deploy Publik
 - **Cabang:** `feat/9-hardening-deploy-publik`
@@ -423,7 +454,8 @@ Setiap tahap wajib didahului rencana singkat + persetujuan `"lanjut"`, tes ditul
 - [ ] **Golden Set 100–150 lowongan publik nyata** (`docs/annotation-guide.md` + `eval/inter_annotator.py`, κ ≥ 0,70, 0 pra-label LLM, kunci ulang `GOLDEN.sha256` + ADR, pisahkan `smoke.jsonl` vs `golden.jsonl`).
 - [ ] **Validasi Mesin Kelayakan oleh 2 pakar** (`eval/eligibility_eval.py`, 50–100 pasangan).
 - [ ] **Benchmark 30–50 Poster Magang Nyata** (`eval/poster_eval.py`).
-- [ ] **Opsional Pelatihan IndoBERT NER di Colab T4** (`ml/train_ner_colab.ipynb` pada 500–1.000+ lowongan latih bebas irisan organisasi → ONNX → ablasi `rules,ner,llm` vs `rules,llm`).
+- [ ] **Pelatihan IndoBERT NER di GPU Lokal RTX 4060** (`ml/01_train_ner_indobert_rtx4060.ipynb` pada 500–1.000+ lowongan latih bebas irisan organisasi → ONNX INT8 → ablasi `rules,ner,llm` vs `rules,llm`).
+- [ ] **Pelatihan & Ablasi Otak Asisten NLP di GPU Lokal RTX 4060** (`ml/02_train_assistant_nlp_rtx4060.ipynb`, Tier A vs Tier B vs Tier C IndoBERTweet, 3 seed, kalibrasi `τ`, lapor kurva loss & metrik held-out).
 - [ ] **Korpus Bahasa Gaul Mahasiswa & Held-Out Test Set Asisten NLP (`MAT-17`)** (kumpulkan ≥ 300 ujaran asli dari mahasiswa berbeda yang tidak melihat data latih — termasuk singkatan, typo, campur ID-EN, & contoh `out_of_scope` — kunci `eval/golden/ASSISTANT.sha256` untuk benchmark bebas overfitting).
 - [ ] **Uji Pengguna 30–50 Mahasiswa + Pembanding Chatbot Umum** (`docs/11` A1: waktu, kesalahan, skor SUS) + **Survei ≥ 100 mahasiswa** → arsip `evidence/`.
 
@@ -436,6 +468,7 @@ Setiap tahap wajib didahului rencana singkat + persetujuan `"lanjut"`, tes ditul
 | **Tahap 1 — Batch A** | `fix/mat-a-taxonomy-url-failover-ner` | `MAT-01`–`06`, `ENG-01` | `[ ] Belum mulai` | — |
 | **Tahap 2 — Batch B** | `feat/mat-b-engine-precision-eval` | `MAT-07`, `ENG-02`–`05`, `UX-11` | `[ ] Belum mulai` | — |
 | **Tahap 3 — Batch C (Inti + Visual Studio)** | PR #90–#97 (`main` @ `e601bb3`) | `UX-01`–`03`, `UX-05`–`10`, `UX-12`–`15`, `SLOP-01`–`04` + Landing Sinematik, `/hasil`, `/papan`, `/masuk` (Password+Magic Link), CV Parser v2 2-Kolom, Popout Akun & `/akun` Pro | `[x] Selesai` | Seluruh 16/16 CI hijau di PR #90–#97; `check:tokens: OK`, `eslint: 0`, `tsc: 0`, `vitest: 37/37` file lulus, `next build: 19/19` route; Playwright live desktop & mobile `axe = 0`, `ovX = 0`, `consoleErrs = 0`. |
+| **Tahap 3.5 — Batch C2** | `feat/mat-c2-remaining-routes-studio-polish` | Penyelarasan visual studio rute sisa (`/beranda`, `/mulai`, `/kelayakan`, `/peta`, `/latihan`, `/privasi`) | `[ ] Belum mulai` | — |
 | **Tahap 4 — Batch D** | `feat/mat-d-pdf-guide-board-practice` | `MAT-09`–`13` | `[ ] Belum mulai` | — |
 | **Tahap 5 — Batch E1** | `feat/8.11-reaksi-adaptif` | `MAT-14` (Tahap 3) | `[ ] Belum mulai` | — |
 | **Tahap 5 — Batch E2** | `feat/8.6-karakter-3d-vrm` | `MAT-14` (Tahap 2) | `[ ] Belum mulai` | — |
