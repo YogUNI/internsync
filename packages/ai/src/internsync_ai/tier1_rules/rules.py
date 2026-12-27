@@ -18,7 +18,7 @@ from internsync_ai.normalize.dates import parse_date
 from internsync_ai.normalize.documents import extract_documents
 from internsync_ai.normalize.duration import parse_duration
 from internsync_ai.normalize.ipk import parse_min_gpa
-from internsync_ai.normalize.majors import extract_majors
+from internsync_ai.normalize.majors import extract_majors, strip_major_mentions
 from internsync_ai.normalize.semester import parse_min_semester
 from internsync_ai.normalize.skills import extract_skills
 
@@ -53,8 +53,8 @@ _DURATION = re.compile(
     r"(bulan|months?|minggu|weeks?|tahun|years?)",
     re.IGNORECASE,
 )
-_EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]{2,}")
-_PHONE = re.compile(r"(?:\+62|62|0)8\d{7,12}")
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_PHONE = re.compile(r"(?:\+62|62|0)8\d(?:[\s-]?\d){6,11}")
 _WORK_MODE = (
     (re.compile(r"\bhybrid\b", re.IGNORECASE), "hybrid"),
     (
@@ -96,7 +96,7 @@ _SKILL_HINT = re.compile(
     r"(menguasai|mahir|kemampuan|skill|keahlian|kompetensi|syarat)", re.IGNORECASE
 )
 _PREFERRED_HINT = re.compile(
-    r"(diutamakan|nilai\s+plus|preferred|bonus|menjadi\s+nilai\s+tambah)",
+    r"(diutamakan|nilai\s+plus|preferred|bonus|menjadi\s+nilai\s+tambah|nilai\s+tambah)",
     re.IGNORECASE,
 )
 
@@ -239,6 +239,10 @@ def _contact(text: str) -> Field[Any] | None:
 _OPTIONAL_DOC_HINT = re.compile(
     r"\b(?:bila\s+ada|jika\s+ada|opsional|optional|nilai\s+plus)\b", re.IGNORECASE
 )
+_BENEFIT_LINE_HINT = re.compile(
+    r"\b(?:benefit|fasilitas|kompensasi|uang\s+saku|stipend|sertifikat\s+magang)\b",
+    re.IGNORECASE,
+)
 _BULLET_LINE = re.compile(r"^\s*(?:[-*•·]|\d+[.)])\s+")
 
 
@@ -267,6 +271,8 @@ def _documents(text: str) -> Field[Any] | None:
             continue
         if _OPTIONAL_DOC_HINT.search(line) and not is_hint:
             continue
+        if _BENEFIT_LINE_HINT.search(line) and not is_hint:
+            continue
 
         line_docs = extract_documents(line)
         if not line_docs:
@@ -290,21 +296,38 @@ def _skills(text: str) -> tuple[Field[Any] | None, Field[Any] | None]:
     pref_ev: list[Evidence] = []
 
     for offset, line in _lines(text):
-        values = extract_skills(line)
-        if not values:
-            continue
+        cleaned_line = strip_major_mentions(line)
         stripped = line.strip()
         start = offset + line.find(stripped)
         ev = Evidence(quote=stripped, start=start, end=start + len(stripped))
-        if _PREFERRED_HINT.search(line):
-            added = [v for v in values if v not in pref_vals]
-            if added:
-                pref_vals.extend(added)
-                pref_ev.append(ev)
+
+        pref_match = _PREFERRED_HINT.search(cleaned_line)
+        if pref_match:
+            before = cleaned_line[: pref_match.start()]
+            after = cleaned_line[pref_match.end() :]
+            before_skills = extract_skills(before)
+            after_skills = extract_skills(after)
+            is_suffix_preferred = not after.strip(" .():;-")
+            if is_suffix_preferred and before_skills and not after_skills:
+                pref_hits = [v for v in before_skills if v not in pref_vals]
+                if pref_hits:
+                    pref_vals.extend(pref_hits)
+                    pref_ev.append(ev)
+            else:
+                if before_skills and _SKILL_HINT.search(before):
+                    req_hits = [v for v in before_skills if v not in req_vals]
+                    if req_hits:
+                        req_vals.extend(req_hits)
+                        req_ev.append(ev)
+                pref_hits = [v for v in after_skills if v not in pref_vals]
+                if pref_hits:
+                    pref_vals.extend(pref_hits)
+                    pref_ev.append(ev)
             continue
-        if not _SKILL_HINT.search(line):
+
+        if not _SKILL_HINT.search(cleaned_line):
             continue
-        added = [v for v in values if v not in req_vals]
+        added = [v for v in extract_skills(cleaned_line) if v not in req_vals]
         if added:
             req_vals.extend(added)
             req_ev.append(ev)
