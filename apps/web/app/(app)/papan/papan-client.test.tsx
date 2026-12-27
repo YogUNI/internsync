@@ -116,4 +116,22 @@ describe("PapanClient (S5 Papan Lamaran)", () => {
     expect(screen.getByText("PR Intern")).toBeInTheDocument();
     expect(screen.getByText("Content Writer")).toBeInTheDocument();
   });
+
+  it("toggles nearest-deadline sort control cleanly", () => {
+    const cards: BoardCard[] = [
+      makeCard({ id: "a1", title: "Late Role", deadline: "2027-05-01", status: "preparing" }),
+      makeCard({ id: "a2", title: "Soon Role", deadline: "2027-01-10", status: "preparing" }),
+    ];
+
+    render(
+      <ToastProvider>
+        <PapanClient initial={cards} />
+      </ToastProvider>,
+    );
+
+    const sortBtn = screen.getByRole("button", { name: /Tenggat terdekat/ });
+    expect(sortBtn).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(sortBtn);
+    expect(sortBtn).toHaveAttribute("aria-pressed", "true");
+  });
 });

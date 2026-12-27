@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 
 import { Mascot } from "@/components/brand/mascot";
 import { ErrorState } from "@/components/domain/error-state";
+import { triggerRouteTransition } from "@/components/layout/route-transition-loader";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import {
@@ -20,6 +21,7 @@ import { useAccessToken } from "@/lib/auth/use-access-token";
 import { sourceTextPayload } from "@/lib/consents";
 import {
   clearGuestExtraction,
+  consumeFreshExtraction,
   readGuestExtraction,
   saveGuestDraft,
   type GuestExtraction,
@@ -35,15 +37,20 @@ export default function GuestHasilPage() {
   const [data, setData] = useState<GuestExtraction | null | undefined>(
     undefined,
   );
+  const [justExtracted, setJustExtracted] = useState(false);
   const { token, ready } = useAccessToken();
   const { consents } = useConsents(ready && Boolean(token));
   const router = useRouter();
   const { show } = useToast();
 
   useEffect(() => {
-    // sessionStorage only exists after hydration; this is a one-shot read.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setData(readGuestExtraction());
+    const rafId = window.requestAnimationFrame(() => {
+      setData(readGuestExtraction());
+      if (consumeFreshExtraction("tamu")) {
+        setJustExtracted(true);
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
   }, []);
 
   const confirm = useMutation({
@@ -66,6 +73,7 @@ export default function GuestHasilPage() {
     onSuccess: (confirmed) => {
       clearGuestExtraction();
       show("Tersimpan. Lanjut cek kelayakanmu.");
+      triggerRouteTransition();
       router.push(`/kelayakan/${confirmed.posting_id}`);
     },
   });
@@ -130,6 +138,7 @@ export default function GuestHasilPage() {
         signInHref={SIGN_IN}
         confirming={confirm.isPending}
         confirmed={false}
+        justExtracted={justExtracted}
         notice={guestNotice}
         initialDraft={data.draft}
         onDraftChange={saveGuestDraft}

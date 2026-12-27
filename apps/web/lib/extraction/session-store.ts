@@ -6,7 +6,9 @@ import type { FieldName } from "@/lib/api/fields";
 
 const GUEST_KEY = "internsync:guest-extraction";
 const TEXT_PREFIX = "internsync:text:";
+const FRESH_KEY = "internsync:fresh-extraction";
 const GUEST_TTL_MS = 60 * 60 * 1000;
+const FRESH_TTL_MS = 2 * 60 * 1000;
 
 export type GuestExtraction = {
   ticket: string;
@@ -104,4 +106,29 @@ export function readSourceText(id: string): string | undefined {
 
 export function clearSourceText(id: string): void {
   tabStorage()?.removeItem(`${TEXT_PREFIX}${id}`);
+}
+
+export function markFreshExtraction(key: string): void {
+  tabStorage()?.setItem(
+    FRESH_KEY,
+    JSON.stringify({ key, at: Date.now() }),
+  );
+}
+
+export function consumeFreshExtraction(key: string): boolean {
+  const store = tabStorage();
+  const raw = store?.getItem(FRESH_KEY);
+  if (!raw) return false;
+  try {
+    const parsed = JSON.parse(raw) as { key?: string; at?: number };
+    if (parsed.key !== key) return false;
+    store?.removeItem(FRESH_KEY);
+    if (typeof parsed.at === "number" && Date.now() - parsed.at > FRESH_TTL_MS) {
+      return false;
+    }
+    return true;
+  } catch {
+    store?.removeItem(FRESH_KEY);
+    return false;
+  }
 }

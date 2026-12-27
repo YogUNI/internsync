@@ -1,6 +1,12 @@
 "use client";
 
-import { ArrowRight, GripVertical, MoveRight } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Clock,
+  GripVertical,
+  MoveRight,
+} from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
@@ -31,7 +37,10 @@ export type BoardCard = {
   total: number;
 };
 
-export function deadlineNote(deadline: string | null, today: Date): {
+export function deadlineNote(
+  deadline: string | null,
+  today: Date,
+): {
   text: string;
   warn: boolean;
 } {
@@ -60,13 +69,16 @@ export function ApplicationCard({
   const [open, setOpen] = useState(false);
   const today = useMemo(() => new Date(), []);
   const percent = card.total ? Math.round((card.done / card.total) * 100) : 0;
-  const due = useMemo(() => deadlineNote(card.deadline, today), [card.deadline, today]);
+  const due = useMemo(
+    () => deadlineNote(card.deadline, today),
+    [card.deadline, today],
+  );
 
   return (
     <article
       data-testid="board-card"
       data-status={card.status}
-      className="flex flex-col gap-2.5 rounded-md border border-line bg-white p-3 shadow-card transition-colors hover:border-line-strong"
+      className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-3.5 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-float"
     >
       <div className="flex items-start gap-1">
         {timeline ? (
@@ -74,14 +86,14 @@ export function ApplicationCard({
             type="button"
             data-drag-handle="true"
             aria-label={`Seret kartu ${card.title}, status ${statusLabel(card.status)}`}
-            className="-ml-1 inline-flex min-h-11 w-6 shrink-0 cursor-grab items-start justify-center rounded-sm pt-0.5 text-line-strong transition-colors hover:text-navy active:cursor-grabbing"
+            className="-ml-1.5 inline-flex min-h-11 w-6 shrink-0 cursor-grab items-start justify-center rounded-sm pt-0.5 text-line-strong transition-colors hover:text-navy active:cursor-grabbing"
             {...dragHandleProps}
           >
             <GripVertical className="size-4" aria-hidden="true" />
           </button>
         ) : null}
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h3 className="truncate font-head text-sm font-semibold text-navy">
+          <h3 className="line-clamp-2 font-head text-sm font-semibold leading-snug text-navy">
             {card.title}
           </h3>
           <p className="truncate font-body text-xs text-ink-muted">
@@ -93,55 +105,60 @@ export function ApplicationCard({
       <div className="flex flex-wrap items-center gap-1.5 font-body text-xs">
         <span
           className={cn(
-            "rounded-pill px-2 py-0.5",
+            "inline-flex items-center gap-1 rounded-pill px-2.5 py-0.5",
             due.warn
               ? "bg-warn-bg font-semibold text-warn"
               : "bg-cloud text-ink-muted",
           )}
         >
+          {due.warn ? (
+            <AlertTriangle className="size-3 shrink-0" aria-hidden="true" />
+          ) : (
+            <Clock className="size-3 shrink-0" aria-hidden="true" />
+          )}
           {due.text}
         </span>
         {!timeline ? (
-          <span className="rounded-pill border border-line bg-white px-2 py-0.5 text-ink-muted">
+          <span className="rounded-pill border border-line bg-white px-2.5 py-0.5 text-ink-muted">
             {statusLabel(card.status)}
           </span>
         ) : null}
       </div>
 
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between font-body text-xs text-ink-muted">
           <span>
             {card.total === 0
               ? "Belum ada tugas"
               : `${card.done} dari ${card.total} tugas`}
           </span>
-          <span className="font-mono">{percent}%</span>
+          <span className="font-mono font-medium text-navy">{percent}%</span>
         </div>
         <Progress value={percent} aria-label={`Progres ${card.title}`} />
       </div>
 
-      <div className="flex flex-col gap-1 pt-0.5">
+      <div className="flex flex-col gap-1.5 pt-0.5">
         <Button
           type="button"
           variant="outline"
           size="sm"
           onClick={() => setOpen(true)}
           disabled={moves.length === 0}
-          className="w-full justify-center px-2.5 text-xs"
+          className="w-full justify-center rounded-pill px-3 text-xs"
         >
           <MoveRight className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="truncate">Pindahkan ke…</span>
         </Button>
-        <div className="grid grid-cols-2 gap-1">
+        <div className="grid grid-cols-2 gap-1 border-t border-line/70 pt-1">
           <Link
             href={`/kelayakan/${card.postingId}`}
-            className="inline-flex min-h-11 items-center justify-center rounded-sm font-body text-xs font-medium text-ink-muted transition-colors hover:bg-cloud hover:text-navy"
+            className="inline-flex min-h-11 items-center justify-center rounded-pill font-body text-xs font-medium text-ink-muted transition-colors hover:bg-cloud hover:text-navy"
           >
             Kelayakan
           </Link>
           <Link
             href={`/peta/${card.postingId}`}
-            className="inline-flex min-h-11 items-center justify-center gap-1 rounded-sm font-body text-xs font-semibold text-action transition-colors hover:bg-cloud"
+            className="inline-flex min-h-11 items-center justify-center gap-1 rounded-pill font-body text-xs font-semibold text-action transition-colors hover:bg-cloud"
           >
             Peta
             <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
@@ -168,6 +185,7 @@ export function ApplicationCard({
                 key={move}
                 type="button"
                 variant={move === "withdrawn" ? "outline" : "primary"}
+                className="rounded-pill"
                 onClick={() => {
                   setOpen(false);
                   onMove(move);

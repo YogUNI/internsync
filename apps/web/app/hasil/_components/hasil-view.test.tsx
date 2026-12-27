@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { RequirementsResult } from "@/lib/api/client";
@@ -267,5 +267,30 @@ describe("HasilView (S2 Lembar Bedah)", () => {
     expect(
       screen.getByRole("link", { name: "Lihat papan lamaran" }),
     ).toHaveAttribute("href", "/papan");
+  });
+
+  it("shows dismissible celebration banner when justExtracted is true", async () => {
+    render(
+      <HasilView
+        result={SAMPLE_RESULT}
+        sourceText={SAMPLE_TEXT}
+        pipelineVersion="0.1.0"
+        signedIn
+        signInHref="/masuk"
+        onConfirm={vi.fn(async () => {})}
+        confirming={false}
+        confirmed={false}
+        justExtracted
+      />,
+    );
+
+    const banner = screen.getByTestId("hasil-success-banner");
+    expect(banner).toHaveTextContent("Lowongan berhasil dibedah!");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Tutup pemberitahuan berhasil" }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByTestId("hasil-success-banner")).toBeNull();
+    });
   });
 });

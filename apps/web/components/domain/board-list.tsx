@@ -1,5 +1,6 @@
 "use client";
 
+import { motion, useReducedMotion } from "motion/react";
 import { useMemo, useState } from "react";
 
 import {
@@ -22,6 +23,7 @@ export function BoardList({
   onMove: (id: string, to: ApplicationStatus, from: ApplicationStatus) => void;
 }) {
   const [filter, setFilter] = useState<ApplicationStatus | "all">("all");
+  const reduced = useReducedMotion();
 
   const statuses = useMemo(() => {
     const present = new Set(cards.map((card) => card.status));
@@ -36,51 +38,58 @@ export function BoardList({
       ? cards
       : cards.filter((card) => card.status === activeFilter);
 
+  const springTransition = reduced
+    ? { duration: 0 }
+    : { type: "spring" as const, stiffness: 420, damping: 34 };
+
+  const filterItems: { key: ApplicationStatus | "all"; label: string }[] = [
+    { key: "all", label: `Semua (${cards.length})` },
+    ...statuses.map((status) => ({
+      key: status,
+      label: `${statusLabel(status)} (${cards.filter((card) => card.status === status).length})`,
+    })),
+  ];
+
   return (
-    <div className="flex flex-col gap-3" data-testid="board-list">
+    <div className="flex flex-col gap-3.5" data-testid="board-list">
       <div
-        className="flex gap-2 overflow-x-auto pb-1"
+        className="flex gap-1.5 overflow-x-auto rounded-2xl border border-line bg-white/95 p-1.5 shadow-card"
         role="group"
         aria-label="Saring status"
       >
-        <button
-          type="button"
-          onClick={() => setFilter("all")}
-          aria-pressed={activeFilter === "all"}
-          className={cn(
-            "min-h-11 shrink-0 rounded-pill border px-3.5 font-body text-xs font-semibold transition-colors",
-            activeFilter === "all"
-              ? "border-navy bg-navy text-white"
-              : "border-line bg-white text-ink-muted hover:border-line-strong hover:text-navy",
-          )}
-        >
-          Semua ({cards.length})
-        </button>
-        {statuses.map((status) => (
-          <button
-            key={status}
-            type="button"
-            onClick={() => setFilter(status)}
-            aria-pressed={activeFilter === status}
-            className={cn(
-              "min-h-11 shrink-0 rounded-pill border px-3.5 font-body text-xs font-semibold transition-colors",
-              activeFilter === status
-                ? "border-navy bg-navy text-white"
-                : "border-line bg-white text-ink-muted hover:border-line-strong hover:text-navy",
-            )}
-          >
-            {statusLabel(status)} (
-            {cards.filter((card) => card.status === status).length})
-          </button>
-        ))}
+        {filterItems.map((item) => {
+          const selected = activeFilter === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setFilter(item.key)}
+              aria-pressed={selected}
+              className={cn(
+                "relative min-h-11 shrink-0 rounded-pill px-3.5 font-body text-xs font-semibold transition-colors",
+                selected ? "text-white" : "text-ink-muted hover:text-navy",
+              )}
+            >
+              {selected ? (
+                <motion.span
+                  layoutId="board-list-active-pill"
+                  transition={springTransition}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded-pill bg-navy shadow-card"
+                />
+              ) : null}
+              <span className="relative z-10">{item.label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {visible.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-line-strong bg-white p-4 font-body text-sm text-ink-muted">
+        <p className="rounded-2xl border border-dashed border-line-strong bg-white p-5 text-center font-body text-sm text-ink-muted">
           Belum ada lamaran di status ini.
         </p>
       ) : (
-        <ul className="flex flex-col gap-2.5">
+        <ul className="flex flex-col gap-3">
           {visible.map((card) => (
             <li key={card.id}>
               <ApplicationCard

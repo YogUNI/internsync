@@ -54,7 +54,10 @@ function DraggableCard({
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform) }}
-      className={cn("touch-manipulation", isDragging && "opacity-60")}
+      className={cn(
+        "touch-manipulation transition-opacity",
+        isDragging && "opacity-45",
+      )}
       data-app-id={card.id}
       onPointerDownCapture={() => onDragStart(card.id)}
     >
@@ -70,17 +73,20 @@ function DraggableCard({
 }
 
 function Column({
+  index,
   status,
   cards,
   onMove,
   onDragStart,
 }: {
+  index: number;
   status: ApplicationStatus;
   cards: BoardCard[];
   onMove: (id: string, to: ApplicationStatus) => void;
   onDragStart: (id: string) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
+  const stageNum = `0${index + 1}`;
 
   return (
     <div
@@ -89,20 +95,32 @@ function Column({
       data-status={status}
       data-over={isOver ? "true" : "false"}
       className={cn(
-        "flex min-h-56 flex-col overflow-hidden rounded-lg border border-line bg-white/65 transition-colors",
-        isOver && "border-blue bg-sky/20",
+        "flex min-h-64 flex-col overflow-hidden rounded-[22px] border bg-white/75 transition-all duration-200",
+        isOver
+          ? "border-action bg-cloud/90 ring-2 ring-action/20"
+          : "border-line hover:border-line-strong/80",
       )}
     >
       <span
         aria-hidden="true"
-        className={cn("h-1 w-full", COLUMN_ACCENT[status])}
+        className={cn("h-1.5 w-full", COLUMN_ACCENT[status])}
       />
-      <div className="flex flex-1 flex-col gap-2.5 p-2.5">
+      <div className="flex flex-1 flex-col gap-3 p-3">
         <div className="flex items-center justify-between gap-2 px-0.5">
-          <h2 className="font-head text-xs font-semibold tracking-wide text-navy">
-            {statusLabel(status)}
-          </h2>
-          <span className="rounded-pill bg-cloud px-2 py-0.5 font-mono text-xs font-semibold text-navy">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="font-mono text-xs text-ink-muted">{stageNum}</span>
+            <h2 className="truncate font-head text-xs font-bold tracking-wide text-navy">
+              {statusLabel(status)}
+            </h2>
+          </div>
+          <span
+            className={cn(
+              "inline-flex min-w-6 items-center justify-center rounded-pill px-2 py-0.5 font-mono text-xs font-semibold",
+              cards.length > 0
+                ? "bg-navy text-white"
+                : "bg-cloud text-ink-muted",
+            )}
+          >
             {cards.length}
           </span>
         </div>
@@ -117,8 +135,12 @@ function Column({
             />
           ))}
           {cards.length === 0 ? (
-            <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-line-strong/80 px-2 py-8 text-center">
-              <p className="font-body text-xs text-ink-muted">
+            <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-line-strong/75 bg-white/50 px-3 py-10 text-center">
+              <span
+                aria-hidden="true"
+                className={cn("mb-2 size-2 rounded-full opacity-60", COLUMN_ACCENT[status])}
+              />
+              <p className="font-body text-xs leading-relaxed text-ink-muted">
                 Belum ada lamaran di sini.
               </p>
             </div>
@@ -161,12 +183,13 @@ export function KanbanBoard({
       onDragEnd={handleDragEnd}
     >
       <div
-        className="grid grid-cols-1 gap-3 pb-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
+        className="grid grid-cols-1 gap-3.5 pb-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
         data-testid="kanban-board"
       >
-        {BOARD_COLUMNS.map((status) => (
+        {BOARD_COLUMNS.map((status, index) => (
           <Column
             key={status}
+            index={index}
             status={status}
             cards={cards.filter((card) => card.status === status)}
             onMove={(id, to) => {
@@ -180,7 +203,7 @@ export function KanbanBoard({
       </div>
       <DragOverlay>
         {activeCard ? (
-          <div className="w-64">
+          <div className="w-64 rotate-[1.5deg] shadow-float">
             <ApplicationCard
               card={activeCard}
               moves={[]}

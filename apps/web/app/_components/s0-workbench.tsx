@@ -7,6 +7,7 @@ import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 
 import { ErrorState } from "@/components/domain/error-state";
 import { PasteBox } from "@/components/domain/paste-box";
+import { triggerRouteTransition } from "@/components/layout/route-transition-loader";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import {
@@ -20,6 +21,7 @@ import { canFillManually, problemMessage } from "@/lib/api/problem";
 import { useAccessToken } from "@/lib/auth/use-access-token";
 import { SAMPLE_POSTING_TEXT } from "@/lib/copy/landing";
 import {
+  markFreshExtraction,
   saveGuestExtraction,
   saveManualGuestExtraction,
   saveSourceText,
@@ -74,10 +76,14 @@ export function S0Workbench({ signedIn }: { signedIn?: boolean } = {}) {
             : `Poster: ${payload.fileName}`;
       if (isGuestResponse(response)) {
         saveGuestExtraction(response, sourceText);
+        markFreshExtraction("tamu");
+        triggerRouteTransition();
         router.push("/hasil/tamu");
         return;
       }
       saveSourceText(response.id, sourceText);
+      markFreshExtraction(response.id);
+      triggerRouteTransition();
       router.push(`/hasil/${response.id}`);
     },
   });
