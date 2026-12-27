@@ -21,11 +21,15 @@ export default function HasilLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col bg-cloud">
       <Suspense
-        fallback={<div className="h-14 border-b border-line bg-white" />}
+        fallback={
+          <div className="px-4 pt-3 pb-1 sm:px-6 sm:pt-4">
+            <div className="mx-auto h-16 max-w-[1160px] rounded-pill border border-line bg-white/80" />
+          </div>
+        }
       >
         <HeaderSlot />
       </Suspense>
-      <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 pt-5 pb-40 sm:px-6 sm:pb-28">
+      <main className="mx-auto w-full max-w-[1160px] flex-1 px-4 pt-5 pb-44 sm:px-6 sm:pb-32">
         {children}
       </main>
       <Suspense
