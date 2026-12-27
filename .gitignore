@@ -11,6 +11,7 @@ apps/web/AGENTS.md
 
 # --- Python / uv ---
 .venv/
+.venv-train/
 __pycache__/
 *.py[cod]
 .mypy_cache/
@@ -19,6 +20,13 @@ __pycache__/
 dist/
 build/
 *.egg-info/
+
+# --- ML training artifacts (keep model_card.json & eval/reports in git) ---
+ml/artifacts/
+*.onnx
+*.safetensors
+*.pt
+*.ckpt
 
 # --- Environment & secrets ---
 .env
