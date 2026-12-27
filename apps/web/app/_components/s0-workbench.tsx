@@ -169,7 +169,7 @@ export function S0Workbench({ signedIn }: { signedIn?: boolean } = {}) {
     <form
       id="tempel-lowongan"
       onSubmit={handleSubmit}
-      className="flex flex-col gap-3 rounded-lg border border-line bg-white p-4 shadow-card sm:p-5"
+      className="flex scroll-mt-28 flex-col gap-3 rounded-lg border border-line bg-white p-4 shadow-card sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div
