@@ -11,7 +11,7 @@ Dokumen ini menjadi **daftar induk perbaikan jujur** sebelum masuk ke deploy pub
 
 ---
 
-## 1. Ringkasan Eksekutif — Peta 5 Klaster Temuan Nyata
+## 1. Ringkasan Eksekutif — Peta 6 Klaster Temuan Nyata
 
 | # | Klaster Audit | Jumlah Temuan | Keparahan Tertinggi | Masalah Paling Kerasa oleh Mahasiswa / Juri |
 |---|---|---:|---|---|
@@ -20,6 +20,7 @@ Dokumen ini menjadi **daftar induk perbaikan jujur** sebelum masuk ke deploy pub
 | **3** | **Audit Visual & Pola "AI Slop" (Terukur di Kode & Screenshot)** | 5 (`SLOP-01`–`SLOP-05`) | **P1–P2 (Kualitas UI)** | **31 penempatan maskot burung hantu** tersebar di 20 berkas (termasuk avatar Pewawancara HR!); **22 span siku dekoratif** (`border-t-2 border-r-2`) diulang di semua header; **22 tautan tombol raw duplikat** bukan `<Button asChild>`; landing page terlalu panjang (**6.970 px** desktop / **10.223 px** mobile) + watermark footer raksasa; timeline mobile terpotong & tombol `Simpan` pengaturan peta ambigu. |
 | **4** | **Kematangan Engine AI, Kelayakan, Dataset & Backend/DB** | 11 (`MAT-04`–`MAT-08`, `ENG-01`–`ENG-06`) | **P0 (Inti Produk)** | Taksonomi backend cuma **5 jurusan & 20 skill** (mayoritas prodi Indonesia salah dicap `belum_layak` & CV parser melewatkan 70%+ skill); `extract_image.py` **0 verifikasi kutipan bukti** (langgar Aturan Emas #2!); tanpa Multi-Key LLM Failover (3/20 galat di `0.2.0`); `NER_MODEL_PATH` belum disambung di FastAPI; Tier 1 salah tangkap `"online"`→`remote` & selalu menimpa angka Tier 3; `skill_score=0%` menyesatkan saat lowongan tanpa syarat skill; `golden.jsonl == smoke.jsonl` identik (0 held-out); `pg_cron` & email belum aktif di Cloud. |
 | **5** | **Fitur Produk & Ruang Latihan yang Belum Lengkap** | 7 (`MAT-09`–`MAT-15`) | **P1–P2 (Kelengkapan)** | Belum bisa drop **PDF panduan kampus** lokal; belum bisa **hapus lamaran** di Papan; belum ada tombol 1-klik **"Latihan untuk lowongan ini"** (`?posting=`); riwayat sesi latihan S6 belum bisa dibuka detail S8-nya; bank pertanyaan monoton; belum ada reaksi adaptif & 3D VRM; state memori single-worker belum siap multi-worker. |
+| **6** | **Asisten Percakapan NLP Lokal & Agentic UI ("Otak Asisten INTERNSYNC")** | 4 (`MAT-16`–`MAT-19`) | **P1 (Diferensiasi PKM-KI)** | Belum ada asisten percakapan bahasa mahasiswa Indonesia (gaul, slang, singkatan) yang dilatih terukur (**bukan wrapper API LLM**), 100% privasi-lokal tanpa kirim profil ke AI eksternal, dengan UI hybrid popout/full-screen, animasi log aksi nyata, auto-navigasi halaman, dan anti-overfitting ketat. |
 
 ---
 
@@ -284,7 +285,73 @@ Dokumen ini menjadi **daftar induk perbaikan jujur** sebelum masuk ke deploy pub
 
 ---
 
-## 3. Peta Eksekusi Bertahap (6 Tahap Rapi — 1 Tahap = 1 Cabang = 1 PR)
+### Klaster 6 — Arsitektur & Pelatihan "Otak Asisten INTERNSYNC" (Task-Oriented Indonesian Conversational NLP + Agentic UI)
+
+> **Prinsip Non-Negosiasi (Patuh Penuh Aturan Emas #1, #2, #3, #5):**
+> 1. **Bukan wrapper ChatGPT / API LLM bebas:** Asisten INTERNSYNC adalah **Task-Oriented Indonesian Conversational NLP Engine** in-house yang memahami gaya ketik mahasiswa Indonesia (bahasa gaul, slang, singkatan kampus, typo ringan) dan langsung mengeksekusi aksi nyata di aplikasi.
+> 2. **100% Privasi Terjaga (Aturan Emas #3):** Profil mahasiswa, IPK, skill, riwayat lamaran, dan obrolan asisten **tidak pernah dikirim ke penyedia LLM eksternal**. Seluruh klasifikasi intent & ekstraksi slot berjalan lokal di browser atau self-hosted pada CPU FastAPI (ONNX/model ringkas), sementara keputusan kelayakan tetap 100% kode deterministik (Aturan Emas #1).
+> 3. **Nol Overclaim & Nol Overfitting (Aturan Emas #5):** Setiap klaim akurasi asisten wajib berasal dari evaluasi jujur pada *held-out test set* yang bebas kebocoran templat & ditulis mahasiswa berbeda. Jika keyakinan model di bawah ambang kalibrasi `τ`, asisten wajib meminta klarifikasi — dilarang menebak aksi.
+
+#### `MAT-16` (P1) — Taksonomi Intent/Slot & Normalisasi Bahasa Gaul / Singkatan Mahasiswa Indonesia
+- **Target modul:** `packages/ai/src/internsync_ai/assistant/` (`slang_normalizer.py`, `intents.py`, `slots.py`) + mirror ringan `apps/web/lib/assistant/` (untuk eksekusi lokal instan < 10 ms di browser).
+- **12 Intent Terukur + 1 Kelas Penjaga (`out_of_scope`):**
+  1. `update_profile` — ubah program studi, semester, tingkat akhir, IPK, keterampilan, minat, dokumen (*"gw anak TI smt 6 ipk 3,84 skill nambah react sm fastapi"*)
+  2. `add_experience` — tambah riwayat magang/organisasi/proyek ke profil (*"tambahin pengalaman magang frontend di pt x jan-jun 2025"*)
+  3. `extract_posting` — tempel teks lowongan panjang (> 120 karakter / berisi syarat) atau tautan publik langsung di chat → otomatis jalankan `POST /v1/extractions`
+  4. `check_eligibility` — cek status kelayakan terhadap lowongan tertentu atau yang terakhir dibedah (*"gw layak gak buat loker PR tadi?"*)
+  5. `list_urgent` — cek lamaran aktif / tenggat mepet ≤ 3 hari (*"cek dong loker yg deadlinenya mepet"*)
+  6. `move_application` — pindahkan status lamaran di `/papan` mengikuti aturan 1 langkah `canMove()` (*"tlg pindahin loker PR intern ke dilamar"*)
+  7. `toggle_task` — tandai tugas persiapan di `/peta` selesai/belum (*"udah kelar bikin cv buat loker raksa"*)
+  8. `check_plan` — ringkas sisa tugas penting dari peta persiapan (*"apa aja yg blm gw kerjain buat loker ini?"*)
+  9. `navigate` — buka halaman spesifik (*"buka papan"*, *"ke profil gw"*, *"gas latihan"*, *"buka privasi"*)
+  10. `start_practice` — mulai Ruang Latihan wawancara/presentasi untuk posisi tertentu (*"latihan interview buat posisi frontend dong"*)
+  11. `explain_feature` — jawab pertanyaan cara kerja, rumus kelayakan, dan privasi INTERNSYNC dari basis pengetahuan statis terverifikasi (nol halusinasi)
+  12. `undo_last_action` — batalkan aksi ubah data terakhir (*"eh salah, batalin yg barusan"*)
+  13. `out_of_scope` (**wajib ≥ 15–20% korpus**) — tolak sopan & jujur untuk perintah di luar lingkup INTERNSYNC (*"buatin makalah dong"*, *"harga bitcoin hari ini"*, *"rekomendasiin film"*) agar *false-trigger* tetap rendah.
+- **Kamus Normalisasi Slang, Singkatan & Typo Mahasiswa (`slang_normalizer`):**
+  - Peta singkatan & gaya chat Indonesia nyata (`gw/gue/w/aku`→`aku`, `lu/lo`→`kamu`, `smt/smstr/sem`→`semester`, `porto`→`portofolio`, `loker/lowker`→`lowongan`, `mepet/mepett`→`tenggat dekat`, `tlg/tolongin/bantuin`→`tolong`, `pindahin/geserin`→`pindahkan`, `udh/udah/dah`→`sudah`, `blm/blom`→`belum`, `yg`→`yang`, `sm/sma`→`dengan`, `nambah/tambahin`→`tambah`, `gaskeun/gas`→`mulai`, `kelar/beres`→`selesai`).
+  - Reduksi huruf berulang (*"mepetttt"* → *"mepet"*, *"gassss"* → *"gas"*) + koreksi typo terbatas (Damerau-Levenshtein jarak ≤ 1 hanya untuk token ≥ 5 huruf terhadap kamus domain agar tidak merusak singkatan pendek seperti `ti`, `pr`, `cv`, `go`).
+  - Integrasi ulang kamus 48+ jurusan & 120+ keahlian dari `schema/skills_taxonomy.yaml` + `cv-parser.ts` (satu sumber kebenaran).
+
+#### `MAT-17` (P1) — Pipeline Pelatihan NLP Anti-Overfitting, Kalibrasi Keyakinan & Ablasi Jujur 3 Tingkat
+- **Target modul:** `ml/assistant/` (`dataset_schema.py`, `prepare_assistant_data.py`, `train_intent_baseline.py`, `train_indobert_joint.py`, `export_assistant_onnx.py`) + `eval/assistant_eval.py` + `eval/reports/assistant-*.md`.
+- **Protokol Dataset & Anti-Overfitting Ketat (Wajib untuk PKM-KI):**
+  1. **Skala & Keragaman Korpus:** Target awal **1.200–2.000 ujaran** mencakup seluruh 12 intent + `out_of_scope` (≥ 20%), seimbang antara gaya formal, semi-formal, gaul/slang mahasiswa, campur ID-EN, serta typo alami.
+  2. **Grouped Split Anti-Kebocoran (`70% Train / 15% Val / 15% Held-Out Test`):** Pemisahan dilakukan berdasarkan **`template_group_id` & `author_id`**, **bukan random row split**! Tidak boleh ada parafrase dari 1 templat yang bocor antara `train` dan `test`.
+  3. **Held-Out Test Set Murni Manusia:** Test set dikumpulkan dari mahasiswa/anotator berbeda yang tidak melihat pola `train`, dikunci checksum SHA-256 (`eval/golden/ASSISTANT.sha256`), dan **dilarang disentuh** selama pemilihan hyperparameter maupun ambang `τ`.
+  4. **Augmentasi Hanya di `train`:** Augmentasi slang/typo ringan (≤ 10% karakter) hanya diterapkan pada split `train` setelah split selesai.
+- **Tangga Model & Ablasi Terukur (Pilih yang Terbaik Secara Objektif, Bukan yang Terbesar):**
+  1. **Tier A — Baseline Deterministik:** `slang_normalizer` + skor kata kunci berbobot + ekstraktor slot deterministik (latensi < 2 ms, 100% jalan di browser tanpa unduhan model).
+  2. **Tier B — Compact Classical ML (TF-IDF Word `(1,2)` + Char-WB `(3,5)` + Calibrated LinearSVM / Logistic Regression + CRF Slot Tagger):** ukuran < 5 MB, latensi CPU < 5 ms, sangat tangguh terhadap slang & typo karakter berkat char n-gram, di-tune dengan *5-fold grouped cross-validation* (regulasi `C` ketat anti-overfit).
+  3. **Tier C — Fine-tuned IndoBERTweet / IndoBERT (`indolem/indobertweet-base-uncased` — sangat cocok untuk bahasa informal/gaul Indonesia!) Joint Intent + BIO Slot Tagger → ONNX INT8 CPU:** dilatih multi-seed (3 seed) dengan `weight_decay`, `dropout`, `label_smoothing=0.05`, dan *early stopping* pada `val` loss; **hanya dipromosikan ke produksi jika mengungguli Tier B secara signifikan pada Held-Out Macro-F1 / Slot-F1 dengan latensi CPU P95 ≤ 80 ms**.
+- **Kalibrasi & Ambang Aman (`τ`):**
+  - Terapkan *Temperature Scaling* / *Platt Scaling* pada `validation set` untuk meminimalkan **ECE (Expected Calibration Error)**.
+  - Pilih ambang `τ` di `validation set`: bila skor keyakinan `< τ`, asisten **tidak mengeksekusi aksi**, melainkan bertanya klarifikasi dengan 2–3 tombol pilihan cepat.
+- **Metrik Evaluasi Wajib (Semua Dilaporkan Jujur):** `Intent Macro-F1`, `Slot Exact-Match F1`, `Out-of-Scope False-Trigger Rate (OOS-FTR ≤ 5%)`, `ECE`, `Confusion Matrix` per intent, dan `Latency P50/P95 CPU`.
+
+#### `MAT-18` (P1) — Protokol Aksi Deterministik, Validasi Skema & Keamanan Eksekusi (*Action Dispatcher*)
+- **Target modul:** `apps/web/lib/assistant/action-protocol.ts`, `apps/web/lib/assistant/action-executor.ts`.
+- **Kontrak Aksi Terketik (Zod Schema):** Output mesin NLP selalu berbentuk `{ intent, confidence, normalizedText, slots, actionPlan[] }` yang divalidasi ketat sebelum menyentuh state aplikasi atau Supabase.
+- **3 Tingkat Keamanan Eksekusi:**
+  1. **Level 1 — Baca & Navigasi (Auto-Execute):** pindah rute (`router.push` + `triggerRouteTransition`), buka filter tenggat dekat, tampilkan ringkasan status profil/papan/peta.
+  2. **Level 2 — Ubah Data Non-Destruktif (Auto-Execute + Tombol `Urungkan` 1-Klik selama 15 dtk, atau Pratinjau Konfirmasi bila ≥ 3 bidang sekaligus):** update profil (dengan snapshot `before` untuk undo instan), pindah status lamaran 1 langkah (wajib lulus `canMove(from, to)`), toggle tugas peta (update optimistis + rollback bila galat).
+  3. **Level 3 — Aksi Sensitif / Destruktif (WAJIB Konfirmasi Eksplisit — Tidak Pernah Auto-Eksekusi):** tarik lamaran (`withdrawn`), hapus lamaran, ekspor data, dan hapus akun (tetap dikunci ke dialog `"HAPUS"` di `/akun`).
+
+#### `MAT-19` (P1) — UI/UX Asisten Hybrid (Popout Maskot Kanan Bawah ↔ Full-Screen) + Animasi Action Log & Auto-Navigasi
+- **Target modul:** `apps/web/components/assistant/` (`assistant-launcher.tsx`, `assistant-panel.tsx`, `action-log-card.tsx`, `assistant-context.tsx`), dipasang di `apps/web/app/(app)/layout.tsx` & `apps/web/app/hasil/layout.tsx`.
+- **Desain Visual & Interaksi (Selaras Penuh dengan Landing / `/hasil` / `/papan` / `/akun`):**
+  1. **Floating Mascot Launcher (Pojok Kanan Bawah):** tombol kapsul/lingkaran rapi bermaskot robot INTERNSYNC dengan titik indikator kesiapan halus; otomatis menyesuaikan jarak bawah di mobile agar tidak menabrak `AppTabBar` maupun dock konfirmasi `/hasil`.
+  2. **Mode Hybrid (`Popout` ↔ `Full-Screen`):**
+     - **Mode Popout (default):** panel melayang `w-[390px] max-h-[620px] rounded-[28px] border border-line-strong bg-white shadow-float` di kanan bawah sehingga mahasiswa tetap bisa melihat halaman di belakangnya berubah/berpindah secara langsung saat asisten bekerja!
+     - **Mode Full-Screen (`Maximize2` / `Minimize2`):** beralih mulus menjadi fokus layar penuh untuk membaca log panjang, menempel lowongan panjang, atau mengobrol nyaman di HP.
+  3. **Live Action Execution Log (Animasi Langkah Nyata di Dalam Balon Chat):**
+     - Setiap instruksi yang dijalankan menampilkan kartu linimasa langkah nyata (`01 Memahami pesan` → `02 Mengekstrak entitas` → `03 Menyimpan data` → `04 Mengarahkan halaman`) dengan transisi status (berjalan → centang hijau `--ok`), cip nilai yang diubah, tautan langsung ke target, serta tombol **Urungkan** 1 klik!
+  4. **Auto-Navigation & Highlight Umpan Balik:** saat asisten memindah halaman (mis. pindah ke `/papan` setelah menggeser kartu atau ke `/akun#ringkasan-profil` setelah memperbarui skill), halaman berpindah mulus dengan `RouteTransitionLoader` dan menyorot singkat kartu/bagian yang baru diperbarui.
+  5. **Quick-Action Chips Sadar-Konteks & Kepatuhan Anti-Slop:** saran cepat berubah mengikuti halaman aktif; 100% token warna `design/tokens.css`, tanpa `backdrop-blur` bertumpuk, `aria-live="polite"`, tutup lewat `Escape`, hormati `prefers-reduced-motion`, dan `axe = 0` WCAG AA.
+
+---
+
+## 3. Peta Eksekusi Bertahap (7 Tahap Rapi — 1 Tahap = 1 Cabang = 1 PR)
 
 Setiap tahap wajib didahului rencana singkat + persetujuan `"lanjut"`, tes ditulis lebih dulu untuk logika inti, dan diverifikasi ulang secara nyata (termasuk cek Playwright/axe untuk perubahan UI).
 
@@ -336,7 +403,15 @@ Setiap tahap wajib didahului rencana singkat + persetujuan `"lanjut"`, tes ditul
   - **E2 (`feat/8.6-karakter-3d-vrm`):** ADR dependensi 3D + lisensi `.vrm` ≤ 15 MB + `AvatarStage3D` (`dynamic import` khusus `/latihan`) + animasi prosedural + lip-sync + fallback otomatis ke 2D saat WebGL gagal / FPS < 20 selama 3 dtk.
 - **Verifikasi wajib:** Bundle rute non-latihan bebas Three.js, tes fallback 2D lulus, 0 audio direkam, axe 0 pelanggaran.
 
-### Tahap 6 — Fase 9: Pengerasan Produksi & Deploy Publik
+### Tahap 6 — Batch F: "Otak Asisten INTERNSYNC" (Conversational NLP Bahasa Mahasiswa + Agentic UI Hybrid)
+- **Cabang:** Dipisah 4 PR kecil terukur (jangan digabung sekaligus agar setiap lapisan teruji & bebas overfit):
+  - **F1 (`feat/assistant-f1-slang-baseline-eval`):** `MAT-16` + Fondasi `MAT-17` — kamus normalisasi slang/singkatan/typo mahasiswa Indonesia, 12 intent + `out_of_scope`, ekstraktor slot deterministik, protokol aksi terketik (`action-protocol.ts`), dan kerangka evaluasi `eval/assistant_eval.py` + korpus awal ber-grouped split (`70/15/15`) dengan angka Baseline Tier A.
+  - **F2 (`feat/assistant-f2-ml-training-calibration`):** `MAT-17` — pipeline pelatihan anti-overfitting di `ml/assistant/` (Tier B: TF-IDF word+char n-gram + Calibrated Linear Classifier + CRF; Tier C opsional: IndoBERTweet Joint Intent+Slot ONNX INT8 CPU via Colab T4), kalibrasi keyakinan `τ` di validation set, laporan ablasi jujur `eval/reports/assistant-*.md` (`Intent Macro-F1`, `Slot F1`, `OOS-FTR ≤ 5%`, `ECE`, `P95 CPU`).
+  - **F3 (`feat/assistant-f3-hybrid-ui-action-log`):** `MAT-18` + `MAT-19` — komponen floating maskot launcher di kanan bawah `(app)` & `/hasil`, panel hybrid **Popout ↔ Full-Screen**, kartu animasi **Live Action Execution Log**, eksekutor aksi nyata + auto-navigasi halaman + tombol `Urungkan` 1-klik + konfirmasi eksplisit untuk aksi sensitif, serta quick-action chips sadar-konteks.
+  - **F4 (`feat/assistant-f4-hardening-ux-eval`):** uji E2E Playwright penuh alur ngobrol→ubah profil/pindah papan/tempel lowongan→auto-navigasi (desktop & mobile, `axe=0`, `ovX=0`, `prefers-reduced-motion`), plus integrasi model terbaik (Tier B/C) jika lulus seluruh ambang kualitas & latensi.
+- **Verifikasi wajib:** 0 pengiriman profil ke LLM eksternal (audit network Playwright), `OOS-FTR ≤ 5%`, seluruh aksi data mematuhi RLS & `canMove()`, uji `Urungkan` & konfirmasi aksi sensitif lulus, `axe = 0` di mode popout maupun full-screen.
+
+### Tahap 7 — Fase 9: Pengerasan Produksi & Deploy Publik
 - **Cabang:** `feat/9-hardening-deploy-publik`
 - **Temuan dibereskan:** `MAT-15`, `ENG-06` + seluruh checklist `docs/10` Fase 9
 - **Inti pekerjaan:** Lighthouse CI (LCP ≤ 2,5 s, a11y ≥ 95), opsi Redis multi-worker, aktivasi Resend + `CRON_SHARED_SECRET` + `pg_cron`/GitHub Actions (`reminders` & `retention`), konfigurasi deploy Vercel (`apps/web`) & Fly.io/Render (`apps/api`), pembaruan Supabase Cloud Auth Redirect URLs, serta panduan deploy & penggunaan untuk uji 30–50 mahasiswa.
@@ -349,6 +424,7 @@ Setiap tahap wajib didahului rencana singkat + persetujuan `"lanjut"`, tes ditul
 - [ ] **Validasi Mesin Kelayakan oleh 2 pakar** (`eval/eligibility_eval.py`, 50–100 pasangan).
 - [ ] **Benchmark 30–50 Poster Magang Nyata** (`eval/poster_eval.py`).
 - [ ] **Opsional Pelatihan IndoBERT NER di Colab T4** (`ml/train_ner_colab.ipynb` pada 500–1.000+ lowongan latih bebas irisan organisasi → ONNX → ablasi `rules,ner,llm` vs `rules,llm`).
+- [ ] **Korpus Bahasa Gaul Mahasiswa & Held-Out Test Set Asisten NLP (`MAT-17`)** (kumpulkan ≥ 300 ujaran asli dari mahasiswa berbeda yang tidak melihat data latih — termasuk singkatan, typo, campur ID-EN, & contoh `out_of_scope` — kunci `eval/golden/ASSISTANT.sha256` untuk benchmark bebas overfitting).
 - [ ] **Uji Pengguna 30–50 Mahasiswa + Pembanding Chatbot Umum** (`docs/11` A1: waktu, kesalahan, skor SUS) + **Survei ≥ 100 mahasiswa** → arsip `evidence/`.
 
 ---
@@ -359,9 +435,10 @@ Setiap tahap wajib didahului rencana singkat + persetujuan `"lanjut"`, tes ditul
 |---|---|---|---|---|
 | **Tahap 1 — Batch A** | `fix/mat-a-taxonomy-url-failover-ner` | `MAT-01`–`06`, `ENG-01` | `[ ] Belum mulai` | — |
 | **Tahap 2 — Batch B** | `feat/mat-b-engine-precision-eval` | `MAT-07`, `ENG-02`–`05`, `UX-11` | `[ ] Belum mulai` | — |
-| **Tahap 3 — Batch C** | `feat/mat-c-brand-mascot-ui-overhaul` | `UX-01`–`03`, `UX-05`–`10`, `UX-12`–`15`, `SLOP-01`–`04` + Brand Logo & Maskot Baru | `[x] Selesai` | Brand logo resmi + 12 pose maskot WebP transparan (~52–79 KB) + 2 foto editorial Unsplash; 0 foto burung hantu & 0 siku dekoratif tersisa; landing page dipadatkan; axe 0 pelanggaran termasuk `#poster-upload`, `HasilView`, `HasilSkeleton`; `check:tokens`, `lint`, `typecheck`, `vitest`, `next build` hijau. |
+| **Tahap 3 — Batch C (Inti + Visual Studio)** | PR #90–#97 (`main` @ `e601bb3`) | `UX-01`–`03`, `UX-05`–`10`, `UX-12`–`15`, `SLOP-01`–`04` + Landing Sinematik, `/hasil`, `/papan`, `/masuk` (Password+Magic Link), CV Parser v2 2-Kolom, Popout Akun & `/akun` Pro | `[x] Selesai` | Seluruh 16/16 CI hijau di PR #90–#97; `check:tokens: OK`, `eslint: 0`, `tsc: 0`, `vitest: 37/37` file lulus, `next build: 19/19` route; Playwright live desktop & mobile `axe = 0`, `ovX = 0`, `consoleErrs = 0`. |
 | **Tahap 4 — Batch D** | `feat/mat-d-pdf-guide-board-practice` | `MAT-09`–`13` | `[ ] Belum mulai` | — |
 | **Tahap 5 — Batch E1** | `feat/8.11-reaksi-adaptif` | `MAT-14` (Tahap 3) | `[ ] Belum mulai` | — |
 | **Tahap 5 — Batch E2** | `feat/8.6-karakter-3d-vrm` | `MAT-14` (Tahap 2) | `[ ] Belum mulai` | — |
-| **Tahap 6 — Fase 9** | `feat/9-hardening-deploy-publik` | `MAT-15`, `ENG-06`, Fase 9 | `[ ] Belum mulai` | — |
+| **Tahap 6 — Batch F (F1–F4)** | `feat/assistant-f1..f4` | `MAT-16`–`19` (Otak Asisten NLP Bahasa Mahasiswa + Agentic UI Hybrid Popout/Full-Screen) | `[ ] Belum mulai` | Arsitektur & protokol anti-overfitting terdokumentasi di Klaster 6. |
+| **Tahap 7 — Fase 9** | `feat/9-hardening-deploy-publik` | `MAT-15`, `ENG-06`, Fase 9 | `[ ] Belum mulai` | — |
 | **Lapangan PKM-KI** | Non-kode (`evidence/` + ADR) | `MAT-08`, Fase 10 | `[ ] Berjalan paralel` | — |
