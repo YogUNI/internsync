@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { ErrorState } from "@/components/domain/error-state";
+import { FeedbackPrompt } from "@/components/domain/feedback-prompt";
 import { Button } from "@/components/ui/button";
 import { runEligibility } from "@/lib/api/client";
 import { problemMessage } from "@/lib/api/problem";
@@ -149,12 +150,20 @@ export function EligibilityClient({ postingId }: { postingId: string }) {
   }
 
   return (
-    <EligibilityLedger
-      run={query.data}
-      postingId={postingId}
-      posting={posting}
-      onRecheck={() => void query.refetch()}
-      rechecking={query.isFetching}
-    />
+    <div className="flex flex-col gap-5">
+      <EligibilityLedger
+        run={query.data}
+        postingId={postingId}
+        posting={posting}
+        onRecheck={() => void query.refetch()}
+        rechecking={query.isFetching}
+      />
+      <FeedbackPrompt
+        targetType="eligibility"
+        targetId={postingId}
+        token={token}
+        heading="Apakah hasil pemeriksaan kelayakan ini jelas?"
+      />
+    </div>
   );
 }

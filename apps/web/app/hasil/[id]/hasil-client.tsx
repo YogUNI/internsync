@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { ErrorState } from "@/components/domain/error-state";
+import { FeedbackPrompt } from "@/components/domain/feedback-prompt";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import {
@@ -168,6 +169,14 @@ export default function HasilClient({ id }: { id: string }) {
           />
         </div>
       ) : null}
+      <div className="mt-4 mb-24 sm:mb-20">
+        <FeedbackPrompt
+          targetType="extraction"
+          targetId={id}
+          token={token}
+          heading="Apakah hasil pembacaan lowongan ini akurat?"
+        />
+      </div>
     </>
   );
 }

@@ -2,6 +2,7 @@ import { RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { ErrorState } from "@/components/domain/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireUser } from "@/lib/auth/require-user";
 import { createClient } from "@/lib/supabase/server";
@@ -12,11 +13,28 @@ async function MulaiContent() {
   const user = await requireUser("/mulai");
 
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("profiles")
     .select("program_name, semester, final_year, gpa, interests, skills, documents_owned")
     .eq("user_id", user.id)
     .maybeSingle();
+
+  if (error) {
+    return (
+      <ErrorState
+        title="Profil belum bisa dimuat"
+        description="Koneksi ke penyimpanan sedang terganggu. Muat ulang halaman agar data profilmu tidak tertimpa kosong."
+        action={
+          <Link
+            href="/mulai"
+            className="inline-flex min-h-11 items-center rounded-sm bg-action px-4 font-body text-sm font-semibold text-white hover:bg-action-hover"
+          >
+            Muat ulang
+          </Link>
+        }
+      />
+    );
+  }
 
   return (
     <MulaiWizard

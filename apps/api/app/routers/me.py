@@ -79,5 +79,7 @@ async def delete_me(
 
     if callable(getattr(admin, "record_audit", None)):
         await admin.record_audit(user_id=principal.user_id, action="delete_account")
+    if callable(getattr(admin, "delete_user_posters", None)):
+        await admin.delete_user_posters(principal.user_id)
     await admin.delete_auth_user(principal.user_id)
     return {"deleted": True}

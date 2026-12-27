@@ -223,3 +223,24 @@ export function deleteAccount(token: string): Promise<{ deleted: boolean }> {
     token,
   );
 }
+
+export type FeedbackTargetType = "extraction" | "eligibility" | "practice";
+
+export function submitFeedback(
+  payload: {
+    target_type: FeedbackTargetType;
+    target_id: string;
+    helpful: boolean;
+    note?: string;
+  },
+  token: string,
+): Promise<{ id: string; saved: boolean }> {
+  return request<{ id: string; saved: boolean }>(
+    "/v1/feedback",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+    token,
+  );
+}

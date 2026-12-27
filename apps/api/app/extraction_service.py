@@ -37,6 +37,7 @@ class ExtractionOutcome:
     latency_ms: int
     result: dict[str, Any]
     from_cache: bool
+    degraded: bool = False
 
 
 def normalize_source_text(request: ExtractionRequest) -> str:
@@ -199,8 +200,10 @@ class ExtractionService:
         except llm_errors.LLMError as exc:  # AI-layer failures map to documented codes
             raise _as_problem(exc) from exc
 
-        cost = await self._record_calls(llm_results)
+        usage_kind = "guide" if doc_kind == "panduan" else "extract"
+        cost = await self._record_calls(llm_results, kind=usage_kind)
         latency_ms = int((time.perf_counter() - started) * 1000)
+        degraded = not gate.allowed
 
         if self._admin is None or user_id is None or not request.save:
             return ExtractionOutcome(
@@ -211,6 +214,7 @@ class ExtractionService:
                 latency_ms=latency_ms,
                 result=result,
                 from_cache=False,
+                degraded=degraded,
             )
 
         rows = await self._admin.insert(
@@ -238,6 +242,7 @@ class ExtractionService:
             latency_ms=latency_ms,
             result=result,
             from_cache=False,
+            degraded=degraded,
         )
 
     async def _run_guide(
@@ -290,10 +295,12 @@ class ExtractionService:
         )
         return rows[0] if rows else None
 
-    async def _record_calls(self, results: list[Any]) -> float:
+    async def _record_calls(
+        self, results: list[Any], *, kind: str = "extract"
+    ) -> float:
         if not results:
             return 0.0
-        return await record_usage(self._usage, results)
+        return await record_usage(self._usage, results, kind=kind)
 
 
 def _as_problem(exc: Exception) -> ProblemError:

@@ -10,11 +10,12 @@ from app.usage_store import SupabaseUsageStore
 
 def build_llm_client(settings: Settings) -> LLMClient | None:
     """`None` when unconfigured — the router then degrades to Tier 1–2."""
-    if not settings.llm_api_key or not settings.llm_model_extract:
+    default_model = settings.llm_model_extract or settings.llm_model_dialog
+    if not settings.llm_api_key or not default_model:
         return None
     return OpenAICompatibleClient(
         api_key=settings.llm_api_key,
-        model=settings.llm_model_extract,
+        model=default_model,
         base_url=settings.llm_base_url,
     )
 

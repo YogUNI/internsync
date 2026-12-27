@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { Suspense } from "react";
 
+import { ErrorState } from "@/components/domain/error-state";
 import { requireUser } from "@/lib/auth/require-user";
 import { latestConsents } from "@/lib/consents";
 import { createClient } from "@/lib/supabase/server";
@@ -23,6 +25,23 @@ async function AkunContent() {
       .order("created_at", { ascending: false })
       .limit(50),
   ]);
+
+  if (profileResult.error || consentResult.error) {
+    return (
+      <ErrorState
+        title="Data akun belum bisa dimuat"
+        description="Koneksi ke penyimpanan sedang terganggu. Muat ulang halaman sebelum mengubah profil atau persetujuan."
+        action={
+          <Link
+            href="/akun"
+            className="inline-flex min-h-11 items-center rounded-sm bg-action px-4 font-body text-sm font-semibold text-white hover:bg-action-hover"
+          >
+            Muat ulang
+          </Link>
+        }
+      />
+    );
+  }
 
   const profile = profileResult.data;
 
