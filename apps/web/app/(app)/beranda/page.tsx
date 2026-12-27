@@ -1,10 +1,10 @@
 import { FileText, LayoutGrid, UserCog } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 
 import { S0Workbench } from "@/app/_components/s0-workbench";
+import { Mascot } from "@/components/brand/mascot";
 import { createClient } from "@/lib/supabase/server";
 
 import { BerandaSkeleton } from "./_components/beranda-skeleton";
@@ -42,7 +42,9 @@ async function BerandaContent() {
     const [profileRes, appsRes] = await Promise.all([
       supabase
         .from("profiles")
-        .select("program_name, semester, skills, documents_owned, experiences")
+        .select(
+          "program_name, semester, final_year, gpa, skills, documents_owned, experiences",
+        )
         .eq("user_id", user.id)
         .maybeSingle(),
       supabase
@@ -59,6 +61,13 @@ async function BerandaContent() {
       profile = {
         programName: profileRes.data.program_name ?? null,
         semester: profileRes.data.semester ?? null,
+        finalYear: Boolean(profileRes.data.final_year),
+        gpa:
+          typeof profileRes.data.gpa === "number"
+            ? profileRes.data.gpa
+            : profileRes.data.gpa !== null && profileRes.data.gpa !== undefined
+              ? Number(profileRes.data.gpa)
+              : null,
         skillsCount: profileRes.data.skills?.length ?? 0,
         documentsCount: profileRes.data.documents_owned?.length ?? 0,
         experiencesCount: Array.isArray(profileRes.data.experiences)
@@ -82,40 +91,32 @@ async function BerandaContent() {
   return (
     <section className="flex flex-col gap-6 pb-10">
       <header className="relative overflow-hidden rounded-lg bg-navy p-5 text-white shadow-card sm:p-6">
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute top-3 right-3 size-4 border-t-2 border-r-2 border-sky/50"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-3 left-3 size-4 border-b-2 border-l-2 border-sky/50"
-        />
-
         <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
           <div className="flex min-w-0 flex-col gap-2">
             <p className="flex min-w-0 max-w-full items-center gap-1.5 font-mono text-xs tracking-wide text-sky">
               <FileText className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">
-                Beranda kerja · {user ? user.email : "Mode tamu"}
+                {user ? "Beranda kerja · Akun aktif" : "Beranda · Mode tamu"}
               </span>
             </p>
             <h1 className="font-head text-2xl leading-tight text-white sm:text-3xl">
-              Tempel lowongan, kami bacakan syaratnya.
+              {user
+                ? "Siap bedah lowongan berikutnya?"
+                : "Tempel lowongan, kami bacakan syaratnya."}
             </h1>
             <p className="max-w-xl font-body text-sm leading-relaxed text-cloud">
-              Tempel teks lowongan di bawah untuk membedah 17 bidang syarat
-              dengan kutipan sumber, lalu cek kelayakan dan susun peta
-              persiapanmu.
+              Tempel teks, tautan publik, atau unggah poster untuk membedah 17
+              bidang syarat dengan kutipan asli, lalu cek kelayakanmu.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 rounded-md border border-white/15 bg-navy-2 p-3.5">
-            <Image
-              src="/images/mascot/hero-owl-dissect.jpg"
-              alt="Maskot siap membantu membedah lowongan magang"
-              width={64}
-              height={64}
-              className="size-16 shrink-0 rounded-sm border border-white/15 object-cover"
+          <div className="flex flex-wrap items-center gap-4">
+            <Mascot
+              pose="happy"
+              alt="Maskot INTERNSYNC siap membantumu membedah lowongan magang"
+              size={88}
+              priority
+              className="hidden w-20 sm:block"
             />
             <div className="flex flex-col gap-2">
               {user ? (
@@ -129,7 +130,7 @@ async function BerandaContent() {
                   </Link>
                   <Link
                     href="/akun"
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-sm border border-white/20 px-3.5 font-body text-xs font-semibold text-white transition-colors hover:bg-navy"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-sm border border-white/20 px-3.5 font-body text-xs font-semibold text-white transition-colors hover:bg-navy-2"
                   >
                     <UserCog className="size-3.5 text-sky" aria-hidden="true" />
                     Atur profil & privasi
@@ -150,7 +151,7 @@ async function BerandaContent() {
 
       <div className="grid items-start gap-6 lg:grid-cols-[1.15fr_0.85fr]">
         <div className="min-w-0">
-          <S0Workbench />
+          <S0Workbench signedIn={Boolean(user)} />
         </div>
         <div className="min-w-0">
           <BerandaSummary

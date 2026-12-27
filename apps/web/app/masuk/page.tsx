@@ -1,8 +1,9 @@
-import { ArrowLeft, CheckCircle2, RefreshCw, ShieldCheck } from "lucide-react";
-import Image from "next/image";
+import { ArrowLeft, CheckCircle2, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { BrandLogo } from "@/components/brand/brand-logo";
+import { Mascot } from "@/components/brand/mascot";
 import { Skeleton } from "@/components/ui/skeleton";
 import { authCopy } from "@/lib/copy/auth";
 
@@ -18,18 +19,9 @@ export default function MasukPage() {
   return (
     <div className="flex min-h-dvh flex-col bg-cloud">
       <header className="border-b border-line bg-white">
-        <div className="mx-auto flex h-14 w-full max-w-4xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="flex min-h-11 items-center gap-2">
-            <span className="flex size-8 items-center justify-center rounded-sm bg-navy">
-              <RefreshCw
-                className="size-4 text-sky"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-            </span>
-            <span className="font-head text-base tracking-wide text-navy">
-              INTERNSYNC
-            </span>
+        <div className="mx-auto flex h-16 w-full max-w-4xl items-center justify-between px-4 sm:px-6">
+          <Link href="/" aria-label="INTERNSYNC" className="flex min-h-11 items-center">
+            <BrandLogo tone="light" size="md" />
           </Link>
 
           <Link
@@ -44,29 +36,20 @@ export default function MasukPage() {
 
       <main className="mx-auto flex w-full max-w-4xl flex-1 items-center px-4 py-10 sm:px-6">
         <div className="grid w-full overflow-hidden rounded-lg border border-line bg-white shadow-card lg:grid-cols-[46%_54%]">
-          <aside className="relative flex flex-col justify-between gap-6 bg-navy p-6 text-white sm:p-8">
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute top-3 right-3 size-4 border-t-2 border-r-2 border-sky/50"
-            />
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute bottom-3 left-3 size-4 border-b-2 border-l-2 border-sky/50"
-            />
-
+          <aside className="flex flex-col justify-between gap-6 bg-navy p-6 text-white sm:p-8">
             <div className="flex flex-col gap-4">
-              <div className="flex items-center gap-3">
-                <Image
-                  src="/images/mascot/owl-vault.jpg"
-                  alt="Maskot menjaga keamanan akun dan data pribadimu"
-                  width={68}
-                  height={68}
-                  className="size-16 shrink-0 rounded-md border border-white/15 object-cover"
-                />
+              <div className="flex items-center justify-between gap-3">
                 <span className="inline-flex items-center gap-1.5 rounded-pill border border-white/15 bg-navy-2 px-3 py-1 font-mono text-xs text-sky">
                   <ShieldCheck className="size-3.5" aria-hidden="true" />
                   Tanpa kata sandi
                 </span>
+                <Mascot
+                  pose="kind"
+                  alt="Maskot INTERNSYNC menjaga keamanan akun dan data pribadimu"
+                  size={84}
+                  priority
+                  className="w-20 shrink-0"
+                />
               </div>
 
               <div className="flex flex-col gap-2">

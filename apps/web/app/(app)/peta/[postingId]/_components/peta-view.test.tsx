@@ -72,10 +72,10 @@ describe("PetaView (S4 Peta Persiapan)", () => {
     expect(screen.getByText("H-26")).toBeInTheDocument();
     expect(screen.getByText("1 dari 3 selesai")).toBeInTheDocument();
 
-    // Mascot uses owl-cta while still in progress
+    // Mascot uses laptop while still in progress
     expect(
       screen.getByTestId("peta-mascot").getAttribute("src"),
-    ).toContain("owl-cta.jpg");
+    ).toContain("laptop.webp");
 
     // Completed task t-1 must NOT show Mendesak even though task.urgent=true
     const items = screen.getAllByTestId("plan-task");
@@ -85,7 +85,7 @@ describe("PetaView (S4 Peta Persiapan)", () => {
     expect(within(items[2]).getByText("Mendesak")).toBeInTheDocument();
   });
 
-  it("swaps mascot to owl-pass when 100% of tasks are done", () => {
+  it("swaps mascot to excited when 100% of tasks are done", () => {
     render(
       <PetaView
         postingId="post-1"
@@ -104,7 +104,7 @@ describe("PetaView (S4 Peta Persiapan)", () => {
 
     expect(
       screen.getByTestId("peta-mascot").getAttribute("src"),
-    ).toContain("owl-pass.jpg");
+    ).toContain("excited.webp");
   });
 
   it("filters tasks and fires toggle, add task, and open guide callbacks", () => {

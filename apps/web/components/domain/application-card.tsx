@@ -101,9 +101,11 @@ export function ApplicationCard({
         >
           {due.text}
         </span>
-        <span className="rounded-pill border border-line bg-white px-2 py-0.5 text-ink-muted">
-          {statusLabel(card.status)}
-        </span>
+        {!timeline ? (
+          <span className="rounded-pill border border-line bg-white px-2 py-0.5 text-ink-muted">
+            {statusLabel(card.status)}
+          </span>
+        ) : null}
       </div>
 
       <div className="flex flex-col gap-1">
@@ -130,13 +132,21 @@ export function ApplicationCard({
           <MoveRight className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="truncate">Pindahkan ke…</span>
         </Button>
-        <Link
-          href={`/peta/${card.postingId}`}
-          className="inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-sm font-body text-xs font-semibold text-action transition-colors hover:bg-cloud"
-        >
-          Peta persiapan
-          <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
-        </Link>
+        <div className="grid grid-cols-2 gap-1">
+          <Link
+            href={`/kelayakan/${card.postingId}`}
+            className="inline-flex min-h-11 items-center justify-center rounded-sm font-body text-xs font-medium text-ink-muted transition-colors hover:bg-cloud hover:text-navy"
+          >
+            Kelayakan
+          </Link>
+          <Link
+            href={`/peta/${card.postingId}`}
+            className="inline-flex min-h-11 items-center justify-center gap-1 rounded-sm font-body text-xs font-semibold text-action transition-colors hover:bg-cloud"
+          >
+            Peta
+            <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
+          </Link>
+        </div>
       </div>
 
       <p className="sr-only" aria-live="polite">

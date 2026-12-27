@@ -3,9 +3,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function HasilSkeleton() {
   return (
     <div
-      className="flex flex-col gap-5"
+      role="status"
       aria-busy="true"
       aria-label="Memuat lembar bedah"
+      className="flex flex-col gap-5"
     >
       <div className="flex items-center justify-between">
         <Skeleton className="h-6 w-36" />

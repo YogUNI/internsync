@@ -1,8 +1,8 @@
-import { ArrowUp, ArrowUpRight, ClipboardList } from "lucide-react";
-import Image from "next/image";
+import { ArrowUp, ArrowUpRight, CheckCircle2, Clock, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
-import { EmptyState } from "@/components/domain/empty-state";
+import { BrandLogo } from "@/components/brand/brand-logo";
+import { Mascot } from "@/components/brand/mascot";
 import { Button } from "@/components/ui/button";
 
 import { BeforeAfterSlider } from "./_components/landing/before-after-slider";
@@ -15,13 +15,31 @@ import { PrivacyFlowSection } from "./_components/landing/privacy-flow";
 import { StoryScrollSection } from "./_components/landing/story-scroll";
 import { S0Workbench } from "./_components/s0-workbench";
 
+const QUICK_HIGHLIGHTS = [
+  {
+    icon: CheckCircle2,
+    title: "Setiap syarat ada kutipannya",
+    detail: "Tidak ada di lowongan? Ditandai Belum disebutkan, tidak dikarang.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Profil & CV tetap lokal",
+    detail: "Data pribadimu tidak pernah dikirim ke penyedia AI.",
+  },
+  {
+    icon: Clock,
+    title: "Coba dulu tanpa bikin akun",
+    detail: "Mode tamu aktif 60 menit; masuk kapan saja kalau mau simpan ke papan.",
+  },
+] as const;
+
 export default function Home() {
   return (
     <div className="min-h-dvh bg-cloud text-ink">
       <LandingNavbar />
 
       <main>
-        {/* 1. Full-bleed Deep Navy Hero with 64px headline + highlighter sweep + live dissection */}
+        {/* 1. Energetic Deep Navy Hero with transparent robot mascot + floating proof cards */}
         <section
           data-testid="brand-panel"
           className="relative overflow-hidden bg-navy text-white"
@@ -32,18 +50,10 @@ export default function Home() {
         {/* Overlapping Workbench Card straddling the Navy -> Cloud seam */}
         <section
           aria-labelledby="heading-workbench"
-          className="relative z-20 mx-auto -mt-16 max-w-[1200px] px-4 pb-16 sm:-mt-24 sm:px-8 sm:pb-20 lg:px-10"
+          className="relative z-20 mx-auto -mt-10 max-w-[1200px] px-4 pb-12 sm:-mt-14 sm:px-8 sm:pb-16 lg:px-10"
         >
           <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-            <div className="relative lg:col-span-8">
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-2 -left-2 hidden size-4 border-t-2 border-l-2 border-sky sm:block"
-              />
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute -right-2 -bottom-2 hidden size-4 border-r-2 border-b-2 border-action sm:block"
-              />
+            <div className="lg:col-span-8">
               <h2 id="heading-workbench" className="sr-only">
                 Kotak tempel lowongan
               </h2>
@@ -51,35 +61,54 @@ export default function Home() {
             </div>
 
             <aside
-              aria-labelledby="lamaran-terakhir"
-              className="flex flex-col gap-3 rounded-lg border border-line bg-white p-4 shadow-card sm:p-5 lg:col-span-4"
+              aria-labelledby="ringkasan-cepat"
+              className="flex flex-col gap-4 rounded-lg border border-line bg-white p-5 shadow-card lg:col-span-4"
             >
-              <div className="flex items-baseline justify-between gap-3">
+              <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
                 <h2
-                  id="lamaran-terakhir"
+                  id="ringkasan-cepat"
                   className="font-head text-base text-navy"
                 >
-                  Lamaran terakhir
+                  Yang langsung kamu dapat
                 </h2>
                 <Link
-                  href="/papan"
+                  href="/beranda"
                   className="inline-flex min-h-11 items-center gap-1 font-body text-xs font-semibold text-action hover:underline"
                 >
-                  Lihat papan
+                  Beranda kerja
                   <ArrowUpRight className="size-3.5" aria-hidden="true" />
                 </Link>
               </div>
 
-              <EmptyState
-                icon={ClipboardList}
-                title="Belum ada lamaran"
-                description="Tempel lowongan di samping. Setelah masuk, hasilnya tersimpan dan bisa kamu atur di papan."
-                action={
-                  <Button asChild variant="outline">
-                    <Link href="/masuk">Masuk untuk menyimpan</Link>
-                  </Button>
-                }
-              />
+              <ul className="flex flex-col gap-3.5">
+                {QUICK_HIGHLIGHTS.map(({ icon: Icon, title, detail }) => (
+                  <li key={title} className="flex items-start gap-3">
+                    <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-sm bg-cloud text-action">
+                      <Icon className="size-4" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-head text-sm text-navy">{title}</p>
+                      <p className="mt-0.5 font-body text-xs leading-relaxed text-ink-muted">
+                        {detail}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-1 flex items-center justify-between gap-3 rounded-md border border-line bg-cloud/60 px-3.5 py-2.5">
+                <div className="min-w-0">
+                  <p className="font-head text-xs text-navy">
+                    Sudah punya akun?
+                  </p>
+                  <p className="font-body text-xs text-ink-muted">
+                    Buka papan & peta persiapanmu.
+                  </p>
+                </div>
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/papan">Buka papan</Link>
+                </Button>
+              </div>
             </aside>
           </div>
         </section>
@@ -90,60 +119,55 @@ export default function Home() {
         {/* 3. Interactive Before / After Slider */}
         <BeforeAfterSlider />
 
-        {/* 4. Scroll Storytelling with Gutter Line Numbers + 4 Real App Screenshots + SVG Route */}
+        {/* 4. Compact 4-Stage Showcase with real screenshots + SVG Route */}
         <StoryScrollSection />
 
         {/* 5. Live Interactive Deterministic Eligibility Lab */}
         <EligibilityLab />
 
-        {/* 6. Interactive Privacy Architecture Diagram */}
+        {/* 6. Privacy Architecture with Real Student Photo + Peeking Mascot */}
         <PrivacyFlowSection />
 
-        {/* 7. Authentic FAQ from docs/11 */}
+        {/* 7. Authentic FAQ */}
         <FaqSection />
 
-        {/* 8. High-Impact Closing Band with Friendly Waving Owl Mascot */}
+        {/* 8. Compact Playful Closing Band with Cheerful Mascot */}
         <section
           aria-labelledby="heading-penutup"
-          className="border-t border-line bg-cloud py-16 sm:py-24"
+          className="border-t border-line bg-cloud py-12 sm:py-16"
         >
-          <div className="mx-auto grid max-w-[1200px] gap-8 px-4 sm:px-8 lg:grid-cols-12 lg:items-center lg:px-10">
-            <div className="flex flex-col gap-5 lg:col-span-7">
-              <h2
-                id="heading-penutup"
-                className="text-balance font-head text-3xl leading-[1.1] tracking-tight text-navy sm:text-5xl"
-              >
-                Satu lowongan, syarat jelas, daftar kerja langsung jadi.
-              </h2>
-              <p className="max-w-lg font-body text-base leading-relaxed text-ink-muted">
-                Coba langsung di kotak tempel di atas tanpa perlu bikin akun
-                lebih dulu.
-              </p>
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <Link
-                  href="#tempel-lowongan"
-                  className="inline-flex min-h-11 items-center gap-2 rounded-sm bg-action px-6 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover active:scale-[0.98]"
+          <div className="mx-auto max-w-[1200px] px-4 sm:px-8 lg:px-10">
+            <div className="grid items-center gap-6 rounded-xl border border-line bg-white p-6 shadow-card sm:p-10 lg:grid-cols-12">
+              <div className="flex flex-col gap-4 lg:col-span-8">
+                <h2
+                  id="heading-penutup"
+                  className="text-balance font-head text-2xl leading-[1.12] tracking-tight text-navy sm:text-4xl"
                 >
-                  Baca lowongan
-                  <ArrowUp className="size-4" aria-hidden="true" />
-                </Link>
-                <Link
-                  href="/masuk"
-                  className="inline-flex min-h-11 items-center rounded-sm border border-navy px-5 font-body text-sm font-semibold text-navy transition-colors hover:bg-white"
-                >
-                  Masuk
-                </Link>
+                  Satu lowongan, syarat jelas, daftar kerja langsung jadi.
+                </h2>
+                <p className="max-w-lg font-body text-sm leading-relaxed text-ink-muted sm:text-base">
+                  Coba langsung di kotak tempel di atas tanpa perlu bikin akun
+                  lebih dulu.
+                </p>
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <Button asChild variant="primary" size="lg">
+                    <Link href="#tempel-lowongan">
+                      Baca lowongan
+                      <ArrowUp className="size-4" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" size="lg">
+                    <Link href="/masuk">Masuk</Link>
+                  </Button>
+                </div>
               </div>
-            </div>
 
-            <div className="mx-auto w-full max-w-sm lg:col-span-5 lg:max-w-none">
-              <div className="overflow-hidden rounded-lg border border-line bg-cloud">
-                <Image
-                  src="/images/mascot/owl-cta.jpg"
-                  alt="Maskot burung hantu INTERNSYNC melambai ramah sambil mengangkat stabilo biru muda di samping lembar lowongan"
-                  width={1200}
-                  height={900}
-                  className="aspect-[4/3] w-full object-cover"
+              <div className="flex justify-center lg:col-span-4 lg:justify-end">
+                <Mascot
+                  pose="cheerful"
+                  alt="Maskot INTERNSYNC menyapa ramah mengajak mencoba bedah lowongan"
+                  size={200}
+                  className="w-40 sm:w-48"
                 />
               </div>
             </div>
@@ -151,15 +175,13 @@ export default function Home() {
         </section>
       </main>
 
-      {/* 9. Deep Navy Footer with Giant Subtle Architectural Watermark */}
-      <footer className="relative overflow-hidden bg-navy pt-16 pb-10 text-white">
-        <div className="relative z-10 mx-auto flex max-w-[1200px] flex-col gap-12 px-4 sm:px-8 lg:px-10">
+      {/* 9. Clean, slim Deep Navy Footer (no giant watermark) */}
+      <footer className="bg-navy py-12 text-white">
+        <div className="mx-auto flex max-w-[1200px] flex-col gap-8 px-4 sm:px-8 lg:px-10">
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-12">
             <div className="flex flex-col gap-3 lg:col-span-5">
-              <p className="font-head text-lg tracking-wide text-white">
-                INTERNSYNC
-              </p>
-              <p className="max-w-sm font-body text-sm leading-relaxed text-white/75">
+              <BrandLogo tone="dark" size="md" />
+              <p className="max-w-sm font-body text-sm leading-relaxed text-cloud">
                 Pendamping kesiapan magang mahasiswa Indonesia. Hasil ini alat
                 bantu; aturan resmi perusahaan dan kampusmu tetap yang berlaku.
               </p>
@@ -169,19 +191,19 @@ export default function Home() {
               <p className="font-mono text-xs text-sky">Produk</p>
               <Link
                 href="/beranda"
-                className="inline-flex min-h-11 items-center font-body text-sm text-white/80 hover:text-white"
+                className="inline-flex min-h-11 items-center font-body text-sm text-cloud hover:text-white"
               >
                 Beranda
               </Link>
               <Link
                 href="/papan"
-                className="inline-flex min-h-11 items-center font-body text-sm text-white/80 hover:text-white"
+                className="inline-flex min-h-11 items-center font-body text-sm text-cloud hover:text-white"
               >
                 Papan lamaran
               </Link>
               <Link
                 href="/latihan"
-                className="inline-flex min-h-11 items-center font-body text-sm text-white/80 hover:text-white"
+                className="inline-flex min-h-11 items-center font-body text-sm text-cloud hover:text-white"
               >
                 Latihan
               </Link>
@@ -191,19 +213,19 @@ export default function Home() {
               <p className="font-mono text-xs text-sky">Data dan privasi</p>
               <Link
                 href="/privasi"
-                className="inline-flex min-h-11 items-center font-body text-sm text-white/80 hover:text-white"
+                className="inline-flex min-h-11 items-center font-body text-sm text-cloud hover:text-white"
               >
                 Kebijakan privasi
               </Link>
               <Link
                 href="/akun"
-                className="inline-flex min-h-11 items-center font-body text-sm text-white/80 hover:text-white"
+                className="inline-flex min-h-11 items-center font-body text-sm text-cloud hover:text-white"
               >
                 Akun, ekspor, dan hapus data
               </Link>
               <Link
                 href="/masuk"
-                className="inline-flex min-h-11 items-center font-body text-sm text-white/80 hover:text-white"
+                className="inline-flex min-h-11 items-center font-body text-sm text-cloud hover:text-white"
               >
                 Masuk
               </Link>
@@ -215,7 +237,7 @@ export default function Home() {
                 href="https://github.com/YogUNI/internsync"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex min-h-11 items-center gap-1 font-body text-sm text-white/80 hover:text-white"
+                className="inline-flex min-h-11 items-center gap-1 font-body text-sm text-cloud hover:text-white"
               >
                 Repositori GitHub
                 <ArrowUpRight className="size-3.5" aria-hidden="true" />
@@ -224,7 +246,7 @@ export default function Home() {
                 href="https://github.com/YogUNI/internsync/issues"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex min-h-11 items-center gap-1 font-body text-sm text-white/80 hover:text-white"
+                className="inline-flex min-h-11 items-center gap-1 font-body text-sm text-cloud hover:text-white"
               >
                 Laporkan masukan
                 <ArrowUpRight className="size-3.5" aria-hidden="true" />
@@ -232,28 +254,9 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Giant subtle architectural watermark (decorative SVG, excluded from text contrast checks) */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none select-none overflow-hidden border-t border-white/10 pt-6"
-          >
-            <svg
-              viewBox="0 0 1120 140"
-              className="h-auto w-full text-white/[0.08]"
-              role="presentation"
-            >
-              <text
-                x="0"
-                y="122"
-                fill="currentColor"
-                fontFamily="var(--font-head)"
-                fontWeight="600"
-                fontSize="144"
-                letterSpacing="-2"
-              >
-                INTERNSYNC
-              </text>
-            </svg>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-6 font-mono text-xs text-cloud">
+            <span>INTERNSYNC · Profilmu tidak pernah dikirim ke AI.</span>
+            <span>Kebijakan privasi versi v1</span>
           </div>
         </div>
       </footer>

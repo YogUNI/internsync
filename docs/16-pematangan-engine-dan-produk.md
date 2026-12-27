@@ -359,7 +359,7 @@ Setiap tahap wajib didahului rencana singkat + persetujuan `"lanjut"`, tes ditul
 |---|---|---|---|---|
 | **Tahap 1 — Batch A** | `fix/mat-a-taxonomy-url-failover-ner` | `MAT-01`–`06`, `ENG-01` | `[ ] Belum mulai` | — |
 | **Tahap 2 — Batch B** | `feat/mat-b-engine-precision-eval` | `MAT-07`, `ENG-02`–`05`, `UX-11` | `[ ] Belum mulai` | — |
-| **Tahap 3 — Batch C** | `fix/mat-c-ux-a11y-antislop` | `UX-01`–`15`, `SLOP-01`–`05` | `[ ] Belum mulai` | — |
+| **Tahap 3 — Batch C** | `feat/mat-c-brand-mascot-ui-overhaul` | `UX-01`–`03`, `UX-05`–`10`, `UX-12`–`15`, `SLOP-01`–`04` + Brand Logo & Maskot Baru | `[x] Selesai` | Brand logo resmi + 12 pose maskot WebP transparan (~52–79 KB) + 2 foto editorial Unsplash; 0 foto burung hantu & 0 siku dekoratif tersisa; landing page dipadatkan; axe 0 pelanggaran termasuk `#poster-upload`, `HasilView`, `HasilSkeleton`; `check:tokens`, `lint`, `typecheck`, `vitest`, `next build` hijau. |
 | **Tahap 4 — Batch D** | `feat/mat-d-pdf-guide-board-practice` | `MAT-09`–`13` | `[ ] Belum mulai` | — |
 | **Tahap 5 — Batch E1** | `feat/8.11-reaksi-adaptif` | `MAT-14` (Tahap 3) | `[ ] Belum mulai` | — |
 | **Tahap 5 — Batch E2** | `feat/8.6-karakter-3d-vrm` | `MAT-14` (Tahap 2) | `[ ] Belum mulai` | — |

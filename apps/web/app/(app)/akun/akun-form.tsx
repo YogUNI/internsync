@@ -10,7 +10,8 @@ import {
   Trash2,
   User,
 } from "lucide-react";
-import Image from "next/image";
+import { Mascot } from "@/components/brand/mascot";
+import { SkillPicker } from "@/components/domain/skill-picker";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useContext, useState, type FormEvent } from "react";
@@ -255,23 +256,14 @@ export function AkunForm({
   return (
     <section className="flex flex-col gap-6 pb-12">
       <header className="relative overflow-hidden rounded-lg bg-navy p-5 text-white shadow-card sm:p-6">
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute top-3 right-3 size-4 border-t-2 border-r-2 border-sky/50"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-3 left-3 size-4 border-b-2 border-l-2 border-sky/50"
-        />
-
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
-            <Image
-              src="/images/mascot/owl-vault.jpg"
-              alt="Maskot menjaga data profil dan privasi akunmu"
-              width={68}
-              height={68}
-              className="size-16 shrink-0 rounded-md border border-white/15 object-cover"
+            <Mascot
+              pose="kind"
+              alt="Maskot INTERNSYNC menjaga data profil dan privasi akunmu"
+              size={84}
+              priority
+              className="w-16 shrink-0 sm:w-20"
             />
             <div className="flex min-w-0 flex-col gap-1">
               <p className="font-mono text-xs tracking-wide text-sky">
@@ -431,23 +423,21 @@ export function AkunForm({
               </p>
             </div>
 
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <label
                 htmlFor="skills"
                 className="font-body text-sm font-medium text-ink"
               >
                 {copy.profile.skillsLabel}
               </label>
-              <input
+              <SkillPicker
                 id="skills"
-                value={skillsText}
-                onChange={(event) => setSkillsText(event.target.value)}
-                placeholder="figma, copywriting"
-                className="min-h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink"
+                skills={skillsText
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean)}
+                onChange={(next) => setSkillsText(next.join(", "))}
               />
-              <p className="font-body text-xs text-ink-muted">
-                {copy.profile.skillsHint}
-              </p>
             </div>
 
             <fieldset className="flex flex-col gap-2">

@@ -26,7 +26,7 @@ describe("MulaiWizard (S1 Onboarding)", () => {
     );
 
     expect(screen.getByTestId("mulai-mascot").getAttribute("src")).toContain(
-      "owl-cta.jpg",
+      "cheerful.webp",
     );
     expect(screen.getByDisplayValue("Ilmu Komunikasi")).toBeInTheDocument();
 

@@ -62,9 +62,13 @@ describe("ApplicationCard", () => {
     expect(screen.getByText("Tersimpan")).toBeInTheDocument();
     expect(screen.getByText("2 dari 4 tugas")).toBeInTheDocument();
     expect(screen.getByText("50%")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Peta persiapan/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /^Peta/ })).toHaveAttribute(
       "href",
       "/peta/posting-1",
+    );
+    expect(screen.getByRole("link", { name: /^Kelayakan/ })).toHaveAttribute(
+      "href",
+      "/kelayakan/posting-1",
     );
   });
 

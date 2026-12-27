@@ -18,10 +18,10 @@ import {
   RotateCcw,
   ShieldCheck,
 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { Mascot } from "@/components/brand/mascot";
 import { EvidenceText, type Highlight } from "@/components/domain/evidence-text";
 import { StatusChip } from "@/components/domain/status-chip";
 import { Button } from "@/components/ui/button";
@@ -468,12 +468,11 @@ export function HasilView({
   ) : (
     <div className="flex flex-col items-start gap-4 rounded-lg border border-dashed border-line-strong bg-white p-5">
       <div className="flex items-center gap-3">
-        <Image
-          src="/images/mascot/owl-vault.jpg"
-          alt="Maskot menjaga privasi teks lowongan"
-          width={64}
-          height={64}
-          className="size-16 shrink-0 rounded-md border border-line object-cover"
+        <Mascot
+          pose="kind"
+          alt="Maskot INTERNSYNC menjaga privasi teks lowongan"
+          size={72}
+          className="w-16 shrink-0"
         />
         <div>
           <p className="font-head text-sm text-navy">
@@ -764,7 +763,7 @@ export function HasilView({
                               variant="outline"
                               size="sm"
                               onClick={() => startEdit(name)}
-                              aria-label={`Ubah ${label}`}
+                              aria-label={`Isi sendiri ${label}`}
                             >
                               <Pencil className="size-4" aria-hidden="true" />
                               Isi sendiri
@@ -891,7 +890,7 @@ export function HasilView({
     <section className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
-          href="/"
+          href={signedIn ? "/beranda" : "/"}
           className="inline-flex min-h-11 items-center gap-1.5 rounded-sm font-body text-sm font-medium text-ink-muted transition-colors hover:text-navy"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
@@ -931,23 +930,10 @@ export function HasilView({
       </div>
 
       <header className="relative overflow-hidden rounded-lg bg-navy p-5 text-white shadow-card sm:p-6">
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute top-3 right-3 size-4 border-t-2 border-r-2 border-sky/50"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-3 left-3 size-4 border-b-2 border-l-2 border-sky/50"
-        />
-
         <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
           <div className="flex min-w-0 flex-col gap-2">
             <p className="font-mono text-xs tracking-wide text-sky">
-              Lembar bedah · pipeline {pipelineVersion}
-              {latencyMs ? ` · ${latencyMs} ms` : ""}
-              {typeof costUsd === "number" && costUsd > 0
-                ? ` · $${costUsd.toFixed(4)}`
-                : ""}
+              Lembar bedah · {summary.found} dari {summary.total} bidang terbaca
             </p>
             <h1 className="font-head text-2xl leading-tight break-words text-white sm:text-3xl">
               {headline}
@@ -979,12 +965,12 @@ export function HasilView({
           </div>
 
           <div className="flex items-center gap-4 rounded-md border border-white/15 bg-navy-2 p-3.5 sm:min-w-72">
-            <Image
-              src="/images/mascot/hero-owl-dissect.jpg"
-              alt="Maskot burung hantu membedah syarat lowongan"
-              width={72}
-              height={72}
-              className="size-16 shrink-0 rounded-sm border border-white/15 object-cover sm:size-[72px]"
+            <Mascot
+              pose="curious"
+              alt="Maskot INTERNSYNC memeriksa detail syarat lowongan"
+              size={84}
+              priority
+              className="w-16 shrink-0 sm:w-20"
             />
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               <div className="flex items-baseline justify-between gap-2">
@@ -1065,12 +1051,25 @@ export function HasilView({
         </div>
       </div>
 
+      <details className="rounded-md border border-line bg-white px-4 py-2.5 text-xs text-ink-muted">
+        <summary className="cursor-pointer font-medium text-navy">
+          Detail teknis pembacaan
+        </summary>
+        <p className="mt-2 font-mono text-xs text-ink-muted">
+          Pipeline {pipelineVersion}
+          {latencyMs ? ` · ${latencyMs} ms` : ""}
+          {typeof costUsd === "number" && costUsd > 0
+            ? ` · $${costUsd.toFixed(4)}`
+            : ""}
+        </p>
+      </details>
+
       <p className="pt-2 text-center font-body text-xs text-ink-muted sm:hidden">
         Hasil ini alat bantu. Aturan resmi perusahaan dan kampusmu tetap yang
         berlaku.
       </p>
 
-      <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t border-line bg-white/95 px-4 py-2.5 shadow-float backdrop-blur sm:bottom-0 sm:px-6 sm:py-3">
+      <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t border-line bg-white px-4 py-2.5 shadow-float sm:bottom-0 sm:px-6 sm:py-3">
         <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-0.5">
             <p

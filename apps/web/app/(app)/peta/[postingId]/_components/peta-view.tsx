@@ -16,9 +16,10 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+
+import { Mascot, type MascotPose } from "@/components/brand/mascot";
 
 import { EmptyState } from "@/components/domain/empty-state";
 import { RouteTimeline } from "@/components/domain/route-timeline";
@@ -126,12 +127,10 @@ export function PetaView({
   }, [filter, tasks]);
 
   const allDone = progress.total > 0 && progress.percent === 100;
-  const mascotSrc = allDone
-    ? "/images/mascot/owl-pass.jpg"
-    : "/images/mascot/owl-cta.jpg";
+  const mascotPose: MascotPose = allDone ? "excited" : "laptop";
   const mascotAlt = allDone
-    ? "Maskot burung hantu merayakan semua tugas persiapan selesai"
-    : "Maskot burung hantu menemani daftar persiapan lamaranmu";
+    ? "Maskot INTERNSYNC merayakan semua tugas persiapan selesai"
+    : "Maskot INTERNSYNC menemani daftar persiapan lamaranmu";
 
   const formattedDeadline = deadline ? formatIndonesianDate(deadline) : null;
 
@@ -203,15 +202,6 @@ export function PetaView({
       </div>
 
       <header className="relative overflow-hidden rounded-lg bg-navy p-5 text-white shadow-card sm:p-6">
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute top-3 right-3 size-4 border-t-2 border-r-2 border-sky/50"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-3 left-3 size-4 border-b-2 border-l-2 border-sky/50"
-        />
-
         <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
           <div className="flex min-w-0 flex-col gap-2">
             <p className="inline-flex w-fit items-center gap-1.5 font-mono text-xs tracking-wide text-sky">
@@ -252,13 +242,13 @@ export function PetaView({
             data-testid="plan-progress"
             className="flex items-center gap-4 rounded-md border border-white/15 bg-navy-2 p-3.5 sm:min-w-72"
           >
-            <Image
-              src={mascotSrc}
+            <Mascot
+              pose={mascotPose}
               alt={mascotAlt}
-              width={80}
-              height={80}
+              size={84}
+              priority
               data-testid="peta-mascot"
-              className="size-16 shrink-0 rounded-sm border border-white/15 object-cover sm:size-20"
+              className="w-16 shrink-0 sm:w-20"
             />
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               <div className="flex items-baseline justify-between gap-2">

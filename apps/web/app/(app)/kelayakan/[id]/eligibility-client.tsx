@@ -1,10 +1,10 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { Mascot } from "@/components/brand/mascot";
 import { ErrorState } from "@/components/domain/error-state";
 import { FeedbackPrompt } from "@/components/domain/feedback-prompt";
 import { Button } from "@/components/ui/button";
@@ -72,12 +72,11 @@ export function EligibilityClient({ postingId }: { postingId: string }) {
   if (!token) {
     return (
       <div className="mx-auto flex max-w-lg flex-col items-center gap-4 rounded-lg border border-line bg-white p-8 text-center shadow-card">
-        <Image
-          src="/images/mascot/owl-vault.jpg"
-          alt="Maskot menjaga akses hasil kelayakan akun"
-          width={112}
-          height={112}
-          className="size-28 rounded-lg border border-line object-cover"
+        <Mascot
+          pose="kind"
+          alt="Maskot INTERNSYNC menjaga akses hasil kelayakan akun"
+          size={128}
+          className="w-28"
         />
         <div className="flex flex-col gap-1.5">
           <h1 className="font-head text-xl text-navy">Masuk dulu, ya</h1>
@@ -86,12 +85,11 @@ export function EligibilityClient({ postingId }: { postingId: string }) {
             lagi halaman ini.
           </p>
         </div>
-        <Link
-          href={`/masuk?next=${encodeURIComponent(`/kelayakan/${postingId}`)}`}
-          className="inline-flex min-h-11 items-center rounded-sm bg-action px-5 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
-        >
-          Masuk ke akun
-        </Link>
+        <Button asChild variant="primary">
+          <Link href={`/masuk?next=${encodeURIComponent(`/kelayakan/${postingId}`)}`}>
+            Masuk ke akun
+          </Link>
+        </Button>
       </div>
     );
   }
@@ -115,12 +113,11 @@ export function EligibilityClient({ postingId }: { postingId: string }) {
   if (profileIsEmpty(query.data)) {
     return (
       <div className="mx-auto flex max-w-lg flex-col items-center gap-4 rounded-lg border border-line bg-white p-8 text-center shadow-card">
-        <Image
-          src="/images/mascot/owl-think.jpg"
-          alt="Maskot menunggu profil diisi untuk memeriksa kelayakan"
-          width={112}
-          height={112}
-          className="size-28 rounded-lg border border-line object-cover"
+        <Mascot
+          pose="curious"
+          alt="Maskot INTERNSYNC menunggu profil diisi untuk memeriksa kelayakan"
+          size={128}
+          className="w-28"
         />
         <div className="flex flex-col gap-1.5">
           <h1 className="font-head text-xl text-navy">Profilmu masih kosong</h1>
