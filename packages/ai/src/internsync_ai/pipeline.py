@@ -213,7 +213,9 @@ async def run(
     requirements = verify_evidence(tier1_requirements(cleaned), cleaned)
     tiers = ["tier1"]
 
+    ner_id = "none"
     if ner is not None:
+        ner_id = str(getattr(ner, "model_id", "local"))
         ner_verified = verify_evidence(
             merge_requirements(JobRequirements(), ner(cleaned)), cleaned
         )
@@ -264,5 +266,5 @@ async def run(
         requirements=normalize_requirements(requirements),
         tiers=tiers,
         llm_results=llm_results,
-        pipeline_version=build_pipeline_version(model=used_model),
+        pipeline_version=build_pipeline_version(model=used_model, ner=ner_id),
     )

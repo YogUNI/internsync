@@ -33,6 +33,7 @@ from internsync_ai.pipeline import (
 )
 from internsync_ai.pipeline import run as run_pipeline
 from internsync_ai.preprocess.clean import clean
+from internsync_ai.tier2_ner import load_ner_model
 from internsync_ai.tier3_llm.extract import extract_fields
 from internsync_ai.tier3_llm.verify import verify_evidence
 
@@ -352,6 +353,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Override nama model LLM saat tier 'llm' aktif.",
     )
     parser.add_argument(
+        "--ner-model",
+        type=Path,
+        default=None,
+        help="Direktori model Tier 2 NER ONNX (atau fallback env NER_MODEL_PATH).",
+    )
+    parser.add_argument(
         "--delay-ms",
         type=int,
         default=0,
@@ -419,7 +426,11 @@ def main(argv: list[str] | None = None) -> int:
 
     async def _execute() -> EvalReport:
         client: OpenAICompatibleClient | None = None
+        ner_fn: Tier2Fn | None = None
         try:
+            if "ner" in tiers:
+                ner_path = args.ner_model or os.environ.get("NER_MODEL_PATH")
+                ner_fn = load_ner_model(ner_path)
             if "llm" in tiers:
                 client = _build_llm_client_from_env(args.model)
             return await run_evaluation(
@@ -430,6 +441,7 @@ def main(argv: list[str] | None = None) -> int:
                 seed=args.seed,
                 client=client,
                 model=args.model,
+                ner=ner_fn,
                 corrections=corrections,
                 delay_ms=args.delay_ms,
             )
