@@ -5,7 +5,6 @@ description = "INTERNSYNC API: FastAPI engine (extraction, eligibility, plans, p
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "asyncpg>=0.32.0",
     "fastapi>=0.168.1",
     "httpx>=0.29.0",
     "internsync-ai",
@@ -13,7 +12,6 @@ dependencies = [
     "pydantic-settings>=2.16.4",
     "pyjwt[crypto]>=2.15.1",
     "slowapi>=0.1.10",
-    "sqlalchemy>=2.1.10",
     "structlog>=26.1.0",
     "tenacity>=9.2.1",
     "uvicorn[standard]>=0.57.0",

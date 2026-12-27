@@ -1,6 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { IBM_Plex_Mono, Public_Sans, Sora } from "next/font/google";
+
+import tokens from "../../../design/tokens.json";
 
 import { Providers } from "./providers";
 
@@ -31,6 +33,16 @@ export const metadata: Metadata = {
   title: "INTERNSYNC",
   description:
     "Pendamping kesiapan magang mahasiswa: baca lowongan, cek kelayakan, susun peta persiapan.",
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: "/icons/icon-192.png",
+    apple: "/icons/icon-192.png",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: tokens.color.navy,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

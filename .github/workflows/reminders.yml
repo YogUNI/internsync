@@ -21,7 +21,12 @@ jobs:
             echo "API_PUBLIC_URL/CRON_SHARED_SECRET belum diatur; cron dilewati."
             exit 0
           fi
-          curl -fsS -X POST "$API_PUBLIC_URL/internal/cron/reminders" \
+          BASE_URL="${API_PUBLIC_URL%/}"
+          curl -fsS --max-time 60 -X POST "$BASE_URL/internal/cron/reminders" \
+            -H "x-cron-secret: $CRON_SHARED_SECRET" \
+            -H "Content-Type: application/json" \
+            -d '{}'
+          curl -fsS --max-time 60 -X POST "$BASE_URL/internal/cron/retention" \
             -H "x-cron-secret: $CRON_SHARED_SECRET" \
             -H "Content-Type: application/json" \
             -d '{}'
