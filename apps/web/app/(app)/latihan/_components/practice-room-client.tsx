@@ -19,10 +19,10 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { Mascot } from "@/components/brand/mascot";
 import { DataFlowNote } from "@/components/domain/data-flow-note";
 import { FeedbackPrompt } from "@/components/domain/feedback-prompt";
 import {
@@ -728,15 +728,6 @@ export function PracticeRoomClient({
   return (
     <section className="flex flex-col gap-6 pb-12">
       <header className="relative overflow-hidden rounded-lg bg-navy p-5 text-white shadow-card sm:p-6">
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute top-3 right-3 size-4 border-t-2 border-r-2 border-sky/50"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-3 left-3 size-4 border-b-2 border-l-2 border-sky/50"
-        />
-
         <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
           <div className="flex min-w-0 flex-col gap-2">
             <p className="inline-flex w-fit items-center gap-1.5 font-mono text-xs tracking-wide text-sky">
@@ -754,12 +745,12 @@ export function PracticeRoomClient({
           </div>
 
           <div className="flex items-center gap-4 rounded-md border border-white/15 bg-navy-2 p-3.5 sm:min-w-72">
-            <Image
-              src="/images/mascot/owl-cta.jpg"
+            <Mascot
+              pose="laptop"
               alt="Maskot Ruang Latihan INTERNSYNC"
-              width={72}
-              height={72}
-              className="size-16 shrink-0 rounded-sm border border-white/15 object-cover sm:size-[72px]"
+              size={84}
+              priority
+              className="w-16 shrink-0 sm:w-20"
             />
             <div className="flex flex-col gap-1">
               <span className="inline-flex w-fit items-center gap-1 rounded-pill bg-sky px-2.5 py-0.5 font-mono text-xs font-semibold text-navy">

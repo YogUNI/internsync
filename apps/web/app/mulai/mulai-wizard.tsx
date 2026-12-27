@@ -2,7 +2,7 @@
 
 import { QueryClientContext } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Check, Plus, X } from "lucide-react";
-import Image from "next/image";
+import { Mascot } from "@/components/brand/mascot";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useContext, useState, type FormEvent } from "react";
@@ -160,15 +160,6 @@ export function MulaiWizard({
   return (
     <div className="flex flex-col gap-5">
       <header className="relative overflow-hidden rounded-lg bg-navy p-5 text-white shadow-card sm:p-6">
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute top-3 right-3 size-4 border-t-2 border-r-2 border-sky/50"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-3 left-3 size-4 border-b-2 border-l-2 border-sky/50"
-        />
-
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 flex-col gap-1.5">
             <p
@@ -184,13 +175,13 @@ export function MulaiWizard({
               {copy.intro}
             </p>
           </div>
-          <Image
-            src="/images/mascot/owl-cta.jpg"
-            alt="Maskot menyambut pengisian profil singkat"
-            width={72}
-            height={72}
+          <Mascot
+            pose="cheerful"
+            alt="Maskot INTERNSYNC menyambut pengisian profil singkat"
+            size={96}
+            priority
             data-testid="mulai-mascot"
-            className="size-16 shrink-0 rounded-md border border-white/15 object-cover sm:size-[72px]"
+            className="w-20 shrink-0 sm:w-24"
           />
         </div>
 

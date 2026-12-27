@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
+import { Mascot } from "@/components/brand/mascot";
 import { STORY_STAGES } from "@/lib/copy/landing";
 import { cn } from "@/lib/utils";
 
@@ -16,8 +17,7 @@ const SVG_MILESTONES = [
 ] as const;
 
 /**
- * Visual-first scroll storytelling: concise 1-sentence stages with document gutter
- * numbers paired with 4 REAL app screenshots and a scroll-drawn SVG route track.
+ * Compact 4-stage interactive app showcase with REAL screenshots + deadline track.
  */
 export function StoryScrollSection() {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -52,20 +52,20 @@ export function StoryScrollSection() {
     <section
       id="cara-kerja"
       aria-labelledby="heading-cara-kerja"
-      className="border-t border-line bg-white py-20 sm:py-28"
+      className="border-t border-line bg-white py-12 sm:py-16"
     >
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-12 px-4 sm:px-8 lg:px-10">
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-8 px-4 sm:px-8 lg:px-10">
         <div className="max-w-xl">
           <h2
             id="heading-cara-kerja"
-            className="text-balance font-head text-3xl leading-[1.14] text-navy sm:text-[2.5rem]"
+            className="text-balance font-head text-2xl leading-[1.15] text-navy sm:text-4xl"
           >
             Empat layar nyata, dari teks sampai hari kirim.
           </h2>
         </div>
 
-        <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
-          {/* Left: Concise gutter-numbered stages (4 columns so screenshots dominate) */}
+        <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
+          {/* Left: Interactive numbered stages */}
           <div className="flex flex-col lg:col-span-4">
             {STORY_STAGES.map((stage, idx) => {
               const isActive = idx === activeIndex;
@@ -81,13 +81,13 @@ export function StoryScrollSection() {
                   aria-pressed={isActive}
                   onClick={() => setActiveIndex(idx)}
                   className={cn(
-                    "group grid min-h-11 grid-cols-[2.75rem_1fr] gap-3 border-t border-line py-5 text-left transition-colors last:border-b sm:py-7",
-                    isActive ? "bg-cloud/50" : "hover:bg-cloud/25",
+                    "group grid min-h-11 grid-cols-[2.5rem_1fr] gap-3 border-t border-line py-4 text-left transition-colors last:border-b sm:py-5",
+                    isActive ? "bg-cloud/60" : "hover:bg-cloud/25",
                   )}
                 >
                   <span
                     className={cn(
-                      "pl-2 font-mono text-2xl leading-none font-normal transition-colors",
+                      "pl-2 font-mono text-xl leading-none font-normal transition-colors",
                       isActive
                         ? "text-action"
                         : "text-ink-muted group-hover:text-navy",
@@ -96,13 +96,13 @@ export function StoryScrollSection() {
                     {stage.number}
                   </span>
 
-                  <div className="flex flex-col gap-1.5 pr-3">
+                  <div className="flex flex-col gap-1 pr-3">
                     <span className="font-mono text-xs text-ink-muted">
                       {stage.routeLabel}
                     </span>
                     <h3
                       className={cn(
-                        "font-head text-lg leading-snug transition-colors",
+                        "font-head text-base leading-snug transition-colors sm:text-lg",
                         isActive ? "text-navy" : "text-ink-muted",
                       )}
                     >
@@ -117,18 +117,9 @@ export function StoryScrollSection() {
             })}
           </div>
 
-          {/* Right: Dominant 8-column sticky showcase of REAL screenshots */}
+          {/* Right: Real app screenshot showcase (no decorative corner brackets) */}
           <div className="lg:sticky lg:top-24 lg:col-span-8">
-            <div className="relative rounded-lg border border-line-strong bg-cloud p-2.5 shadow-card sm:p-4">
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-2 -right-2 hidden size-3.5 border-t-2 border-r-2 border-action sm:block"
-              />
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute -bottom-2 -left-2 hidden size-3.5 border-b-2 border-l-2 border-action sm:block"
-              />
-
+            <div className="rounded-lg border border-line-strong bg-cloud p-2.5 shadow-card sm:p-4">
               <div className="mb-2.5 flex items-center justify-between gap-3 px-1">
                 <span className="inline-flex items-center gap-2 font-mono text-xs text-navy">
                   <span className="rounded-sm bg-navy px-2 py-0.5 text-sky">
@@ -151,7 +142,7 @@ export function StoryScrollSection() {
                     transition={
                       reduced
                         ? { duration: 0 }
-                        : { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
+                        : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }
                     }
                     className="h-full w-full"
                   >
@@ -160,6 +151,7 @@ export function StoryScrollSection() {
                       alt={current.imageAlt}
                       width={1280}
                       height={800}
+                      loading="eager"
                       className="h-full w-full object-cover object-top"
                     />
                   </motion.div>
@@ -176,15 +168,23 @@ export function StoryScrollSection() {
           </div>
         </div>
 
-        {/* Scroll-drawn SVG deadline route signature */}
-        <div className="rounded-lg border border-line bg-cloud/55 p-5 sm:p-7">
-          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="font-head text-base text-navy sm:text-lg">
-              Jalur mundur otomatis dari tanggal tenggat
-            </h3>
-            <span className="font-mono text-xs text-ink-muted">
-              Contoh tenggat 20 Jan 2027 · Pengingat H-7, H-3, H-1
-            </span>
+        {/* Scroll-drawn SVG deadline route signature with playful mascot */}
+        <div className="relative rounded-lg border border-line bg-cloud/60 p-5 sm:p-6">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-head text-base text-navy sm:text-lg">
+                Jalur mundur otomatis dari tanggal tenggat
+              </h3>
+              <p className="font-mono text-xs text-ink-muted">
+                Contoh tenggat 20 Jan 2027 · Pengingat H-7, H-3, H-1
+              </p>
+            </div>
+            <Mascot
+              pose="laptop"
+              alt=""
+              size={64}
+              className="hidden w-14 sm:block"
+            />
           </div>
 
           <div
@@ -219,7 +219,7 @@ export function StoryScrollSection() {
                 transition={
                   reduced
                     ? { duration: 0 }
-                    : { duration: 1.0, ease: [0.22, 1, 0.36, 1] }
+                    : { duration: 0.9, ease: [0.22, 1, 0.36, 1] }
                 }
               />
 
@@ -256,7 +256,7 @@ export function StoryScrollSection() {
                     transition={
                       reduced
                         ? { duration: 0 }
-                        : { duration: 0.25, delay: 0.15 + idx * 0.15 }
+                        : { duration: 0.25, delay: 0.12 + idx * 0.12 }
                     }
                   />
 

@@ -1,9 +1,11 @@
 "use client";
 
-import { Menu, RefreshCw } from "lucide-react";
+import { ArrowRight, Menu } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { BrandLogo } from "@/components/brand/brand-logo";
+import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetClose,
@@ -13,12 +15,15 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { useAccessToken } from "@/lib/auth/use-access-token";
 import { NAV_LINKS } from "@/lib/copy/landing";
 import { cn } from "@/lib/utils";
 
-/** Sticky landing navbar: transparent over the Deep Navy hero, solid Cloud once scrolled. */
+/** Sticky landing navbar: solid navy over hero, solid white once scrolled (zero glassmorphism). */
 export function LandingNavbar() {
   const [scrolled, setScrolled] = useState(false);
+  const { token, ready } = useAccessToken();
+  const signedIn = ready && Boolean(token);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 36);
@@ -34,24 +39,17 @@ export function LandingNavbar() {
       className={cn(
         "fixed inset-x-0 top-0 z-40 transition-colors duration-200",
         scrolled
-          ? "border-b border-line bg-cloud/95 text-navy shadow-card backdrop-blur-xs"
-          : "border-b border-white/10 bg-navy/90 text-white",
+          ? "border-b border-line bg-white text-navy shadow-card"
+          : "border-b border-white/10 bg-navy text-white",
       )}
     >
       <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-8 lg:px-10">
         <Link
-          href="/"
-          className="flex min-h-11 items-center gap-2.5 rounded-sm pr-2"
+          href={signedIn ? "/beranda" : "/"}
+          aria-label="INTERNSYNC"
+          className="flex min-h-11 items-center rounded-sm pr-2"
         >
-          <span
-            className={cn(
-              "flex size-9 items-center justify-center rounded-sm transition-colors",
-              scrolled ? "bg-navy text-sky" : "bg-white/10 text-sky",
-            )}
-          >
-            <RefreshCw className="size-5" strokeWidth={1.75} aria-hidden="true" />
-          </span>
-          <span className="font-head text-base tracking-wide">INTERNSYNC</span>
+          <BrandLogo tone={scrolled ? "light" : "dark"} size="md" />
         </Link>
 
         <nav
@@ -65,28 +63,33 @@ export function LandingNavbar() {
               className={cn(
                 "inline-flex min-h-11 items-center rounded-sm px-3.5 font-body text-sm font-medium transition-colors",
                 scrolled
-                  ? "text-ink-muted hover:text-navy"
-                  : "text-white/80 hover:text-white",
+                  ? "text-ink-muted hover:bg-cloud hover:text-navy"
+                  : "text-white/80 hover:bg-white/10 hover:text-white",
               )}
             >
               {link.label}
             </Link>
           ))}
-          <Link
-            href="/masuk"
-            className="ml-2 inline-flex min-h-11 items-center rounded-sm bg-action px-4 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover active:scale-[0.98]"
-          >
-            Masuk
-          </Link>
+          {signedIn ? (
+            <Button asChild variant="primary" size="sm" className="ml-2">
+              <Link href="/beranda">
+                Beranda kerja
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+            </Button>
+          ) : (
+            <Button asChild variant="primary" size="sm" className="ml-2">
+              <Link href="/masuk">Masuk</Link>
+            </Button>
+          )}
         </nav>
 
         <div className="flex items-center gap-2 md:hidden">
-          <Link
-            href="/masuk"
-            className="inline-flex min-h-11 items-center rounded-sm bg-action px-4 font-body text-sm font-semibold text-white hover:bg-action-hover"
-          >
-            Masuk
-          </Link>
+          <Button asChild variant="primary" size="sm">
+            <Link href={signedIn ? "/beranda" : "/masuk"}>
+              {signedIn ? "Beranda" : "Masuk"}
+            </Link>
+          </Button>
 
           <Sheet>
             <SheetTrigger asChild>
@@ -97,7 +100,7 @@ export function LandingNavbar() {
                   "inline-flex size-11 items-center justify-center rounded-sm border transition-colors",
                   scrolled
                     ? "border-line-strong bg-white text-navy"
-                    : "border-white/25 bg-white/10 text-white",
+                    : "border-white/25 bg-navy-2 text-white",
                 )}
               >
                 <Menu className="size-5" strokeWidth={1.75} aria-hidden="true" />
@@ -122,12 +125,11 @@ export function LandingNavbar() {
                   </SheetClose>
                 ))}
                 <SheetClose asChild>
-                  <Link
-                    href="/masuk"
-                    className="mt-2 flex min-h-11 items-center justify-center rounded-sm bg-action px-4 font-body text-sm font-semibold text-white hover:bg-action-hover"
-                  >
-                    Masuk ke akun
-                  </Link>
+                  <Button asChild variant="primary" className="mt-2 w-full">
+                    <Link href={signedIn ? "/beranda" : "/masuk"}>
+                      {signedIn ? "Buka Beranda Kerja" : "Masuk ke akun"}
+                    </Link>
+                  </Button>
                 </SheetClose>
               </nav>
             </SheetContent>

@@ -1,8 +1,8 @@
 "use client";
 
 import { Mic, SkipForward, Sparkles, Volume2 } from "lucide-react";
-import Image from "next/image";
 
+import { Mascot, type MascotPose } from "@/components/brand/mascot";
 import type { PracticePhase } from "@/lib/practice/session-machine";
 import { cn } from "@/lib/utils";
 
@@ -20,30 +20,39 @@ type AvatarStage2DProps = {
   onSkipSpeech?: () => void;
 };
 
-const PHASE_COPY: Record<PracticePhase, { label: string; hint: string }> = {
+const PHASE_COPY: Record<
+  PracticePhase,
+  { label: string; hint: string; pose: MascotPose }
+> = {
   idle: {
     label: "Siap dimulai",
     hint: "Pilih situasi dan mulai sesi latihan.",
+    pose: "cheerful",
   },
   asking: {
     label: "Penguji berbicara",
     hint: "Dengarkan pertanyaan, atau tekan Lewati suara untuk langsung menjawab.",
+    pose: "pointing",
   },
   waiting_for_user: {
     label: "Giliranmu menjawab",
     hint: "Tekan Spasi atau tombol mikrofon untuk bicara, atau ketik jawaban di bawah.",
+    pose: "laptop",
   },
   listening: {
     label: "Mendengarkan jawabanmu",
     hint: "Bicara dengan tenang. Giliran otomatis selesai setelah hening 1,5 detik.",
+    pose: "curious",
   },
   thinking: {
     label: "Menyusun pertanyaan berikutnya",
     hint: "Penguji sedang menyiapkan tanggapan singkat atas jawabanmu.",
+    pose: "determined",
   },
   finished: {
     label: "Sesi selesai",
     hint: "Menyiapkan rangkuman struktur jawaban dan penyampaianmu.",
+    pose: "happy",
   },
 };
 
@@ -67,25 +76,12 @@ export function AvatarStage2D({
       : currentQuestion;
   const clampedLevel = Math.max(0, Math.min(1, micLevel));
   const meterBars = [0.2, 0.4, 0.6, 0.8, 0.95];
-  const avatarSrc =
-    phase === "thinking"
-      ? "/images/mascot/owl-think.jpg"
-      : "/images/mascot/owl-cta.jpg";
 
   return (
     <section
       aria-label="Panggung penguji virtual"
       className="relative overflow-hidden rounded-lg bg-navy p-5 text-white shadow-card sm:p-6"
     >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute top-3 right-3 size-4 border-t-2 border-r-2 border-sky/50"
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute bottom-3 left-3 size-4 border-b-2 border-l-2 border-sky/50"
-      />
-
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-pill bg-sky px-2.5 py-1 font-mono text-xs font-semibold text-navy">
@@ -108,25 +104,25 @@ export function AvatarStage2D({
         </span>
       </div>
 
-      <div className="mt-5 grid gap-5 sm:grid-cols-[164px_1fr] sm:items-center">
-        <div className="flex flex-col items-center gap-3">
+      <div className="mt-5 grid gap-5 sm:grid-cols-[172px_1fr] sm:items-center">
+        <div className="flex flex-col items-center gap-2">
           <div
             data-phase={phase}
             className={cn(
-              "relative flex size-36 items-center justify-center rounded-full border-2 bg-navy-2 p-2 transition-transform duration-300",
-              phase === "asking" && "border-sky scale-[1.02]",
-              phase === "listening" && "border-ok",
-              phase === "thinking" && "border-warn -rotate-2",
-              phase === "waiting_for_user" && "border-white/25",
-              phase === "finished" && "border-sky/60",
+              "relative flex size-36 items-center justify-center rounded-full bg-navy-2/80 p-2 transition-transform duration-300",
+              phase === "asking" && "scale-[1.03] ring-2 ring-sky",
+              phase === "listening" && "ring-2 ring-ok",
+              phase === "thinking" && "-rotate-2 ring-2 ring-warn",
+              phase === "waiting_for_user" && "ring-1 ring-white/20",
+              phase === "finished" && "ring-2 ring-sky/60",
             )}
           >
-            <Image
-              src={avatarSrc}
+            <Mascot
+              pose={statusInfo.pose}
               alt={`Karakter ${personaName} dalam status ${statusInfo.label}`}
-              width={128}
-              height={128}
-              className="size-32 rounded-full object-cover"
+              size={136}
+              priority
+              className="w-28 sm:w-32"
             />
           </div>
 
@@ -166,7 +162,7 @@ export function AvatarStage2D({
             aria-live="polite"
             className="rounded-md border border-white/15 bg-navy-2 p-4"
           >
-            <p className="font-mono text-xs text-sky">Caption pertanyaan</p>
+            <p className="font-mono text-xs text-sky">Pertanyaan penguji</p>
             <p
               data-testid="practice-caption"
               className="mt-1.5 font-body text-base leading-relaxed text-white"

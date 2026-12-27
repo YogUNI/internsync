@@ -4,14 +4,15 @@ import { MoveHorizontal } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
 
+import { Mascot } from "@/components/brand/mascot";
 import { StatusChip } from "@/components/domain/status-chip";
 import { AFTER_DISSECTED_ROWS } from "@/lib/copy/landing";
 import { cn } from "@/lib/utils";
 
 /**
- * Interactive Visual Before/After comparison:
- * Left = 3D matte chaos scene (owl buried in flying IG flyers)
- * Right = calm, ruled-paper dissected INTERNSYNC sheet with verified quotes.
+ * Interactive Before/After comparison:
+ * Left = real student late-night workspace photo + messy caption + playful overwhelmed mascot
+ * Right = calm, ruled-paper dissected INTERNSYNC sheet with verified quotes + curious mascot.
  */
 export function BeforeAfterSlider() {
   const [split, setSplit] = useState(50);
@@ -19,18 +20,18 @@ export function BeforeAfterSlider() {
   return (
     <section
       aria-labelledby="heading-sebelum-sesudah"
-      className="bg-cloud py-16 sm:py-24"
+      className="bg-cloud py-12 sm:py-16"
     >
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-8 px-4 sm:px-8 lg:px-10">
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 sm:px-8 lg:px-10">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div className="max-w-xl">
             <h2
               id="heading-sebelum-sesudah"
-              className="text-balance font-head text-3xl leading-[1.15] text-navy sm:text-[2.5rem]"
+              className="text-balance font-head text-2xl leading-[1.16] text-navy sm:text-4xl"
             >
-              Dari feed berantakan ke lembar syarat yang rapi.
+              Dari caption berantakan ke lembar syarat yang rapi.
             </h2>
-            <p className="mt-2.5 font-body text-base text-ink-muted">
+            <p className="mt-2 font-body text-sm text-ink-muted sm:text-base">
               Geser pembatas di bawah untuk melihat perubahannya.
             </p>
           </div>
@@ -73,20 +74,20 @@ export function BeforeAfterSlider() {
           className="relative overflow-hidden rounded-lg border border-line-strong bg-white shadow-card"
         >
           {/* Base Layer (Right / After: Dissected INTERNSYNC sheet) */}
-          <div className="paper-ruled min-h-[380px] bg-white p-5 sm:min-h-[420px] sm:p-8">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+          <div className="paper-ruled relative min-h-[360px] bg-white p-5 sm:min-h-[390px] sm:p-7">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
               <span className="font-mono text-xs font-medium text-action">
                 Sesudah · Lembar bedah (Contoh)
               </span>
               <StatusChip tone="ok">Terverifikasi kutipan</StatusChip>
             </div>
 
-            <div className="grid gap-3.5 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-2">
               {AFTER_DISSECTED_ROWS.map((row) => (
                 <div
                   key={row.label}
                   className={cn(
-                    "flex flex-col gap-1.5 rounded-md border p-4",
+                    "flex flex-col gap-1.5 rounded-md border p-3.5",
                     row.quote === null
                       ? "border-dashed border-line-strong bg-cloud/55"
                       : "border-line bg-white shadow-card",
@@ -113,27 +114,46 @@ export function BeforeAfterSlider() {
                 </div>
               ))}
             </div>
+
+            {/* Playful curious mascot peeking on the right bottom */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute right-2 bottom-1 hidden sm:block"
+            >
+              <Mascot pose="curious" alt="" size={108} className="w-24" />
+            </div>
           </div>
 
-          {/* Overlay Layer (Left / Before: Full-bleed 3D owl overwhelmed by flying IG flyers) */}
+          {/* Overlay Layer (Left / Before: Real late-night student workspace photo + messy snippet) */}
           <div
             aria-hidden="true"
             style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
             className="pointer-events-none absolute inset-0 bg-navy"
           >
             <Image
-              src="/images/mascot/before-chaos.jpg"
+              src="/images/photos/student-desk.webp"
               alt=""
               fill
+              loading="eager"
               sizes="(max-width: 1200px) 100vw, 1200px"
-              className="object-cover object-center"
+              className="object-cover object-center opacity-45"
             />
+            <div className="absolute inset-0 bg-navy/55" />
             <div className="absolute top-4 left-4 rounded-sm border border-white/20 bg-navy/90 px-3 py-1.5 font-mono text-xs text-sky">
               Sebelum · Lowongan berceceran di feed & grup
             </div>
-            <div className="absolute right-4 bottom-4 left-4 max-w-md rounded-sm border border-white/15 bg-navy/90 px-3.5 py-2.5 font-mono text-xs text-white">
-              “min smt 5, IPK 3.00, CV+portofolio sebelum 20 Jan…”, sering
-              kelewatan saat dibaca sekilas.
+            <div className="absolute right-4 bottom-4 left-4 flex items-end gap-3 sm:max-w-lg">
+              <div className="rounded-md border border-white/15 bg-navy/95 px-4 py-3 font-mono text-xs leading-relaxed text-white shadow-float">
+                “OPEN RECRUITMENT MAGANG!! mhs aktif min smt 5, IPK 3.00,
+                CV+portofolio sebelum 20 Jan…” — sering kelewatan saat dibaca
+                sekilas.
+              </div>
+              <Mascot
+                pose="sad"
+                alt=""
+                size={112}
+                className="hidden w-24 shrink-0 sm:block"
+              />
             </div>
           </div>
 

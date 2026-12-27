@@ -139,7 +139,7 @@ describe("EligibilityLedger", () => {
       <EligibilityLedger run={run({ overall: "layak" })} postingId="posting-1" />,
     );
     const passMascot = screen.getByTestId("kelayakan-mascot");
-    expect(passMascot.getAttribute("src")).toContain("owl-pass.jpg");
+    expect(passMascot.getAttribute("src")).toContain("confident.webp");
 
     rerender(
       <EligibilityLedger
@@ -148,7 +148,7 @@ describe("EligibilityLedger", () => {
       />,
     );
     const thinkMascot = screen.getByTestId("kelayakan-mascot");
-    expect(thinkMascot.getAttribute("src")).toContain("owl-think.jpg");
+    expect(thinkMascot.getAttribute("src")).toContain("determined.webp");
   });
 
   it("shows posting header metadata, extraction back-link, skill readiness card, and profile shortcut", () => {

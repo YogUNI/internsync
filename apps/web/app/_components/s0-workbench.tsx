@@ -38,7 +38,7 @@ type Submission =
   | { mode: "url"; url: string }
   | { mode: "image"; base64: string; mime: PosterMime; fileName: string };
 
-export function S0Workbench() {
+export function S0Workbench({ signedIn }: { signedIn?: boolean } = {}) {
   const [mode, setMode] = useState<InputMode>("text");
   const [text, setText] = useState("");
   const [url, setUrl] = useState("");
@@ -258,6 +258,7 @@ export function S0Workbench() {
             id="poster-upload"
             type="file"
             accept="image/png,image/jpeg,image/webp"
+            aria-label="Pilih berkas poster lowongan (PNG, JPG, atau WebP)"
             onChange={handlePosterChange}
             className="sr-only"
           />
@@ -347,7 +348,9 @@ export function S0Workbench() {
         ) : (
           <p className="font-body text-xs text-ink-muted">
             {mode === "text"
-              ? `Minimal ${MIN_LENGTH} karakter. Tanpa akun, hasil tetap bisa dicoba selama 60 menit dan teks tidak disimpan tanpa izinmu.`
+              ? signedIn || Boolean(token)
+                ? `Minimal ${MIN_LENGTH} karakter. Hasil bedah tersimpan di akunmu; teks asli tidak disimpan kecuali izinnya kamu nyalakan di Akun.`
+                : `Minimal ${MIN_LENGTH} karakter. Tanpa akun, hasil tetap bisa dicoba selama 60 menit dan teks tidak disimpan tanpa izinmu.`
               : mode === "url"
                 ? "Tautan diambil secara aman tanpa scraping; tidak menyimpan data pribadi."
                 : "Poster dibaca untuk mengekstrak syaratnya dan tidak disimpan permanen."}

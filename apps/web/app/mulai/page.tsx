@@ -1,8 +1,9 @@
-import { RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { BrandLogo } from "@/components/brand/brand-logo";
 import { ErrorState } from "@/components/domain/error-state";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireUser } from "@/lib/auth/require-user";
 import { parseExperiences } from "@/lib/profile/schema";
@@ -26,12 +27,9 @@ async function MulaiContent() {
         title="Profil belum bisa dimuat"
         description="Koneksi ke penyimpanan sedang terganggu. Muat ulang halaman agar data profilmu tidak tertimpa kosong."
         action={
-          <Link
-            href="/mulai"
-            className="inline-flex min-h-11 items-center rounded-sm bg-action px-4 font-body text-sm font-semibold text-white hover:bg-action-hover"
-          >
-            Muat ulang
-          </Link>
+          <Button asChild variant="primary">
+            <Link href="/mulai">Muat ulang</Link>
+          </Button>
         }
       />
     );
@@ -58,18 +56,9 @@ export default function MulaiPage() {
   return (
     <div className="flex min-h-dvh flex-col bg-cloud">
       <header className="border-b border-line bg-white">
-        <div className="mx-auto flex h-14 w-full max-w-2xl items-center justify-between px-4 sm:px-6">
-          <Link href="/beranda" className="flex min-h-11 items-center gap-2">
-            <span className="flex size-8 items-center justify-center rounded-sm bg-navy">
-              <RefreshCw
-                className="size-4 text-sky"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-            </span>
-            <span className="font-head text-base tracking-wide text-navy">
-              INTERNSYNC
-            </span>
+        <div className="mx-auto flex h-16 w-full max-w-2xl items-center justify-between px-4 sm:px-6">
+          <Link href="/beranda" aria-label="INTERNSYNC Beranda" className="flex min-h-11 items-center">
+            <BrandLogo tone="light" size="md" />
           </Link>
 
           <Link

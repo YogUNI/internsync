@@ -289,7 +289,7 @@ export const FAQ_ITEMS = [
     id: "poster",
     question: "Apakah sudah bisa unggah poster lowongan dari Instagram?",
     answer:
-      "Saat ini kamu bisa langsung menempel teks lowongan (bahasa Indonesia maupun Inggris) atau menyalin teks dari tautan lowongan publik. Fitur pembacaan gambar/poster masih ditandai segera hadir karena kami sedang menyiapkan pengujian akurasinya pada golden set terlebih dulu.",
+      "Sudah bisa! Pilih tab Unggah poster (PNG, JPG, atau WebP, maks 5 MB) di kotak tempel atas. Gambar diproses langsung tanpa disimpan ke server, lalu hasilnya tetap kamu tinjau dan koreksi di Lembar Bedah. Kalau poster terlalu buram atau tautan Instagram butuh login, kamu selalu bisa menyalin teksnya.",
   },
   {
     id: "tamu",

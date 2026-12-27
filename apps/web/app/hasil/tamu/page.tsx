@@ -2,12 +2,13 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { Clock } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { Mascot } from "@/components/brand/mascot";
 import { ErrorState } from "@/components/domain/error-state";
+import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import {
   confirmGuestExtraction,
@@ -76,12 +77,11 @@ export default function GuestHasilPage() {
   if (data === null) {
     return (
       <div className="mx-auto flex max-w-lg flex-col items-center gap-4 rounded-lg border border-line bg-white p-8 text-center shadow-card">
-        <Image
-          src="/images/mascot/owl-think.jpg"
-          alt="Maskot menunggu teks lowongan untuk dibedah"
-          width={112}
-          height={112}
-          className="size-28 rounded-lg border border-line object-cover"
+        <Mascot
+          pose="curious"
+          alt="Maskot INTERNSYNC menunggu teks lowongan untuk dibedah"
+          size={128}
+          className="w-28"
         />
         <div className="flex flex-col gap-1.5">
           <h1 className="font-head text-xl text-navy">
@@ -92,12 +92,9 @@ export default function GuestHasilPage() {
             lowongan di beranda untuk mulai membedah syaratnya.
           </p>
         </div>
-        <Link
-          href="/"
-          className="inline-flex min-h-11 items-center rounded-sm bg-action px-5 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
-        >
-          Tempel lowongan di beranda
-        </Link>
+        <Button asChild variant="primary">
+          <Link href="/">Tempel lowongan di beranda</Link>
+        </Button>
       </div>
     );
   }

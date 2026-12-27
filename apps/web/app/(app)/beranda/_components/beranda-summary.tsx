@@ -5,9 +5,10 @@ import {
   UserCheck,
   UserPlus,
 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 
+import { Mascot } from "@/components/brand/mascot";
+import { Button } from "@/components/ui/button";
 import { formatIndonesianDate } from "@/lib/api/fields";
 import { statusLabel } from "@/lib/applications/status";
 
@@ -23,6 +24,8 @@ export type RecentApplication = {
 export type ProfileSummary = {
   programName: string | null;
   semester: number | null;
+  finalYear?: boolean;
+  gpa?: number | null;
   skillsCount: number;
   documentsCount: number;
   experiencesCount?: number;
@@ -44,12 +47,11 @@ export function BerandaSummary({
       <aside className="flex flex-col gap-4">
         <div className="flex flex-col items-start gap-4 rounded-lg border border-line bg-white p-5 shadow-card">
           <div className="flex items-center gap-3">
-            <Image
-              src="/images/mascot/owl-vault.jpg"
-              alt="Maskot menjaga lamaran dan profil akunmu"
-              width={64}
-              height={64}
-              className="size-16 shrink-0 rounded-md border border-line object-cover"
+            <Mascot
+              pose="kind"
+              alt="Maskot INTERNSYNC menjaga lamaran dan profil akunmu"
+              size={72}
+              className="w-16 shrink-0"
             />
             <div>
               <h2 className="font-head text-base text-navy">
@@ -62,13 +64,12 @@ export function BerandaSummary({
               </p>
             </div>
           </div>
-          <Link
-            href="/masuk"
-            className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-sm bg-action px-4 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
-          >
-            Masuk untuk menyimpan
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
+          <Button asChild variant="primary" className="w-full">
+            <Link href="/masuk">
+              Masuk untuk menyimpan
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </Button>
         </div>
       </aside>
     );
@@ -104,12 +105,11 @@ export function BerandaSummary({
 
         {recent.length === 0 ? (
           <div className="flex items-center gap-3 rounded-md border border-dashed border-line-strong bg-cloud/40 p-4">
-            <Image
-              src="/images/mascot/owl-think.jpg"
-              alt="Maskot menunggu lamaran pertama"
-              width={56}
-              height={56}
-              className="size-14 shrink-0 rounded-sm border border-line object-cover"
+            <Mascot
+              pose="curious"
+              alt="Maskot INTERNSYNC menunggu lamaran pertama"
+              size={64}
+              className="w-14 shrink-0"
             />
             <p className="font-body text-xs leading-relaxed text-ink-muted">
               Belum ada lamaran tersimpan. Tempel satu lowongan di kotak
@@ -180,6 +180,16 @@ export function BerandaSummary({
               <span className="inline-flex items-center gap-1 rounded-pill border border-line bg-white px-3 py-1 font-mono text-xs text-ink-muted">
                 <Calendar className="size-3" aria-hidden="true" />
                 Semester {profile.semester}
+              </span>
+            ) : null}
+            {profile.finalYear ? (
+              <span className="rounded-pill border border-line bg-white px-3 py-1 font-mono text-xs text-ink-muted">
+                Tingkat akhir
+              </span>
+            ) : null}
+            {typeof profile.gpa === "number" && !Number.isNaN(profile.gpa) ? (
+              <span className="rounded-pill border border-line bg-white px-3 py-1 font-mono text-xs text-ink-muted">
+                IPK {profile.gpa.toFixed(2).replace(".", ",")}
               </span>
             ) : null}
             <span className="rounded-pill border border-line bg-white px-3 py-1 font-mono text-xs text-ink-muted">

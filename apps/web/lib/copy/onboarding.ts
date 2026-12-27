@@ -6,7 +6,7 @@ export const onboardingCopy = {
   stepLabel: (step: number) => `Langkah ${step} dari 3`,
   steps: ["Studi", "Keterampilan", "Dokumen"],
   study: {
-    heading: "Kamu kuliah di mana dan semester berapa?",
+    heading: "Apa program studimu dan semester berapa sekarang?",
     programLabel: "Program studi",
     programPlaceholder: "Contoh: Ilmu Komunikasi",
     semesterLabel: "Semester",

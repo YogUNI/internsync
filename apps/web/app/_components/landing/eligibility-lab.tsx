@@ -2,9 +2,9 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, Minus, Plus } from "lucide-react";
-import Image from "next/image";
 import { useState } from "react";
 
+import { Mascot } from "@/components/brand/mascot";
 import { CriterionRow } from "@/components/domain/criterion-row";
 import { EligibilityBanner } from "@/components/domain/eligibility-banner";
 import { MetricBar } from "@/components/domain/metric-bar";
@@ -17,9 +17,9 @@ import {
 import { cn } from "@/lib/utils";
 
 /**
- * Interactive Deterministic Eligibility Lab with a REACTIVE 3D Owl Mascot:
- * adjusts live between owl-pass.jpg (happy emerald check) and owl-think.jpg
- * (thoughtful clipboard) as visitors tweak semester, GPA, documents, or skills.
+ * Interactive Deterministic Eligibility Lab with a REACTIVE transparent robot mascot:
+ * pops live between confident.webp (sunglasses + thumbs up) and determined.webp
+ * (fist pump) as visitors tweak semester, GPA, documents, or skills.
  */
 export function EligibilityLab() {
   const [profile, setProfile] = useState<LabProfileState>(INITIAL_LAB_STATE);
@@ -40,17 +40,17 @@ export function EligibilityLab() {
   return (
     <section
       aria-labelledby="heading-simulator"
-      className="border-t border-line bg-cloud py-20 sm:py-28"
+      className="border-t border-line bg-cloud py-12 sm:py-16"
     >
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-10 px-4 sm:px-8 lg:px-10">
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-8 px-4 sm:px-8 lg:px-10">
         <div className="max-w-xl">
           <h2
             id="heading-simulator"
-            className="text-balance font-head text-3xl leading-[1.14] text-navy sm:text-[2.5rem]"
+            className="text-balance font-head text-2xl leading-[1.15] text-navy sm:text-4xl"
           >
             Kelayakan dihitung kode, bukan tebakan AI.
           </h2>
-          <p className="mt-2.5 font-body text-base text-ink-muted">
+          <p className="mt-2 font-body text-sm text-ink-muted sm:text-base">
             Geser IPK atau ubah semester di bawah dan lihat hasilnya bereaksi
             langsung.
           </p>
@@ -61,7 +61,7 @@ export function EligibilityLab() {
           className="grid gap-6 lg:grid-cols-12 lg:items-start"
         >
           {/* Left: Interactive Student Profile Controls */}
-          <div className="flex flex-col gap-6 rounded-lg border border-line-strong bg-white p-5 shadow-card sm:p-6 lg:col-span-5">
+          <div className="flex flex-col gap-5 rounded-lg border border-line-strong bg-white p-5 shadow-card sm:p-6 lg:col-span-5">
             <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
               <span className="font-head text-base text-navy">
                 Kartu profil contoh
@@ -120,7 +120,7 @@ export function EligibilityLab() {
             </div>
 
             {/* Slider: IPK */}
-            <div className="flex flex-col gap-2 border-t border-line pt-5">
+            <div className="flex flex-col gap-2 border-t border-line pt-4">
               <div className="flex items-baseline justify-between gap-2">
                 <label
                   htmlFor="lab-gpa-slider"
@@ -155,7 +155,7 @@ export function EligibilityLab() {
             </div>
 
             {/* Checkboxes: Documents */}
-            <div className="flex flex-col gap-2.5 border-t border-line pt-5">
+            <div className="flex flex-col gap-2.5 border-t border-line pt-4">
               <p className="font-body text-sm font-semibold text-navy">
                 Dokumen yang sudah siap
               </p>
@@ -200,7 +200,7 @@ export function EligibilityLab() {
             </div>
 
             {/* Skills toggle chips */}
-            <div className="flex flex-col gap-2.5 border-t border-line pt-5">
+            <div className="flex flex-col gap-2.5 border-t border-line pt-4">
               <p className="font-body text-sm font-semibold text-navy">
                 Keterampilan di profilmu
               </p>
@@ -236,42 +236,40 @@ export function EligibilityLab() {
             </div>
           </div>
 
-          {/* Right: Reactive 3D Owl Mascot + Live Deterministic Ledger */}
+          {/* Right: Reactive Free-Floating Mascot + Live Deterministic Ledger */}
           <div className="flex flex-col gap-5 rounded-lg border border-line bg-white p-5 shadow-card sm:p-6 lg:col-span-7">
-            <div className="grid gap-4 sm:grid-cols-[148px_1fr] sm:items-center">
-              {/* Reactive Owl Portrait */}
+            <div className="grid gap-4 sm:grid-cols-[136px_1fr] sm:items-center">
+              {/* Reactive Mascot floating cleanly with zero stiff square box */}
               <div
                 data-testid="lab-mascot"
                 data-mood={result.overallTone}
-                className="mx-auto size-36 overflow-hidden rounded-lg border border-line bg-cloud sm:mx-0 sm:size-[148px]"
+                className="mx-auto flex h-32 w-32 items-center justify-center sm:mx-0 sm:h-36 sm:w-36"
               >
                 <AnimatePresence mode="wait">
                   <motion.div
-                    key={isPassing ? "pass" : "think"}
-                    initial={reduced ? { opacity: 1 } : { opacity: 0, scale: 0.94 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={reduced ? { opacity: 1 } : { opacity: 0, scale: 0.94 }}
+                    key={isPassing ? "confident" : "determined"}
+                    initial={
+                      reduced ? { opacity: 1 } : { opacity: 0, scale: 0.9, y: 6 }
+                    }
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={
+                      reduced ? { opacity: 1 } : { opacity: 0, scale: 0.9, y: -6 }
+                    }
                     transition={
                       reduced
                         ? { duration: 0 }
                         : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }
                     }
-                    className="h-full w-full"
                   >
-                    <Image
-                      src={
-                        isPassing
-                          ? "/images/mascot/owl-pass.jpg"
-                          : "/images/mascot/owl-think.jpg"
-                      }
+                    <Mascot
+                      pose={isPassing ? "confident" : "determined"}
                       alt={
                         isPassing
-                          ? "Maskot burung hantu tersenyum memegang lencana centang hijau karena syarat terpenuhi"
-                          : "Maskot burung hantu berpikir memegang papan catatan karena ada syarat yang belum terpenuhi"
+                          ? "Maskot INTERNSYNC berkacamata mengacungkan jempol karena syarat terpenuhi"
+                          : "Maskot INTERNSYNC mengepalkan tangan memberi semangat untuk melengkapi syarat"
                       }
-                      width={400}
-                      height={400}
-                      className="h-full w-full object-cover"
+                      size={148}
+                      className="w-32 sm:w-36"
                     />
                   </motion.div>
                 </AnimatePresence>
@@ -280,7 +278,7 @@ export function EligibilityLab() {
               <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="font-mono text-xs text-ink-muted">
-                    Mesin aturan e1 · tanpa LLM
+                    Aturan pasti · tanpa tebakan AI
                   </span>
                   <span
                     data-testid="lab-passed-count"

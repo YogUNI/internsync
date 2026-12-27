@@ -2,11 +2,11 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Shield } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { Mascot } from "@/components/brand/mascot";
 import { ErrorState } from "@/components/domain/error-state";
 import { FeedbackPrompt } from "@/components/domain/feedback-prompt";
 import { Button } from "@/components/ui/button";
@@ -83,12 +83,11 @@ export default function HasilClient({ id }: { id: string }) {
   if (!token) {
     return (
       <div className="mx-auto flex max-w-lg flex-col items-center gap-4 rounded-lg border border-line bg-white p-8 text-center shadow-card">
-        <Image
-          src="/images/mascot/owl-vault.jpg"
-          alt="Maskot menjaga akses lembar bedah akun"
-          width={112}
-          height={112}
-          className="size-28 rounded-lg border border-line object-cover"
+        <Mascot
+          pose="kind"
+          alt="Maskot INTERNSYNC menjaga akses lembar bedah akun"
+          size={128}
+          className="w-28"
         />
         <div className="flex flex-col gap-1.5">
           <h1 className="font-head text-xl text-navy">Masuk dulu, ya</h1>
@@ -97,12 +96,11 @@ export default function HasilClient({ id }: { id: string }) {
             mengoreksi, dan lanjut cek kelayakan.
           </p>
         </div>
-        <Link
-          href={`/masuk?next=${encodeURIComponent(`/hasil/${id}`)}`}
-          className="inline-flex min-h-11 items-center rounded-sm bg-action px-5 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
-        >
-          Masuk ke akun
-        </Link>
+        <Button asChild variant="primary">
+          <Link href={`/masuk?next=${encodeURIComponent(`/hasil/${id}`)}`}>
+            Masuk ke akun
+          </Link>
+        </Button>
       </div>
     );
   }

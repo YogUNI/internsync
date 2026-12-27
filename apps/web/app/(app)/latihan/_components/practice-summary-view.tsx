@@ -11,7 +11,7 @@ import {
   RotateCcw,
   Sparkles,
 } from "lucide-react";
-import Image from "next/image";
+import { Mascot, type MascotPose } from "@/components/brand/mascot";
 import Link from "next/link";
 
 import { MetricBar } from "@/components/domain/metric-bar";
@@ -91,10 +91,8 @@ export function PracticeSummaryView({
   const score = readNumber(summary.structure, "score");
   const totalOf = readNumber(summary.structure, "of") || 4;
   const parts = readParts(summary.structure);
-  const mascotSrc =
-    score >= Math.ceil(totalOf * 0.75)
-      ? "/images/mascot/owl-pass.jpg"
-      : "/images/mascot/owl-think.jpg";
+  const mascotPose: MascotPose =
+    score >= Math.ceil(totalOf * 0.75) ? "grateful" : "determined";
 
   return (
     <section className="flex flex-col gap-6 pb-12" aria-label="Rangkuman sesi latihan">
@@ -114,12 +112,12 @@ export function PracticeSummaryView({
           </div>
 
           <div className="flex items-center gap-4 rounded-md border border-white/15 bg-navy-2 p-3.5">
-            <Image
-              src={mascotSrc}
-              alt="Ilustrasi rangkuman Ruang Latihan"
-              width={72}
-              height={72}
-              className="size-16 shrink-0 rounded-sm border border-white/15 object-cover sm:size-[72px]"
+            <Mascot
+              pose={mascotPose}
+              alt="Ilustrasi maskot rangkuman Ruang Latihan"
+              size={84}
+              priority
+              className="w-16 shrink-0 sm:w-20"
             />
             <div className="flex flex-col gap-1">
               <span className="font-mono text-xs text-sky">Jawaban dinilai</span>

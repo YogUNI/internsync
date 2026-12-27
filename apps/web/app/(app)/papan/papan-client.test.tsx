@@ -39,10 +39,10 @@ describe("PapanClient (S5 Papan Lamaran)", () => {
     expect(screen.getByText("Papanmu masih kosong")).toBeInTheDocument();
     expect(
       screen.getByTestId("papan-empty-mascot").getAttribute("src"),
-    ).toContain("owl-think.jpg");
+    ).toContain("curious.webp");
     expect(
       screen.getByRole("link", { name: /Tempel lowongan pertamamu/ }),
-    ).toHaveAttribute("href", "/");
+    ).toHaveAttribute("href", "/beranda");
   });
 
   it("shows pipeline telemetry and filters active cards by search query", () => {

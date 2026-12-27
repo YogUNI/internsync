@@ -1,9 +1,10 @@
 "use client";
 
 import { AlertTriangle, LayoutGrid, Plus, Search, X } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+
+import { Mascot } from "@/components/brand/mascot";
 
 import {
   ApplicationCard,
@@ -114,13 +115,13 @@ export function PapanClient({ initial }: { initial: BoardCard[] }) {
       <section className="flex flex-col gap-5 pb-12">
         <PapanHeader activeCount={0} stats={stats} />
         <div className="mx-auto flex max-w-lg flex-col items-center gap-4 rounded-lg border border-line bg-white p-8 text-center shadow-card">
-          <Image
-            src="/images/mascot/owl-think.jpg"
-            alt="Maskot menunggu lamaran pertama untuk dipantau di papan"
-            width={112}
-            height={112}
+          <Mascot
+            pose="curious"
+            alt="Maskot INTERNSYNC menunggu lamaran pertama untuk dipantau di papan"
+            size={132}
+            priority
             data-testid="papan-empty-mascot"
-            className="size-28 rounded-lg border border-line object-cover"
+            className="w-28"
           />
           <div className="flex flex-col gap-1.5">
             <h2 className="font-head text-xl text-navy">
@@ -131,13 +132,12 @@ export function PapanClient({ initial }: { initial: BoardCard[] }) {
               hasil bedahnya, lamaran otomatis muncul di sini sebagai kartu.
             </p>
           </div>
-          <Link
-            href="/"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-sm bg-action px-5 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            Tempel lowongan pertamamu
-          </Link>
+          <Button asChild variant="primary">
+            <Link href="/beranda">
+              <Plus className="size-4" aria-hidden="true" />
+              Tempel lowongan pertamamu
+            </Link>
+          </Button>
         </div>
       </section>
     );
@@ -244,15 +244,6 @@ function PapanHeader({
 }) {
   return (
     <header className="relative overflow-hidden rounded-lg bg-navy p-5 text-white shadow-card sm:p-6">
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute top-3 right-3 size-4 border-t-2 border-r-2 border-sky/50"
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute bottom-3 left-3 size-4 border-b-2 border-l-2 border-sky/50"
-      />
-
       <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
         <div className="flex min-w-0 flex-col gap-2">
           <p className="inline-flex w-fit items-center gap-1.5 font-mono text-xs tracking-wide text-sky">
@@ -269,7 +260,7 @@ function PapanHeader({
           </p>
           <div className="pt-1">
             <Link
-              href="/"
+              href="/beranda"
               className="inline-flex min-h-11 items-center gap-1.5 rounded-sm bg-sky px-4 font-body text-sm font-semibold text-navy transition-colors hover:bg-cloud"
             >
               <Plus className="size-4" aria-hidden="true" />
@@ -278,19 +269,12 @@ function PapanHeader({
           </div>
         </div>
 
-        <div className="flex items-center gap-4 rounded-md border border-white/15 bg-navy-2 p-3.5 sm:min-w-72">
-          <Image
-            src="/images/mascot/owl-cta.jpg"
-            alt="Maskot membantu memantau progres semua lamaran magangmu"
-            width={72}
-            height={72}
-            className="size-16 shrink-0 rounded-sm border border-white/15 object-cover sm:size-[72px]"
-          />
+        <div className="flex items-center gap-4 rounded-md border border-white/15 bg-navy-2 px-4 py-3.5 sm:min-w-64">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <div className="flex items-baseline gap-2">
               <span
                 data-testid="papan-active-count"
-                className="font-head text-2xl text-white"
+                className="font-head text-3xl text-white"
               >
                 {activeCount}
               </span>

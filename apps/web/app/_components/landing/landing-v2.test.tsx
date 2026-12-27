@@ -149,7 +149,7 @@ describe("Landing Page v2 sections", () => {
     });
     fireEvent.click(trigger);
     expect(
-      screen.getByText(/golden set terlebih dulu/i),
+      screen.getByText(/tab Unggah poster/i),
     ).toBeInTheDocument();
   });
 });
