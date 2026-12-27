@@ -20,10 +20,16 @@ async function HeaderSlot() {
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col">
-      <Suspense fallback={<div className="h-14 border-b border-line bg-white" />}>
+      <Suspense
+        fallback={
+          <div className="px-4 pt-3 pb-1 sm:px-6 sm:pt-4">
+            <div className="mx-auto h-16 max-w-[1160px] rounded-pill border border-line bg-white/80" />
+          </div>
+        }
+      >
         <HeaderSlot />
       </Suspense>
-      <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 pt-6 pb-24 sm:px-6 sm:pb-10">
+      <main className="mx-auto w-full max-w-[1160px] flex-1 px-4 pt-6 pb-24 sm:px-6 sm:pb-10">
         {children}
       </main>
       {/* usePathname() blocks prerendering, so the tab bar needs its own boundary. */}

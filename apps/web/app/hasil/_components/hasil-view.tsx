@@ -18,8 +18,22 @@ import {
   RotateCcw,
   ShieldCheck,
 } from "lucide-react";
+import {
+  motion,
+  useMotionTemplate,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+} from "motion/react";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 
 import { Mascot } from "@/components/brand/mascot";
 import { EvidenceText, type Highlight } from "@/components/domain/evidence-text";
@@ -50,6 +64,8 @@ import {
 import { cn } from "@/lib/utils";
 
 type FilterKey = "all" | "ditemukan" | "ambigu" | "tidak_disebutkan";
+
+const EASE_EDITORIAL: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 export function HasilView({
   result,
@@ -90,6 +106,14 @@ export function HasilView({
   const [filter, setFilter] = useState<FilterKey>("all");
   const [error, setError] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<FieldName | null>(null);
+  const [heroPointerActive, setHeroPointerActive] = useState(false);
+
+  const reduced = useReducedMotion();
+  const heroMouseX = useMotionValue(680);
+  const heroMouseY = useMotionValue(110);
+  const smoothHeroX = useSpring(heroMouseX, { stiffness: 180, damping: 28 });
+  const smoothHeroY = useSpring(heroMouseY, { stiffness: 180, damping: 28 });
+  const heroSpotlight = useMotionTemplate`radial-gradient(460px circle at ${smoothHeroX}px ${smoothHeroY}px, color-mix(in srgb, var(--sky) 18%, transparent) 0%, transparent 72%)`;
 
   const sourcePanelRef = useRef<HTMLDivElement | null>(null);
   const cardsPanelRef = useRef<HTMLDivElement | null>(null);
@@ -282,6 +306,14 @@ export function HasilView({
     }, 1800);
   }
 
+  function handleHeroMouseMove(event: MouseEvent<HTMLElement>) {
+    if (reduced) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    heroMouseX.set(event.clientX - rect.left);
+    heroMouseY.set(event.clientY - rect.top);
+    if (!heroPointerActive) setHeroPointerActive(true);
+  }
+
   const positionField = effectiveField("position");
   const companyField = effectiveField("company");
   const locationField = effectiveField("location");
@@ -343,6 +375,10 @@ export function HasilView({
     ? orderedHighlightIds.indexOf(active)
     : -1;
 
+  const pillSpring = reduced
+    ? { duration: 0 }
+    : { type: "spring" as const, stiffness: 420, damping: 34 };
+
   const filterOptions: {
     key: FilterKey;
     label: string;
@@ -364,7 +400,7 @@ export function HasilView({
     },
   ];
 
-  const visibleGroups = FIELD_GROUPS.map((group) => {
+  const visibleGroups = FIELD_GROUPS.map((group, idx) => {
     const items = group.fields
       .map((name) => entryMap.get(name))
       .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry))
@@ -373,15 +409,15 @@ export function HasilView({
         const status = effectiveField(name).status ?? "tidak_disebutkan";
         return status === filter;
       });
-    return { ...group, items };
+    return { ...group, stepNumber: `0${idx + 1}`, items };
   }).filter((group) => group.items.length > 0);
 
   const teksPanel = sourceText ? (
     <div
       ref={sourcePanelRef}
-      className="overflow-hidden rounded-lg border border-line bg-white shadow-card"
+      className="overflow-hidden rounded-[24px] border border-line bg-white shadow-card"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-cloud/70 px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-cloud/60 px-4 py-3 sm:px-5">
         <div className="flex items-center gap-2">
           <FileText
             className="size-4 shrink-0 text-action"
@@ -391,14 +427,14 @@ export function HasilView({
           <p className="font-mono text-xs font-medium text-navy">
             Teks yang kamu tempel
           </p>
-          <span className="rounded-pill bg-white px-2 py-0.5 font-mono text-xs text-ink-muted">
+          <span className="rounded-pill border border-line bg-white px-2.5 py-0.5 font-mono text-xs text-ink-muted">
             {highlights.length} kutipan
           </span>
         </div>
 
         {orderedHighlightIds.length > 0 ? (
-          <div className="flex items-center gap-1">
-            <span className="mr-1 font-mono text-xs text-ink-muted">
+          <div className="flex items-center gap-1.5">
+            <span className="mr-0.5 font-mono text-xs text-ink-muted">
               {activeHighlightIndex >= 0
                 ? `${activeHighlightIndex + 1}/${orderedHighlightIds.length}`
                 : `0/${orderedHighlightIds.length}`}
@@ -407,7 +443,7 @@ export function HasilView({
               type="button"
               onClick={() => stepHighlight(-1)}
               aria-label="Kutipan sebelumnya"
-              className="inline-flex size-11 items-center justify-center rounded-sm border border-line bg-white text-navy transition-colors hover:bg-cloud"
+              className="inline-flex size-11 items-center justify-center rounded-pill border border-line bg-white text-navy transition-colors hover:border-line-strong hover:bg-cloud"
             >
               <ChevronUp className="size-4" aria-hidden="true" />
             </button>
@@ -415,7 +451,7 @@ export function HasilView({
               type="button"
               onClick={() => stepHighlight(1)}
               aria-label="Kutipan berikutnya"
-              className="inline-flex size-11 items-center justify-center rounded-sm border border-line bg-white text-navy transition-colors hover:bg-cloud"
+              className="inline-flex size-11 items-center justify-center rounded-pill border border-line bg-white text-navy transition-colors hover:border-line-strong hover:bg-cloud"
             >
               <ChevronDown className="size-4" aria-hidden="true" />
             </button>
@@ -433,7 +469,7 @@ export function HasilView({
         />
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-cloud/50 px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-cloud/55 px-4 py-3 sm:px-5">
         {active ? (
           <>
             <p className="min-w-0 font-body text-xs text-navy">
@@ -451,7 +487,7 @@ export function HasilView({
                 startEdit(active);
                 window.requestAnimationFrame(() => scrollCardIntoView(active));
               }}
-              className="inline-flex min-h-11 items-center gap-1 rounded-sm px-2.5 font-body text-xs font-semibold text-action transition-colors hover:bg-white"
+              className="inline-flex min-h-11 items-center gap-1 rounded-pill px-3 font-body text-xs font-semibold text-action transition-colors hover:bg-white"
             >
               <Pencil className="size-3.5" aria-hidden="true" />
               Ubah bidang ini
@@ -466,8 +502,8 @@ export function HasilView({
       </div>
     </div>
   ) : (
-    <div className="flex flex-col items-start gap-4 rounded-lg border border-dashed border-line-strong bg-white p-5">
-      <div className="flex items-center gap-3">
+    <div className="flex flex-col items-start gap-4 rounded-[24px] border border-dashed border-line-strong bg-white p-5 shadow-card">
+      <div className="flex items-center gap-3.5">
         <Mascot
           pose="kind"
           alt="Maskot INTERNSYNC menjaga privasi teks lowongan"
@@ -475,7 +511,7 @@ export function HasilView({
           className="w-16 shrink-0"
         />
         <div>
-          <p className="font-head text-sm text-navy">
+          <p className="font-head text-sm font-semibold text-navy">
             Teks sumber tidak disimpan di server
           </p>
           <p className="mt-1 font-body text-xs leading-relaxed text-ink-muted">
@@ -492,11 +528,12 @@ export function HasilView({
   );
 
   const syaratPanel = (
-    <div ref={cardsPanelRef} className="flex flex-col gap-5">
+    <div ref={cardsPanelRef} className="flex flex-col gap-6">
+      {/* Sculpted segmented pill filter tray matching Landing Page 4-stage tabs */}
       <div
         role="group"
         aria-label="Saring bidang berdasarkan status"
-        className="flex flex-wrap gap-2"
+        className="flex flex-wrap gap-1.5 rounded-2xl border border-line bg-white/95 p-1.5 shadow-card sm:w-fit sm:rounded-pill"
       >
         {filterOptions.map((option) => {
           const selected = filter === option.key;
@@ -507,22 +544,30 @@ export function HasilView({
               aria-pressed={selected}
               onClick={() => setFilter(option.key)}
               className={cn(
-                "inline-flex min-h-11 items-center gap-1.5 rounded-pill border px-3.5 font-body text-xs font-semibold transition-colors",
+                "relative inline-flex min-h-11 items-center gap-1.5 rounded-pill px-3.5 font-body text-xs font-semibold transition-colors duration-200",
                 selected
-                  ? "border-navy bg-navy text-white"
+                  ? "text-white"
                   : option.warn
-                    ? "border-warn/30 bg-warn-bg text-warn hover:border-warn"
-                    : "border-line bg-white text-ink-muted hover:border-line-strong hover:text-navy",
+                    ? "bg-warn-bg text-warn hover:bg-warn-bg/80"
+                    : "text-ink-muted hover:text-navy",
               )}
             >
-              <span>{option.label}</span>
+              {selected ? (
+                <motion.span
+                  layoutId="hasil-filter-active-pill"
+                  transition={pillSpring}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded-pill bg-navy shadow-card"
+                />
+              ) : null}
+              <span className="relative z-10">{option.label}</span>
               <span
                 className={cn(
-                  "rounded-pill px-1.5 py-0.5 font-mono text-xs",
+                  "relative z-10 rounded-pill px-1.5 py-0.5 font-mono text-xs",
                   selected
                     ? "bg-navy-2 text-sky"
                     : option.warn
-                      ? "bg-white/80 text-warn"
+                      ? "bg-white/85 text-warn"
                       : "bg-cloud text-ink-muted",
                 )}
               >
@@ -534,7 +579,7 @@ export function HasilView({
       </div>
 
       {summary.edited > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-blue/30 bg-white px-4 py-3 shadow-card">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-action/30 bg-white px-4 py-3 shadow-card">
           <p className="font-body text-sm text-navy">
             <span className="font-semibold">{summary.edited} bidang</span> kamu
             ubah. Perubahan disimpan saat kamu menekan Konfirmasi hasil.
@@ -547,8 +592,8 @@ export function HasilView({
       ) : null}
 
       {visibleGroups.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-line-strong bg-white p-5">
-          <p className="font-head text-base text-navy">
+        <div className="flex flex-col items-start gap-3 rounded-[24px] border border-dashed border-line-strong bg-white p-6">
+          <p className="font-head text-base font-semibold text-navy">
             Tidak ada bidang di kategori ini
           </p>
           <p className="font-body text-sm text-ink-muted">
@@ -566,23 +611,28 @@ export function HasilView({
         </div>
       ) : (
         visibleGroups.map((group) => (
-          <section key={group.key} className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-head text-base text-navy">
-                    {group.title}
-                  </h2>
-                  <span className="rounded-pill bg-white px-2 py-0.5 font-mono text-xs text-ink-muted">
-                    {group.items.length}
-                  </span>
+          <section key={group.key} className="flex flex-col gap-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+              <div className="flex items-start gap-3">
+                <span className="mt-0.5 inline-flex h-7 w-9 shrink-0 items-center justify-center rounded-pill border border-line bg-white font-mono text-xs font-medium text-action">
+                  {group.stepNumber}
+                </span>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-head text-lg font-semibold tracking-tight text-navy">
+                      {group.title}
+                    </h2>
+                    <span className="rounded-pill border border-line bg-white px-2 py-0.5 font-mono text-xs text-ink-muted">
+                      {group.items.length}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 font-body text-xs text-ink-muted">
+                    {group.subtitle}
+                  </p>
                 </div>
-                <p className="mt-0.5 font-body text-xs text-ink-muted">
-                  {group.subtitle}
-                </p>
               </div>
               {group.usedForEligibility ? (
-                <span className="inline-flex items-center gap-1 rounded-pill bg-navy px-2.5 py-1 font-mono text-xs text-sky">
+                <span className="inline-flex items-center gap-1.5 rounded-pill bg-navy px-3 py-1 font-mono text-xs text-sky">
                   <ShieldCheck className="size-3.5" aria-hidden="true" />
                   Dipakai cek kelayakan
                 </span>
@@ -614,26 +664,26 @@ export function HasilView({
                     onMouseEnter={() => setActive(name)}
                     onFocus={() => setActive(name)}
                     className={cn(
-                      "flex flex-col gap-2.5 rounded-md border p-4 transition-colors",
+                      "flex flex-col gap-2.5 rounded-2xl border p-4 transition-all duration-200 sm:p-5",
                       isMissing && !isEditingThis
-                        ? "border-dashed border-line-strong bg-white/85"
+                        ? "border-dashed border-line-strong bg-white/80"
                         : "bg-white shadow-card",
                       isActive
-                        ? "border-blue ring-1 ring-blue/25"
+                        ? "border-action/65 ring-2 ring-action/15"
                         : isAmbiguous && !isEditingThis
                           ? "border-warn/45 border-l-4 border-l-warn"
                           : !isMissing
-                            ? "border-line"
+                            ? "border-line hover:border-line-strong"
                             : "",
                     )}
                   >
                     <header className="flex flex-wrap items-start justify-between gap-2">
-                      <p className="font-mono text-xs tracking-wide text-ink-muted">
+                      <p className="font-mono text-xs font-medium tracking-wide text-ink-muted">
                         {label}
                       </p>
                       <div className="flex flex-wrap items-center gap-2">
                         {edited ? (
-                          <span className="rounded-pill bg-cloud px-2 py-0.5 font-body text-xs font-semibold text-action">
+                          <span className="rounded-pill bg-cloud px-2.5 py-0.5 font-body text-xs font-semibold text-action">
                             Diubah
                           </span>
                         ) : null}
@@ -652,7 +702,7 @@ export function HasilView({
                             value={raw}
                             onChange={(event) => setRaw(event.target.value)}
                             autoFocus
-                            className="min-h-11 w-full rounded-sm border border-line-strong bg-white px-3 font-body text-base text-ink"
+                            className="min-h-11 w-full rounded-md border border-line-strong bg-white px-3 font-body text-base text-ink"
                           >
                             <option value="">Tidak disebutkan</option>
                             <option value="onsite">Onsite (WFO)</option>
@@ -665,7 +715,7 @@ export function HasilView({
                             value={raw}
                             onChange={(event) => setRaw(event.target.value)}
                             autoFocus
-                            className="min-h-11 w-full rounded-sm border border-line-strong bg-white px-3 font-body text-base text-ink"
+                            className="min-h-11 w-full rounded-md border border-line-strong bg-white px-3 font-body text-base text-ink"
                           >
                             <option value="">Tidak disebutkan</option>
                             {Object.entries(PROGRAM_TYPE_LABELS).map(
@@ -703,7 +753,7 @@ export function HasilView({
                               }
                             }}
                             autoFocus
-                            className="min-h-11 w-full rounded-sm border border-line-strong bg-white px-3 font-body text-base text-ink"
+                            className="min-h-11 w-full rounded-md border border-line-strong bg-white px-3 font-body text-base text-ink"
                           />
                         )}
                         <p className="font-body text-xs text-ink-muted">
@@ -764,6 +814,7 @@ export function HasilView({
                               size="sm"
                               onClick={() => startEdit(name)}
                               aria-label={`Isi sendiri ${label}`}
+                              className="rounded-pill"
                             >
                               <Pencil className="size-4" aria-hidden="true" />
                               Isi sendiri
@@ -778,7 +829,7 @@ export function HasilView({
                             {listItems.map((item) => (
                               <span
                                 key={item}
-                                className="rounded-pill border border-line bg-cloud px-2.5 py-1 font-body text-sm font-medium text-navy"
+                                className="rounded-pill border border-line bg-cloud px-3 py-1 font-body text-sm font-medium text-navy"
                               >
                                 {item}
                               </span>
@@ -789,14 +840,14 @@ export function HasilView({
                             type="button"
                             onClick={() => startEdit(name)}
                             title="Klik untuk mengubah di tempat"
-                            className="min-h-11 w-fit max-w-full rounded-sm text-left font-head text-lg leading-snug break-words text-navy transition-colors hover:text-action"
+                            className="min-h-11 w-fit max-w-full rounded-sm text-left font-head text-lg font-semibold leading-snug break-words text-navy transition-colors hover:text-action"
                           >
                             {formatted}
                           </button>
                         )}
 
                         {isAmbiguous ? (
-                          <div className="flex items-start gap-2 rounded-sm bg-warn-bg px-3 py-2 text-warn">
+                          <div className="flex items-start gap-2 rounded-xl bg-warn-bg px-3.5 py-2.5 text-warn">
                             <AlertTriangle
                               className="mt-0.5 size-4 shrink-0"
                               aria-hidden="true"
@@ -812,10 +863,10 @@ export function HasilView({
                           <button
                             type="button"
                             onClick={() => activateFromCardQuote(name)}
-                            className="flex min-h-11 items-start gap-2 rounded-sm border-l-2 border-sky bg-cloud/55 px-3 py-2 text-left font-mono text-xs leading-relaxed text-ink-muted transition-colors hover:bg-cloud hover:text-navy"
+                            className="flex min-h-11 items-start gap-2 rounded-xl border-l-2 border-sky bg-cloud/55 px-3.5 py-2.5 text-left font-mono text-xs leading-relaxed text-ink-muted transition-colors hover:bg-cloud hover:text-navy"
                           >
                             <Quote
-                              className="mt-0.5 size-3.5 shrink-0 text-blue"
+                              className="mt-0.5 size-3.5 shrink-0 text-action"
                               aria-hidden="true"
                             />
                             <span className="break-words">“{quote}”</span>
@@ -829,7 +880,7 @@ export function HasilView({
                             size="sm"
                             onClick={() => startEdit(name)}
                             aria-label={`Ubah ${label}`}
-                            className="px-2.5 text-xs"
+                            className="rounded-pill px-3 text-xs"
                           >
                             <Pencil className="size-3.5" aria-hidden="true" />
                             Ubah
@@ -840,7 +891,7 @@ export function HasilView({
                             size="sm"
                             onClick={() => copyFieldValue(name)}
                             aria-label={`Salin ${label}`}
-                            className="px-2.5 text-xs text-ink-muted hover:text-navy"
+                            className="rounded-pill px-3 text-xs text-ink-muted hover:text-navy"
                           >
                             {copiedField === name ? (
                               <>
@@ -864,7 +915,7 @@ export function HasilView({
                               size="sm"
                               onClick={() => undoField(name)}
                               aria-label={`Urungkan ubahan ${label}`}
-                              className="px-2.5 text-xs text-action"
+                              className="rounded-pill px-3 text-xs text-action"
                             >
                               <RotateCcw
                                 className="size-3.5"
@@ -888,10 +939,11 @@ export function HasilView({
 
   return (
     <section className="flex flex-col gap-5">
+      {/* Top breadcrumb + cohesive sculpted 3-step capsule track */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href={signedIn ? "/beranda" : "/"}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-sm font-body text-sm font-medium text-ink-muted transition-colors hover:text-navy"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-transparent px-3 font-body text-sm font-medium text-ink-muted transition-all hover:border-line hover:bg-white hover:text-navy hover:shadow-card"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           Kembali ke beranda
@@ -899,61 +951,89 @@ export function HasilView({
 
         <ol
           aria-label="Tahap persiapan lamaran"
-          className="hidden items-center gap-2 font-body text-xs sm:flex"
+          className="hidden items-center gap-1 rounded-pill border border-line bg-white/95 p-1 font-body text-xs shadow-card sm:flex"
         >
           <li
             aria-current="step"
-            className="inline-flex items-center gap-1.5 rounded-pill bg-navy px-3 py-1.5 font-semibold text-white"
+            className="inline-flex items-center gap-1.5 rounded-pill bg-navy px-3.5 py-1.5 font-semibold text-white"
           >
-            <span className="font-mono text-sky">1</span>
+            <span className="font-mono text-sky">01</span>
             Lembar bedah
           </li>
-          <li className="text-ink-muted" aria-hidden="true">
-            →
-          </li>
-          <li className="inline-flex items-center gap-1.5 rounded-pill border border-line bg-white px-3 py-1.5 text-ink-muted">
-            <span className="font-mono">2</span>
+          <li className="inline-flex items-center gap-1.5 rounded-pill px-3 py-1.5 text-ink-muted">
+            <span className="font-mono">02</span>
             Cek kelayakan
           </li>
-          <li className="text-ink-muted" aria-hidden="true">
-            →
-          </li>
-          <li className="inline-flex items-center gap-1.5 rounded-pill border border-line bg-white px-3 py-1.5 text-ink-muted">
-            <span className="font-mono">3</span>
+          <li className="inline-flex items-center gap-1.5 rounded-pill px-3 py-1.5 text-ink-muted">
+            <span className="font-mono">03</span>
             Peta persiapan
           </li>
         </ol>
 
-        <span className="rounded-pill bg-navy px-3 py-1 font-mono text-xs text-sky sm:hidden">
+        <span className="rounded-pill bg-navy px-3.5 py-1.5 font-mono text-xs text-sky sm:hidden">
           Langkah 1 dari 3
         </span>
       </div>
 
-      <header className="relative overflow-hidden rounded-lg bg-navy p-5 text-white shadow-card sm:p-6">
-        <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
-          <div className="flex min-w-0 flex-col gap-2">
-            <p className="font-mono text-xs tracking-wide text-sky">
+      {/* Sculpted Atmospheric Navy Hero matching Landing Page signature */}
+      <motion.header
+        initial={reduced ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={
+          reduced ? { duration: 0 } : { duration: 0.45, ease: EASE_EDITORIAL }
+        }
+        onMouseMove={handleHeroMouseMove}
+        onMouseLeave={() => setHeroPointerActive(false)}
+        className="relative overflow-hidden rounded-[28px] bg-navy p-6 text-white shadow-float sm:rounded-[32px] sm:p-8"
+      >
+        {/* Static atmospheric sky glow matching Landing ClosingCtaCard */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(ellipse 56% 75% at 92% 45%, color-mix(in srgb, var(--sky) 17%, transparent) 0%, transparent 72%)",
+          }}
+        />
+        {!reduced ? (
+          <motion.div
+            aria-hidden="true"
+            style={{
+              background: heroSpotlight,
+              opacity: heroPointerActive ? 1 : 0,
+            }}
+            className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+          />
+        ) : null}
+
+        <div className="relative z-10 grid gap-6 lg:grid-cols-[1fr_auto] lg:items-center">
+          <div className="flex min-w-0 flex-col gap-2.5">
+            <p className="inline-flex w-fit items-center gap-2 font-mono text-xs tracking-wide text-sky">
+              <span
+                aria-hidden="true"
+                className="size-1.5 rounded-full bg-sky"
+              />
               Lembar bedah · {summary.found} dari {summary.total} bidang terbaca
             </p>
-            <h1 className="font-head text-2xl leading-tight break-words text-white sm:text-3xl">
+            <h1 className="font-head text-2xl font-bold leading-[1.12] tracking-tight break-words text-white sm:text-4xl">
               {headline}
             </h1>
             {companyName ? (
-              <p className="font-body text-base font-medium text-cloud">
+              <p className="font-body text-base font-normal text-cloud sm:text-lg">
                 {companyName}
               </p>
             ) : null}
 
             {snapshotPills.length > 0 ? (
-              <div className="mt-1 flex flex-wrap gap-2">
+              <div className="mt-1.5 flex flex-wrap gap-2">
                 {snapshotPills.map(({ key, Icon, label, highlight }) => (
                   <span
                     key={key}
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-pill px-3 py-1 font-body text-xs font-medium",
+                      "inline-flex items-center gap-1.5 rounded-pill px-3.5 py-1.5 font-body text-xs font-medium",
                       highlight
                         ? "bg-sky font-semibold text-navy"
-                        : "border border-white/15 bg-navy-2 text-cloud",
+                        : "border border-white/18 bg-white/10 text-cloud",
                     )}
                   >
                     <Icon className="size-3.5 shrink-0" aria-hidden="true" />
@@ -964,7 +1044,7 @@ export function HasilView({
             ) : null}
           </div>
 
-          <div className="flex items-center gap-4 rounded-md border border-white/15 bg-navy-2 p-3.5 sm:min-w-72">
+          <div className="flex items-center gap-4 rounded-2xl border border-white/15 bg-navy-2/85 p-4 sm:min-w-76">
             <Mascot
               pose="curious"
               alt="Maskot INTERNSYNC memeriksa detail syarat lowongan"
@@ -976,11 +1056,11 @@ export function HasilView({
               <div className="flex items-baseline justify-between gap-2">
                 <span
                   data-testid="hasil-coverage"
-                  className="font-head text-lg text-white"
+                  className="font-head text-xl font-bold text-white"
                 >
                   {summary.found} / {summary.total}
                 </span>
-                <span className="font-mono text-xs text-sky">
+                <span className="font-mono text-xs font-medium text-sky">
                   {coveragePct}%
                 </span>
               </div>
@@ -988,12 +1068,18 @@ export function HasilView({
                 bidang terbaca dari lowongan
               </p>
               <div
-                className="h-1.5 w-full overflow-hidden rounded-pill bg-navy"
+                className="h-2 w-full overflow-hidden rounded-pill bg-navy"
                 aria-hidden="true"
               >
-                <div
-                  className="h-full rounded-pill bg-sky transition-all duration-300"
-                  style={{ width: `${coveragePct}%` }}
+                <motion.div
+                  initial={reduced ? { width: `${coveragePct}%` } : { width: 0 }}
+                  animate={{ width: `${coveragePct}%` }}
+                  transition={
+                    reduced
+                      ? { duration: 0 }
+                      : { duration: 0.65, ease: EASE_EDITORIAL }
+                  }
+                  className="h-full rounded-pill bg-sky"
                 />
               </div>
               <div className="flex flex-wrap gap-x-3 gap-y-0.5 pt-0.5 font-mono text-xs text-cloud">
@@ -1003,12 +1089,12 @@ export function HasilView({
             </div>
           </div>
         </div>
-      </header>
+      </motion.header>
 
       {notice}
 
       <div
-        className="grid grid-cols-2 gap-2 rounded-md border border-line bg-white p-1.5 lg:hidden"
+        className="grid grid-cols-2 gap-1.5 rounded-pill border border-line bg-white p-1.5 shadow-card lg:hidden"
         role="tablist"
         aria-label="Tampilan lembar bedah"
       >
@@ -1018,7 +1104,7 @@ export function HasilView({
           aria-selected={tab === "syarat"}
           variant={tab === "syarat" ? "primary" : "ghost"}
           onClick={() => setTab("syarat")}
-          className="w-full"
+          className="w-full rounded-pill"
         >
           Syarat ({summary.total})
         </Button>
@@ -1029,7 +1115,7 @@ export function HasilView({
           variant={tab === "teks" ? "primary" : "ghost"}
           onClick={() => setTab("teks")}
           disabled={!sourceText}
-          className="w-full"
+          className="w-full rounded-pill"
         >
           Teks asli ({highlights.length})
         </Button>
@@ -1038,7 +1124,7 @@ export function HasilView({
       <div className="grid items-start gap-6 lg:grid-cols-[44%_56%]">
         <div
           className={cn(
-            "min-w-0 lg:sticky lg:top-20",
+            "min-w-0 lg:sticky lg:top-24",
             tab === "syarat" ? "hidden lg:block" : "",
           )}
         >
@@ -1051,7 +1137,7 @@ export function HasilView({
         </div>
       </div>
 
-      <details className="rounded-md border border-line bg-white px-4 py-2.5 text-xs text-ink-muted">
+      <details className="rounded-2xl border border-line bg-white/90 px-5 py-3 text-xs text-ink-muted">
         <summary className="cursor-pointer font-medium text-navy">
           Detail teknis pembacaan
         </summary>
@@ -1069,11 +1155,12 @@ export function HasilView({
         berlaku.
       </p>
 
-      <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t border-line bg-white px-4 py-2.5 shadow-float sm:bottom-0 sm:px-6 sm:py-3">
-        <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-3">
+      {/* Sculpted floating confirmation capsule matching the floating AppHeader silhouette */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 px-4 sm:bottom-4 sm:px-6">
+        <div className="pointer-events-auto mx-auto flex max-w-[1160px] items-center justify-between gap-3 rounded-2xl border border-line-strong/80 bg-white px-4 py-3 shadow-float sm:rounded-pill sm:px-6">
           <div className="flex min-w-0 flex-col gap-0.5">
             <p
-              className="font-body text-xs font-semibold text-navy"
+              className="font-body text-xs font-semibold text-navy sm:text-sm"
               aria-live="polite"
             >
               {confirmed
@@ -1091,7 +1178,7 @@ export function HasilView({
           {confirmed ? (
             <Link
               href="/papan"
-              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-sm bg-action px-4 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-pill bg-action px-5 font-body text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-action-hover active:translate-y-0"
             >
               Lihat papan lamaran
               <ArrowRight className="size-4" aria-hidden="true" />
@@ -1104,7 +1191,7 @@ export function HasilView({
               }
               disabled={confirming || corrections.length > MAX_CORRECTIONS}
               aria-busy={confirming}
-              className="shrink-0 sm:min-w-44"
+              className="shrink-0 rounded-pill px-6 transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 sm:min-w-48"
             >
               {confirming ? "Menyimpan…" : "Konfirmasi hasil"}
               {!confirming ? (
@@ -1114,7 +1201,7 @@ export function HasilView({
           ) : (
             <Link
               href={signInHref}
-              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-sm bg-action px-4 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-pill bg-action px-5 font-body text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-action-hover active:translate-y-0"
             >
               Masuk untuk menyimpan
               <ArrowRight className="size-4" aria-hidden="true" />

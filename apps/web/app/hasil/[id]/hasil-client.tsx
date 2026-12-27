@@ -126,9 +126,9 @@ export default function HasilClient({ id }: { id: string }) {
 
   const consentNotice =
     sourceText && !consents.store_posting_text ? (
-      <div className="flex items-start gap-2.5 rounded-md border border-line bg-white px-4 py-3">
+      <div className="flex items-start gap-2.5 rounded-2xl border border-line bg-white/90 px-4 py-3 shadow-card">
         <Shield
-          className="mt-0.5 size-4 shrink-0 text-blue"
+          className="mt-0.5 size-4 shrink-0 text-action"
           aria-hidden="true"
         />
         <p className="font-body text-xs leading-relaxed text-ink-muted">

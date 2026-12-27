@@ -100,10 +100,10 @@ export default function GuestHasilPage() {
   }
 
   const guestNotice = !token ? (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-white px-4 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-white/90 px-4 py-3 shadow-card">
       <div className="flex items-start gap-2.5">
         <Clock
-          className="mt-0.5 size-4 shrink-0 text-blue"
+          className="mt-0.5 size-4 shrink-0 text-action"
           aria-hidden="true"
         />
         <p className="font-body text-xs leading-relaxed text-ink-muted">
@@ -113,7 +113,7 @@ export default function GuestHasilPage() {
       </div>
       <Link
         href={SIGN_IN}
-        className="inline-flex min-h-11 items-center rounded-sm px-3 font-body text-xs font-semibold text-action transition-colors hover:bg-cloud"
+        className="inline-flex min-h-11 items-center rounded-pill px-3.5 font-body text-xs font-semibold text-action transition-colors hover:bg-cloud"
       >
         Masuk sekarang
       </Link>
