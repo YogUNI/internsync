@@ -30,6 +30,8 @@ UNSUBSCRIBE_LIMIT = "30/hour"
 PRACTICE_SESSION_LIMIT = "10/day"
 PRACTICE_TURN_LIMIT = "120/hour"
 PRACTICE_FINISH_LIMIT = "30/hour"
+# User feedback submissions (docs/01 F8, docs/04 §2).
+FEEDBACK_LIMIT = "30/hour"
 
 
 def build_limiter(settings: Settings) -> Limiter:

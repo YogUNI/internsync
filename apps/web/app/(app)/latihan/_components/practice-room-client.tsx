@@ -24,6 +24,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { DataFlowNote } from "@/components/domain/data-flow-note";
+import { FeedbackPrompt } from "@/components/domain/feedback-prompt";
 import {
   Sheet,
   SheetClose,
@@ -435,11 +436,21 @@ export function PracticeRoomClient({
   // S8: End-of-session summary view
   if (state.phase === "finished" && state.summary) {
     return (
-      <PracticeSummaryView
-        summary={state.summary}
-        scenarioLabel={activeScenarioMeta.title}
-        onRestart={handleRestart}
-      />
+      <div className="flex flex-col gap-5">
+        <PracticeSummaryView
+          summary={state.summary}
+          scenarioLabel={activeScenarioMeta.title}
+          onRestart={handleRestart}
+        />
+        {state.sessionId ? (
+          <FeedbackPrompt
+            targetType="practice"
+            targetId={state.sessionId}
+            token={token}
+            heading="Apakah rangkuman Ruang Latihan ini membantu?"
+          />
+        ) : null}
+      </div>
     );
   }
 

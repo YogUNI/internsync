@@ -5,9 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const links = [
-  { href: "/beranda", label: "Beranda" },
-  { href: "/papan", label: "Papan" },
-  { href: "/latihan", label: "Latihan" },
+  { href: "/beranda", label: "Beranda", prefixes: ["/beranda", "/kelayakan"] },
+  { href: "/papan", label: "Papan", prefixes: ["/papan", "/peta"] },
+  { href: "/latihan", label: "Latihan", prefixes: ["/latihan"] },
 ];
 
 export function AppHeader({ email }: { email: string | null }) {
@@ -31,7 +31,9 @@ export function AppHeader({ email }: { email: string | null }) {
 
         <nav aria-label="Navigasi utama" className="hidden items-center gap-1 sm:flex">
           {links.map((link) => {
-            const active = pathname === link.href;
+            const active = link.prefixes.some(
+              (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+            );
             return (
               <Link
                 key={link.href}

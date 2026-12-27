@@ -84,6 +84,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Feedback
+         * @description Record helpfulness feedback for extraction, eligibility, or practice.
+         */
+        post: operations["submit_feedback_v1_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/postings/{posting_id}/eligibility": {
         parameters: {
             query?: never;
@@ -572,6 +592,36 @@ export interface components {
              */
             created_at: string;
         };
+        /** FeedbackRequest */
+        FeedbackRequest: {
+            /**
+             * Target Type
+             * @enum {string}
+             */
+            target_type: "extraction" | "eligibility" | "practice";
+            /**
+             * Target Id
+             * Format: uuid
+             */
+            target_id: string;
+            /** Helpful */
+            helpful: boolean;
+            /** Note */
+            note?: string | null;
+        };
+        /** FeedbackResponse */
+        FeedbackResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Saved
+             * @default true
+             */
+            saved: boolean;
+        };
         /** FinishPracticeSessionOut */
         FinishPracticeSessionOut: {
             /**
@@ -1011,6 +1061,60 @@ export interface operations {
             };
             /** @description rate_limited */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    submit_feedback_v1_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Masukan tersimpan */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description internal_error */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -126,6 +126,7 @@ def create_app() -> FastAPI:
         expose_headers=[
             "X-Request-Id",
             "X-Guest-Remaining",
+            "X-Extraction-Degraded",
             "Content-Disposition",
         ],
     )

@@ -142,6 +142,27 @@ class SupabaseAdmin:
             raise SupabaseError(f"hapus objek storage {bucket} gagal: {response.status_code}")
         return len(paths)
 
+    async def delete_user_posters(self, user_id: uuid.UUID) -> int:
+        """Best-effort removal of any poster uploads under `posters/<user_id>/`."""
+        try:
+            response = await self._client.post(
+                f"{self._url}/storage/v1/object/list/posters",
+                json={"prefix": f"{user_id}/", "limit": 100},
+            )
+            if response.status_code >= 400:
+                return 0
+            items = response.json()
+            if not isinstance(items, list):
+                return 0
+            paths = [
+                f"{user_id}/{item['name']}"
+                for item in items
+                if isinstance(item, dict) and item.get("name")
+            ]
+            return await self.delete_storage_objects("posters", paths)
+        except Exception:
+            return 0
+
     async def record_audit(
         self,
         *,

@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from app.routers.extractions import router as extractions_router
+from app.routers.feedback import router as feedback_router
 from app.routers.internal import router as internal_router
 from app.routers.me import router as me_router
 from app.routers.plan import router as plan_router
@@ -12,6 +13,7 @@ from app.routers.reminders import router as reminders_router
 
 api_router = APIRouter(prefix="/v1")
 api_router.include_router(extractions_router)
+api_router.include_router(feedback_router)
 api_router.include_router(postings_router)
 api_router.include_router(plan_router)
 api_router.include_router(reminders_router)

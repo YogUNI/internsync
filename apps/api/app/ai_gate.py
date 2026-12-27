@@ -55,7 +55,9 @@ def problem_from_ai_error(exc: Exception) -> ProblemError:
     return ProblemError(status, code, title, detail)
 
 
-def record_usage(usage: UsageService | None, results: list[Any]) -> Awaitable[float]:
+def record_usage(
+    usage: UsageService | None, results: list[Any], *, kind: str = "extract"
+) -> Awaitable[float]:
     """Persist one usage row per LLM call; returns the summed cost."""
 
     async def _run() -> float:
@@ -63,7 +65,7 @@ def record_usage(usage: UsageService | None, results: list[Any]) -> Awaitable[fl
             return 0.0
         total = 0.0
         for result in results:
-            record = await usage.record(result)
+            record = await usage.record(result, kind=kind)
             total += record.cost_usd
         return total
 

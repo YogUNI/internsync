@@ -143,7 +143,11 @@ async def create_extraction(
             payload, user_id=None, source_text=text, text_hash=digest
         )
         remaining = tickets.remaining(ip)
-        response.headers["x-guest-remaining"] = str(remaining)
+        guest_headers: dict[str, str] = {"x-guest-remaining": str(remaining)}
+        if outcome.degraded:
+            guest_headers["x-extraction-degraded"] = "true"
+        for header_name, header_val in guest_headers.items():
+            response.headers[header_name] = header_val
         guest_ref = ExtractionRef(
             ticket=tickets.encode(
                 outcome.result,
@@ -165,7 +169,7 @@ async def create_extraction(
                 key=idempotency_key,
                 fingerprint=fingerprint,
                 payload=guest_ref.model_dump(mode="json"),
-                headers={"x-guest-remaining": str(remaining)},
+                headers=guest_headers,
             )
         return guest_ref
 
@@ -173,6 +177,10 @@ async def create_extraction(
         raise ProblemError(401, "unauthorized", "Unauthorized", "Token tanpa subjek.")
 
     outcome = await service.create(payload, user_id=principal.user_id)
+    user_headers: dict[str, str] = {}
+    if outcome.degraded:
+        user_headers["x-extraction-degraded"] = "true"
+        response.headers["x-extraction-degraded"] = "true"
     accepted = ExtractionAccepted(
         id=outcome.id,
         status=outcome.status,  # type: ignore[arg-type]
@@ -188,6 +196,7 @@ async def create_extraction(
             key=idempotency_key,
             fingerprint=fingerprint,
             payload=accepted.model_dump(mode="json"),
+            headers=user_headers or None,
         )
     return accepted
 
