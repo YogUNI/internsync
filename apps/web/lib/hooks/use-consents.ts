@@ -1,10 +1,11 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useMemo } from "react";
 
 import {
   latestConsents,
+  POLICY_VERSION,
   type ConsentPurpose,
   type ConsentRow,
 } from "@/lib/consents";
@@ -20,6 +21,7 @@ export type ConsentsState = {
   consents: Record<ConsentPurpose, boolean>;
   /** True until the newest rows are known; gates default to off meanwhile. */
   loading: boolean;
+  setConsent: (purpose: ConsentPurpose, granted: boolean) => Promise<void>;
 };
 
 /**
@@ -27,6 +29,7 @@ export type ConsentsState = {
  * Defaults to everything off: a gate never opens while the answer is unknown.
  */
 export function useConsents(enabled: boolean): ConsentsState {
+  const queryClient = useQueryClient();
   const client = useMemo(() => {
     try {
       return createClient();
@@ -51,8 +54,28 @@ export function useConsents(enabled: boolean): ConsentsState {
     },
   });
 
+  const setConsent = useCallback(
+    async (purpose: ConsentPurpose, granted: boolean) => {
+      if (!client) return;
+      const {
+        data: { user },
+      } = await client.auth.getUser();
+      if (!user) return;
+      const { error } = await client.from("consents").insert({
+        user_id: user.id,
+        purpose,
+        policy_version: POLICY_VERSION,
+        granted,
+      });
+      if (error) throw error;
+      await queryClient.invalidateQueries({ queryKey: ["consents"] });
+    },
+    [client, queryClient],
+  );
+
   return {
     consents: query.data ? latestConsents(query.data) : NO_CONSENTS,
     loading: enabled && client !== null && query.isLoading,
+    setConsent,
   };
 }

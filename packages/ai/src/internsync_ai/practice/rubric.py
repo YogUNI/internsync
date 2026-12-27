@@ -10,6 +10,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from internsync_ai.llm import LLMClient, LLMResponseError, LLMResult
+from internsync_ai.preprocess.pii import redact_pii
 from internsync_ai.taxonomy import schema_dir
 from internsync_ai.tier3_llm.prompt import prompts_dir
 
@@ -61,7 +62,8 @@ def render_rubric_prompt(
     transcript_lines: list[str] = []
     for turn in history:
         speaker = "Penguji" if turn.role == "interviewer" else "Mahasiswa"
-        safe_text = turn.text.replace('"""', '\\"\\"\\"')
+        raw_text = redact_pii(turn.text) if turn.role == "user" else turn.text
+        safe_text = raw_text.replace('"""', '\\"\\"\\"')
         transcript_lines.append(f"{speaker}: {safe_text}")
     transcript = "\n".join(transcript_lines) or "(belum ada jawaban)"
 

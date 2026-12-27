@@ -383,3 +383,62 @@ def test_daily_ten_session_limit_and_budget_exhausted_and_auth_and_audio_rejecti
         f"/v1/practice/sessions/{sid}/turns", json={"transcript": "intip"}
     ).status_code == 404
     assert other_http.post(f"/v1/practice/sessions/{sid}/finish").status_code == 404
+
+
+def test_followup_turn_preserves_core_question_and_allows_four_turns() -> None:
+    uid = uuid.UUID("66666666-6666-6666-6666-666666666666")
+    admin = _FakeAdmin()
+    llm = FakeLLMClient(
+        [
+            LLMResult(
+                text="[LANJUTAN] Bisa sebutkan angka dampaknya?",
+                model="gemini-3.5-flash-lite",
+            ),
+            LLMResult(
+                text="Ceritakan kendala terbesar pada proyek kampusmu.",
+                model="gemini-3.5-flash-lite",
+            ),
+            LLMResult(
+                text="Bagaimana langkahmu jika menerima kritik di minggu pertama?",
+                model="gemini-3.5-flash-lite",
+            ),
+        ]
+    )
+    app, _ = _make_app(user_id=uid, admin=admin, client=llm)
+    http = TestClient(app)
+
+    sid = http.post("/v1/practice/sessions", json={"scenario": "wawancara"}).json()["session_id"]
+
+    # Turn 1: LLM asks a [LANJUTAN] follow-up -> tag stripped, core index not incremented
+    r1 = http.post(
+        f"/v1/practice/sessions/{sid}/turns", json={"transcript": "Saya buat konten."}
+    )
+    t1 = _parse_sse(r1.text)
+    streamed_t1 = "".join(data["text"] for name, data in t1 if name == "token")
+    assert "[LANJUTAN]" not in streamed_t1
+    assert t1[-1][1]["question"] == "Bisa sebutkan angka dampaknya?"
+    assert t1[-1][1]["finished"] is False
+
+    # Turn 2: moves to core question 2
+    r2 = http.post(
+        f"/v1/practice/sessions/{sid}/turns", json={"transcript": "Naik 30 persen."}
+    )
+    t2 = _parse_sse(r2.text)
+    assert t2[-1][1]["turn"] == 2
+    assert t2[-1][1]["finished"] is False
+
+    # Turn 3: moves to core question 3
+    r3 = http.post(
+        f"/v1/practice/sessions/{sid}/turns", json={"transcript": "Kendala jadwal."}
+    )
+    t3 = _parse_sse(r3.text)
+    assert t3[-1][1]["turn"] == 3
+    assert t3[-1][1]["finished"] is False
+
+    # Turn 4: hits MAX_USER_TURNS (4) -> closes cleanly
+    r4 = http.post(
+        f"/v1/practice/sessions/{sid}/turns", json={"transcript": "Saya catat revisi."}
+    )
+    t4 = _parse_sse(r4.text)
+    assert t4[-1][1]["turn"] == 4
+    assert t4[-1][1]["finished"] is True

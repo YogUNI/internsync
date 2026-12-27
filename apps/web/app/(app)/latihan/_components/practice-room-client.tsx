@@ -3,13 +3,17 @@
 import {
   Briefcase,
   CheckCircle2,
+  Clock,
   Flag,
   GraduationCap,
+  History,
   Keyboard,
   ListChecks,
   Loader2,
   Mic,
   MicOff,
+  Pause,
+  Play,
   Presentation,
   Send,
   ShieldCheck,
@@ -21,11 +25,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { DataFlowNote } from "@/components/domain/data-flow-note";
 import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
   createPracticeSession,
   finishPracticeSession,
   streamPracticeTurn,
   type PracticeScenario,
   type PracticeStyle,
+  type PracticeSummary,
 } from "@/lib/api/practice";
 import { problemMessage } from "@/lib/api/problem";
 import { useAccessToken } from "@/lib/auth/use-access-token";
@@ -45,6 +58,20 @@ export type PostingOption = {
   title: string | null;
   company: string | null;
 };
+
+export type PracticeHistoryItem = {
+  id: string;
+  scenario: PracticeScenario;
+  style: PracticeStyle;
+  startedAt: string;
+  summary: PracticeSummary;
+};
+
+function formatTimer(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
 
 const SCENARIOS: {
   key: PracticeScenario;
@@ -100,9 +127,15 @@ const STYLES: {
   },
 ];
 
-export function PracticeRoomClient({ postings = [] }: { postings?: PostingOption[] }) {
+export function PracticeRoomClient({
+  postings = [],
+  history = [],
+}: {
+  postings?: PostingOption[];
+  history?: PracticeHistoryItem[];
+}) {
   const { token, ready: tokenReady } = useAccessToken();
-  const { consents } = useConsents(true);
+  const { consents, setConsent } = useConsents(true);
 
   const [selectedScenario, setSelectedScenario] = useState<PracticeScenario>("wawancara");
   const [selectedStyle, setSelectedStyle] = useState<PracticeStyle>("standar");
@@ -111,6 +144,11 @@ export function PracticeRoomClient({ postings = [] }: { postings?: PostingOption
   const [finishing, setFinishing] = useState(false);
   const [typedAnswer, setTypedAnswer] = useState("");
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [lastMetrics, setLastMetrics] = useState<TurnMetricsPayload | null>(null);
+  const [togglingConsent, setTogglingConsent] = useState(false);
+  const [viewingHistory, setViewingHistory] = useState<PracticeHistoryItem | null>(null);
 
   const {
     state,
@@ -170,6 +208,7 @@ export function PracticeRoomClient({ postings = [] }: { postings?: PostingOption
 
       tts.cancel();
       mic.stop();
+      setLastMetrics(metrics);
       submitAnswer(cleaned, metrics);
 
       try {
@@ -226,7 +265,34 @@ export function PracticeRoomClient({ postings = [] }: { postings?: PostingOption
     },
   });
 
+  // Ensure microphone and speech recognition are always stopped when leaving listening phase
+  useEffect(() => {
+    if (state.phase !== "listening") {
+      mic.stop();
+      speech.stop();
+    }
+  }, [mic, speech, state.phase]);
+
+  // Surface microphone permission denial clearly to the user
+  useEffect(() => {
+    if (mic.permissionDenied) {
+      setNotice(
+        "Izin mikrofon ditolak browser. Kamu tetap bisa menjawab dengan mode ketik di bawah.",
+      );
+    }
+  }, [mic.permissionDenied, setNotice]);
+
+  // Live session timer during S7
+  useEffect(() => {
+    if (state.phase === "idle" || state.phase === "finished" || paused) return;
+    const id = window.setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [paused, state.phase]);
+
   const handleToggleVoice = useCallback(async () => {
+    if (paused) return;
     if (state.phase === "listening") {
       speech.stop();
       mic.stop();
@@ -241,7 +307,7 @@ export function PracticeRoomClient({ postings = [] }: { postings?: PostingOption
       return;
     }
     await mic.start();
-  }, [mic, speech, startListening, state.phase, stopListening, tts]);
+  }, [mic, paused, speech, startListening, state.phase, stopListening, tts]);
 
   // Keyboard shortcut: Space starts/stops speaking when focus is not on an input (docs/07 §10)
   useEffect(() => {
@@ -268,6 +334,10 @@ export function PracticeRoomClient({ postings = [] }: { postings?: PostingOption
     }
     setStarting(true);
     setError("");
+    setPaused(false);
+    setElapsedSeconds(0);
+    setLastMetrics(null);
+    setViewingHistory(null);
     try {
       const created = await createPracticeSession(
         {
@@ -308,7 +378,38 @@ export function PracticeRoomClient({ postings = [] }: { postings?: PostingOption
     mic.stop();
     setTypedAnswer("");
     setSheetOpen(false);
+    setPaused(false);
+    setElapsedSeconds(0);
+    setLastMetrics(null);
+    setViewingHistory(null);
     reset();
+  };
+
+  const handleTogglePause = () => {
+    setPaused((prev) => {
+      const next = !prev;
+      if (next) {
+        tts.cancel();
+        speech.stop();
+        mic.stop();
+        if (state.phase === "listening") {
+          stopListening();
+        }
+      }
+      return next;
+    });
+  };
+
+  const handleToggleTranscriptConsent = async () => {
+    if (typeof setConsent !== "function" || togglingConsent) return;
+    setTogglingConsent(true);
+    try {
+      await setConsent("store_practice_transcript", !consents.store_practice_transcript);
+    } catch {
+      setError("Belum bisa memperbarui izin transkrip. Coba lagi.");
+    } finally {
+      setTogglingConsent(false);
+    }
   };
 
   const activeScenarioMeta =
@@ -317,6 +418,19 @@ export function PracticeRoomClient({ postings = [] }: { postings?: PostingOption
     STYLES.find((s) => s.key === selectedStyle) ?? STYLES[1];
   const activeSessionStyleMeta =
     STYLES.find((s) => s.key === state.style) ?? STYLES[1];
+
+  // Viewing a saved past session summary from S6 history
+  if (viewingHistory) {
+    const histScenario =
+      SCENARIOS.find((s) => s.key === viewingHistory.scenario) ?? SCENARIOS[0];
+    return (
+      <PracticeSummaryView
+        summary={viewingHistory.summary}
+        scenarioLabel={histScenario.title}
+        onRestart={() => setViewingHistory(null)}
+      />
+    );
+  }
 
   // S8: End-of-session summary view
   if (state.phase === "finished" && state.summary) {
@@ -332,12 +446,53 @@ export function PracticeRoomClient({ postings = [] }: { postings?: PostingOption
   // S7: Active practice stage
   if (state.phase !== "idle") {
     const canAnswer =
-      state.phase === "waiting_for_user" ||
-      state.phase === "listening" ||
-      state.phase === "asking";
+      !paused &&
+      (state.phase === "waiting_for_user" ||
+        state.phase === "listening" ||
+        state.phase === "asking");
 
     return (
       <section className="flex flex-col gap-6 pb-12" aria-label="Sesi Ruang Latihan aktif">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-white px-4 py-3 shadow-card">
+          <div className="flex flex-wrap items-center gap-4 font-mono text-xs text-navy">
+            <span className="inline-flex items-center gap-1.5 font-semibold">
+              <Clock className="size-3.5 text-action" aria-hidden="true" />
+              <span data-testid="practice-timer">{formatTimer(elapsedSeconds)}</span>
+            </span>
+            <span className="text-ink-muted">
+              Giliran dijawab: <strong className="text-navy">{state.turnCount}</strong>
+            </span>
+            {lastMetrics ? (
+              <span className="text-ink-muted">
+                Terakhir:{" "}
+                <strong className="text-navy">
+                  {lastMetrics.wpm > 0 ? `${Math.round(lastMetrics.wpm)} kpm` : "mode ketik"}
+                </strong>
+                {" · "}
+                {lastMetrics.fillers} pengisi · {lastMetrics.pauses} jeda
+              </span>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={handleTogglePause}
+            aria-pressed={paused}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-sm border border-line bg-white px-3.5 font-body text-xs font-semibold text-navy transition-colors hover:bg-cloud"
+          >
+            {paused ? (
+              <>
+                <Play className="size-3.5" aria-hidden="true" />
+                Lanjutkan
+              </>
+            ) : (
+              <>
+                <Pause className="size-3.5" aria-hidden="true" />
+                Jeda
+              </>
+            )}
+          </button>
+        </div>
+
         <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
           <div className="flex min-w-0 flex-col gap-5">
             <AvatarStage2D
@@ -425,10 +580,10 @@ export function PracticeRoomClient({ postings = [] }: { postings?: PostingOption
                   id="practice-typed-answer"
                   rows={3}
                   value={typedAnswer}
-                  disabled={state.phase === "thinking" || finishing}
+                  disabled={paused || state.phase === "thinking" || finishing}
                   onChange={(e) => setTypedAnswer(e.target.value)}
                   placeholder="Tulis jawabanmu dengan struktur jelas (mis. situasi, peran, aksi, dan hasil)..."
-                  className="w-full rounded-md border border-line bg-paper px-3.5 py-2.5 font-body text-sm text-navy placeholder:text-ink-muted focus:border-blue focus:outline-none"
+                  className="w-full rounded-md border border-line bg-cloud/35 px-3.5 py-2.5 font-body text-sm text-navy placeholder:text-ink-muted focus-visible:border-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap gap-2">
@@ -505,49 +660,55 @@ export function PracticeRoomClient({ postings = [] }: { postings?: PostingOption
           </aside>
         </div>
 
-        {/* Mobile bottom sheet transcript (docs/10 8.3) */}
-        {sheetOpen ? (
-          <div className="fixed inset-0 z-50 flex items-end bg-navy/60 lg:hidden">
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label="Transkrip sesi latihan"
-              className="flex max-h-[75vh] w-full flex-col gap-3 rounded-t-2xl bg-white p-5 shadow-card"
-            >
-              <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
-                <h2 className="font-head text-base text-navy">Transkrip sesi</h2>
+        {/* Accessible mobile bottom sheet transcript (docs/10 8.3) */}
+        <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+          <SheetContent
+            side="bottom"
+            showCloseButton={false}
+            aria-label="Transkrip sesi latihan"
+            className="flex max-h-[75vh] flex-col gap-3 lg:hidden"
+          >
+            <SheetHeader className="flex-row items-center justify-between gap-2 border-b border-line pb-3">
+              <div className="flex flex-col gap-0.5">
+                <SheetTitle>Transkrip sesi latihan</SheetTitle>
+                <SheetDescription>
+                  {state.storeTranscript
+                    ? "Transkrip disimpan di akunmu."
+                    : "Transkrip sementara, tidak disimpan setelah selesai."}
+                </SheetDescription>
+              </div>
+              <SheetClose asChild>
                 <button
                   type="button"
                   aria-label="Tutup transkrip"
-                  onClick={() => setSheetOpen(false)}
-                  className="inline-flex size-11 items-center justify-center rounded-sm border border-line text-navy"
+                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-sm border border-line text-navy hover:bg-cloud"
                 >
                   <X className="size-4" aria-hidden="true" />
                 </button>
-              </div>
-              <ol className="flex flex-col gap-3 overflow-y-auto">
-                {state.turns.map((item, idx) => (
-                  <li
-                    key={`mobile-${item.role}-${idx}`}
-                    className={cn(
-                      "rounded-md border p-3",
-                      item.role === "interviewer"
-                        ? "border-line bg-cloud/45"
-                        : "border-blue/30 bg-white",
-                    )}
-                  >
-                    <p className="font-mono text-xs font-semibold text-action">
-                      {item.role === "interviewer" ? state.personaName : "Kamu"}
-                    </p>
-                    <p className="mt-1 font-body text-sm leading-relaxed text-navy">
-                      {item.text}
-                    </p>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          </div>
-        ) : null}
+              </SheetClose>
+            </SheetHeader>
+            <ol className="flex flex-col gap-3 overflow-y-auto">
+              {state.turns.map((item, idx) => (
+                <li
+                  key={`mobile-${item.role}-${idx}`}
+                  className={cn(
+                    "rounded-md border p-3",
+                    item.role === "interviewer"
+                      ? "border-line bg-cloud/45"
+                      : "border-blue/30 bg-white",
+                  )}
+                >
+                  <p className="font-mono text-xs font-semibold text-action">
+                    {item.role === "interviewer" ? state.personaName : "Kamu"}
+                  </p>
+                  <p className="mt-1 font-body text-sm leading-relaxed text-navy">
+                    {item.text}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          </SheetContent>
+        </Sheet>
       </section>
     );
   }
@@ -569,7 +730,7 @@ export function PracticeRoomClient({ postings = [] }: { postings?: PostingOption
           <div className="flex min-w-0 flex-col gap-2">
             <p className="inline-flex w-fit items-center gap-1.5 font-mono text-xs tracking-wide text-sky">
               <Mic className="size-3.5 shrink-0" aria-hidden="true" />
-              S6 · Panggung latihan interaktif
+              Panggung latihan interaktif
             </p>
             <h1 className="font-head text-2xl leading-tight text-white sm:text-3xl">
               Ruang Latihan
@@ -693,7 +854,7 @@ export function PracticeRoomClient({ postings = [] }: { postings?: PostingOption
                 id="practice-posting-select"
                 value={selectedPostingId}
                 onChange={(e) => setSelectedPostingId(e.target.value)}
-                className="min-h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-sm text-navy focus:border-blue focus:outline-none"
+                className="min-h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-sm text-navy focus-visible:border-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
               >
                 <option value="">Bank pertanyaan wawancara umum</option>
                 {postings.map((p) => (
@@ -706,22 +867,42 @@ export function PracticeRoomClient({ postings = [] }: { postings?: PostingOption
             </div>
           ) : null}
 
-          <div className="flex items-start gap-2.5 rounded-md border border-line bg-paper px-4 py-3">
-            <CheckCircle2
-              className="mt-0.5 size-4 shrink-0 text-action"
-              aria-hidden="true"
-            />
-            <p className="font-body text-xs leading-relaxed text-ink-muted">
-              Penyimpanan transkrip saat ini{" "}
-              <span className="font-semibold text-navy">
-                {consents.store_practice_transcript ? "aktif" : "mati (bawaan)"}
-              </span>
-              . Kamu bisa mengubahnya kapan saja di{" "}
-              <Link href="/akun" className="font-semibold text-action underline">
-                halaman Akun
-              </Link>
-              .
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-cloud/45 px-4 py-3">
+            <div className="flex min-w-0 flex-1 items-start gap-2.5">
+              <CheckCircle2
+                className="mt-0.5 size-4 shrink-0 text-action"
+                aria-hidden="true"
+              />
+              <p className="font-body text-xs leading-relaxed text-ink-muted">
+                Penyimpanan transkrip saat ini{" "}
+                <span className="font-semibold text-navy">
+                  {consents.store_practice_transcript ? "aktif" : "mati (bawaan)"}
+                </span>
+                . Kamu bisa mengubahnya langsung di sini atau di{" "}
+                <Link href="/akun" className="font-semibold text-action underline">
+                  halaman Akun
+                </Link>
+                .
+              </p>
+            </div>
+            {typeof setConsent === "function" ? (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={consents.store_practice_transcript}
+                aria-label="Simpan transkrip latihan"
+                disabled={togglingConsent}
+                onClick={() => void handleToggleTranscriptConsent()}
+                className={cn(
+                  "inline-flex min-h-11 shrink-0 items-center rounded-pill border px-3.5 font-body text-xs font-semibold transition-colors disabled:opacity-50",
+                  consents.store_practice_transcript
+                    ? "border-navy bg-navy text-white"
+                    : "border-line bg-white text-navy hover:bg-cloud",
+                )}
+              >
+                {consents.store_practice_transcript ? "Matikan" : "Aktifkan"}
+              </button>
+            ) : null}
           </div>
 
           {state.error ? (
@@ -755,6 +936,56 @@ export function PracticeRoomClient({ postings = [] }: { postings?: PostingOption
 
         <DataFlowNote />
       </div>
+
+      {history.length > 0 ? (
+        <div
+          data-testid="practice-history"
+          className="flex flex-col gap-3 rounded-lg border border-line bg-white p-5 shadow-card"
+        >
+          <div className="flex items-center gap-2">
+            <History className="size-4 text-action" aria-hidden="true" />
+            <h2 className="font-head text-base text-navy">Riwayat sesi terakhir</h2>
+          </div>
+          <ul className="divide-y divide-line">
+            {history.map((item) => {
+              const meta =
+                SCENARIOS.find((s) => s.key === item.scenario) ?? SCENARIOS[0];
+              const styleMeta =
+                STYLES.find((s) => s.key === item.style) ?? STYLES[1];
+              const score =
+                typeof item.summary.structure?.score === "number"
+                  ? item.summary.structure.score
+                  : 0;
+              const of =
+                typeof item.summary.structure?.of === "number"
+                  ? item.summary.structure.of
+                  : 4;
+              return (
+                <li
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                >
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="font-head text-sm text-navy">
+                      {meta.title} · Gaya {styleMeta.label}
+                    </span>
+                    <span className="font-mono text-xs text-ink-muted">
+                      Struktur {score}/{of} · {item.summary.turns_answered} giliran
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setViewingHistory(item)}
+                    className="inline-flex min-h-11 items-center rounded-sm border border-line bg-white px-3.5 font-body text-xs font-semibold text-navy transition-colors hover:bg-cloud"
+                  >
+                    Lihat rangkuman
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
     </section>
   );
 }

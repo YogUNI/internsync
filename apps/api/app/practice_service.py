@@ -11,6 +11,7 @@ Golden Rules enforced here:
 from __future__ import annotations
 
 import json
+import logging
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -53,7 +54,10 @@ from app.db import SupabaseAdmin
 from app.errors import ProblemError
 
 DAILY_SESSION_LIMIT = 10
+MAX_FOLLOWUPS = max(0, MAX_USER_TURNS - MAX_CORE_QUESTIONS)
+_FOLLOWUP_TAG = "[lanjutan]"
 _RUNTIME_TTL_SECONDS = 7200.0
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -68,6 +72,7 @@ class _SessionRuntime:
     metrics: list[TurnMetrics] = field(default_factory=list)
     user_turns: int = 0
     next_core_index: int = 1
+    followups_used: int = 0
     created_monotonic: float = field(default_factory=time.monotonic)
 
 
@@ -322,7 +327,8 @@ class PracticeService:
         try:
             await self._usage.record(result, kind=kind)
         except UnknownModelPrice:
-            # Custom model not in DEFAULT_PRICES: do not fail the student's session
+            # Custom model not in DEFAULT_PRICES: log warning but do not fail the session
+            logger.warning("practice.unknown_model_price model=%s kind=%s", result.model, kind)
             return
 
     async def prepare_turn(
@@ -444,7 +450,12 @@ class PracticeService:
         next_core = runtime.question_bank[
             min(runtime.next_core_index, len(runtime.question_bank) - 1)
         ]
+        allow_followup = (
+            runtime.followups_used < MAX_FOLLOWUPS
+            and runtime.next_core_index < len(runtime.question_bank)
+        )
         raw_chunks: list[str] = []
+        is_followup = False
         model_name = self._dialog_model()
 
         if self._client is not None:
@@ -455,13 +466,35 @@ class PracticeService:
                 history=runtime.history,
                 next_core_question=next_core,
                 posting_context=runtime.posting_context,
+                allow_followup=allow_followup,
             )
             try:
+                prefix_buf = ""
+                prefix_resolved = False
                 async for chunk in stream_next_question(
                     self._client, messages, model=model_name
                 ):
                     raw_chunks.append(chunk)
-                    yield _sse_event("token", {"text": chunk})
+                    if not prefix_resolved:
+                        prefix_buf += chunk
+                        stripped = prefix_buf.lstrip()
+                        if len(stripped) < len(_FOLLOWUP_TAG) and _FOLLOWUP_TAG.startswith(
+                            stripped.lower()
+                        ):
+                            continue
+                        prefix_resolved = True
+                        if stripped.lower().startswith(_FOLLOWUP_TAG):
+                            is_followup = allow_followup
+                            remainder = stripped[len(_FOLLOWUP_TAG) :].lstrip()
+                            if remainder:
+                                yield _sse_event("token", {"text": remainder})
+                        else:
+                            yield _sse_event("token", {"text": prefix_buf})
+                    else:
+                        yield _sse_event("token", {"text": chunk})
+                if not prefix_resolved and prefix_buf:
+                    yield _sse_event("token", {"text": prefix_buf})
+
                 prompt_text = "\n".join(m["content"] for m in messages)
                 output_text = "".join(raw_chunks)
                 await self._record_usage(
@@ -475,6 +508,7 @@ class PracticeService:
                 )
             except (LLMUnavailable, LLMResponseError):
                 raw_chunks = []
+                is_followup = False
 
         if not raw_chunks:
             # Deterministic question-bank fallback when LLM is off or unavailable
@@ -485,9 +519,12 @@ class PracticeService:
                 yield _sse_event("token", {"text": piece})
 
         question = sanitize_question("".join(raw_chunks)) or next_core
-        runtime.next_core_index = min(
-            len(runtime.question_bank), runtime.next_core_index + 1
-        )
+        if is_followup:
+            runtime.followups_used += 1
+        else:
+            runtime.next_core_index = min(
+                len(runtime.question_bank), runtime.next_core_index + 1
+            )
         next_idx = len(runtime.history)
         runtime.history.append(
             PracticeTurnRecord(turn_index=next_idx, role="interviewer", text=question)
