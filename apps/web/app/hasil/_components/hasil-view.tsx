@@ -17,8 +17,10 @@ import {
   Quote,
   RotateCcw,
   ShieldCheck,
+  X,
 } from "lucide-react";
 import {
+  AnimatePresence,
   motion,
   useMotionTemplate,
   useMotionValue,
@@ -78,6 +80,7 @@ export function HasilView({
   onConfirm,
   confirming,
   confirmed,
+  justExtracted = false,
   notice,
   initialDraft,
   onDraftChange,
@@ -92,6 +95,7 @@ export function HasilView({
   onConfirm: (corrections: Correction[], jobType: ValidJobType) => Promise<void>;
   confirming: boolean;
   confirmed: boolean;
+  justExtracted?: boolean;
   notice?: ReactNode;
   initialDraft?: Partial<Record<FieldName, unknown>>;
   onDraftChange?: (draft: Partial<Record<FieldName, unknown>>) => void;
@@ -107,6 +111,17 @@ export function HasilView({
   const [error, setError] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<FieldName | null>(null);
   const [heroPointerActive, setHeroPointerActive] = useState(false);
+  const [celebrationDismissed, setCelebrationDismissed] = useState(false);
+
+  const showSuccessBanner = justExtracted && !celebrationDismissed && !confirmed;
+
+  useEffect(() => {
+    if (!showSuccessBanner) return;
+    const timer = window.setTimeout(() => {
+      setCelebrationDismissed(true);
+    }, 7500);
+    return () => window.clearTimeout(timer);
+  }, [showSuccessBanner]);
 
   const reduced = useReducedMotion();
   const heroMouseX = useMotionValue(680);
@@ -529,6 +544,93 @@ export function HasilView({
 
   const syaratPanel = (
     <div ref={cardsPanelRef} className="flex flex-col gap-6">
+      {/* Animated fresh-extraction celebration banner right above Ringkasan posisi */}
+      <AnimatePresence>
+        {showSuccessBanner ? (
+          <motion.div
+            key="hasil-success-banner"
+            role="status"
+            aria-live="polite"
+            data-testid="hasil-success-banner"
+            initial={
+              reduced
+                ? { opacity: 1, y: 0, scale: 1 }
+                : { opacity: 0, y: -10, scale: 0.98 }
+            }
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={
+              reduced
+                ? { opacity: 0 }
+                : { opacity: 0, y: -8, scale: 0.98 }
+            }
+            transition={
+              reduced
+                ? { duration: 0 }
+                : { duration: 0.35, ease: EASE_EDITORIAL }
+            }
+            className="relative overflow-hidden rounded-2xl border border-ok/35 bg-white p-4 shadow-card"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="relative mt-0.5 flex size-9 shrink-0 items-center justify-center">
+                  {!reduced ? (
+                    <motion.span
+                      aria-hidden="true"
+                      initial={{ scale: 0.7, opacity: 0.65 }}
+                      animate={{ scale: 1.55, opacity: 0 }}
+                      transition={{ duration: 0.75, ease: "easeOut" }}
+                      className="pointer-events-none absolute inset-0 rounded-full bg-ok/30"
+                    />
+                  ) : null}
+                  <motion.span
+                    initial={reduced ? { scale: 1 } : { scale: 0.5 }}
+                    animate={{ scale: 1 }}
+                    transition={
+                      reduced
+                        ? { duration: 0 }
+                        : { type: "spring", stiffness: 460, damping: 22 }
+                    }
+                    className="relative flex size-9 items-center justify-center rounded-full bg-ok text-white"
+                  >
+                    <Check className="size-4" strokeWidth={2.5} aria-hidden="true" />
+                  </motion.span>
+                </div>
+
+                <div className="flex flex-col gap-0.5">
+                  <p className="font-head text-sm font-bold text-navy sm:text-base">
+                    Lowongan berhasil dibedah!
+                  </p>
+                  <p className="font-body text-xs leading-relaxed text-ink-muted sm:text-sm">
+                    {summary.found} dari {summary.total} syarat terbaca beserta
+                    kutipannya. Cek ringkasan di bawah lalu tekan Konfirmasi
+                    hasil.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                aria-label="Tutup pemberitahuan berhasil"
+                onClick={() => setCelebrationDismissed(true)}
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-pill text-ink-muted transition-colors hover:bg-cloud hover:text-navy"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            {!reduced ? (
+              <motion.div
+                aria-hidden="true"
+                initial={{ scaleX: 1 }}
+                animate={{ scaleX: 0 }}
+                transition={{ duration: 7.5, ease: "linear" }}
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] origin-left bg-ok"
+              />
+            ) : null}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
       {/* Sculpted segmented pill filter tray matching Landing Page 4-stage tabs */}
       <div
         role="group"

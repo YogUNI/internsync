@@ -1,8 +1,9 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { Suspense, useState, type ReactNode } from "react";
 
+import { RouteTransitionLoader } from "@/components/layout/route-transition-loader";
 import { ToastProvider } from "@/components/ui/toast";
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -18,7 +19,12 @@ export function Providers({ children }: { children: ReactNode }) {
 
   return (
     <QueryClientProvider client={client}>
-      <ToastProvider>{children}</ToastProvider>
+      <ToastProvider>
+        <Suspense fallback={null}>
+          <RouteTransitionLoader />
+        </Suspense>
+        {children}
+      </ToastProvider>
     </QueryClientProvider>
   );
 }

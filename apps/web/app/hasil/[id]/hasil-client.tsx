@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { Mascot } from "@/components/brand/mascot";
 import { ErrorState } from "@/components/domain/error-state";
 import { FeedbackPrompt } from "@/components/domain/feedback-prompt";
+import { triggerRouteTransition } from "@/components/layout/route-transition-loader";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import {
@@ -23,6 +24,7 @@ import { useAccessToken } from "@/lib/auth/use-access-token";
 import { sourceTextPayload } from "@/lib/consents";
 import {
   clearSourceText,
+  consumeFreshExtraction,
   readSourceText,
 } from "@/lib/extraction/session-store";
 import { useConsents } from "@/lib/hooks/use-consents";
@@ -36,13 +38,17 @@ export default function HasilClient({ id }: { id: string }) {
   const { show } = useToast();
   const { consents } = useConsents(ready && Boolean(token));
   const [sourceText, setSourceText] = useState<string | undefined>(undefined);
+  const [justExtracted, setJustExtracted] = useState(false);
 
   useEffect(() => {
-    if (id) {
-      // sessionStorage only exists after hydration; this is a one-shot read.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!id) return;
+    const rafId = window.requestAnimationFrame(() => {
       setSourceText(readSourceText(id));
-    }
+      if (consumeFreshExtraction(id)) {
+        setJustExtracted(true);
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
   }, [id]);
 
   const query = useQuery({
@@ -72,6 +78,7 @@ export default function HasilClient({ id }: { id: string }) {
     onSuccess: (data) => {
       clearSourceText(id);
       show("Lowongan tersimpan. Lanjut cek kelayakanmu.");
+      triggerRouteTransition();
       router.push(`/kelayakan/${data.posting_id}`);
     },
   });
@@ -154,6 +161,7 @@ export default function HasilClient({ id }: { id: string }) {
         signInHref={`/masuk?next=${encodeURIComponent(`/hasil/${id}`)}`}
         confirming={confirm.isPending}
         confirmed={extraction.status === "confirmed"}
+        justExtracted={justExtracted}
         notice={consentNotice}
         onConfirm={async (corrections, jobType) => {
           await confirm.mutateAsync({ corrections, jobType });
