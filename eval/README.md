@@ -15,7 +15,10 @@ Infrastruktur evaluasi dan golden set INTERNSYNC (`docs/09-pengujian-evaluasi.md
 - `harness.py` — CLI evaluasi (`--set`, `--tiers`, `--seed`, `--pipeline-version`, `--baseline`, `--max-f1-drop`, `--max-hallucination`, `--corrections`, `--model`) yang menjalankan pipeline pada golden set dan menulis `reports/<pipeline_version>.{json,md}`.
 - `reports/0.1.0-rules-smoke.{json,md}` & `reports/smoke-baseline.json` — laporan baseline Tier 1 (`rules`) pada 20 lowongan smoke dan berkas pembanding regresi CI.
 - `reports/0.1.0-cascade-gemini-*.{json,md}`, `reports/0.1.0-llm-gemini-3.5-flash-lite.{json,md}`, & `reports/jalur-a-comparison.md` — arsip benchmark nyata Jalur A (3 kandidat Gemini + ablasi `rules` vs `llm` vs `rules,llm`; dasar ADR 0011).
-- `tests/` — `test_loader.py` (8 tes), `test_metrics.py` (5 tes), `test_harness.py` (6 tes), `test_skill_eval.py` (5 tes).
+- `inter_annotator.py` — pengukur **Cohen's kappa** antar 2 pelabel ganda, pengekspor daftar selisih adjudikasi, dan konverter spreadsheet `templates/annotation_template.csv` → JSONL tervalidasi (`docs/annotation-guide.md`, Fase 7.3).
+- `eligibility_eval.py` — evaluasi mesin kelayakan deterministik melawan 2 pakar (`templates/eligibility_expert_template.jsonl`), menghasilkan akurasi, Cohen's kappa, matriks kebingungan 3×3, dan precision/recall `belum_layak` (`docs/09` §6).
+- `poster_eval.py` — harness benchmark ekstraksi poster multimodal (`extract_from_image()`, `docs/03` §3.6) mengukur F1, false fill, latensi, dan biaya USD.
+- `tests/` — `test_loader.py`, `test_metrics.py`, `test_harness.py`, `test_skill_eval.py`, `test_inter_annotator.py`, `test_eligibility_eval.py`, `test_poster_eval.py`.
 
 ## Format setiap baris JSONL
 ```json
