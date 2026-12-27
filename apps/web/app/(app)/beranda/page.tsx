@@ -42,7 +42,7 @@ async function BerandaContent() {
     const [profileRes, appsRes] = await Promise.all([
       supabase
         .from("profiles")
-        .select("program_name, semester, skills, documents_owned")
+        .select("program_name, semester, skills, documents_owned, experiences")
         .eq("user_id", user.id)
         .maybeSingle(),
       supabase
@@ -61,6 +61,9 @@ async function BerandaContent() {
         semester: profileRes.data.semester ?? null,
         skillsCount: profileRes.data.skills?.length ?? 0,
         documentsCount: profileRes.data.documents_owned?.length ?? 0,
+        experiencesCount: Array.isArray(profileRes.data.experiences)
+          ? profileRes.data.experiences.length
+          : 0,
       };
     }
 

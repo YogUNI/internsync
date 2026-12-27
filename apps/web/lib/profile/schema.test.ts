@@ -74,6 +74,7 @@ describe("buildProfilePayload", () => {
       interests: ["data analytics"],
       skills: ["figma", "copy writing"],
       documents_owned: ["cv"],
+      experiences: [],
     });
   });
 
@@ -93,6 +94,7 @@ describe("buildProfilePayload", () => {
       interests: [],
       skills: [],
       documents_owned: [],
+      experiences: [],
     });
   });
 });

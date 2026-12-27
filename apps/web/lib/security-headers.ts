@@ -75,6 +75,7 @@ export function buildContentSecurityPolicy(
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
     "media-src 'self' blob:",
+    "worker-src 'self' blob:",
     `connect-src ${Array.from(connectSources).join(" ")}`,
   ];
 

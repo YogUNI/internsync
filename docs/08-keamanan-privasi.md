@@ -3,14 +3,15 @@
 ## 1. Data dan klasifikasi
 | Data | Kelas | Perlakuan |
 |---|---|---|
-| Email, profil akademik, IPK | Pribadi | Disimpan; RLS; ekspor dan hapus |
+| Email, profil akademik, IPK, pengalaman ringkas | Pribadi | Disimpan; RLS; ekspor dan hapus |
+| Berkas CV PDF (bila diimpor) | Sensitif | **Tidak pernah diunggah ke server atau dikirim ke AI**; diekstrak 100% lokal di browser (`pdfjs-dist`, ADR 0014) lalu langsung dibuang dari memori |
 | Teks lowongan publik | Publik | Tidak disimpan kecuali persetujuan |
 | Teks jawaban latihan | Pribadi | Tidak disimpan kecuali persetujuan |
 | Suara | Sensitif | Tidak disimpan; diproses di perangkat (atau dihapus segera bila ASR server) |
 | Poster | Publik/campuran | Hapus ≤ 1 jam |
 
 ## 2. Prinsip
-Minimisasi data · profil tidak pernah ke penyedia AI · tidak ada unggahan CV/transkrip di MVP · persetujuan per tujuan dan dapat dicabut · transparansi ("Data apa yang dikirim ke AI") · tiket tamu hanya di browser (kedaluwarsa 60 menit, tanpa baris server; ADR 0005) · penghapusan akun menyeluruh.
+Minimisasi data · profil tidak pernah ke penyedia AI · berkas CV PDF dibaca 100% lokal di browser tanpa unggahan server atau LLM (ADR 0014) · persetujuan per tujuan dan dapat dicabut · transparansi ("Data apa yang dikirim ke AI") · tiket tamu hanya di browser (kedaluwarsa 60 menit, tanpa baris server; ADR 0005) · penghapusan akun menyeluruh.
 
 ## 3. Kontrol teknis
 - **Auth/otorisasi:** Supabase Auth; JWT diverifikasi di API (JWKS); RLS di semua tabel pengguna; service role hanya di server.
