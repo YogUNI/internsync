@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowRight, Menu } from "lucide-react";
+import { useMotionValueEvent, useScroll } from "motion/react";
+import { Menu } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
-import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetClose,
@@ -16,80 +16,89 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { useAccessToken } from "@/lib/auth/use-access-token";
-import { NAV_LINKS } from "@/lib/copy/landing";
 import { cn } from "@/lib/utils";
 
-/** Sticky landing navbar: solid navy over hero, solid white once scrolled (zero glassmorphism). */
+const LANDING_NAV = [
+  { href: "#tentang", label: "Tentang" },
+  { href: "#cara-kerja", label: "Cara kerja" },
+  { href: "#tempel-lowongan", label: "Coba bedah" },
+  { href: "/privasi", label: "Privasi" },
+] as const;
+
+/**
+ * Sculpted floating capsule navbar:
+ * sits as a refined floating pill dock over the smoky office hero and transitions
+ * into a crisp solid white capsule once the visitor scrolls into the light sections.
+ */
 export function LandingNavbar() {
   const [scrolled, setScrolled] = useState(false);
+  const { scrollY } = useScroll();
   const { token, ready } = useAccessToken();
   const signedIn = ready && Boolean(token);
 
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 36);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  useMotionValueEvent(scrollY, "change", (latest) => {
+    const next = latest > 48;
+    if (next !== scrolled) setScrolled(next);
+  });
 
   return (
     <header
       data-testid="landing-navbar"
       data-scrolled={scrolled ? "true" : "false"}
-      className={cn(
-        "fixed inset-x-0 top-0 z-40 transition-colors duration-200",
-        scrolled
-          ? "border-b border-line bg-white text-navy shadow-card"
-          : "border-b border-white/10 bg-navy text-white",
-      )}
+      className="pointer-events-none fixed inset-x-0 top-0 z-40 px-4 pt-3.5 sm:px-6 sm:pt-4"
     >
-      <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-8 lg:px-10">
+      <div
+        className={cn(
+          "pointer-events-auto mx-auto flex h-16 max-w-[1040px] items-center justify-between gap-4 rounded-pill border px-4 transition-all duration-300 sm:px-5",
+          scrolled
+            ? "border-line-strong bg-white text-navy shadow-float"
+            : "border-white/20 bg-navy/90 text-white shadow-float",
+        )}
+      >
         <Link
           href={signedIn ? "/beranda" : "/"}
           aria-label="INTERNSYNC"
-          className="flex min-h-11 items-center rounded-sm pr-2"
+          className="flex min-h-11 items-center rounded-pill pl-1 pr-2"
         >
-          <BrandLogo tone={scrolled ? "light" : "dark"} size="md" />
+          <BrandLogo tone={scrolled ? "light" : "dark"} size="sm" />
         </Link>
 
         <nav
           aria-label="Navigasi utama"
           className="hidden items-center gap-1 md:flex"
         >
-          {NAV_LINKS.map((link) => (
+          {LANDING_NAV.map((link) => (
             <Link
               key={link.href}
               href={link.href}
               className={cn(
-                "inline-flex min-h-11 items-center rounded-sm px-3.5 font-body text-sm font-medium transition-colors",
+                "inline-flex min-h-11 items-center rounded-pill px-4 font-body text-sm font-medium transition-colors",
                 scrolled
                   ? "text-ink-muted hover:bg-cloud hover:text-navy"
-                  : "text-white/80 hover:bg-white/10 hover:text-white",
+                  : "text-cloud hover:bg-white/10 hover:text-white",
               )}
             >
               {link.label}
             </Link>
           ))}
-          {signedIn ? (
-            <Button asChild variant="primary" size="sm" className="ml-2">
-              <Link href="/beranda">
-                Beranda kerja
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
-            </Button>
-          ) : (
-            <Button asChild variant="primary" size="sm" className="ml-2">
-              <Link href="/masuk">Masuk</Link>
-            </Button>
-          )}
         </nav>
 
+        <div className="hidden items-center gap-2 md:flex">
+          <Link
+            href={signedIn ? "/beranda" : "/masuk"}
+            className="inline-flex min-h-11 items-center rounded-pill bg-action px-5 font-body text-sm font-semibold text-white transition-all hover:bg-action-hover active:scale-[0.98]"
+          >
+            {signedIn ? "Beranda kerja" : "Masuk"}
+          </Link>
+        </div>
+
         <div className="flex items-center gap-2 md:hidden">
-          <Button asChild variant="primary" size="sm">
-            <Link href={signedIn ? "/beranda" : "/masuk"}>
-              {signedIn ? "Beranda" : "Masuk"}
-            </Link>
-          </Button>
+          <Link
+            href={signedIn ? "/beranda" : "/masuk"}
+            className="inline-flex min-h-11 items-center rounded-pill bg-action px-4 font-body text-sm font-semibold text-white hover:bg-action-hover"
+          >
+            {signedIn ? "Beranda" : "Masuk"}
+          </Link>
 
           <Sheet>
             <SheetTrigger asChild>
@@ -97,9 +106,9 @@ export function LandingNavbar() {
                 type="button"
                 aria-label="Buka menu navigasi"
                 className={cn(
-                  "inline-flex size-11 items-center justify-center rounded-sm border transition-colors",
+                  "inline-flex size-11 items-center justify-center rounded-pill border transition-colors",
                   scrolled
-                    ? "border-line-strong bg-white text-navy"
+                    ? "border-line-strong bg-cloud text-navy"
                     : "border-white/25 bg-navy-2 text-white",
                 )}
               >
@@ -110,11 +119,11 @@ export function LandingNavbar() {
               <SheetHeader>
                 <SheetTitle>Navigasi INTERNSYNC</SheetTitle>
                 <SheetDescription>
-                  Pindah ke halaman aplikasi atau kebijakan privasi.
+                  Lompat ke bagian penjelasan atau buka halaman aplikasi.
                 </SheetDescription>
               </SheetHeader>
               <nav aria-label="Navigasi mobile" className="flex flex-col gap-1">
-                {NAV_LINKS.map((link) => (
+                {LANDING_NAV.map((link) => (
                   <SheetClose key={link.href} asChild>
                     <Link
                       href={link.href}
@@ -125,11 +134,12 @@ export function LandingNavbar() {
                   </SheetClose>
                 ))}
                 <SheetClose asChild>
-                  <Button asChild variant="primary" className="mt-2 w-full">
-                    <Link href={signedIn ? "/beranda" : "/masuk"}>
-                      {signedIn ? "Buka Beranda Kerja" : "Masuk ke akun"}
-                    </Link>
-                  </Button>
+                  <Link
+                    href={signedIn ? "/beranda" : "/masuk"}
+                    className="mt-2 flex min-h-11 items-center justify-center rounded-pill bg-action px-4 font-body text-sm font-semibold text-white hover:bg-action-hover"
+                  >
+                    {signedIn ? "Buka Beranda Kerja" : "Masuk ke akun"}
+                  </Link>
                 </SheetClose>
               </nav>
             </SheetContent>
