@@ -20,8 +20,8 @@ TABLES: tuple[tuple[str, str, str], ...] = (
     (
         "profile",
         "profiles",
-        "display_name,university_name,program_name,semester,gpa,interests,skills,"
-        "documents_owned,created_at,updated_at",
+        "display_name,university_name,program_name,semester,final_year,gpa,interests,skills,"
+        "documents_owned,experiences,created_at,updated_at",
     ),
     ("consents", "consents", "purpose,policy_version,granted,created_at"),
     (

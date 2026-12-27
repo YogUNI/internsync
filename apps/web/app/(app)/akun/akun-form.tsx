@@ -15,7 +15,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useContext, useState, type FormEvent } from "react";
 
+import { CvImportCard } from "@/components/domain/cv-import-card";
 import { DataFlowNote } from "@/components/domain/data-flow-note";
+import { ExperienceEditor } from "@/components/domain/experience-editor";
 import {
   Dialog,
   DialogContent,
@@ -36,10 +38,14 @@ import {
 import { accountCopy as copy } from "@/lib/copy/account";
 import { DOCUMENT_OPTIONS } from "@/lib/data/documents";
 import { downloadJson, exportFilename } from "@/lib/export";
+import type { ParsedCvProfile } from "@/lib/profile/cv-parser";
 import {
   buildProfilePayload,
   gpaError,
+  normalizeExperiences,
+  normalizeSkills,
   semesterError,
+  type ProfileExperience,
   type ProfilePayload,
 } from "@/lib/profile/schema";
 import { createClient } from "@/lib/supabase/client";
@@ -68,6 +74,7 @@ export function AkunForm({
     interests?: string[];
     skills: string[];
     documents: string[];
+    experiences?: ProfileExperience[];
   };
   initialConsents: Record<ConsentPurpose, boolean>;
 }) {
@@ -81,6 +88,9 @@ export function AkunForm({
   );
   const [skillsText, setSkillsText] = useState(initial.skills.join(", "));
   const [documents, setDocuments] = useState(initial.documents);
+  const [experiences, setExperiences] = useState<ProfileExperience[]>(
+    initial.experiences ?? [],
+  );
   const [consents, setConsents] = useState(initialConsents);
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingConsent, setSavingConsent] = useState<ConsentPurpose | null>(
@@ -142,6 +152,38 @@ export function AkunForm({
     }
   }
 
+  function applyParsedCv(parsed: ParsedCvProfile) {
+    if (parsed.programName) setProgramName(parsed.programName);
+    if (parsed.semester) setSemester(parsed.semester);
+    if (parsed.finalYear) setFinalYear(true);
+    if (parsed.gpa) setGpa(parsed.gpa);
+    if (parsed.skills.length > 0) {
+      const mergedSkills = normalizeSkills([
+        ...skillsText.split(","),
+        ...parsed.skills,
+      ]);
+      setSkillsText(mergedSkills.join(", "));
+    }
+    if (parsed.interests.length > 0) {
+      const mergedInterests = normalizeSkills(
+        [...interestsText.split(","), ...parsed.interests],
+        10,
+      );
+      setInterestsText(mergedInterests.join(", "));
+    }
+    if (parsed.documents.length > 0) {
+      setDocuments((current) =>
+        Array.from(new Set([...current, ...parsed.documents])),
+      );
+    }
+    if (parsed.experiences.length > 0) {
+      setExperiences((current) =>
+        normalizeExperiences([...current, ...parsed.experiences]),
+      );
+    }
+    setNotice(null);
+  }
+
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const semesterMessage = semesterError(semester);
@@ -169,6 +211,7 @@ export function AkunForm({
       interests: interestsText.split(","),
       skills: skillsText.split(","),
       documents,
+      experiences,
     });
 
     const supabase = createClient();
@@ -266,6 +309,8 @@ export function AkunForm({
 
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_360px]">
         <div className="flex min-w-0 flex-col gap-6">
+          <CvImportCard onApply={applyParsedCv} />
+
           <form
             onSubmit={saveProfile}
             className="flex flex-col gap-5 rounded-lg border border-line bg-white p-5 shadow-card sm:p-6"
@@ -428,6 +473,13 @@ export function AkunForm({
                 ))}
               </div>
             </fieldset>
+
+            <div className="border-t border-line pt-4">
+              <ExperienceEditor
+                experiences={experiences}
+                onChange={setExperiences}
+              />
+            </div>
 
             <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
               <button

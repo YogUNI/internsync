@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { ErrorState } from "@/components/domain/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireUser } from "@/lib/auth/require-user";
+import { parseExperiences } from "@/lib/profile/schema";
 import { createClient } from "@/lib/supabase/server";
 
 import { MulaiWizard } from "./mulai-wizard";
@@ -15,7 +16,7 @@ async function MulaiContent() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("profiles")
-    .select("program_name, semester, final_year, gpa, interests, skills, documents_owned")
+    .select("program_name, semester, final_year, gpa, interests, skills, documents_owned, experiences")
     .eq("user_id", user.id)
     .maybeSingle();
 
@@ -47,6 +48,7 @@ async function MulaiContent() {
         interests: data?.interests ?? [],
         skills: data?.skills ?? [],
         documents: data?.documents_owned ?? [],
+        experiences: parseExperiences(data?.experiences),
       }}
     />
   );

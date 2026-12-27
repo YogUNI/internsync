@@ -51,6 +51,50 @@ export function normalizeSkills(values: string[], limit = 20): string[] {
   return result;
 }
 
+export const MAX_EXPERIENCES = 8;
+
+export type ProfileExperience = {
+  title: string;
+  organization: string;
+  period: string;
+  highlight: string;
+};
+
+export function normalizeExperiences(
+  values: Partial<ProfileExperience>[],
+  limit = MAX_EXPERIENCES,
+): ProfileExperience[] {
+  const result: ProfileExperience[] = [];
+  const seen = new Set<string>();
+
+  for (const item of values) {
+    const title = String(item.title ?? "").trim().slice(0, 120);
+    const organization = String(item.organization ?? "").trim().slice(0, 120);
+    const period = String(item.period ?? "").trim().slice(0, 60);
+    const highlight = String(item.highlight ?? "").trim().slice(0, 240);
+    if (!title && !organization) continue;
+    const dedupKey = `${title.toLowerCase()}|${organization.toLowerCase()}|${period.toLowerCase()}`;
+    if (seen.has(dedupKey)) continue;
+    seen.add(dedupKey);
+    result.push({
+      title: title || "Pengalaman",
+      organization,
+      period,
+      highlight,
+    });
+    if (result.length >= limit) break;
+  }
+
+  return result;
+}
+
+export function parseExperiences(raw: unknown): ProfileExperience[] {
+  if (!Array.isArray(raw)) return [];
+  return normalizeExperiences(
+    raw.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object"),
+  );
+}
+
 export type ProfilePayload = {
   program_name: string | null;
   semester: number | null;
@@ -59,6 +103,7 @@ export type ProfilePayload = {
   interests: string[];
   skills: string[];
   documents_owned: string[];
+  experiences: ProfileExperience[];
 };
 
 export function buildProfilePayload(input: {
@@ -69,6 +114,7 @@ export function buildProfilePayload(input: {
   interests?: string[];
   skills: string[];
   documents: string[];
+  experiences?: ProfileExperience[];
 }): ProfilePayload {
   return {
     program_name: input.programName.trim() || null,
@@ -78,5 +124,6 @@ export function buildProfilePayload(input: {
     interests: normalizeSkills(input.interests ?? [], 10),
     skills: normalizeSkills(input.skills),
     documents_owned: input.documents,
+    experiences: normalizeExperiences(input.experiences ?? []),
   };
 }

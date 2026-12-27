@@ -21,6 +21,7 @@ describe("buildContentSecurityPolicy", () => {
     expect(csp).toContain("font-src 'self' data:");
     expect(csp).toContain("img-src 'self' data: blob:");
     expect(csp).toContain("media-src 'self' blob:");
+    expect(csp).toContain("worker-src 'self' blob:");
   });
 
   it("adds Supabase HTTP+WS origins and API origin to connect-src without duplicates", () => {

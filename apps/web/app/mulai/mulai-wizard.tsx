@@ -7,14 +7,19 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useContext, useState, type FormEvent } from "react";
 
+import { CvImportCard } from "@/components/domain/cv-import-card";
+import { ExperienceEditor } from "@/components/domain/experience-editor";
 import { onboardingCopy as copy } from "@/lib/copy/onboarding";
 import { DOCUMENT_OPTIONS } from "@/lib/data/documents";
 import skillsData from "@/lib/data/skills.json";
+import type { ParsedCvProfile } from "@/lib/profile/cv-parser";
 import {
   gpaError,
+  normalizeExperiences,
   normalizeSkills,
   parseGpa,
   semesterError,
+  type ProfileExperience,
 } from "@/lib/profile/schema";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -30,6 +35,7 @@ export type StartingProfile = {
   interests?: string[];
   skills: string[];
   documents: string[];
+  experiences?: ProfileExperience[];
 };
 
 function toggleValue(values: string[], value: string): string[] {
@@ -52,11 +58,42 @@ export function MulaiWizard({
   const [semester, setSemester] = useState(initial.semester);
   const [finalYear, setFinalYear] = useState(Boolean(initial.finalYear));
   const [gpa, setGpa] = useState(initial.gpa ?? "");
+  const [interests, setInterests] = useState<string[]>(initial.interests ?? []);
   const [skills, setSkills] = useState(initial.skills);
   const [documents, setDocuments] = useState(initial.documents);
+  const [experiences, setExperiences] = useState<ProfileExperience[]>(
+    initial.experiences ?? [],
+  );
   const [customSkill, setCustomSkill] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  function applyParsedCv(parsed: ParsedCvProfile) {
+    if (parsed.programName) setProgramName(parsed.programName);
+    if (parsed.semester) setSemester(parsed.semester);
+    if (parsed.finalYear) setFinalYear(true);
+    if (parsed.gpa) setGpa(parsed.gpa);
+    if (parsed.skills.length > 0) {
+      setSkills((current) =>
+        normalizeSkills([...current, ...parsed.skills], MAX_SKILLS),
+      );
+    }
+    if (parsed.interests.length > 0) {
+      setInterests((current) =>
+        normalizeSkills([...current, ...parsed.interests], 10),
+      );
+    }
+    if (parsed.documents.length > 0) {
+      setDocuments((current) =>
+        Array.from(new Set([...current, ...parsed.documents])),
+      );
+    }
+    if (parsed.experiences.length > 0) {
+      setExperiences((current) =>
+        normalizeExperiences([...current, ...parsed.experiences]),
+      );
+    }
+  }
 
   function addCustomSkill() {
     const key = customSkill.trim().toLowerCase().replace(/\s+/g, " ");
@@ -101,8 +138,10 @@ export function MulaiWizard({
         semester: semester === "" ? null : Number(semester),
         final_year: finalYear,
         gpa: parseGpa(gpa),
+        interests: normalizeSkills(interests, 10),
         skills: normalizeSkills(skills, MAX_SKILLS),
         documents_owned: documents,
+        experiences: normalizeExperiences(experiences),
       },
       { onConflict: "user_id" },
     );
@@ -191,6 +230,8 @@ export function MulaiWizard({
           })}
         </ol>
       </header>
+
+      <CvImportCard onApply={applyParsedCv} />
 
       <form
         onSubmit={handleSubmit}
@@ -363,6 +404,13 @@ export function MulaiWizard({
                   {copy.skills.add}
                 </button>
               </div>
+            </div>
+
+            <div className="border-t border-line pt-4">
+              <ExperienceEditor
+                experiences={experiences}
+                onChange={setExperiences}
+              />
             </div>
           </section>
         ) : null}

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ErrorState } from "@/components/domain/error-state";
 import { requireUser } from "@/lib/auth/require-user";
 import { latestConsents } from "@/lib/consents";
+import { parseExperiences } from "@/lib/profile/schema";
 import { createClient } from "@/lib/supabase/server";
 
 import { AkunSkeleton } from "./_components/akun-skeleton";
@@ -16,7 +17,7 @@ async function AkunContent() {
   const [profileResult, consentResult] = await Promise.all([
     supabase
       .from("profiles")
-      .select("program_name, semester, final_year, gpa, interests, skills, documents_owned")
+      .select("program_name, semester, final_year, gpa, interests, skills, documents_owned, experiences")
       .eq("user_id", user.id)
       .maybeSingle(),
     supabase
@@ -57,6 +58,7 @@ async function AkunContent() {
         interests: profile?.interests ?? [],
         skills: profile?.skills ?? [],
         documents: profile?.documents_owned ?? [],
+        experiences: parseExperiences(profile?.experiences),
       }}
       initialConsents={latestConsents(consentResult.data ?? [])}
     />

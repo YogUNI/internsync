@@ -25,6 +25,7 @@ export type ProfileSummary = {
   semester: number | null;
   skillsCount: number;
   documentsCount: number;
+  experiencesCount?: number;
 };
 
 export function BerandaSummary({
@@ -187,6 +188,11 @@ export function BerandaSummary({
             <span className="rounded-pill border border-line bg-white px-3 py-1 font-mono text-xs text-ink-muted">
               {profile.documentsCount} dokumen
             </span>
+            {profile.experiencesCount && profile.experiencesCount > 0 ? (
+              <span className="rounded-pill border border-line bg-white px-3 py-1 font-mono text-xs text-ink-muted">
+                {profile.experiencesCount} pengalaman
+              </span>
+            ) : null}
           </div>
         ) : (
           <p className="font-body text-xs leading-relaxed text-ink-muted">
