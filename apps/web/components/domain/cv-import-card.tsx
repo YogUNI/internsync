@@ -206,7 +206,8 @@ export function CvImportCard({
               <div className="rounded-xl bg-cloud/55 p-3">
                 <dt className="text-ink-muted">IPK</dt>
                 <dd className="mt-0.5 font-mono text-sm font-semibold text-navy">
-                  {preview.gpa} / 4,00
+                  <span>{preview.gpa}</span>
+                  <span className="font-normal text-ink-muted"> / 4,00</span>
                 </dd>
               </div>
             ) : null}

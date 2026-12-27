@@ -631,6 +631,15 @@ export function segmentCvSections(text: string): Record<SectionKind, string[]> {
       current = heading;
       continue;
     }
+    const inlineMatch = /^([A-Za-z][A-Za-z\s&/]{2,34})\s*:\s+(.+)$/.exec(line);
+    if (inlineMatch) {
+      const inlineHeading = detectSectionHeader(inlineMatch[1]);
+      if (inlineHeading) {
+        current = inlineHeading;
+        sections[current].push(inlineMatch[2].trim());
+        continue;
+      }
+    }
     sections[current].push(line);
   }
   return sections;
