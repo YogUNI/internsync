@@ -150,4 +150,77 @@ describe("PetaView (S4 Peta Persiapan)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Tempel panduan/ }));
     expect(onOpenGuide).toHaveBeenCalledOnce();
   });
+
+  it("ignores stale urgent flag when due_date is far away and fires edit, delete, deadline, and jobType callbacks", () => {
+    const onEditTask = vi.fn();
+    const onDeleteTask = vi.fn();
+    const onUpdateDeadline = vi.fn();
+    const onChangeJobType = vi.fn();
+
+    const staleTasks: PlanTask[] = [
+      {
+        ...TASKS[1],
+        urgent: true, // stale server flag even though due_date is 2027-01-08 (14 days from TODAY)
+      },
+    ];
+
+    render(
+      <PetaView
+        postingId="post-1"
+        title="PR Intern"
+        company="PT Contoh Media Nusantara"
+        deadline="2027-01-20"
+        jobType="mandiri"
+        tasks={staleTasks}
+        today={TODAY}
+        adding={false}
+        onToggle={vi.fn()}
+        onChangeDue={vi.fn()}
+        onEditTask={onEditTask}
+        onDeleteTask={onDeleteTask}
+        onUpdateDeadline={onUpdateDeadline}
+        onChangeJobType={onChangeJobType}
+        onAddTask={vi.fn()}
+        onOpenGuide={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByText("Mendesak")).toBeNull();
+
+    // Edit title inline
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Ubah judul Susun portofolio tulisan (3 contoh)",
+      }),
+    );
+    fireEvent.change(screen.getByLabelText("Edit judul tugas"), {
+      target: { value: "Susun portofolio PDF (5 contoh)" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Simpan judul tugas" }));
+    expect(onEditTask).toHaveBeenCalledWith(
+      staleTasks[0],
+      "Susun portofolio PDF (5 contoh)",
+    );
+
+    // Delete task
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Hapus tugas Susun portofolio tulisan (3 contoh)",
+      }),
+    );
+    expect(onDeleteTask).toHaveBeenCalledWith(staleTasks[0]);
+
+    // Update deadline
+    fireEvent.change(screen.getByLabelText("Tenggat lamaran"), {
+      target: { value: "2027-02-01" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+    expect(onUpdateDeadline).toHaveBeenCalledWith("2027-02-01");
+
+    // Change job type
+    fireEvent.change(screen.getByLabelText("Jalur magang"), {
+      target: { value: "wajib_kuliah" },
+    });
+    expect(onChangeJobType).toHaveBeenCalledWith("wajib_kuliah");
+  });
 });

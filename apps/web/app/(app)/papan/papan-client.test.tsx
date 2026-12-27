@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { BoardCard } from "@/components/domain/application-card";
+import {
+  deadlineNote,
+  type BoardCard,
+} from "@/components/domain/application-card";
+import { BoardList } from "@/components/domain/board-list";
 import { ToastProvider } from "@/components/ui/toast";
 
 import { PapanClient } from "./papan-client";
@@ -67,5 +71,49 @@ describe("PapanClient (S5 Papan Lamaran)", () => {
     const titles = screen.getAllByText("Content Writer Intern");
     expect(titles.length).toBeGreaterThan(0);
     expect(screen.queryByText("PR Intern")).toBeNull();
+  });
+
+  it("parses deadlineNote in local timezone without UTC drift", () => {
+    const today = new Date(2026, 11, 25, 23, 30); // 25 Des 2026 23:30 lokal
+    expect(deadlineNote("2026-12-25", today)).toEqual({
+      text: "Tenggat hari ini",
+      warn: true,
+    });
+    expect(deadlineNote("2026-12-28", today)).toEqual({
+      text: "3 hari lagi",
+      warn: true,
+    });
+    expect(deadlineNote("2026-12-24", today)).toEqual({
+      text: "Lewat 1 hari",
+      warn: true,
+    });
+  });
+
+  it("auto-resets BoardList mobile filter when last card in selected status moves away", () => {
+    const initial: BoardCard[] = [
+      makeCard({ id: "a1", title: "PR Intern", status: "preparing" }),
+      makeCard({ id: "a2", title: "Content Writer", status: "saved" }),
+    ];
+    const { rerender } = render(
+      <BoardList cards={initial} onMove={vi.fn()} />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /^Tersimpan/ }));
+    expect(screen.getByText("Content Writer")).toBeInTheDocument();
+    expect(screen.queryByText("PR Intern")).toBeNull();
+
+    // Card a2 moves from saved -> preparing; no saved cards remain
+    const updated: BoardCard[] = [
+      makeCard({ id: "a1", title: "PR Intern", status: "preparing" }),
+      makeCard({ id: "a2", title: "Content Writer", status: "preparing" }),
+    ];
+    rerender(<BoardList cards={updated} onMove={vi.fn()} />);
+
+    expect(screen.getByRole("button", { name: /^Semua/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByText("PR Intern")).toBeInTheDocument();
+    expect(screen.getByText("Content Writer")).toBeInTheDocument();
   });
 });

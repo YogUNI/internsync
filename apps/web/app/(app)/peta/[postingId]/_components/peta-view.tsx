@@ -9,8 +9,12 @@ import {
   Clock,
   FileText,
   LayoutGrid,
+  Pencil,
   Plus,
   Route,
+  SlidersHorizontal,
+  Trash2,
+  X,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -42,16 +46,29 @@ const STATUS_LABEL: Record<string, string> = {
   done: "Selesai",
 };
 
+const JOB_TYPE_OPTIONS: { value: string; label: string }[] = [
+  { value: "mandiri", label: "Magang mandiri" },
+  { value: "wajib_kuliah", label: "Magang wajib kuliah / KP" },
+  { value: "program_resmi", label: "Program resmi (MSIB / BUMN)" },
+  { value: "tidak_jelas", label: "Belum ditentukan" },
+];
+
 export function PetaView({
   postingId,
   title,
   company,
   deadline,
+  jobType = "tidak_jelas",
   tasks,
   today,
   adding,
+  updatingSettings = false,
   onToggle,
   onChangeDue,
+  onEditTask,
+  onDeleteTask,
+  onUpdateDeadline,
+  onChangeJobType,
   onAddTask,
   onOpenGuide,
 }: {
@@ -59,17 +76,32 @@ export function PetaView({
   title: string | null;
   company: string | null;
   deadline: string | null;
+  jobType?: string;
   tasks: PlanTask[];
   today: Date;
   adding: boolean;
+  updatingSettings?: boolean;
   onToggle: (task: PlanTask, checked: boolean) => void;
   onChangeDue: (task: PlanTask, value: string) => void;
+  onEditTask?: (task: PlanTask, nextTitle: string) => void;
+  onDeleteTask?: (task: PlanTask) => void;
+  onUpdateDeadline?: (nextDeadline: string) => void;
+  onChangeJobType?: (nextJobType: string) => void;
   onAddTask: (title: string, due: string) => void;
   onOpenGuide: () => void;
 }) {
   const [filter, setFilter] = useState<TaskFilter>("all");
   const [newTitle, setNewTitle] = useState("");
   const [newDue, setNewDue] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState("");
+  const [deadlineDraft, setDeadlineDraft] = useState(deadline ?? "");
+  const [deadlineSynced, setDeadlineSynced] = useState(deadline ?? "");
+
+  if ((deadline ?? "") !== deadlineSynced) {
+    setDeadlineSynced(deadline ?? "");
+    setDeadlineDraft(deadline ?? "");
+  }
 
   const progress = useMemo(() => progressOf(tasks), [tasks]);
   const timeline = useMemo(
@@ -83,10 +115,7 @@ export function PetaView({
 
   const pendingCount = progress.total - progress.done;
   const urgentCount = useMemo(
-    () =>
-      tasks.filter(
-        (task) => task.status !== "done" && (task.urgent || isUrgent(task, today)),
-      ).length,
+    () => tasks.filter((task) => isUrgent(task, today)).length,
     [tasks, today],
   );
 
@@ -352,8 +381,8 @@ export function PetaView({
               <ul className="flex flex-col divide-y divide-line">
                 {visibleTasks.map((task) => {
                   const done = task.status === "done";
-                  const showUrgent =
-                    !done && (task.urgent || isUrgent(task, today));
+                  const showUrgent = isUrgent(task, today);
+                  const isEditing = editingId === task.id;
 
                   return (
                     <li
@@ -362,22 +391,66 @@ export function PetaView({
                       className="flex flex-col gap-2 py-2 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                     >
                       <div className="min-w-0 flex-1 [&>div]:border-b-0 [&>div]:py-1">
-                        <TaskItem
-                          title={task.title}
-                          due={formatDue(task.due_date)}
-                          urgent={showUrgent}
-                          source={sourceLabel(task.source)}
-                          checked={done}
-                          onCheckedChange={(checked) => onToggle(task, checked)}
-                        />
-                        {task.description ? (
-                          <p className="pl-14 font-body text-xs leading-relaxed text-ink-muted">
-                            {task.description}
-                          </p>
-                        ) : null}
+                        {isEditing ? (
+                          <form
+                            onSubmit={(event) => {
+                              event.preventDefault();
+                              const cleaned = editingTitle.trim();
+                              if (cleaned && onEditTask) {
+                                onEditTask(task, cleaned);
+                              }
+                              setEditingId(null);
+                            }}
+                            className="flex flex-wrap items-center gap-2 py-1"
+                          >
+                            <label htmlFor={`edit-${task.id}`} className="sr-only">
+                              Edit judul tugas
+                            </label>
+                            <Input
+                              id={`edit-${task.id}`}
+                              value={editingTitle}
+                              onChange={(event) => setEditingTitle(event.target.value)}
+                              className="min-h-11 flex-1"
+                              autoFocus
+                            />
+                            <Button
+                              type="submit"
+                              size="sm"
+                              disabled={!editingTitle.trim()}
+                              aria-label="Simpan judul tugas"
+                            >
+                              <Check className="size-4" aria-hidden="true" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setEditingId(null)}
+                              aria-label="Batal edit tugas"
+                            >
+                              <X className="size-4" aria-hidden="true" />
+                            </Button>
+                          </form>
+                        ) : (
+                          <>
+                            <TaskItem
+                              title={task.title}
+                              due={formatDue(task.due_date)}
+                              urgent={showUrgent}
+                              source={sourceLabel(task.source)}
+                              checked={done}
+                              onCheckedChange={(checked) => onToggle(task, checked)}
+                            />
+                            {task.description ? (
+                              <p className="pl-14 font-body text-xs leading-relaxed text-ink-muted">
+                                {task.description}
+                              </p>
+                            ) : null}
+                          </>
+                        )}
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-2 pl-14 sm:pl-0">
+                      <div className="flex shrink-0 flex-wrap items-center gap-2 pl-14 sm:pl-0">
                         <label
                           htmlFor={`due-${task.id}`}
                           className="sr-only"
@@ -391,9 +464,32 @@ export function PetaView({
                           onChange={(event) =>
                             onChangeDue(task, event.target.value)
                           }
-                          className="min-h-11 w-40 font-mono text-xs"
+                          className="min-h-11 w-36 font-mono text-xs sm:w-40"
                           aria-label={`Tanggal ${task.title}`}
                         />
+                        {onEditTask && !isEditing ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingId(task.id);
+                              setEditingTitle(task.title);
+                            }}
+                            aria-label={`Ubah judul ${task.title}`}
+                            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm border border-line bg-white text-ink-muted transition-colors hover:border-line-strong hover:text-navy"
+                          >
+                            <Pencil className="size-4" aria-hidden="true" />
+                          </button>
+                        ) : null}
+                        {onDeleteTask ? (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteTask(task)}
+                            aria-label={`Hapus tugas ${task.title}`}
+                            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm border border-line bg-white text-ink-muted transition-colors hover:border-danger hover:text-danger"
+                          >
+                            <Trash2 className="size-4" aria-hidden="true" />
+                          </button>
+                        ) : null}
                         {task.status === "doing" ? (
                           <span className="rounded-pill bg-cloud px-2 py-0.5 font-body text-xs text-ink-muted">
                             {STATUS_LABEL.doing}
@@ -409,6 +505,80 @@ export function PetaView({
         </div>
 
         <aside className="flex flex-col gap-4 lg:sticky lg:top-20">
+          {onUpdateDeadline || onChangeJobType ? (
+            <div className="flex flex-col gap-3 rounded-lg border border-line bg-white p-5 shadow-card">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal
+                  className="size-4 text-action"
+                  aria-hidden="true"
+                />
+                <h2 className="font-head text-base text-navy">
+                  Pengaturan peta
+                </h2>
+              </div>
+              {onUpdateDeadline ? (
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    onUpdateDeadline(deadlineDraft);
+                  }}
+                  className="flex flex-col gap-2"
+                >
+                  <label
+                    htmlFor="plan-deadline"
+                    className="font-body text-xs font-semibold text-navy"
+                  >
+                    Tenggat lamaran
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id="plan-deadline"
+                      type="date"
+                      value={deadlineDraft}
+                      onChange={(event) => setDeadlineDraft(event.target.value)}
+                      disabled={updatingSettings}
+                      className="min-h-11 flex-1 font-mono text-xs"
+                    />
+                    <Button
+                      type="submit"
+                      variant="outline"
+                      size="sm"
+                      disabled={
+                        updatingSettings || deadlineDraft === (deadline ?? "")
+                      }
+                      className="min-h-11 shrink-0"
+                    >
+                      Simpan
+                    </Button>
+                  </div>
+                </form>
+              ) : null}
+              {onChangeJobType ? (
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="plan-job-type"
+                    className="font-body text-xs font-semibold text-navy"
+                  >
+                    Jalur magang
+                  </label>
+                  <select
+                    id="plan-job-type"
+                    value={jobType}
+                    onChange={(event) => onChangeJobType(event.target.value)}
+                    disabled={updatingSettings}
+                    className="min-h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-sm text-ink focus:border-action focus:outline-none"
+                  >
+                    {JOB_TYPE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           <form
             onSubmit={handleAddSubmit}
             className="flex flex-col gap-3 rounded-lg border border-line bg-white p-5 shadow-card"
