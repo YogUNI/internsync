@@ -14,18 +14,29 @@ async function AkunContent() {
   const user = await requireUser("/akun");
 
   const supabase = await createClient();
-  const [profileResult, consentResult] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("program_name, semester, final_year, gpa, interests, skills, documents_owned, experiences")
-      .eq("user_id", user.id)
-      .maybeSingle(),
-    supabase
-      .from("consents")
-      .select("purpose, granted, created_at")
-      .order("created_at", { ascending: false })
-      .limit(50),
-  ]);
+  const [profileResult, consentResult, appsResult, practiceResult] =
+    await Promise.all([
+      supabase
+        .from("profiles")
+        .select(
+          "program_name, semester, final_year, gpa, interests, skills, documents_owned, experiences",
+        )
+        .eq("user_id", user.id)
+        .maybeSingle(),
+      supabase
+        .from("consents")
+        .select("purpose, granted, created_at")
+        .order("created_at", { ascending: false })
+        .limit(50),
+      supabase
+        .from("applications")
+        .select("status")
+        .eq("user_id", user.id),
+      supabase
+        .from("practice_sessions")
+        .select("id")
+        .eq("user_id", user.id),
+    ]);
 
   if (profileResult.error || consentResult.error) {
     return (
@@ -35,7 +46,7 @@ async function AkunContent() {
         action={
           <Link
             href="/akun"
-            className="inline-flex min-h-11 items-center rounded-sm bg-action px-4 font-body text-sm font-semibold text-white hover:bg-action-hover"
+            className="inline-flex min-h-11 items-center rounded-pill bg-action px-5 font-body text-sm font-semibold text-white hover:bg-action-hover"
           >
             Muat ulang
           </Link>
@@ -45,11 +56,20 @@ async function AkunContent() {
   }
 
   const profile = profileResult.data;
+  const activeApplications = (appsResult.data ?? []).filter(
+    (row) => row.status !== "withdrawn",
+  ).length;
+  const practiceSessions = (practiceResult.data ?? []).length;
 
   return (
     <AkunForm
       userId={user.id}
       email={user.email ?? "akun ini"}
+      joinedAt={user.created_at ?? null}
+      stats={{
+        activeApplications,
+        practiceSessions,
+      }}
       initial={{
         programName: profile?.program_name ?? "",
         semester: profile?.semester ? String(profile.semester) : "",
