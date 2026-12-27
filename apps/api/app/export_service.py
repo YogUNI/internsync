@@ -8,8 +8,11 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.db import SupabaseAdmin
+from app.errors import ProblemError
 
 EXPORT_SCHEMA_VERSION = 1
+EXPORT_PAGE_SIZE = 1000
+EXPORT_MAX_PAGES = 50
 
 # Operational tables without personal data (`llm_usage`, `audit_logs`, `feedback`)
 # are intentionally left out of the archive.
@@ -72,30 +75,54 @@ class ExportService:
     admin: SupabaseAdmin | None
 
     async def build(self, *, user_id: uuid.UUID, email: str) -> dict[str, Any]:
+        if self.admin is None:
+            raise ProblemError(
+                503,
+                "internal_error",
+                "Service unavailable",
+                "Penyimpanan belum siap untuk mengekspor data.",
+            )
+
         payload: dict[str, Any] = {
             "schema_version": EXPORT_SCHEMA_VERSION,
             "exported_at": datetime.now(UTC).isoformat(),
             "account": {"user_id": str(user_id), "email": email},
             "data": {},
         }
-        if self.admin is None:
-            return payload
 
         data: dict[str, Any] = {}
         for key, table, columns in TABLES:
-            rows = await self.admin.select(
-                table,
-                params={
-                    "select": columns,
-                    "user_id": f"eq.{user_id}",
-                    "order": ORDER_BY.get(table, "created_at.asc"),
-                },
-            )
             is_profile = key == "profile"
             if is_profile:
+                rows = await self.admin.select(
+                    table,
+                    params={
+                        "select": columns,
+                        "user_id": f"eq.{user_id}",
+                        "order": ORDER_BY.get(table, "created_at.asc"),
+                    },
+                    limit=1,
+                )
                 data[key] = rows[0] if rows else None
-            else:
-                data[key] = rows
+                continue
+
+            collected: list[dict[str, Any]] = []
+            for page in range(EXPORT_MAX_PAGES):
+                offset = page * EXPORT_PAGE_SIZE
+                batch = await self.admin.select(
+                    table,
+                    params={
+                        "select": columns,
+                        "user_id": f"eq.{user_id}",
+                        "order": ORDER_BY.get(table, "created_at.asc"),
+                        "offset": str(offset),
+                    },
+                    limit=EXPORT_PAGE_SIZE,
+                )
+                collected.extend(batch)
+                if len(batch) < EXPORT_PAGE_SIZE:
+                    break
+            data[key] = collected
         payload["data"] = data
         return payload
 

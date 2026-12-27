@@ -95,6 +95,35 @@ def test_export_without_service_is_503() -> None:
     assert response.status_code == 503
 
 
+def test_export_without_admin_is_503() -> None:
+    response = TestClient(_app(None)).get("/v1/me/export")
+    assert response.status_code == 503
+
+
+def test_export_paginates_tables_over_page_size() -> None:
+    class PagedAdmin(FakeAdmin):
+        async def select(
+            self, table: str, *, params: dict[str, str], limit: int | None = None
+        ) -> list[dict[str, Any]]:
+            self.calls.append((table, dict(params)))
+            if table == "profiles":
+                return [{"program_name": "Informatika", "semester": 6}]
+            if table == "tasks":
+                offset = int(params.get("offset", "0"))
+                if offset == 0:
+                    return [{"id": f"t-{i}"} for i in range(1000)]
+                return [{"id": "t-1000"}, {"id": "t-1001"}]
+            return []
+
+    admin = PagedAdmin()
+    response = TestClient(_app(admin)).get("/v1/me/export")
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body["data"]["tasks"]) == 1002
+    task_offsets = [params.get("offset") for tbl, params in admin.calls if tbl == "tasks"]
+    assert task_offsets == ["0", "1000"]
+
+
 def test_filename_is_stable_per_day() -> None:
     moment = datetime(2026, 12, 22, 8, 30, tzinfo=UTC)
     assert ExportService.filename(moment) == "internsync-export-2026-12-22.json"

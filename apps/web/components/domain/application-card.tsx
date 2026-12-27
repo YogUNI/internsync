@@ -2,7 +2,7 @@
 
 import { ArrowRight, GripVertical, MoveRight } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -17,6 +17,7 @@ import {
   statusLabel,
   type ApplicationStatus,
 } from "@/lib/applications/status";
+import { daysBetween, parseISODate } from "@/lib/plan/view";
 import { cn } from "@/lib/utils";
 
 export type BoardCard = {
@@ -34,14 +35,9 @@ export function deadlineNote(deadline: string | null, today: Date): {
   text: string;
   warn: boolean;
 } {
-  if (!deadline) return { text: "Tanpa tenggat", warn: false };
-  const due = new Date(deadline);
-  if (Number.isNaN(due.getTime())) return { text: "Tanpa tenggat", warn: false };
-  const days = Math.round(
-    (new Date(due.getFullYear(), due.getMonth(), due.getDate()).getTime() -
-      new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) /
-      86_400_000,
-  );
+  const due = parseISODate(deadline);
+  if (!due) return { text: "Tanpa tenggat", warn: false };
+  const days = daysBetween(today, due);
   if (days < 0) return { text: `Lewat ${Math.abs(days)} hari`, warn: true };
   if (days === 0) return { text: "Tenggat hari ini", warn: true };
   if (days <= 3) return { text: `${days} hari lagi`, warn: true };
@@ -62,8 +58,9 @@ export function ApplicationCard({
   dragHandleProps?: React.ButtonHTMLAttributes<HTMLButtonElement>;
 }) {
   const [open, setOpen] = useState(false);
+  const today = useMemo(() => new Date(), []);
   const percent = card.total ? Math.round((card.done / card.total) * 100) : 0;
-  const due = deadlineNote(card.deadline, new Date());
+  const due = useMemo(() => deadlineNote(card.deadline, today), [card.deadline, today]);
 
   return (
     <article

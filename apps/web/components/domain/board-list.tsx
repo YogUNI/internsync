@@ -28,8 +28,13 @@ export function BoardList({
     return APPLICATION_STATUSES.filter((status) => present.has(status));
   }, [cards]);
 
+  const activeFilter =
+    filter === "all" || statuses.includes(filter) ? filter : "all";
+
   const visible =
-    filter === "all" ? cards : cards.filter((card) => card.status === filter);
+    activeFilter === "all"
+      ? cards
+      : cards.filter((card) => card.status === activeFilter);
 
   return (
     <div className="flex flex-col gap-3" data-testid="board-list">
@@ -41,10 +46,10 @@ export function BoardList({
         <button
           type="button"
           onClick={() => setFilter("all")}
-          aria-pressed={filter === "all"}
+          aria-pressed={activeFilter === "all"}
           className={cn(
             "min-h-11 shrink-0 rounded-pill border px-3.5 font-body text-xs font-semibold transition-colors",
-            filter === "all"
+            activeFilter === "all"
               ? "border-navy bg-navy text-white"
               : "border-line bg-white text-ink-muted hover:border-line-strong hover:text-navy",
           )}
@@ -56,10 +61,10 @@ export function BoardList({
             key={status}
             type="button"
             onClick={() => setFilter(status)}
-            aria-pressed={filter === status}
+            aria-pressed={activeFilter === status}
             className={cn(
               "min-h-11 shrink-0 rounded-pill border px-3.5 font-body text-xs font-semibold transition-colors",
-              filter === status
+              activeFilter === status
                 ? "border-navy bg-navy text-white"
                 : "border-line bg-white text-ink-muted hover:border-line-strong hover:text-navy",
             )}

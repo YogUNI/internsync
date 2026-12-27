@@ -97,16 +97,24 @@ class PlanService:
         if posting is None:
             raise ProblemError(404, "not_found", "Not found", "Lowongan tidak ditemukan.")
 
-        deadline = _date_or_none(posting.get("deadline"))
+        posting_deadline = _date_or_none(posting.get("deadline"))
         chosen = job_type or str(posting.get("job_type") or "tidak_jelas")
         if chosen not in JOB_TYPES:
             chosen = "tidak_jelas"
 
-        application = await self._ensure_application(posting_id, user_id, deadline)
+        application = await self._ensure_application(
+            posting_id, user_id, posting_deadline
+        )
+        deadline = _date_or_none(application.get("deadline")) or posting_deadline
         application_id = uuid.UUID(str(application["id"]))
         existing_rows = await self._tasks(application_id, user_id)
 
-        if existing_rows and not regenerate:
+        if (
+            existing_rows
+            and not regenerate
+            and guide_extraction_id is None
+            and job_type is None
+        ):
             return self._payload(application, posting_id, existing_rows)
 
         eligibility = await self._eligibility(posting, user_id)
@@ -122,7 +130,12 @@ class PlanService:
             existing=[planned_task(row) for row in existing_rows],
         )
 
-        await self._persist(application_id, user_id, plan)
+        await self._persist(
+            application_id,
+            user_id,
+            plan,
+            keep_existing_guide=guide_extraction_id is None,
+        )
         if guide_extraction_id is not None:
             # Langkah sudah menjadi tugas; teks panduan tidak perlu disimpan.
             await self._admin.delete(
@@ -260,9 +273,14 @@ class PlanService:
         ]
 
     async def _persist(
-        self, application_id: uuid.UUID, user_id: uuid.UUID, plan: list[PlanTask]
+        self,
+        application_id: uuid.UUID,
+        user_id: uuid.UUID,
+        plan: list[PlanTask],
+        *,
+        keep_existing_guide: bool = False,
     ) -> None:
-        """Replace generated rows that are gone; user and done rows stay untouched."""
+        """Replace generated rows that are gone; user, done, and preserved guide rows stay."""
         assert self._admin is not None
         generated = [
             task
@@ -274,7 +292,7 @@ class PlanService:
         params = {
             "application_id": f"eq.{application_id}",
             "user_id": f"eq.{user_id}",
-            "source": "neq.user",
+            "source": "not.in.(user,guide)" if keep_existing_guide else "neq.user",
             "status": "neq.done",
         }
         if keys:

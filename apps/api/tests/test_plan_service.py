@@ -150,6 +150,9 @@ class FakeAdmin:
             if row["source"] == "user" or row["status"] == "done":
                 keep.append(row)
                 continue
+            if params.get("source") == "not.in.(user,guide)" and row["source"] == "guide":
+                keep.append(row)
+                continue
             if row.get("template_key") is None:
                 keep.append(row)
                 continue
@@ -395,6 +398,66 @@ async def test_job_type_override_changes_the_templates() -> None:
     result = await service(admin).build(POSTING_ID, USER_ID, job_type="wajib_kuliah")
     keys = {task["template_key"] for task in result["tasks"]}
     assert {"surat_pengantar", "cek_ketentuan_kampus"} <= keys
+
+
+async def test_guide_extraction_is_applied_even_when_regenerate_is_false() -> None:
+    admin = FakeAdmin()
+    await service(admin).build(POSTING_ID, USER_ID)
+    admin.guide = {
+        "id": str(GUIDE_ID),
+        "user_id": str(USER_ID),
+        "doc_kind": "panduan",
+        "result": {
+            "title": "Panduan Kampus",
+            "steps": [
+                {
+                    "title": "Upload logbook mingguan",
+                    "description": None,
+                    "kind": "pelaporan",
+                    "lead_time_days": 5,
+                    "documents": [],
+                    "evidence": [{"quote": "Upload logbook"}],
+                }
+            ],
+        },
+    }
+    result = await service(admin).build(
+        POSTING_ID,
+        USER_ID,
+        guide_extraction_id=GUIDE_ID,
+        regenerate=False,
+    )
+    guide_titles = [t["title"] for t in result["tasks"] if t["source"] == "guide"]
+    assert guide_titles == ["Upload logbook mingguan"]
+
+
+async def test_regenerate_without_new_guide_preserves_existing_guide_tasks() -> None:
+    admin = FakeAdmin()
+    admin.guide = {
+        "id": str(GUIDE_ID),
+        "user_id": str(USER_ID),
+        "doc_kind": "panduan",
+        "result": {
+            "title": "Panduan Kampus",
+            "steps": [
+                {
+                    "title": "Minta persetujuan kaprodi",
+                    "description": None,
+                    "kind": "persetujuan",
+                    "lead_time_days": 7,
+                    "documents": [],
+                    "evidence": [{"quote": "persetujuan kaprodi"}],
+                }
+            ],
+        },
+    }
+    await service(admin).build(POSTING_ID, USER_ID, guide_extraction_id=GUIDE_ID)
+    admin.guide = None
+    result = await service(admin).build(
+        POSTING_ID, USER_ID, job_type="wajib_kuliah", regenerate=True
+    )
+    guide_titles = [t["title"] for t in result["tasks"] if t["source"] == "guide"]
+    assert guide_titles == ["Minta persetujuan kaprodi"]
 
 
 def test_eligibility_from_run_round_trips() -> None:

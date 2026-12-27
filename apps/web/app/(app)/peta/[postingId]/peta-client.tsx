@@ -25,6 +25,7 @@ import {
 } from "@/lib/api/client";
 import { problemMessage } from "@/lib/api/problem";
 import { useAccessToken } from "@/lib/auth/use-access-token";
+import { isUrgent } from "@/lib/plan/view";
 import { createClient } from "@/lib/supabase/client";
 
 import { PetaSkeleton } from "./_components/peta-skeleton";
@@ -39,8 +40,10 @@ export function PetaClient({ postingId }: { postingId: string }) {
     title: string | null;
     company: string | null;
     deadline: string | null;
-  }>({ title: null, company: null, deadline: null });
+    jobType: string;
+  }>({ title: null, company: null, deadline: null, jobType: "tidak_jelas" });
   const [adding, setAdding] = useState(false);
+  const [updatingSettings, setUpdatingSettings] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [guideText, setGuideText] = useState("");
   const [guideId, setGuideId] = useState<string | null>(null);
@@ -65,7 +68,7 @@ export function PetaClient({ postingId }: { postingId: string }) {
     const supabase = createClient();
     void supabase
       .from("postings")
-      .select("title, company, deadline")
+      .select("title, company, deadline, job_type")
       .eq("id", postingId)
       .maybeSingle()
       .then(({ data }) => {
@@ -74,6 +77,7 @@ export function PetaClient({ postingId }: { postingId: string }) {
             title: data.title ?? null,
             company: data.company ?? null,
             deadline: data.deadline ?? null,
+            jobType: data.job_type ?? "tidak_jelas",
           });
         }
       });
@@ -110,15 +114,24 @@ export function PetaClient({ postingId }: { postingId: string }) {
     onMutate: ({ task, checked }) => {
       const before = tasks;
       setTasks((current) =>
-        current.map((item) =>
-          item.id === task.id
-            ? { ...item, status: checked ? "done" : "todo" }
-            : item,
-        ),
+        current.map((item) => {
+          if (item.id !== task.id) return item;
+          const next: PlanTask = {
+            ...item,
+            status: checked ? "done" : "todo",
+          };
+          return { ...next, urgent: isUrgent(next, today) };
+        }),
       );
       return { before };
     },
-    onError: (error) => {
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["applications"] });
+    },
+    onError: (error, _variables, context) => {
+      if (context?.before) {
+        setTasks(() => context.before);
+      }
       show(problemMessage(error));
       void query.refetch();
     },
@@ -152,20 +165,20 @@ export function PetaClient({ postingId }: { postingId: string }) {
         .select()
         .single();
       if (error) throw error;
-      setTasks((current) => [
-        ...current,
-        {
-          id: data.id,
-          title: data.title,
-          description: data.description ?? null,
-          due_date: data.due_date ?? null,
-          status: (data.status ?? "todo") as PlanTask["status"],
-          source: "user",
-          template_key: null,
-          sort_order: data.sort_order ?? nextOrder,
-          urgent: false,
-        },
-      ]);
+      const created: PlanTask = {
+        id: data.id,
+        title: data.title,
+        description: data.description ?? null,
+        due_date: data.due_date ?? null,
+        status: (data.status ?? "todo") as PlanTask["status"],
+        source: "user",
+        template_key: null,
+        sort_order: data.sort_order ?? nextOrder,
+        urgent: false,
+      };
+      created.urgent = isUrgent(created, today);
+      setTasks((current) => [...current, created]);
+      void queryClient.invalidateQueries({ queryKey: ["applications"] });
       show("Tugas ditambahkan.");
     } catch (error) {
       show(problemMessage(error));
@@ -185,10 +198,94 @@ export function PetaClient({ postingId }: { postingId: string }) {
       return;
     }
     setTasks((current) =>
+      current.map((item) => {
+        if (item.id !== task.id) return item;
+        const next: PlanTask = { ...item, due_date: value || null };
+        return { ...next, urgent: isUrgent(next, today) };
+      }),
+    );
+  }
+
+  async function editTask(task: PlanTask, nextTitle: string) {
+    const cleaned = nextTitle.trim();
+    if (!cleaned || cleaned === task.title) return;
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("tasks")
+      .update({ title: cleaned })
+      .eq("id", task.id);
+    if (error) {
+      show("Judul tugas belum berubah. Coba lagi.");
+      return;
+    }
+    setTasks((current) =>
       current.map((item) =>
-        item.id === task.id ? { ...item, due_date: value || null } : item,
+        item.id === task.id ? { ...item, title: cleaned } : item,
       ),
     );
+    show("Judul tugas diperbarui.");
+  }
+
+  async function deleteTask(task: PlanTask) {
+    const supabase = createClient();
+    const { error } = await supabase.from("tasks").delete().eq("id", task.id);
+    if (error) {
+      show("Tugas belum terhapus. Coba lagi.");
+      return;
+    }
+    setTasks((current) => current.filter((item) => item.id !== task.id));
+    void queryClient.invalidateQueries({ queryKey: ["applications"] });
+    show("Tugas dihapus.");
+  }
+
+  async function updateDeadline(nextDeadline: string) {
+    if (!plan || !token) return;
+    setUpdatingSettings(true);
+    try {
+      const supabase = createClient();
+      const normalized = nextDeadline.trim() || null;
+      const { error } = await supabase
+        .from("applications")
+        .update({ deadline: normalized })
+        .eq("id", plan.application_id);
+      if (error) throw error;
+
+      const rebuilt = await buildPlan(
+        postingId,
+        { job_type: postingMeta.jobType, regenerate: true },
+        token,
+      );
+      queryClient.setQueryData<Plan>(["plan", postingId, token], {
+        ...rebuilt,
+        deadline: normalized,
+      });
+      void queryClient.invalidateQueries({ queryKey: ["applications"] });
+      show("Tenggat dan jadwal tugas diperbarui.");
+    } catch (error) {
+      show(problemMessage(error));
+    } finally {
+      setUpdatingSettings(false);
+    }
+  }
+
+  async function changeJobType(nextJobType: string) {
+    if (!plan || !token || nextJobType === postingMeta.jobType) return;
+    setUpdatingSettings(true);
+    try {
+      const rebuilt = await buildPlan(
+        postingId,
+        { job_type: nextJobType, regenerate: true },
+        token,
+      );
+      setPostingMeta((current) => ({ ...current, jobType: nextJobType }));
+      queryClient.setQueryData<Plan>(["plan", postingId, token], rebuilt);
+      void queryClient.invalidateQueries({ queryKey: ["applications"] });
+      show("Jalur magang diperbarui.");
+    } catch (error) {
+      show(problemMessage(error));
+    } finally {
+      setUpdatingSettings(false);
+    }
   }
 
   async function readGuide() {
@@ -293,11 +390,17 @@ export function PetaClient({ postingId }: { postingId: string }) {
         title={postingMeta.title}
         company={postingMeta.company}
         deadline={plan.deadline ?? postingMeta.deadline ?? null}
+        jobType={postingMeta.jobType}
         tasks={tasks}
         today={today}
         adding={adding}
+        updatingSettings={updatingSettings}
         onToggle={(task, checked) => toggle.mutate({ task, checked })}
         onChangeDue={(task, value) => void changeDue(task, value)}
+        onEditTask={(task, nextTitle) => void editTask(task, nextTitle)}
+        onDeleteTask={(task) => void deleteTask(task)}
+        onUpdateDeadline={(nextDeadline) => void updateDeadline(nextDeadline)}
+        onChangeJobType={(nextJobType) => void changeJobType(nextJobType)}
         onAddTask={(titleText, dueDate) => void addTask(titleText, dueDate)}
         onOpenGuide={() => setGuideOpen(true)}
       />
