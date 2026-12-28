@@ -8,6 +8,7 @@ import pytest
 
 from internsync_ai.models import JOB_REQUIREMENT_FIELDS
 from internsync_ai.tier1_rules.rules import tier1, tier1_requirements
+from tests.fixtures.regression_postings import REGRESSION_POSTINGS
 from tests.fixtures.tier1_postings import POSTINGS
 
 TODAY = date(2026, 12, 16)
@@ -142,3 +143,21 @@ def test_start_date_ignores_registration_open_phrase() -> None:
     )
     fields = tier1(text, today=TODAY)
     assert fields["start_date"].value == "2027-02-01"
+
+
+@pytest.mark.parametrize("posting", REGRESSION_POSTINGS, ids=lambda p: str(p["name"]))
+def test_regression_postings_outside_golden(posting: dict[str, object]) -> None:
+    text = str(posting["text"])
+    fields = tier1(text, today=TODAY)
+
+    for name, expected in dict(posting["expected"]).items():
+        actual = fields[name]
+        assert actual.status == "ditemukan", f"{name} should be ditemukan: {actual}"
+        assert actual.value == expected, f"{name}: got {actual.value!r}, expected {expected!r}"
+        assert actual.evidence, f"{name} must carry evidence"
+        for ev in actual.evidence:
+            assert ev.start is not None and ev.end is not None
+            assert text[ev.start : ev.end] == ev.quote
+
+    for name in posting.get("missing", []):
+        assert fields[name].status == "tidak_disebutkan", f"{name} should stay tidak_disebutkan"

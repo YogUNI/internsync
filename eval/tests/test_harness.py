@@ -214,7 +214,17 @@ def test_cli_writes_json_and_markdown_reports_and_enforces_baseline(tmp_path: Pa
 
 
 async def test_cascade_records_llm_error_and_falls_back_to_rules() -> None:
-    examples = load_golden_set(DEFAULT_SMOKE_PATH)[:1]
+    from internsync_ai.pipeline import needs_tier3
+    from internsync_ai.tier1_rules.rules import tier1_requirements
+
+    # Pick the first example that still has Tier 1 gaps so Tier 3 is actually invoked.
+    candidates = [
+        ex
+        for ex in load_golden_set(DEFAULT_SMOKE_PATH)
+        if needs_tier3(tier1_requirements(ex.text))
+    ]
+    assert candidates, "expected at least one smoke example requiring Tier 3"
+    examples = candidates[:1]
     # Empty FakeLLMClient raises LLMUnavailable -> must fall back to Tier 1 rules & count 1 error
     client = FakeLLMClient(responses=[])
     report = await run_evaluation(
