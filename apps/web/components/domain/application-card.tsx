@@ -6,6 +6,7 @@ import {
   Clock,
   GripVertical,
   MoveRight,
+  StickyNote,
 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -32,6 +33,7 @@ export type BoardCard = {
   title: string;
   company: string | null;
   deadline: string | null;
+  notes?: string | null;
   status: ApplicationStatus;
   done: number;
   total: number;
@@ -136,6 +138,20 @@ export function ApplicationCard({
         </div>
         <Progress value={percent} aria-label={`Progres ${card.title}`} />
       </div>
+
+      {card.notes?.trim() ? (
+        <p
+          data-testid="board-card-notes"
+          className="flex items-start gap-1.5 rounded-xl bg-cloud/70 px-2.5 py-1.5 font-body text-xs text-ink-muted"
+          title={card.notes.trim()}
+        >
+          <StickyNote
+            className="mt-0.5 size-3.5 shrink-0 text-action"
+            aria-hidden="true"
+          />
+          <span className="line-clamp-1">{card.notes.trim()}</span>
+        </p>
+      ) : null}
 
       <div className="flex flex-col gap-1.5 pt-0.5">
         <Button
