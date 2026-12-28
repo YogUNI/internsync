@@ -17,6 +17,7 @@ import {
   Presentation,
   Send,
   ShieldCheck,
+  Smile,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -46,6 +47,12 @@ import { problemMessage } from "@/lib/api/problem";
 import { useAccessToken } from "@/lib/auth/use-access-token";
 import { useConsents } from "@/lib/hooks/use-consents";
 import { computeMetrics, type TurnMetricsPayload } from "@/lib/practice/metrics";
+import {
+  evaluatePauseReaction,
+  evaluateTurnReaction,
+  LONG_PAUSE_MS,
+  type AdaptiveReaction,
+} from "@/lib/practice/reactions";
 import { useSessionMachine } from "@/lib/practice/session-machine";
 import { useMicLevel } from "@/lib/practice/use-mic-level";
 import { useSpeechRecognition } from "@/lib/practice/use-speech-recognition";
@@ -170,6 +177,8 @@ export function PracticeRoomClient({
   const [lastMetrics, setLastMetrics] = useState<TurnMetricsPayload | null>(null);
   const [togglingConsent, setTogglingConsent] = useState(false);
   const [viewingHistory, setViewingHistory] = useState<PracticeHistoryItem | null>(null);
+  const [reactionsEnabled, setReactionsEnabled] = useState(true);
+  const [activeReaction, setActiveReaction] = useState<AdaptiveReaction | null>(null);
 
   const {
     state,
@@ -240,6 +249,13 @@ export function PracticeRoomClient({
       tts.cancel();
       mic.stop();
       setLastMetrics(metrics);
+      const nextReaction = evaluateTurnReaction({
+        scenario: state.scenario,
+        transcript: cleaned,
+        metrics,
+        enabled: reactionsEnabled,
+      });
+      setActiveReaction(nextReaction);
       submitAnswer(cleaned, metrics);
 
       try {
@@ -270,8 +286,10 @@ export function PracticeRoomClient({
       handleFinishSession,
       markSpeechEnded,
       mic,
+      reactionsEnabled,
       setError,
       state.personaVoice,
+      state.scenario,
       submitAnswer,
       tts,
     ],
@@ -322,6 +340,25 @@ export function PracticeRoomClient({
     return () => window.clearInterval(id);
   }, [paused, state.phase]);
 
+  // Non-interrupting patient nod when the student pauses >= 5s while listening/waiting (docs/07 §8)
+  useEffect(() => {
+    if (!reactionsEnabled || paused) return;
+    if (state.phase !== "listening" && state.phase !== "waiting_for_user") return;
+
+    const timer = window.setTimeout(() => {
+      const pauseReaction = evaluatePauseReaction({
+        silenceMs: LONG_PAUSE_MS,
+        phase: state.phase,
+        enabled: true,
+      });
+      if (pauseReaction) {
+        setActiveReaction((current) => current ?? pauseReaction);
+      }
+    }, LONG_PAUSE_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [paused, reactionsEnabled, state.interimTranscript, state.phase, typedAnswer]);
+
   const handleToggleVoice = useCallback(async () => {
     if (paused) return;
     if (state.phase === "listening") {
@@ -368,6 +405,7 @@ export function PracticeRoomClient({
     setPaused(false);
     setElapsedSeconds(0);
     setLastMetrics(null);
+    setActiveReaction(null);
     setViewingHistory(null);
     try {
       const created = await createPracticeSession(
@@ -412,8 +450,19 @@ export function PracticeRoomClient({
     setPaused(false);
     setElapsedSeconds(0);
     setLastMetrics(null);
+    setActiveReaction(null);
     setViewingHistory(null);
     reset();
+  };
+
+  const handleToggleReactions = () => {
+    setReactionsEnabled((prev) => {
+      const next = !prev;
+      if (!next) {
+        setActiveReaction(null);
+      }
+      return next;
+    });
   };
 
   const handleTogglePause = () => {
@@ -540,24 +589,42 @@ export function PracticeRoomClient({
               </span>
             ) : null}
           </div>
-          <button
-            type="button"
-            onClick={handleTogglePause}
-            aria-pressed={paused}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-sm border border-line bg-white px-3.5 font-body text-xs font-semibold text-navy transition-colors hover:bg-cloud"
-          >
-            {paused ? (
-              <>
-                <Play className="size-3.5" aria-hidden="true" />
-                Lanjutkan
-              </>
-            ) : (
-              <>
-                <Pause className="size-3.5" aria-hidden="true" />
-                Jeda
-              </>
-            )}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={reactionsEnabled}
+              aria-label="Reaksi karakter"
+              onClick={handleToggleReactions}
+              className={cn(
+                "inline-flex min-h-11 items-center gap-1.5 rounded-pill border px-3.5 font-body text-xs font-semibold transition-colors",
+                reactionsEnabled
+                  ? "border-navy bg-navy text-white"
+                  : "border-line bg-white text-ink-muted hover:bg-cloud hover:text-navy",
+              )}
+            >
+              <Smile className="size-3.5" aria-hidden="true" />
+              Reaksi: {reactionsEnabled ? "Aktif" : "Mati"}
+            </button>
+            <button
+              type="button"
+              onClick={handleTogglePause}
+              aria-pressed={paused}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-line bg-white px-3.5 font-body text-xs font-semibold text-navy transition-colors hover:bg-cloud"
+            >
+              {paused ? (
+                <>
+                  <Play className="size-3.5" aria-hidden="true" />
+                  Lanjutkan
+                </>
+              ) : (
+                <>
+                  <Pause className="size-3.5" aria-hidden="true" />
+                  Jeda
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
@@ -573,6 +640,7 @@ export function PracticeRoomClient({
               turnCount={state.turnCount}
               micLevel={mic.level}
               thinkingSlow={state.thinkingSlow}
+              reaction={reactionsEnabled ? activeReaction : null}
               onSkipSpeech={() => {
                 tts.cancel();
                 markSpeechEnded();
@@ -985,6 +1053,36 @@ export function PracticeRoomClient({
                 {consents.store_practice_transcript ? "Matikan" : "Aktifkan"}
               </button>
             ) : null}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-cloud/45 px-4 py-3">
+            <div className="flex min-w-0 flex-1 items-start gap-2.5">
+              <Smile
+                className="mt-0.5 size-4 shrink-0 text-action"
+                aria-hidden="true"
+              />
+              <p className="font-body text-xs leading-relaxed text-ink-muted">
+                <span className="font-semibold text-navy">Reaksi karakter</span>{" "}
+                ({reactionsEnabled ? "aktif" : "mati"}): isyarat ekspresi dan
+                catatan singkat soal tempo, jeda, istilah teknis, atau hasil.
+                Hanya isyarat penyampaian, bukan penghakiman.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={reactionsEnabled}
+              aria-label="Reaksi karakter"
+              onClick={handleToggleReactions}
+              className={cn(
+                "inline-flex min-h-11 shrink-0 items-center rounded-pill border px-3.5 font-body text-xs font-semibold transition-colors",
+                reactionsEnabled
+                  ? "border-navy bg-navy text-white"
+                  : "border-line bg-white text-navy hover:bg-cloud",
+              )}
+            >
+              {reactionsEnabled ? "Matikan" : "Aktifkan"}
+            </button>
           </div>
 
           {state.error ? (
