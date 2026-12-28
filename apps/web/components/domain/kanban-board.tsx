@@ -39,10 +39,18 @@ const COLUMN_ACCENT: Record<ApplicationStatus, string> = {
 function DraggableCard({
   card,
   onMove,
+  onDelete,
+  compareMode,
+  compareSelected,
+  onToggleCompare,
   onDragStart,
 }: {
   card: BoardCard;
   onMove: (to: ApplicationStatus) => void;
+  onDelete?: () => void;
+  compareMode?: boolean;
+  compareSelected?: boolean;
+  onToggleCompare?: () => void;
   onDragStart: (id: string) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } =
@@ -65,6 +73,10 @@ function DraggableCard({
         card={card}
         moves={allowedMoves(card.status)}
         onMove={onMove}
+        onDelete={onDelete}
+        compareMode={compareMode}
+        compareSelected={compareSelected}
+        onToggleCompare={onToggleCompare}
         timeline
         dragHandleProps={{ ...attributes, ...listeners }}
       />
@@ -77,12 +89,20 @@ function Column({
   status,
   cards,
   onMove,
+  onDelete,
+  compareMode,
+  compareIds,
+  onToggleCompare,
   onDragStart,
 }: {
   index: number;
   status: ApplicationStatus;
   cards: BoardCard[];
   onMove: (id: string, to: ApplicationStatus) => void;
+  onDelete?: (card: BoardCard) => void;
+  compareMode?: boolean;
+  compareIds?: string[];
+  onToggleCompare?: (id: string) => void;
   onDragStart: (id: string) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
@@ -131,6 +151,12 @@ function Column({
               key={card.id}
               card={card}
               onMove={(to) => onMove(card.id, to)}
+              onDelete={onDelete ? () => onDelete(card) : undefined}
+              compareMode={compareMode}
+              compareSelected={Boolean(compareIds?.includes(card.id))}
+              onToggleCompare={
+                onToggleCompare ? () => onToggleCompare(card.id) : undefined
+              }
               onDragStart={onDragStart}
             />
           ))}
@@ -154,9 +180,17 @@ function Column({
 export function KanbanBoard({
   cards,
   onMove,
+  onDelete,
+  compareMode = false,
+  compareIds = [],
+  onToggleCompare,
 }: {
   cards: BoardCard[];
   onMove: (id: string, to: ApplicationStatus, from: ApplicationStatus) => void;
+  onDelete?: (card: BoardCard) => void;
+  compareMode?: boolean;
+  compareIds?: string[];
+  onToggleCompare?: (id: string) => void;
 }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const sensors = useSensors(
@@ -197,6 +231,10 @@ export function KanbanBoard({
               if (!card) return;
               onMove(id, to, card.status);
             }}
+            onDelete={onDelete}
+            compareMode={compareMode}
+            compareIds={compareIds}
+            onToggleCompare={onToggleCompare}
             onDragStart={setActiveId}
           />
         ))}

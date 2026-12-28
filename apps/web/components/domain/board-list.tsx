@@ -18,9 +18,17 @@ import { cn } from "@/lib/utils";
 export function BoardList({
   cards,
   onMove,
+  onDelete,
+  compareMode = false,
+  compareIds = [],
+  onToggleCompare,
 }: {
   cards: BoardCard[];
   onMove: (id: string, to: ApplicationStatus, from: ApplicationStatus) => void;
+  onDelete?: (card: BoardCard) => void;
+  compareMode?: boolean;
+  compareIds?: string[];
+  onToggleCompare?: (id: string) => void;
 }) {
   const [filter, setFilter] = useState<ApplicationStatus | "all">("all");
   const reduced = useReducedMotion();
@@ -96,6 +104,12 @@ export function BoardList({
                 card={card}
                 moves={allowedMoves(card.status)}
                 onMove={(to) => onMove(card.id, to, card.status)}
+                onDelete={onDelete ? () => onDelete(card) : undefined}
+                compareMode={compareMode}
+                compareSelected={compareIds.includes(card.id)}
+                onToggleCompare={
+                  onToggleCompare ? () => onToggleCompare(card.id) : undefined
+                }
               />
             </li>
           ))}
