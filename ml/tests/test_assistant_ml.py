@@ -1,0 +1,181 @@
+"""Unit tests for Batch F2 ML training pipelines, hardware diagnostics, and RTX 4060 notebooks."""
+
+from __future__ import annotations
+
+import ast
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+_ML_DIR = Path(__file__).resolve().parents[1]
+_REPO_ROOT = _ML_DIR.parent
+if str(_ML_DIR) not in sys.path:
+    sys.path.insert(0, str(_ML_DIR))
+
+from assistant.prepare_assistant_data import (  # noqa: E402
+    augment_train_only,
+    load_extra_slang_lexicon,
+    prepare_assistant_splits,
+    validate_no_leakage,
+)
+from hardware_check import collect_hardware_spec, print_hardware_report  # noqa: E402
+from train_ner import build_arg_parser  # noqa: E402
+
+
+def _make_record(
+    rec_id: str,
+    split: str,
+    group_id: str,
+    author_id: str,
+    text: str,
+    intent: str = "update_profile",
+) -> dict[str, object]:
+    return {
+        "id": rec_id,
+        "split": split,
+        "template_group_id": group_id,
+        "author_id": author_id,
+        "text": text,
+        "intent": intent,
+        "expected_slots": {},
+    }
+
+
+def test_validate_no_leakage_rejects_group_text_and_test_author_overlap() -> None:
+    clean = [
+        _make_record("1", "train", "g-1", "a-1", "ubah ipk aku jadi 3,75"),
+        _make_record("2", "val", "g-2", "a-2", "semester aku sekarang 6"),
+        _make_record("3", "test", "g-3", "a-3", "tambahin skill react sama sql"),
+    ]
+    validate_no_leakage(clean)
+
+    group_leak = [
+        *clean,
+        _make_record("4", "test", "g-1", "a-4", "ganti ipk jadi 3,80"),
+    ]
+    with pytest.raises(ValueError, match="template_group_id"):
+        validate_no_leakage(group_leak)
+
+    text_leak = [
+        *clean,
+        _make_record("5", "val", "g-5", "a-5", "  UBAH IPK AKU JADI 3,75 "),
+    ]
+    with pytest.raises(ValueError, match="teks identik"):
+        validate_no_leakage(text_leak)
+
+    author_leak = [
+        *clean,
+        _make_record("6", "test", "g-6", "a-1", "buka halaman papan dong"),
+    ]
+    with pytest.raises(ValueError, match="author_id"):
+        validate_no_leakage(author_leak)
+
+
+def test_augment_train_only_avoids_forbidden_and_preserves_urls() -> None:
+    train = [
+        _make_record("1", "train", "g-1", "a-1", "tolong pindahkan lowongan ini ke dilamar"),
+        _make_record(
+            "2",
+            "train",
+            "g-2",
+            "a-1",
+            "bedah tautan https://karir.example.com/magang-frontend dong",
+            intent="extract_posting",
+        ),
+    ]
+    forbidden = {"tlg pindahin loker ini ke dilamar"}
+    out = augment_train_only(train, forbidden_texts=forbidden, multiplier=2, seed=42)
+
+    assert len(out) >= len(train)
+    # URL record must never be mutated
+    assert not any(str(r["id"]).startswith("2-aug") for r in out)
+    for row in out:
+        folded = " ".join(str(row["text"]).strip().lower().split())
+        assert folded not in forbidden
+
+
+def test_load_extra_slang_lexicon_parses_csv(tmp_path: Path) -> None:
+    csv_file = tmp_path / "slang.csv"
+    csv_file.write_text(
+        "slang,formal\ngw,aku\ngue,aku\nmulti word,tidak boleh\n",
+        encoding="utf-8",
+    )
+    lex = load_extra_slang_lexicon(csv_file)
+    assert lex["aku"] == ["gw", "gue"]
+    assert "tidak boleh" not in lex
+
+
+def test_prepare_assistant_splits_runs_cleanly_on_official_corpus(tmp_path: Path) -> None:
+    corpus = _REPO_ROOT / "eval" / "golden" / "assistant_corpus.jsonl"
+    manifest = prepare_assistant_splits(
+        corpus_path=corpus,
+        out_dir=tmp_path / "assistant_data",
+        augment_multiplier=1,
+        seed=42,
+    )
+    assert manifest["counts"]["train_raw"] == 205
+    assert manifest["counts"]["train_total"] > 205
+    assert manifest["counts"]["val"] == 45
+    assert manifest["counts"]["test"] == 45
+    assert (tmp_path / "assistant_data" / "dataset_manifest.json").is_file()
+
+
+def test_hardware_check_returns_reproducible_schema(tmp_path: Path) -> None:
+    save_file = tmp_path / "hw.json"
+    spec = print_hardware_report(save_path=save_file)
+    for key in ("os", "python", "cpu_logical_cores", "disk_free_gb", "cuda_available"):
+        assert key in spec
+    assert save_file.is_file()
+    loaded = json.loads(save_file.read_text(encoding="utf-8"))
+    assert loaded["python"] == collect_hardware_spec()["python"]
+
+
+def test_train_ner_cli_defaults_follow_rtx4060_anti_overfit_rules() -> None:
+    args = build_arg_parser().parse_args(["--data-dir", "d", "--out-dir", "o"])
+    assert args.epochs == 25
+    assert args.patience == 4
+    assert args.seeds == [42, 1337, 2026]
+    assert args.num_workers == 0
+    assert args.grad_accum == 2
+    assert args.no_bf16 is False
+
+
+@pytest.mark.parametrize(
+    "nb_name,is_training",
+    [
+        ("01_train_ner_indobert_rtx4060.ipynb", True),
+        ("02_train_assistant_nlp_rtx4060.ipynb", True),
+        ("03_eval_poster_cv_ocr.ipynb", False),
+    ],
+)
+def test_rtx4060_notebooks_are_valid_python_and_follow_3_rules(
+    nb_name: str, is_training: bool
+) -> None:
+    nb_path = _ML_DIR / nb_name
+    assert nb_path.is_file(), f"Notebook hilang: {nb_path}"
+    nb = json.loads(nb_path.read_text(encoding="utf-8"))
+    assert nb["nbformat"] == 4
+
+    code_cells = [c for c in nb["cells"] if c.get("cell_type") == "code"]
+    assert len(code_cells) >= 4
+
+    # Every code cell must be valid Python syntax
+    joined_code = ""
+    for idx, cell in enumerate(code_cells):
+        src = "".join(cell.get("source", []))
+        ast.parse(src, filename=f"{nb_name}#cell{idx}")
+        joined_code += "\n" + src
+
+    # Rule 1: Cell 1 runs hardware diagnostics
+    cell1_src = "".join(code_cells[0].get("source", []))
+    assert "print_hardware_report" in cell1_src
+
+    if is_training:
+        # Rule 2: max_epochs=25, patience=4, num_workers=0, 3 seeds 42/1337/2026
+        assert "MAX_EPOCHS = 25" in joined_code
+        assert "EARLY_STOPPING_PATIENCE = 4" in joined_code
+        assert "DATALOADER_NUM_WORKERS = 0" in joined_code
+        for seed_str in ("42", "1337", "2026"):
+            assert seed_str in joined_code

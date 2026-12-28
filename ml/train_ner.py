@@ -21,10 +21,55 @@ from typing import Any
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _AI_SRC = _REPO_ROOT / "packages" / "ai" / "src"
-if str(_AI_SRC) not in sys.path:
-    sys.path.insert(0, str(_AI_SRC))
+_ML_DIR = _REPO_ROOT / "ml"
+for _p in (_AI_SRC, _ML_DIR):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 
+from hardware_check import collect_hardware_spec  # noqa: E402
 from internsync_ai.tier2_ner.labels import BIO_LABELS, ID2LABEL, LABEL2ID  # noqa: E402
+
+
+def _plot_ner_loss_curves(
+    history_by_seed: dict[str, list[dict[str, Any]]],
+    out_png: Path,
+) -> None:
+    try:
+        import matplotlib.pyplot as plt  # type: ignore[import-not-found]
+    except ImportError:
+        return
+
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
+    for seed_key, logs in history_by_seed.items():
+        tr_ep = [x["epoch"] for x in logs if "loss" in x and "epoch" in x]
+        tr_loss = [x["loss"] for x in logs if "loss" in x and "epoch" in x]
+        ev_ep = [x["epoch"] for x in logs if "eval_loss" in x and "epoch" in x]
+        ev_loss = [x["eval_loss"] for x in logs if "eval_loss" in x and "epoch" in x]
+        ev_f1 = [x["eval_f1"] for x in logs if "eval_f1" in x and "epoch" in x]
+        if tr_ep:
+            axes[0].plot(tr_ep, tr_loss, linestyle="--", alpha=0.75, label=f"Train s{seed_key}")
+        if ev_ep:
+            axes[0].plot(ev_ep, ev_loss, marker="o", label=f"Val s{seed_key}")
+        if ev_ep and ev_f1:
+            axes[1].plot(ev_ep, ev_f1, marker="o", label=f"Val F1 s{seed_key}")
+
+    axes[0].set_title("NER Train Loss vs Validation Loss (Anti-Overfitting)")
+    axes[0].set_xlabel("Epoch")
+    axes[0].set_ylabel("Loss")
+    axes[0].legend()
+    axes[0].grid(alpha=0.25)
+
+    axes[1].set_title("NER Validation Entity F1 per Epoch")
+    axes[1].set_xlabel("Epoch")
+    axes[1].set_ylabel("F1")
+    axes[1].set_ylim(0.0, 1.05)
+    axes[1].legend()
+    axes[1].grid(alpha=0.25)
+
+    fig.tight_layout()
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_png, dpi=150)
+    plt.close(fig)
 
 
 def _load_bio_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -45,13 +90,17 @@ def train_single_seed(
     seed: int,
     epochs: int,
     batch_size: int,
+    grad_accum: int,
     lr: float,
     max_length: int,
     stride: int,
     patience: int,
+    num_workers: int,
+    allow_bf16: bool,
 ) -> dict[str, Any]:
     """Run one seeded Hugging Face Trainer fine-tuning job and return validation metrics."""
     import numpy as np  # type: ignore[import-not-found]
+    import torch  # type: ignore[import-not-found]
     from datasets import Dataset  # type: ignore[import-not-found]
     from seqeval.metrics import (  # type: ignore[import-not-found]
         classification_report,
@@ -148,13 +197,19 @@ def train_single_seed(
         }
 
     seed_dir = out_dir / f"seed-{seed}"
+    use_bf16 = bool(allow_bf16 and torch.cuda.is_available() and torch.cuda.is_bf16_supported())
+    use_fp16 = bool(torch.cuda.is_available() and not use_bf16)
     training_args = TrainingArguments(
         output_dir=str(seed_dir),
         eval_strategy="epoch",
         save_strategy="epoch",
+        logging_strategy="epoch",
         learning_rate=lr,
+        lr_scheduler_type="cosine",
+        warmup_ratio=0.1,
         per_device_train_batch_size=batch_size,
         per_device_eval_batch_size=batch_size,
+        gradient_accumulation_steps=grad_accum,
         num_train_epochs=epochs,
         weight_decay=0.01,
         load_best_model_at_end=True,
@@ -162,8 +217,9 @@ def train_single_seed(
         greater_is_better=True,
         save_total_limit=2,
         seed=seed,
-        fp16=False,
-        logging_steps=20,
+        bf16=use_bf16,
+        fp16=use_fp16,
+        dataloader_num_workers=num_workers,
         report_to=[],
     )
 
@@ -209,28 +265,38 @@ def train_single_seed(
         "eval_f1": float(eval_res.get("eval_f1", 0.0)),
         "eval_precision": float(eval_res.get("eval_precision", 0.0)),
         "eval_recall": float(eval_res.get("eval_recall", 0.0)),
+        "stopped_epoch": round(float(trainer.state.epoch or 0.0), 2),
+        "log_history": list(trainer.state.log_history),
         "report": classification_report(true_tags, pred_tags, zero_division=0),
     }
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Fine-tune IndoBERT / XLM-RoBERTa NER (docs/03 §3.3)."
+        description="Fine-tune IndoBERT / XLM-RoBERTa NER (docs/03 §3.3, docs/16 §3.5)."
     )
     parser.add_argument("--data-dir", type=Path, required=True)
     parser.add_argument("--model-name", type=str, default="indobenchmark/indobert-base-p1")
     parser.add_argument("--out-dir", type=Path, required=True)
-    parser.add_argument("--seeds", nargs="+", type=int, default=[42, 43, 44])
-    parser.add_argument("--epochs", type=int, default=8)
+    parser.add_argument("--seeds", nargs="+", type=int, default=[42, 1337, 2026])
+    parser.add_argument("--epochs", type=int, default=25)
     parser.add_argument("--batch-size", type=int, default=16)
+    parser.add_argument("--grad-accum", type=int, default=2)
     parser.add_argument("--lr", type=float, default=3e-5)
-    parser.add_argument("--max-length", type=int, default=512)
+    parser.add_argument("--max-length", type=int, default=384)
     parser.add_argument("--stride", type=int, default=128)
-    parser.add_argument("--patience", type=int, default=2)
-    args = parser.parse_args(argv)
+    parser.add_argument("--patience", type=int, default=4)
+    parser.add_argument("--num-workers", type=int, default=0)
+    parser.add_argument("--no-bf16", action="store_true")
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_arg_parser().parse_args(argv)
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     runs: list[dict[str, Any]] = []
+    history_by_seed: dict[str, list[dict[str, Any]]] = {}
     for seed in args.seeds:
         print(f"=== Training {args.model_name} (seed={seed}) ===")
         result = train_single_seed(
@@ -240,16 +306,25 @@ def main(argv: Sequence[str] | None = None) -> int:
             seed=seed,
             epochs=args.epochs,
             batch_size=args.batch_size,
+            grad_accum=args.grad_accum,
             lr=args.lr,
             max_length=args.max_length,
             stride=args.stride,
             patience=args.patience,
+            num_workers=args.num_workers,
+            allow_bf16=not args.no_bf16,
         )
+        history_by_seed[str(seed)] = result.pop("log_history", [])
         runs.append(result)
         print(
             f"seed={seed}: F1={result['eval_f1']:.4f} "
             f"P={result['eval_precision']:.4f} R={result['eval_recall']:.4f}"
         )
+
+    _plot_ner_loss_curves(history_by_seed, args.out_dir / "loss_curves.png")
+    (args.out_dir / "loss_curves.json").write_text(
+        json.dumps(history_by_seed, indent=2) + "\n", encoding="utf-8"
+    )
 
     best_run = max(runs, key=lambda r: float(r["eval_f1"]))
     best_dest = args.out_dir / "best"
@@ -259,12 +334,19 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     summary = {
         "model_name": args.model_name,
+        "max_epochs": args.epochs,
+        "early_stopping_patience": args.patience,
+        "dataloader_num_workers": args.num_workers,
         "best_seed": best_run["seed"],
         "best_f1": best_run["eval_f1"],
         "mean_f1": round(sum(float(r["eval_f1"]) for r in runs) / len(runs), 4),
         "runs": [{k: v for k, v in r.items() if k != "report"} for r in runs],
+        "hardware_spec": collect_hardware_spec(),
     }
     (args.out_dir / "training_metrics.json").write_text(
+        json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    (args.out_dir / "model_card.json").write_text(
         json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     print(

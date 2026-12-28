@@ -23,10 +23,12 @@ build/
 
 # --- ML training artifacts (keep model_card.json & eval/reports in git) ---
 ml/artifacts/
+ml/data_raw/
 *.onnx
 *.safetensors
 *.pt
 *.ckpt
+*.joblib
 
 # --- Environment & secrets ---
 .env
