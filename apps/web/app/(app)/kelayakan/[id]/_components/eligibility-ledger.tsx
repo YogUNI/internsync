@@ -6,6 +6,7 @@ import {
   Check,
   ChevronRight,
   FileSearch,
+  Mic,
   ShieldCheck,
   Sparkles,
   UserCog,
@@ -491,6 +492,13 @@ export function EligibilityLedger({
               >
                 Lihat peta persiapan
                 <ChevronRight className="size-4" aria-hidden="true" />
+              </Link>
+              <Link
+                href={`/latihan?posting=${postingId}`}
+                className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-pill border border-line bg-white px-4 font-body text-sm font-semibold text-navy transition-colors hover:border-action hover:text-action"
+              >
+                <Mic className="size-4 text-action" aria-hidden="true" />
+                Latihan wawancara untuk posisi ini
               </Link>
               <Link
                 href="/akun#edit-profil"

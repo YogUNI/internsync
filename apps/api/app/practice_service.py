@@ -132,7 +132,7 @@ class PracticeService:
         )
         return bool(row and row.get("granted") is True)
 
-    async def _enforce_daily_limit(self, user_id: uuid.UUID) -> None:
+    async def _enforce_daily_limit(self, user_id: uuid.UUID) -> int:
         admin = self._require_admin()
         start_of_day = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
         rows = await admin.select(
@@ -151,6 +151,7 @@ class PracticeService:
                 f"Batas {DAILY_SESSION_LIMIT} sesi latihan per hari sudah tercapai. "
                 "Coba lagi besok.",
             )
+        return len(rows)
 
     async def _load_posting_context(
         self, user_id: uuid.UUID, posting_id: uuid.UUID | None
@@ -181,14 +182,14 @@ class PracticeService:
     ) -> dict[str, Any]:
         self._prune_stale_runtime()
         admin = self._require_admin()
-        await self._enforce_daily_limit(user_id)
+        today_count = await self._enforce_daily_limit(user_id)
 
         posting_context = await self._load_posting_context(user_id, posting_id)
         effective_store = bool(
             store_transcript and await self._has_transcript_consent(user_id)
         )
 
-        question_bank = build_question_bank(scenario, posting_context)
+        question_bank = build_question_bank(scenario, posting_context, variant=today_count)
         first_question = question_bank[0]
         persona = persona_for(scenario)
 

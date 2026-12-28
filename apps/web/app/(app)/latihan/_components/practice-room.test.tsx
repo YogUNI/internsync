@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-
+import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -224,12 +224,38 @@ describe("PracticeRoomClient S6 -> S7 -> S8 (docs/10 8.3)", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Simpan transkrip latihan" }));
     expect(mockSetConsent).toHaveBeenCalledWith("store_practice_transcript", true);
 
-    // Past history item opens summary with MetricBar
+    // Past history item opens summary with MetricBar, date/style subtitle, and back/restart
     expect(screen.getByTestId("practice-history")).toBeTruthy();
+    expect(screen.getByText("26 Des 2026")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Lihat rangkuman" }));
     expect(
       screen.getByRole("heading", { name: /Struktur jawaban: 3 dari 3 bagian terpenuhi/i }),
     ).toBeTruthy();
     expect(screen.getByTestId("metric-bar")).toBeTruthy();
+    expect(screen.getByText(/Gaya Ramah · 26 Des 2026/)).toBeTruthy();
+
+    // Clicking "Latihan lagi" returns to S6 with that history session's scenario & style preselected
+    fireEvent.click(screen.getByRole("button", { name: /Latihan lagi/i }));
+    expect(screen.getByRole("button", { name: "Ramah" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("pre-selects wawancara and linked posting when initialPostingId is provided (MAT-11)", () => {
+    render(
+      <PracticeRoomClient
+        postings={[
+          { id: "post-1", title: "Frontend Intern", company: "PT Alpha" },
+          { id: "post-2", title: "Data Intern", company: "PT Beta" },
+        ]}
+        initialPostingId="post-2"
+      />,
+    );
+
+    const select = screen.getByLabelText(
+      /Sesuaikan dengan lowongan tersimpan/i,
+    ) as HTMLSelectElement;
+    expect(select.value).toBe("post-2");
+    expect(screen.getByTestId("practice-posting-banner").textContent).toContain(
+      "Data Intern (PT Beta)",
+    );
   });
 });

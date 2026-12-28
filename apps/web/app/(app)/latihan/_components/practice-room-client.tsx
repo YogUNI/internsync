@@ -33,6 +33,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { formatIndonesianDate } from "@/lib/api/fields";
 import {
   createPracticeSession,
   finishPracticeSession,
@@ -65,8 +66,18 @@ export type PracticeHistoryItem = {
   scenario: PracticeScenario;
   style: PracticeStyle;
   startedAt: string;
+  endedAt?: string | null;
+  postingId?: string | null;
+  postingTitle?: string | null;
+  postingCompany?: string | null;
   summary: PracticeSummary;
 };
+
+function formatHistoryDate(iso: string): string {
+  const match = /^(\d{4}-\d{2}-\d{2})/.exec(iso);
+  if (!match) return "";
+  return formatIndonesianDate(match[1]);
+}
 
 function formatTimer(seconds: number): string {
   const mins = Math.floor(seconds / 60);
@@ -131,16 +142,25 @@ const STYLES: {
 export function PracticeRoomClient({
   postings = [],
   history = [],
+  initialPostingId = "",
 }: {
   postings?: PostingOption[];
   history?: PracticeHistoryItem[];
+  initialPostingId?: string;
 }) {
   const { token, ready: tokenReady } = useAccessToken();
   const { consents, setConsent } = useConsents(true);
 
+  const matchedInitialPosting =
+    initialPostingId && postings.some((item) => item.id === initialPostingId)
+      ? initialPostingId
+      : "";
+
   const [selectedScenario, setSelectedScenario] = useState<PracticeScenario>("wawancara");
   const [selectedStyle, setSelectedStyle] = useState<PracticeStyle>("standar");
-  const [selectedPostingId, setSelectedPostingId] = useState<string>("");
+  const [selectedPostingId, setSelectedPostingId] = useState<string>(
+    matchedInitialPosting,
+  );
   const [starting, setStarting] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [typedAnswer, setTypedAnswer] = useState("");
@@ -179,6 +199,16 @@ export function PracticeRoomClient({
   useEffect(() => {
     tokenRef.current = token;
   }, [token]);
+
+  useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      typeof window.scrollTo === "function" &&
+      window.scrollY > 0
+    ) {
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
+  }, [viewingHistory, state.phase]);
 
   const handleFinishSession = useCallback(
     async (explicitSessionId?: string) => {
@@ -424,11 +454,37 @@ export function PracticeRoomClient({
   if (viewingHistory) {
     const histScenario =
       SCENARIOS.find((s) => s.key === viewingHistory.scenario) ?? SCENARIOS[0];
+    const histStyle =
+      STYLES.find((s) => s.key === viewingHistory.style) ?? STYLES[1];
+    const subtitleParts = [`Gaya ${histStyle.label}`];
+    if (viewingHistory.postingTitle) {
+      subtitleParts.push(
+        viewingHistory.postingCompany
+          ? `${viewingHistory.postingTitle} (${viewingHistory.postingCompany})`
+          : viewingHistory.postingTitle,
+      );
+    }
+    const formattedDate = formatHistoryDate(viewingHistory.startedAt);
+    if (formattedDate) subtitleParts.push(formattedDate);
+
     return (
       <PracticeSummaryView
         summary={viewingHistory.summary}
         scenarioLabel={histScenario.title}
-        onRestart={() => setViewingHistory(null)}
+        sessionSubtitle={subtitleParts.join(" · ")}
+        isHistory
+        onBack={() => setViewingHistory(null)}
+        onRestart={() => {
+          setSelectedScenario(viewingHistory.scenario);
+          setSelectedStyle(viewingHistory.style);
+          if (
+            viewingHistory.postingId &&
+            postings.some((p) => p.id === viewingHistory.postingId)
+          ) {
+            setSelectedPostingId(viewingHistory.postingId);
+          }
+          setViewingHistory(null);
+        }}
       />
     );
   }
@@ -849,7 +905,7 @@ export function PracticeRoomClient({
           </div>
 
           {selectedScenario === "wawancara" && postings.length > 0 ? (
-            <div className="flex flex-col gap-1.5 border-t border-line pt-4">
+            <div className="flex flex-col gap-2 border-t border-line pt-4">
               <label
                 htmlFor="practice-posting-select"
                 className="font-head text-sm text-navy"
@@ -860,7 +916,7 @@ export function PracticeRoomClient({
                 id="practice-posting-select"
                 value={selectedPostingId}
                 onChange={(e) => setSelectedPostingId(e.target.value)}
-                className="min-h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-sm text-navy focus-visible:border-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+                className="min-h-11 w-full rounded-xl border border-line bg-white px-3 font-body text-sm text-navy focus-visible:border-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
               >
                 <option value="">Bank pertanyaan wawancara umum</option>
                 {postings.map((p) => (
@@ -870,6 +926,26 @@ export function PracticeRoomClient({
                   </option>
                 ))}
               </select>
+              {selectedPostingId ? (() => {
+                const activePosting = postings.find(
+                  (p) => p.id === selectedPostingId,
+                );
+                if (!activePosting) return null;
+                return (
+                  <p
+                    data-testid="practice-posting-banner"
+                    className="rounded-xl border border-action/25 bg-cloud/70 px-3.5 py-2.5 font-body text-xs leading-relaxed text-navy"
+                  >
+                    Disesuaikan untuk{" "}
+                    <span className="font-semibold">
+                      {activePosting.title || "lowongan terpilih"}
+                      {activePosting.company ? ` (${activePosting.company})` : ""}
+                    </span>
+                    . Pertanyaan wawancara mengikuti bidang dan keterampilan pada
+                    lowongan ini.
+                  </p>
+                );
+              })() : null}
             </div>
           ) : null}
 
@@ -924,7 +1000,7 @@ export function PracticeRoomClient({
             type="button"
             disabled={starting || !tokenReady}
             onClick={() => void handleStartSession()}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-sm bg-action px-5 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover disabled:opacity-55"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-pill bg-action px-5 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover disabled:opacity-55"
           >
             {starting ? (
               <>
@@ -946,11 +1022,18 @@ export function PracticeRoomClient({
       {history.length > 0 ? (
         <div
           data-testid="practice-history"
-          className="flex flex-col gap-3 rounded-lg border border-line bg-white p-5 shadow-card"
+          className="flex flex-col gap-3 rounded-[24px] border border-line bg-white p-5 shadow-card sm:p-6"
         >
-          <div className="flex items-center gap-2">
-            <History className="size-4 text-action" aria-hidden="true" />
-            <h2 className="font-head text-base text-navy">Riwayat sesi terakhir</h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <History className="size-4 text-action" aria-hidden="true" />
+              <h2 className="font-head text-base font-bold text-navy">
+                Riwayat sesi terakhir
+              </h2>
+            </div>
+            <span className="font-mono text-xs text-ink-muted">
+              {history.length} sesi tersimpan
+            </span>
           </div>
           <ul className="divide-y divide-line">
             {history.map((item) => {
@@ -966,23 +1049,42 @@ export function PracticeRoomClient({
                 typeof item.summary.structure?.of === "number"
                   ? item.summary.structure.of
                   : 4;
+              const avgWpm =
+                typeof item.summary.tempo?.avg_wpm === "number"
+                  ? item.summary.tempo.avg_wpm
+                  : 0;
+              const dateLabel = formatHistoryDate(item.startedAt);
               return (
                 <li
                   key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                  className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-1 last:pb-0"
                 >
-                  <div className="flex min-w-0 flex-col gap-0.5">
-                    <span className="font-head text-sm text-navy">
-                      {meta.title} · Gaya {styleMeta.label}
-                    </span>
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-head text-sm font-semibold text-navy">
+                        {meta.title} · Gaya {styleMeta.label}
+                      </span>
+                      {dateLabel ? (
+                        <span className="rounded-pill bg-cloud px-2.5 py-0.5 font-mono text-xs text-ink-muted">
+                          {dateLabel}
+                        </span>
+                      ) : null}
+                    </div>
+                    {item.postingTitle ? (
+                      <span className="truncate font-body text-xs font-medium text-action">
+                        {item.postingTitle}
+                        {item.postingCompany ? ` · ${item.postingCompany}` : ""}
+                      </span>
+                    ) : null}
                     <span className="font-mono text-xs text-ink-muted">
                       Struktur {score}/{of} · {item.summary.turns_answered} giliran
+                      {avgWpm > 0 ? ` · ${avgWpm} kpm` : ""}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setViewingHistory(item)}
-                    className="inline-flex min-h-11 items-center rounded-sm border border-line bg-white px-3.5 font-body text-xs font-semibold text-navy transition-colors hover:bg-cloud"
+                    className="inline-flex min-h-11 shrink-0 items-center rounded-pill border border-line bg-white px-4 font-body text-xs font-semibold text-navy transition-colors hover:border-action hover:text-action"
                   >
                     Lihat rangkuman
                   </button>
