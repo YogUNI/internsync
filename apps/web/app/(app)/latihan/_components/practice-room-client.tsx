@@ -727,24 +727,28 @@ export function PracticeRoomClient({
   // S6: Setup / scenario picker
   return (
     <section className="flex flex-col gap-6 pb-12">
-      <header className="relative overflow-hidden rounded-lg bg-navy p-5 text-white shadow-card sm:p-6">
-        <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
+      <header className="relative overflow-hidden rounded-[32px] bg-navy p-6 text-white shadow-card sm:p-8">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-sky/12 blur-3xl"
+        />
+        <div className="relative grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
           <div className="flex min-w-0 flex-col gap-2">
-            <p className="inline-flex w-fit items-center gap-1.5 font-mono text-xs tracking-wide text-sky">
+            <p className="inline-flex w-fit items-center gap-1.5 rounded-pill border border-white/15 bg-navy-2/80 px-3 py-1 font-mono text-xs tracking-wide text-sky">
               <Mic className="size-3.5 shrink-0" aria-hidden="true" />
               Panggung latihan interaktif
             </p>
-            <h1 className="font-head text-2xl leading-tight text-white sm:text-3xl">
+            <h1 className="font-head text-2xl font-bold leading-tight tracking-tight text-white sm:text-3xl">
               Ruang Latihan
             </h1>
-            <p className="max-w-xl font-body text-sm leading-relaxed text-cloud">
+            <p className="max-w-xl font-body text-sm leading-relaxed text-cloud/90">
               Latih jawaban wawancara, sidang, atau presentasi bersama penguji
               virtual. Dapatkan ringkasan tempo, jeda, kata pengisi, dan struktur
               jawaban tanpa menilai kepribadianmu.
             </p>
           </div>
 
-          <div className="flex items-center gap-4 rounded-md border border-white/15 bg-navy-2 p-3.5 sm:min-w-72">
+          <div className="flex items-center gap-4 rounded-2xl border border-white/15 bg-navy-2/90 p-4 sm:min-w-72">
             <Mascot
               pose="laptop"
               alt="Maskot Ruang Latihan INTERNSYNC"
@@ -781,7 +785,7 @@ export function PracticeRoomClient({
                 aria-pressed={active}
                 onClick={() => setSelectedScenario(key)}
                 className={cn(
-                  "flex min-h-36 flex-col items-start gap-3 rounded-lg border p-5 text-left transition-colors",
+                  "flex min-h-36 flex-col items-start gap-3 rounded-[24px] border p-5 text-left transition-colors",
                   active
                     ? "border-blue bg-white shadow-card ring-1 ring-blue/25"
                     : "border-line bg-white hover:border-line-strong",
@@ -789,7 +793,7 @@ export function PracticeRoomClient({
               >
                 <span
                   className={cn(
-                    "flex size-10 items-center justify-center rounded-sm",
+                    "flex size-10 items-center justify-center rounded-xl",
                     active ? "bg-navy text-sky" : "bg-cloud text-action",
                   )}
                 >
@@ -808,7 +812,7 @@ export function PracticeRoomClient({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-        <div className="flex flex-col gap-5 rounded-lg border border-line bg-white p-5 shadow-card">
+        <div className="flex flex-col gap-5 rounded-[24px] border border-line bg-white p-5 shadow-card sm:p-6">
           <div className="flex flex-col gap-2">
             <h2 className="font-head text-base text-navy">Gaya penguji</h2>
             <div

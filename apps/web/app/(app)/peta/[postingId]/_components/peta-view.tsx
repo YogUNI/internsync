@@ -201,14 +201,18 @@ export function PetaView({
         </span>
       </div>
 
-      <header className="relative overflow-hidden rounded-lg bg-navy p-5 text-white shadow-card sm:p-6">
-        <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
+      <header className="relative overflow-hidden rounded-[32px] bg-navy p-6 text-white shadow-card sm:p-8">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-sky/12 blur-3xl"
+        />
+        <div className="relative grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
           <div className="flex min-w-0 flex-col gap-2">
-            <p className="inline-flex w-fit items-center gap-1.5 font-mono text-xs tracking-wide text-sky">
+            <p className="inline-flex w-fit items-center gap-1.5 rounded-pill border border-white/15 bg-navy-2/80 px-3 py-1 font-mono text-xs tracking-wide text-sky">
               <Route className="size-3.5 shrink-0" aria-hidden="true" />
               Peta persiapan · dihitung mundur dari tenggat
             </p>
-            <h1 className="font-head text-2xl leading-tight break-words text-white sm:text-3xl">
+            <h1 className="font-head text-2xl font-bold leading-tight tracking-tight break-words text-white sm:text-3xl">
               {title ?? "Peta persiapanmu"}
             </h1>
             {company ? (
@@ -277,9 +281,11 @@ export function PetaView({
         </div>
       </header>
 
-      <div className="rounded-lg border border-line bg-white p-5 shadow-card">
+      <div className="rounded-[24px] border border-line bg-white p-5 shadow-card sm:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-head text-base text-navy">Jalur tenggat</h2>
+          <h2 className="font-head text-base font-bold text-navy">
+            Jalur tenggat
+          </h2>
           <p className="font-mono text-xs text-ink-muted">
             {timeline.length} tonggak dari hari ini
           </p>
@@ -294,7 +300,7 @@ export function PetaView({
 
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_360px]">
         <div className="flex min-w-0 flex-col gap-4">
-          <div className="rounded-lg border border-line bg-white p-5 shadow-card">
+          <div className="rounded-[24px] border border-line bg-white p-5 shadow-card sm:p-6">
             <div className="mb-4 flex flex-col gap-3 border-b border-line pb-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-head text-base text-navy">
@@ -494,15 +500,15 @@ export function PetaView({
           </div>
         </div>
 
-        <aside className="flex flex-col gap-4 lg:sticky lg:top-20">
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
           {onUpdateDeadline || onChangeJobType ? (
-            <div className="flex flex-col gap-3 rounded-lg border border-line bg-white p-5 shadow-card">
+            <div className="flex flex-col gap-4 rounded-[24px] border border-line bg-white p-5 shadow-card">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal
                   className="size-4 text-action"
                   aria-hidden="true"
                 />
-                <h2 className="font-head text-base text-navy">
+                <h2 className="font-head text-base font-bold text-navy">
                   Pengaturan peta
                 </h2>
               </div>
@@ -527,24 +533,32 @@ export function PetaView({
                       value={deadlineDraft}
                       onChange={(event) => setDeadlineDraft(event.target.value)}
                       disabled={updatingSettings}
-                      className="min-h-11 flex-1 font-mono text-xs"
+                      className="min-h-11 flex-1 rounded-xl font-mono text-xs"
                     />
                     <Button
                       type="submit"
-                      variant="outline"
+                      variant={
+                        deadlineDraft !== (deadline ?? "")
+                          ? "primary"
+                          : "outline"
+                      }
                       size="sm"
                       disabled={
                         updatingSettings || deadlineDraft === (deadline ?? "")
                       }
-                      className="min-h-11 shrink-0"
+                      className="min-h-11 shrink-0 rounded-pill px-4"
                     >
                       Simpan
                     </Button>
                   </div>
+                  <p className="font-body text-xs text-ink-muted">
+                    Ubah tanggal lalu tekan Simpan untuk menghitung ulang jadwal
+                    tugas otomatis.
+                  </p>
                 </form>
               ) : null}
               {onChangeJobType ? (
-                <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-1.5 border-t border-line pt-3">
                   <label
                     htmlFor="plan-job-type"
                     className="font-body text-xs font-semibold text-navy"
@@ -556,7 +570,7 @@ export function PetaView({
                     value={jobType}
                     onChange={(event) => onChangeJobType(event.target.value)}
                     disabled={updatingSettings}
-                    className="min-h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-sm text-ink focus:border-action focus:outline-none"
+                    className="min-h-11 w-full rounded-xl border border-line bg-white px-3 font-body text-sm text-ink focus:border-action focus:outline-none"
                   >
                     {JOB_TYPE_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>
@@ -564,6 +578,9 @@ export function PetaView({
                       </option>
                     ))}
                   </select>
+                  <p className="font-body text-xs text-ink-muted">
+                    Mengganti jalur langsung menyusun ulang daftar tugas bawaan.
+                  </p>
                 </div>
               ) : null}
             </div>
@@ -571,9 +588,9 @@ export function PetaView({
 
           <form
             onSubmit={handleAddSubmit}
-            className="flex flex-col gap-3 rounded-lg border border-line bg-white p-5 shadow-card"
+            className="flex flex-col gap-3 rounded-[24px] border border-line bg-white p-5 shadow-card"
           >
-            <h2 className="font-head text-base text-navy">
+            <h2 className="font-head text-base font-bold text-navy">
               Tambah tugas sendiri
             </h2>
             <div className="flex flex-col gap-1.5">
@@ -615,13 +632,13 @@ export function PetaView({
             </Button>
           </form>
 
-          <div className="flex flex-col gap-3 rounded-lg border border-line bg-white p-5 shadow-card">
+          <div className="flex flex-col gap-3 rounded-[24px] border border-line bg-white p-5 shadow-card">
             <div className="flex items-start gap-2.5">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-cloud text-action">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-cloud text-action">
                 <FileText className="size-4" aria-hidden="true" />
               </span>
               <div>
-                <h2 className="font-head text-base text-navy">
+                <h2 className="font-head text-base font-bold text-navy">
                   Punya panduan magang dari kampusmu?
                 </h2>
                 <p className="mt-1 font-body text-xs leading-relaxed text-ink-muted">
@@ -634,7 +651,7 @@ export function PetaView({
             <Button
               type="button"
               variant="outline"
-              className="w-full"
+              className="w-full rounded-pill"
               onClick={onOpenGuide}
             >
               <FileText className="size-4" aria-hidden="true" />
@@ -642,8 +659,8 @@ export function PetaView({
             </Button>
           </div>
 
-          <div className="flex flex-col gap-3 rounded-lg border border-line bg-white p-5 shadow-card">
-            <h2 className="font-head text-base text-navy">
+          <div className="flex flex-col gap-3 rounded-[24px] border border-line bg-white p-5 shadow-card">
+            <h2 className="font-head text-base font-bold text-navy">
               Pantau di papan lamaran
             </h2>
             <p className="font-body text-xs leading-relaxed text-ink-muted">
