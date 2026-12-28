@@ -10,6 +10,7 @@ import {
   Download,
   FileText,
   LayoutGrid,
+  Mic,
   Pencil,
   Plus,
   Route,
@@ -776,6 +777,12 @@ export function PetaView({
               <Link href="/papan">
                 Buka papan lamaran
                 <ChevronRight className="size-4" aria-hidden="true" />
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="w-full rounded-pill">
+              <Link href={`/latihan?posting=${postingId}`}>
+                <Mic className="size-4 text-action" aria-hidden="true" />
+                Latihan wawancara untuk posisi ini
               </Link>
             </Button>
             <p className="border-t border-line pt-3 font-body text-xs leading-relaxed text-ink-muted">

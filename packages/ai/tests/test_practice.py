@@ -18,6 +18,7 @@ from internsync_ai.practice import (
     build_interviewer_messages,
     build_question_bank,
     build_summary,
+    detect_domain,
     evaluate_rubric,
     fallback_rubric,
     persona_for,
@@ -242,3 +243,69 @@ def test_presentasi_rubric_has_3_parts_strict_validators_and_170_wpm_threshold()
             parts=[{"name": "pesan", "present": 1, "note": "Jelas"}],  # type: ignore[list-item]
             advice="",
         )
+
+
+def test_multi_domain_detection_and_rotating_question_variants() -> None:
+    assert (
+        detect_domain(
+            {
+                "position": "Frontend Engineer Intern",
+                "field_area": "Teknologi",
+                "required_skills": ["React", "TypeScript"],
+            }
+        )
+        == "teknologi_data"
+    )
+    assert (
+        detect_domain(
+            {
+                "position": "UI/UX Designer Intern",
+                "field_area": "Desain",
+                "required_skills": ["Figma"],
+            }
+        )
+        == "desain_kreatif"
+    )
+    assert (
+        detect_domain(
+            {
+                "position": "Social Media & PR Intern",
+                "field_area": "Komunikasi",
+                "required_skills": ["Copywriting"],
+            }
+        )
+        == "komunikasi_marketing"
+    )
+    assert (
+        detect_domain(
+            {
+                "position": "Finance & Tax Intern",
+                "field_area": "Keuangan",
+                "required_skills": ["Excel"],
+            }
+        )
+        == "bisnis_keuangan_hr"
+    )
+    assert detect_domain({"position": "Intern Umum"}) == "umum"
+    assert detect_domain(None) == "umum"
+
+    tech_ctx = {
+        "position": "Backend Intern",
+        "company": "PT Kode Nusantara",
+        "field_area": "Teknologi",
+        "required_skills": ["Python", "SQL"],
+    }
+    bank_v0 = build_question_bank("wawancara", tech_ctx, variant=0)
+    bank_v1 = build_question_bank("wawancara", tech_ctx, variant=1)
+    assert len(bank_v0) == 3
+    assert len(bank_v1) == 3
+    assert bank_v0 != bank_v1
+    assert "Python, SQL" in bank_v0[1]
+    assert "Backend Intern" in bank_v1[0]
+    assert "PT Kode Nusantara" in bank_v0[2]
+
+    # Sidang and presentasi also rotate cleanly across multiple curated sets
+    assert build_question_bank("sidang", variant=0) != build_question_bank("sidang", variant=1)
+    assert build_question_bank("presentasi", variant=0) != build_question_bank(
+        "presentasi", variant=2
+    )

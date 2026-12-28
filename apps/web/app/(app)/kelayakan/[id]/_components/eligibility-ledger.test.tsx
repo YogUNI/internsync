@@ -90,6 +90,9 @@ describe("EligibilityLedger", () => {
     expect(
       screen.getByRole("link", { name: /Lihat peta persiapan/ }),
     ).toHaveAttribute("href", "/peta/posting-1");
+    expect(
+      screen.getByRole("link", { name: /Latihan wawancara untuk posisi ini/ }),
+    ).toHaveAttribute("href", "/latihan?posting=posting-1");
   });
 
   it("explains the scoring with weights and match percentages", () => {

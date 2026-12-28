@@ -69,6 +69,9 @@ describe("PetaView (S4 Peta Persiapan)", () => {
       screen.getByRole("heading", { level: 1, name: "PR Intern" }),
     ).toBeInTheDocument();
     expect(screen.getByText("PT Contoh Media Nusantara")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Latihan wawancara untuk posisi ini/ }),
+    ).toHaveAttribute("href", "/latihan?posting=post-1");
     expect(screen.getByText("H-26")).toBeInTheDocument();
     expect(screen.getByText("1 dari 3 selesai")).toBeInTheDocument();
 

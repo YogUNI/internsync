@@ -14,9 +14,13 @@ from .dialog import (
 from .metrics import IDEAL_WPM_MAX, IDEAL_WPM_MIN, aggregate_metrics, tempo_status
 from .personas import (
     DEFAULT_QUESTION_BANKS,
+    DOMAIN_WAWANCARA_TEMPLATES,
     PERSONAS,
     RUBRIC_PARTS,
+    SCENARIO_QUESTION_SETS,
+    DomainCluster,
     build_question_bank,
+    detect_domain,
     persona_for,
     posting_context_from_row,
     rubric_parts_for,
@@ -44,6 +48,7 @@ from .types import (
 __all__ = [
     "CLOSING_MESSAGE",
     "DEFAULT_QUESTION_BANKS",
+    "DOMAIN_WAWANCARA_TEMPLATES",
     "IDEAL_WPM_MAX",
     "IDEAL_WPM_MIN",
     "MAX_CORE_QUESTIONS",
@@ -51,6 +56,8 @@ __all__ = [
     "MAX_USER_TURNS",
     "PERSONAS",
     "RUBRIC_PARTS",
+    "SCENARIO_QUESTION_SETS",
+    "DomainCluster",
     "PersonaInfo",
     "PracticeSummary",
     "PracticeTurnRecord",
@@ -64,6 +71,7 @@ __all__ = [
     "build_interviewer_messages",
     "build_question_bank",
     "build_summary",
+    "detect_domain",
     "estimate_tokens",
     "evaluate_rubric",
     "fallback_rubric",

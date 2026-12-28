@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   CircleAlert,
@@ -27,6 +28,9 @@ type StructurePart = {
 type PracticeSummaryViewProps = {
   summary: PracticeSummary;
   scenarioLabel: string;
+  sessionSubtitle?: string | null;
+  isHistory?: boolean;
+  onBack?: () => void;
   onRestart: () => void;
 };
 
@@ -74,9 +78,16 @@ function readParts(structure: Record<string, unknown>): StructurePart[] {
     .filter((item) => item.name.length > 0);
 }
 
+function formatDecimalId(value: number): string {
+  return String(value).replace(".", ",");
+}
+
 export function PracticeSummaryView({
   summary,
   scenarioLabel,
+  sessionSubtitle,
+  isHistory = false,
+  onBack,
   onRestart,
 }: PracticeSummaryViewProps) {
   const avgWpm = readNumber(summary.tempo, "avg_wpm");
@@ -96,6 +107,22 @@ export function PracticeSummaryView({
 
   return (
     <section className="flex flex-col gap-6 pb-12" aria-label="Rangkuman sesi latihan">
+      {isHistory && onBack ? (
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-pill px-2 font-body text-sm font-medium text-ink-muted transition-colors hover:text-navy"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Kembali ke Ruang Latihan
+          </button>
+          <span className="rounded-pill border border-line bg-white px-3 py-1 font-mono text-xs text-ink-muted">
+            Riwayat sesi
+          </span>
+        </div>
+      ) : null}
+
       <header className="relative overflow-hidden rounded-[32px] bg-navy p-6 text-white shadow-card sm:p-8">
         <div
           aria-hidden="true"
@@ -109,6 +136,11 @@ export function PracticeSummaryView({
             <h1 className="font-head text-2xl font-bold leading-tight tracking-tight text-white sm:text-3xl">
               Struktur jawaban: {score} dari {totalOf} bagian terpenuhi
             </h1>
+            {sessionSubtitle ? (
+              <p className="font-body text-sm font-medium text-sky">
+                {sessionSubtitle}
+              </p>
+            ) : null}
             <p className="max-w-2xl font-body text-sm leading-relaxed text-cloud/90">
               Ringkasan ini hanya mengukur struktur jawaban dan pola penyampaianmu,
               tanpa menilai kepribadian atau kelayakan dirimu.
@@ -137,7 +169,7 @@ export function PracticeSummaryView({
       </header>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <article className="flex flex-col gap-2 rounded-lg border border-line bg-white p-4 shadow-card">
+        <article className="flex flex-col gap-2 rounded-[24px] border border-line bg-white p-5 shadow-card">
           <div className="flex items-center gap-2 text-ink-muted">
             <Gauge className="size-4 text-action" aria-hidden="true" />
             <span className="font-mono text-xs">Tempo bicara</span>
@@ -155,29 +187,31 @@ export function PracticeSummaryView({
           </span>
         </article>
 
-        <article className="flex flex-col gap-2 rounded-lg border border-line bg-white p-4 shadow-card">
+        <article className="flex flex-col gap-2 rounded-[24px] border border-line bg-white p-5 shadow-card">
           <div className="flex items-center gap-2 text-ink-muted">
             <MessageSquareText className="size-4 text-action" aria-hidden="true" />
             <span className="font-mono text-xs">Kata pengisi</span>
           </div>
           <p className="font-head text-2xl text-navy">{fillerTotal} kata</p>
           <p className="font-body text-xs text-ink-muted">
-            {fillerPerMin > 0 ? `${fillerPerMin} kata/menit` : "Cukup bersih"}
+            {fillerPerMin > 0
+              ? `${formatDecimalId(fillerPerMin)} kata/menit`
+              : "Cukup bersih"}
           </p>
         </article>
 
-        <article className="flex flex-col gap-2 rounded-lg border border-line bg-white p-4 shadow-card">
+        <article className="flex flex-col gap-2 rounded-[24px] border border-line bg-white p-5 shadow-card">
           <div className="flex items-center gap-2 text-ink-muted">
             <PauseCircle className="size-4 text-action" aria-hidden="true" />
             <span className="font-mono text-xs">Jeda panjang (&gt; 1,2 dtk)</span>
           </div>
           <p className="font-head text-2xl text-navy">{pauseTotal} jeda</p>
           <p className="font-body text-xs text-ink-muted">
-            Rata-rata {pauseAvg} per jawaban
+            Rata-rata {formatDecimalId(pauseAvg)} per jawaban
           </p>
         </article>
 
-        <article className="flex flex-col gap-2 rounded-lg border border-line bg-white p-4 shadow-card">
+        <article className="flex flex-col gap-2 rounded-[24px] border border-line bg-white p-5 shadow-card">
           <div className="flex items-center gap-2 text-ink-muted">
             <Clock className="size-4 text-action" aria-hidden="true" />
             <span className="font-mono text-xs">Durasi bicara</span>
@@ -190,7 +224,7 @@ export function PracticeSummaryView({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-        <div className="flex flex-col gap-4 rounded-lg border border-line bg-white p-5 shadow-card">
+        <div className="flex flex-col gap-4 rounded-[24px] border border-line bg-white p-5 shadow-card sm:p-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-head text-lg text-navy">Rincian struktur jawaban</h2>
             <span className="font-mono text-xs text-ink-muted">
@@ -251,7 +285,7 @@ export function PracticeSummaryView({
         </div>
 
         <aside className="flex flex-col gap-4">
-          <div className="flex flex-col gap-3 rounded-lg border border-blue/40 bg-cloud/55 p-5 shadow-card">
+          <div className="flex flex-col gap-3 rounded-[24px] border border-blue/40 bg-cloud/55 p-5 shadow-card">
             <div className="flex items-center gap-2 text-navy">
               <Sparkles className="size-5 text-action" aria-hidden="true" />
               <h2 className="font-head text-base">Satu saran paling berdampak</h2>
@@ -264,7 +298,7 @@ export function PracticeSummaryView({
             </p>
           </div>
 
-          <div className="rounded-lg border border-line bg-white p-4">
+          <div className="rounded-[24px] border border-line bg-white p-5">
             <p className="font-body text-xs leading-relaxed text-ink-muted">
               Catatan jujur: akurasi pengenalan suara bergantung pada mikrofon dan
               ruangan. Karakter virtual bukan manusia dan tidak menggantikan latihan
@@ -276,14 +310,14 @@ export function PracticeSummaryView({
             <button
               type="button"
               onClick={onRestart}
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-sm bg-action px-4 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-pill bg-action px-4 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
             >
               <RotateCcw className="size-4" aria-hidden="true" />
               Latihan lagi
             </button>
             <Link
               href="/papan"
-              className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-sm border border-line bg-white px-4 font-body text-sm font-semibold text-navy transition-colors hover:bg-cloud"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-pill border border-line bg-white px-4 font-body text-sm font-semibold text-navy transition-colors hover:bg-cloud"
             >
               Kembali ke Papan
               <ArrowRight className="size-4" aria-hidden="true" />
