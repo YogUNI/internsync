@@ -47,6 +47,9 @@ class ExtractionAccepted(BaseModel):
     cost_usd: float = 0.0
     latency_ms: int | None = None
     result: dict[str, Any] | None = None
+    # Sementara khusus source_type="url" agar klien bisa menyorot bukti & mengirim
+    # source_text sah saat konfirmasi; tidak ditulis ke DB sebelum konfirmasi.
+    extracted_text: str | None = None
 
 
 class ExtractionRef(BaseModel):
@@ -59,6 +62,7 @@ class ExtractionRef(BaseModel):
     latency_ms: int | None = None
     result: dict[str, Any] | None = None
     guest_remaining: int | None = None
+    extracted_text: str | None = None
 
 
 class ExtractionStored(BaseModel):
@@ -81,6 +85,10 @@ class ExtractionDetail(BaseModel):
     extraction: ExtractionStored
     eligibility_allowed: bool = Field(
         default=False, description="True hanya bila status sudah `confirmed`."
+    )
+    posting_id: UUID | None = Field(
+        default=None,
+        description="ID lowongan pada tabel postings bila ekstraksi sudah `confirmed`.",
     )
 
 

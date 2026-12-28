@@ -135,7 +135,10 @@ class ConfirmService:
 
         result, audit = apply_corrections(dict(stored.get("result") or {}), request.corrections)
         digest = str(stored.get("text_hash") or "")
-        source_text = await self._source_text(user_id, request.source_text, digest)
+        source_type = str(stored.get("source_type") or "text")
+        source_text = await self._source_text(
+            user_id, request.source_text, digest, source_type=source_type
+        )
 
         return await self._persist(
             admin,
@@ -146,7 +149,7 @@ class ConfirmService:
             request=request,
             source_text=source_text,
             doc_kind=str(stored.get("doc_kind") or "lowongan"),
-            source_type=str(stored.get("source_type") or "text"),
+            source_type=source_type,
             source_ref=stored.get("source_ref"),
             text_hash=digest,
             pipeline_version=str(stored.get("pipeline_version") or "0.1.0"),
@@ -175,7 +178,10 @@ class ConfirmService:
             )
 
         result, audit = apply_corrections(raw_result, request.corrections)
-        source_text = await self._source_text(user_id, request.source_text, digest)
+        source_type = str(payload.get("source_type") or "text")
+        source_text = await self._source_text(
+            user_id, request.source_text, digest, source_type=source_type
+        )
 
         return await self._persist(
             admin,
@@ -186,17 +192,26 @@ class ConfirmService:
             request=request,
             source_text=source_text,
             doc_kind=str(payload.get("doc_kind") or "lowongan"),
-            source_type=str(payload.get("source_type") or "text"),
+            source_type=source_type,
             source_ref=payload.get("source_ref"),
             text_hash=digest,
             pipeline_version=str(payload.get("pipeline_version") or "0.1.0"),
         )
 
     async def _source_text(
-        self, user_id: uuid.UUID, provided: str | None, expected_hash: str
+        self,
+        user_id: uuid.UUID,
+        provided: str | None,
+        expected_hash: str,
+        *,
+        source_type: str = "text",
     ) -> str | None:
-        """Store raw text only with consent and only if it matches the extraction."""
-        if provided is None:
+        """Store raw text only with consent and only if it matches the extraction.
+
+        Poster (`source_type="image"`) hashes binary image bytes, not text, so any
+        client-supplied `source_text` is safely ignored instead of failing with 422.
+        """
+        if source_type == "image" or provided is None or not provided.strip():
             return None
         if compute_text_hash(provided) != expected_hash:
             raise ProblemError(

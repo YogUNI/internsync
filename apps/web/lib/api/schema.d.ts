@@ -482,6 +482,8 @@ export interface components {
             result?: {
                 [key: string]: unknown;
             } | null;
+            /** Extracted Text */
+            extracted_text?: string | null;
         };
         /** ExtractionDetail */
         ExtractionDetail: {
@@ -492,6 +494,11 @@ export interface components {
              * @default false
              */
             eligibility_allowed: boolean;
+            /**
+             * Posting Id
+             * @description ID lowongan pada tabel postings bila ekstraksi sudah `confirmed`.
+             */
+            posting_id?: string | null;
         };
         /**
          * ExtractionRef
@@ -521,6 +528,8 @@ export interface components {
             } | null;
             /** Guest Remaining */
             guest_remaining?: number | null;
+            /** Extracted Text */
+            extracted_text?: string | null;
         };
         /** ExtractionRequest */
         ExtractionRequest: {

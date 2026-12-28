@@ -23,9 +23,11 @@ import { problemMessage } from "@/lib/api/problem";
 import { useAccessToken } from "@/lib/auth/use-access-token";
 import { sourceTextPayload } from "@/lib/consents";
 import {
-  clearSourceText,
+  clearSourceMeta,
   consumeFreshExtraction,
-  readSourceText,
+  readSourceMeta,
+  type SourceMeta,
+  type SourceMode,
 } from "@/lib/extraction/session-store";
 import { useConsents } from "@/lib/hooks/use-consents";
 
@@ -37,13 +39,13 @@ export default function HasilClient({ id }: { id: string }) {
   const { token, ready } = useAccessToken();
   const { show } = useToast();
   const { consents } = useConsents(ready && Boolean(token));
-  const [sourceText, setSourceText] = useState<string | undefined>(undefined);
+  const [sourceMeta, setSourceMeta] = useState<SourceMeta | undefined>(undefined);
   const [justExtracted, setJustExtracted] = useState(false);
 
   useEffect(() => {
     if (!id) return;
     const rafId = window.requestAnimationFrame(() => {
-      setSourceText(readSourceText(id));
+      setSourceMeta(readSourceMeta(id));
       if (consumeFreshExtraction(id)) {
         setJustExtracted(true);
       }
@@ -71,12 +73,15 @@ export default function HasilClient({ id }: { id: string }) {
         {
           corrections,
           job_type: jobType,
-          source_text: sourceTextPayload(consents.store_posting_text, sourceText),
+          source_text: sourceTextPayload(
+            consents.store_posting_text,
+            sourceMeta?.mode === "image" ? undefined : sourceMeta?.rawText,
+          ),
         },
         token as string,
       ),
     onSuccess: (data) => {
-      clearSourceText(id);
+      clearSourceMeta(id);
       show("Lowongan tersimpan. Lanjut cek kelayakanmu.");
       triggerRouteTransition();
       router.push(`/kelayakan/${data.posting_id}`);
@@ -130,9 +135,19 @@ export default function HasilClient({ id }: { id: string }) {
 
   const extraction = query.data.extraction;
   const result = (extraction.result ?? {}) as RequirementsResult;
+  const effectiveSourceMode: SourceMode =
+    sourceMeta?.mode ??
+    (extraction.source_type === "image" || extraction.source_type === "url"
+      ? extraction.source_type
+      : "text");
+  const effectiveSourceText =
+    effectiveSourceMode === "image" ? undefined : sourceMeta?.rawText;
+  const effectiveSourceUrl =
+    sourceMeta?.sourceUrl ??
+    (effectiveSourceMode === "url" ? (extraction.source_ref ?? undefined) : undefined);
 
   const consentNotice =
-    sourceText && !consents.store_posting_text ? (
+    effectiveSourceText && !consents.store_posting_text ? (
       <div className="flex items-start gap-2.5 rounded-2xl border border-line bg-white/90 px-4 py-3 shadow-card">
         <Shield
           className="mt-0.5 size-4 shrink-0 text-action"
@@ -153,7 +168,12 @@ export default function HasilClient({ id }: { id: string }) {
     <>
       <HasilView
         result={result}
-        sourceText={sourceText}
+        sourceText={effectiveSourceText}
+        sourceMode={effectiveSourceMode}
+        sourceUrl={effectiveSourceUrl}
+        posterDataUrl={sourceMeta?.posterDataUrl}
+        posterName={sourceMeta?.posterName}
+        postingId={query.data.posting_id ?? undefined}
         pipelineVersion={extraction.pipeline_version}
         costUsd={extraction.cost_usd}
         latencyMs={extraction.latency_ms}

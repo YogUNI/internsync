@@ -293,4 +293,72 @@ describe("HasilView (S2 Lembar Bedah)", () => {
       expect(screen.queryByTestId("hasil-success-banner")).toBeNull();
     });
   });
+
+  it("renders local poster preview for image sourceMode and never falls back to a fake text label", () => {
+    const { rerender } = render(
+      <HasilView
+        result={SAMPLE_RESULT}
+        sourceMode="image"
+        posterDataUrl="data:image/png;base64,iVBORw0KGgo="
+        posterName="magang-pr.png"
+        pipelineVersion="r1+ner:none+llm:vision"
+        signedIn
+        signInHref="/masuk"
+        onConfirm={vi.fn(async () => {})}
+        confirming={false}
+        confirmed={false}
+      />,
+    );
+
+    expect(screen.getByText("Poster lowongan")).toBeInTheDocument();
+    expect(screen.getByText("magang-pr.png")).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: "Pratinjau poster magang-pr.png" }),
+    ).toHaveAttribute("src", "data:image/png;base64,iVBORw0KGgo=");
+
+    rerender(
+      <HasilView
+        result={SAMPLE_RESULT}
+        sourceMode="image"
+        pipelineVersion="r1+ner:none+llm:vision"
+        signedIn
+        signInHref="/masuk"
+        onConfirm={vi.fn(async () => {})}
+        confirming={false}
+        confirmed={false}
+      />,
+    );
+    expect(
+      screen.getByText("Gambar poster tidak disimpan di server"),
+    ).toBeInTheDocument();
+  });
+
+  it("renders URL source header badge and direct eligibility shortcut when confirmed with postingId", () => {
+    render(
+      <HasilView
+        result={SAMPLE_RESULT}
+        sourceText={SAMPLE_TEXT}
+        sourceMode="url"
+        sourceUrl="https://careers.example.id/intern/pr"
+        postingId="33333333-3333-3333-3333-333333333333"
+        pipelineVersion="0.2.0"
+        signedIn
+        signInHref="/masuk"
+        onConfirm={vi.fn(async () => {})}
+        confirming={false}
+        confirmed
+      />,
+    );
+
+    expect(screen.getByText("Teks dari tautan publik")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "careers.example.id" }),
+    ).toHaveAttribute("href", "https://careers.example.id/intern/pr");
+    expect(
+      screen.getByRole("link", { name: "Lanjut cek kelayakan" }),
+    ).toHaveAttribute(
+      "href",
+      "/kelayakan/33333333-3333-3333-3333-333333333333",
+    );
+  });
 });

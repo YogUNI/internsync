@@ -38,6 +38,7 @@ class ExtractionOutcome:
     result: dict[str, Any]
     from_cache: bool
     degraded: bool = False
+    extracted_text: str | None = None
 
 
 def normalize_source_text(request: ExtractionRequest) -> str:
@@ -150,6 +151,8 @@ class ExtractionService:
             digest = text_hash or compute_text_hash(text)
         doc_kind = request.doc_kind
 
+        ephemeral_text = text if request.source_type == "url" else None
+
         cached = (
             await self._find_cached(digest, user_id, doc_kind) if self._cache else None
         )
@@ -162,6 +165,7 @@ class ExtractionService:
                 latency_ms=0,
                 result=dict(cached.get("result") or {}),
                 from_cache=True,
+                extracted_text=ephemeral_text,
             )
 
         gate = await decide_gate(self._usage)
@@ -228,6 +232,7 @@ class ExtractionService:
                 result=result,
                 from_cache=False,
                 degraded=degraded,
+                extracted_text=ephemeral_text,
             )
 
         rows = await self._admin.insert(
@@ -256,6 +261,7 @@ class ExtractionService:
             result=result,
             from_cache=False,
             degraded=degraded,
+            extracted_text=ephemeral_text,
         )
 
     async def _run_guide(
@@ -288,6 +294,26 @@ class ExtractionService:
             "extractions",
             params={"id": f"eq.{extraction_id}", "user_id": f"eq.{user_id}"},
         )
+
+    async def fetch_posting_id(
+        self, extraction_id: uuid.UUID, user_id: uuid.UUID
+    ) -> uuid.UUID | None:
+        """Return the latest `postings.id` linked to a confirmed extraction."""
+        if self._admin is None:
+            return None
+        rows = await self._admin.select(
+            "postings",
+            params={
+                "select": "id",
+                "extraction_id": f"eq.{extraction_id}",
+                "user_id": f"eq.{user_id}",
+                "order": "created_at.desc",
+            },
+            limit=1,
+        )
+        if not rows or not rows[0].get("id"):
+            return None
+        return uuid.UUID(str(rows[0]["id"]))
 
     async def _find_cached(
         self, text_hash: str, user_id: uuid.UUID | None, doc_kind: str = "lowongan"
