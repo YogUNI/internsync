@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "skills": [
     {
       "key": "excel",
@@ -12,10 +12,18 @@
       "category": "tools"
     },
     {
+      "key": "google sheets",
+      "aliases": [
+        "gsheets"
+      ],
+      "category": "tools"
+    },
+    {
       "key": "word",
       "aliases": [
         "ms word",
-        "microsoft word"
+        "microsoft word",
+        "google docs"
       ],
       "category": "tools"
     },
@@ -24,9 +32,521 @@
       "aliases": [
         "ms powerpoint",
         "ppt",
-        "presentasi powerpoint"
+        "presentasi powerpoint",
+        "google slides"
       ],
       "category": "tools"
+    },
+    {
+      "key": "google workspace",
+      "aliases": [
+        "google drive",
+        "google forms",
+        "gsuite",
+        "g suite"
+      ],
+      "category": "tools"
+    },
+    {
+      "key": "notion",
+      "aliases": [
+        "notion workspace"
+      ],
+      "category": "tools"
+    },
+    {
+      "key": "trello",
+      "aliases": [
+        "papan trello"
+      ],
+      "category": "tools"
+    },
+    {
+      "key": "jira",
+      "aliases": [
+        "atlassian jira"
+      ],
+      "category": "tools"
+    },
+    {
+      "key": "slack",
+      "aliases": [
+        "komunikasi slack"
+      ],
+      "category": "tools"
+    },
+    {
+      "key": "sap",
+      "aliases": [
+        "sap erp",
+        "sap fico",
+        "sap mm"
+      ],
+      "category": "tools"
+    },
+    {
+      "key": "salesforce",
+      "aliases": [
+        "salesforce crm"
+      ],
+      "category": "tools"
+    },
+    {
+      "key": "data entry",
+      "aliases": [
+        "entri data",
+        "input data"
+      ],
+      "category": "tools"
+    },
+    {
+      "key": "python",
+      "aliases": [
+        "pemrograman python",
+        "python3"
+      ],
+      "category": "pemrograman"
+    },
+    {
+      "key": "javascript",
+      "aliases": [
+        "js",
+        "pemrograman javascript",
+        "ecmascript"
+      ],
+      "category": "pemrograman"
+    },
+    {
+      "key": "typescript",
+      "aliases": [
+        "ts",
+        "pemrograman typescript"
+      ],
+      "category": "pemrograman"
+    },
+    {
+      "key": "java",
+      "aliases": [
+        "pemrograman java",
+        "spring boot",
+        "java spring"
+      ],
+      "category": "pemrograman"
+    },
+    {
+      "key": "php",
+      "aliases": [
+        "pemrograman php"
+      ],
+      "category": "pemrograman"
+    },
+    {
+      "key": "golang",
+      "aliases": [
+        "go programming",
+        "bahasa go"
+      ],
+      "category": "pemrograman"
+    },
+    {
+      "key": "c++",
+      "aliases": [
+        "cpp",
+        "bahasa c++"
+      ],
+      "category": "pemrograman"
+    },
+    {
+      "key": "c#",
+      "aliases": [
+        "csharp",
+        "unity c#",
+        ".net",
+        "asp.net"
+      ],
+      "category": "pemrograman"
+    },
+    {
+      "key": "c programming",
+      "aliases": [
+        "bahasa c",
+        "pemrograman c"
+      ],
+      "category": "pemrograman"
+    },
+    {
+      "key": "kotlin",
+      "aliases": [
+        "android kotlin",
+        "pemrograman kotlin"
+      ],
+      "category": "pemrograman"
+    },
+    {
+      "key": "swift",
+      "aliases": [
+        "ios swift",
+        "swiftui"
+      ],
+      "category": "pemrograman"
+    },
+    {
+      "key": "dart",
+      "aliases": [
+        "pemrograman dart"
+      ],
+      "category": "pemrograman"
+    },
+    {
+      "key": "rust",
+      "aliases": [
+        "pemrograman rust"
+      ],
+      "category": "pemrograman"
+    },
+    {
+      "key": "ruby",
+      "aliases": [
+        "ruby on rails"
+      ],
+      "category": "pemrograman"
+    },
+    {
+      "key": "bahasa r",
+      "aliases": [
+        "r programming",
+        "rstudio"
+      ],
+      "category": "pemrograman"
+    },
+    {
+      "key": "html/css",
+      "aliases": [
+        "html",
+        "css",
+        "html5",
+        "css3"
+      ],
+      "category": "web_mobile"
+    },
+    {
+      "key": "react",
+      "aliases": [
+        "reactjs",
+        "react.js"
+      ],
+      "category": "web_mobile"
+    },
+    {
+      "key": "next.js",
+      "aliases": [
+        "nextjs"
+      ],
+      "category": "web_mobile"
+    },
+    {
+      "key": "vue",
+      "aliases": [
+        "vuejs",
+        "vue.js",
+        "nuxt.js"
+      ],
+      "category": "web_mobile"
+    },
+    {
+      "key": "angular",
+      "aliases": [
+        "angularjs"
+      ],
+      "category": "web_mobile"
+    },
+    {
+      "key": "tailwind css",
+      "aliases": [
+        "tailwindcss",
+        "tailwind"
+      ],
+      "category": "web_mobile"
+    },
+    {
+      "key": "node.js",
+      "aliases": [
+        "nodejs",
+        "express.js",
+        "nestjs"
+      ],
+      "category": "web_mobile"
+    },
+    {
+      "key": "laravel",
+      "aliases": [
+        "framework laravel"
+      ],
+      "category": "web_mobile"
+    },
+    {
+      "key": "django",
+      "aliases": [
+        "framework django"
+      ],
+      "category": "web_mobile"
+    },
+    {
+      "key": "fastapi",
+      "aliases": [
+        "fast api"
+      ],
+      "category": "web_mobile"
+    },
+    {
+      "key": "rest api",
+      "aliases": [
+        "restful api",
+        "graphql",
+        "api integration"
+      ],
+      "category": "web_mobile"
+    },
+    {
+      "key": "flutter",
+      "aliases": [
+        "flutter mobile"
+      ],
+      "category": "web_mobile"
+    },
+    {
+      "key": "react native",
+      "aliases": [
+        "mobile react native"
+      ],
+      "category": "web_mobile"
+    },
+    {
+      "key": "wordpress",
+      "aliases": [
+        "cms wordpress"
+      ],
+      "category": "web_mobile"
+    },
+    {
+      "key": "frontend development",
+      "aliases": [
+        "front-end",
+        "web frontend"
+      ],
+      "category": "web_mobile"
+    },
+    {
+      "key": "backend development",
+      "aliases": [
+        "back-end",
+        "pengembangan backend"
+      ],
+      "category": "web_mobile"
+    },
+    {
+      "key": "data analysis",
+      "aliases": [
+        "analisis data",
+        "analitik data",
+        "data analytics"
+      ],
+      "category": "data"
+    },
+    {
+      "key": "sql",
+      "aliases": [
+        "mysql",
+        "postgresql",
+        "query database",
+        "sqlite"
+      ],
+      "category": "data"
+    },
+    {
+      "key": "nosql",
+      "aliases": [
+        "mongodb",
+        "redis",
+        "firebase",
+        "firestore"
+      ],
+      "category": "data"
+    },
+    {
+      "key": "tableau",
+      "aliases": [
+        "tableau desktop"
+      ],
+      "category": "data"
+    },
+    {
+      "key": "power bi",
+      "aliases": [
+        "microsoft power bi",
+        "powerbi"
+      ],
+      "category": "data"
+    },
+    {
+      "key": "looker studio",
+      "aliases": [
+        "google data studio",
+        "data studio"
+      ],
+      "category": "data"
+    },
+    {
+      "key": "pandas",
+      "aliases": [
+        "numpy",
+        "scikit-learn"
+      ],
+      "category": "data"
+    },
+    {
+      "key": "machine learning",
+      "aliases": [
+        "pembelajaran mesin",
+        "ml modeling"
+      ],
+      "category": "data"
+    },
+    {
+      "key": "deep learning",
+      "aliases": [
+        "pytorch",
+        "tensorflow",
+        "keras"
+      ],
+      "category": "data"
+    },
+    {
+      "key": "nlp",
+      "aliases": [
+        "natural language processing",
+        "pemrosesan bahasa alami"
+      ],
+      "category": "data"
+    },
+    {
+      "key": "computer vision",
+      "aliases": [
+        "opencv",
+        "visi komputer"
+      ],
+      "category": "data"
+    },
+    {
+      "key": "statistika",
+      "aliases": [
+        "statistik",
+        "spss",
+        "analisis statistik"
+      ],
+      "category": "data"
+    },
+    {
+      "key": "data visualization",
+      "aliases": [
+        "visualisasi data",
+        "dashboard data"
+      ],
+      "category": "data"
+    },
+    {
+      "key": "git",
+      "aliases": [
+        "github",
+        "gitlab",
+        "version control"
+      ],
+      "category": "devops"
+    },
+    {
+      "key": "docker",
+      "aliases": [
+        "containerization",
+        "docker compose"
+      ],
+      "category": "devops"
+    },
+    {
+      "key": "kubernetes",
+      "aliases": [
+        "k8s"
+      ],
+      "category": "devops"
+    },
+    {
+      "key": "linux",
+      "aliases": [
+        "linux administration",
+        "ubuntu",
+        "bash scripting"
+      ],
+      "category": "devops"
+    },
+    {
+      "key": "aws",
+      "aliases": [
+        "amazon web services"
+      ],
+      "category": "devops"
+    },
+    {
+      "key": "google cloud",
+      "aliases": [
+        "gcp",
+        "google cloud platform"
+      ],
+      "category": "devops"
+    },
+    {
+      "key": "ci/cd",
+      "aliases": [
+        "github actions",
+        "jenkins",
+        "devops"
+      ],
+      "category": "devops"
+    },
+    {
+      "key": "software testing",
+      "aliases": [
+        "qa testing",
+        "quality assurance",
+        "pengujian perangkat lunak",
+        "selenium",
+        "playwright"
+      ],
+      "category": "qa_security"
+    },
+    {
+      "key": "cybersecurity",
+      "aliases": [
+        "keamanan siber",
+        "information security",
+        "penetration testing"
+      ],
+      "category": "qa_security"
+    },
+    {
+      "key": "jaringan komputer",
+      "aliases": [
+        "networking",
+        "tcp/ip",
+        "tcp/ip networking",
+        "cisco"
+      ],
+      "category": "qa_security"
+    },
+    {
+      "key": "mikrotik",
+      "aliases": [
+        "mikrotik routing"
+      ],
+      "category": "qa_security"
     },
     {
       "key": "canva",
@@ -50,11 +570,122 @@
       "category": "desain"
     },
     {
+      "key": "adobe illustrator",
+      "aliases": [
+        "illustrator",
+        "vektor grafis"
+      ],
+      "category": "desain"
+    },
+    {
+      "key": "adobe premiere pro",
+      "aliases": [
+        "premiere pro",
+        "adobe premiere"
+      ],
+      "category": "desain"
+    },
+    {
+      "key": "after effects",
+      "aliases": [
+        "adobe after effects",
+        "motion graphics"
+      ],
+      "category": "desain"
+    },
+    {
+      "key": "capcut",
+      "aliases": [
+        "editing capcut"
+      ],
+      "category": "desain"
+    },
+    {
+      "key": "ui/ux design",
+      "aliases": [
+        "ui/ux",
+        "ui ux",
+        "wireframing",
+        "prototyping",
+        "user research"
+      ],
+      "category": "desain"
+    },
+    {
+      "key": "desain grafis",
+      "aliases": [
+        "graphic design",
+        "coreldraw",
+        "adobe indesign",
+        "layout desain"
+      ],
+      "category": "desain"
+    },
+    {
+      "key": "blender",
+      "aliases": [
+        "blender 3d",
+        "3d modeling"
+      ],
+      "category": "desain"
+    },
+    {
+      "key": "fotografi",
+      "aliases": [
+        "photography",
+        "fotografi produk",
+        "product photography"
+      ],
+      "category": "desain"
+    },
+    {
+      "key": "video editing",
+      "aliases": [
+        "penyuntingan video",
+        "davinci resolve"
+      ],
+      "category": "desain"
+    },
+    {
       "key": "copywriting",
       "aliases": [
         "penulisan konten",
         "content writing",
         "menulis konten"
+      ],
+      "category": "komunikasi"
+    },
+    {
+      "key": "public speaking",
+      "aliases": [
+        "berbicara di depan umum",
+        "presentasi",
+        "mc"
+      ],
+      "category": "komunikasi"
+    },
+    {
+      "key": "jurnalistik",
+      "aliases": [
+        "journalism",
+        "penulisan berita",
+        "reportase"
+      ],
+      "category": "komunikasi"
+    },
+    {
+      "key": "penulisan teknis",
+      "aliases": [
+        "technical writing",
+        "dokumentasi teknis"
+      ],
+      "category": "komunikasi"
+    },
+    {
+      "key": "penerjemahan",
+      "aliases": [
+        "translation",
+        "penerjemah"
       ],
       "category": "komunikasi"
     },
@@ -68,15 +699,6 @@
       "category": "pr"
     },
     {
-      "key": "social media management",
-      "aliases": [
-        "manajemen media sosial",
-        "social media",
-        "pengelolaan media sosial"
-      ],
-      "category": "pemasaran"
-    },
-    {
       "key": "event management",
       "aliases": [
         "manajemen acara",
@@ -86,13 +708,22 @@
       "category": "pr"
     },
     {
-      "key": "public speaking",
+      "key": "public relations",
       "aliases": [
-        "berbicara di depan umum",
-        "presentasi",
-        "mc"
+        "kehumasan",
+        "strategi humas",
+        "komunikasi korporat"
       ],
-      "category": "komunikasi"
+      "category": "pr"
+    },
+    {
+      "key": "social media management",
+      "aliases": [
+        "manajemen media sosial",
+        "social media",
+        "pengelolaan media sosial"
+      ],
+      "category": "pemasaran"
     },
     {
       "key": "seo",
@@ -102,36 +733,120 @@
       "category": "pemasaran"
     },
     {
-      "key": "data analysis",
+      "key": "search engine marketing",
       "aliases": [
-        "analisis data",
-        "analitik data"
+        "google ads",
+        "paid search"
       ],
-      "category": "data"
+      "category": "pemasaran"
     },
     {
-      "key": "sql",
+      "key": "digital marketing",
       "aliases": [
-        "mysql",
-        "postgresql",
-        "query database"
+        "pemasaran digital",
+        "performance marketing"
       ],
-      "category": "data"
+      "category": "pemasaran"
     },
     {
-      "key": "python",
+      "key": "meta ads",
       "aliases": [
-        "pemrograman python"
+        "facebook ads",
+        "instagram ads",
+        "tiktok ads"
       ],
-      "category": "pemrograman"
+      "category": "pemasaran"
     },
     {
-      "key": "javascript",
+      "key": "google analytics",
       "aliases": [
-        "js",
-        "pemrograman javascript"
+        "ga4",
+        "web analytics"
       ],
-      "category": "pemrograman"
+      "category": "pemasaran"
+    },
+    {
+      "key": "e-commerce",
+      "aliases": [
+        "marketplace",
+        "shopee",
+        "tokopedia",
+        "shopee seller center",
+        "pengelolaan toko online"
+      ],
+      "category": "pemasaran"
+    },
+    {
+      "key": "riset pasar",
+      "aliases": [
+        "market research",
+        "consumer insights",
+        "survei pasar"
+      ],
+      "category": "pemasaran"
+    },
+    {
+      "key": "akuntansi",
+      "aliases": [
+        "akuntansi dasar",
+        "pembukuan",
+        "bookkeeping",
+        "accurate",
+        "jurnal akuntansi"
+      ],
+      "category": "bisnis"
+    },
+    {
+      "key": "analisis keuangan",
+      "aliases": [
+        "financial analysis",
+        "financial modeling"
+      ],
+      "category": "bisnis"
+    },
+    {
+      "key": "perpajakan",
+      "aliases": [
+        "pajak",
+        "brevet pajak",
+        "e-faktur",
+        "audit pajak"
+      ],
+      "category": "bisnis"
+    },
+    {
+      "key": "audit",
+      "aliases": [
+        "internal audit",
+        "audit keuangan"
+      ],
+      "category": "bisnis"
+    },
+    {
+      "key": "business development",
+      "aliases": [
+        "pengembangan bisnis",
+        "kemitraan bisnis"
+      ],
+      "category": "bisnis"
+    },
+    {
+      "key": "sales",
+      "aliases": [
+        "penjualan",
+        "b2b sales",
+        "account executive"
+      ],
+      "category": "bisnis"
+    },
+    {
+      "key": "administrasi perkantoran",
+      "aliases": [
+        "administrasi umum",
+        "pengarsipan",
+        "kesekretariatan"
+      ],
+      "category": "bisnis"
     },
     {
       "key": "project management",
@@ -141,12 +856,150 @@
       "category": "manajemen"
     },
     {
+      "key": "product management",
+      "aliases": [
+        "manajemen produk",
+        "product roadmap"
+      ],
+      "category": "manajemen"
+    },
+    {
+      "key": "scrum",
+      "aliases": [
+        "agile",
+        "metodologi agile",
+        "sprint planning"
+      ],
+      "category": "manajemen"
+    },
+    {
+      "key": "manajemen sdm",
+      "aliases": [
+        "human resources",
+        "rekrutmen sdm",
+        "talent acquisition",
+        "payroll"
+      ],
+      "category": "manajemen"
+    },
+    {
+      "key": "supply chain",
+      "aliases": [
+        "rantai pasok",
+        "manajemen logistik",
+        "procurement",
+        "pengadaan barang"
+      ],
+      "category": "manajemen"
+    },
+    {
+      "key": "autocad",
+      "aliases": [
+        "cad 2d",
+        "gambar teknik",
+        "drafting cad"
+      ],
+      "category": "teknik"
+    },
+    {
+      "key": "solidworks",
+      "aliases": [
+        "solid works",
+        "cad 3d"
+      ],
+      "category": "teknik"
+    },
+    {
+      "key": "sketchup",
+      "aliases": [
+        "3d sketchup"
+      ],
+      "category": "teknik"
+    },
+    {
+      "key": "revit",
+      "aliases": [
+        "autodesk revit",
+        "bim"
+      ],
+      "category": "teknik"
+    },
+    {
+      "key": "gis",
+      "aliases": [
+        "arcgis",
+        "qgis",
+        "sistem informasi geografis",
+        "pemetaan spasial"
+      ],
+      "category": "teknik"
+    },
+    {
+      "key": "lean manufacturing",
+      "aliases": [
+        "kaizen",
+        "analisis proses manufaktur"
+      ],
+      "category": "teknik"
+    },
+    {
+      "key": "six sigma",
+      "aliases": [
+        "quality control",
+        "pengendalian mutu"
+      ],
+      "category": "teknik"
+    },
+    {
+      "key": "legal drafting",
+      "aliases": [
+        "penyusunan draf perjanjian",
+        "review kontrak",
+        "penyusunan kontrak"
+      ],
+      "category": "hukum"
+    },
+    {
+      "key": "riset hukum",
+      "aliases": [
+        "legal research",
+        "kepatuhan hukum",
+        "hukum korporasi"
+      ],
+      "category": "hukum"
+    },
+    {
       "key": "bahasa inggris",
       "aliases": [
         "english",
         "english proficiency",
         "toefl",
-        "ielts"
+        "ielts",
+        "bahasa inggris aktif"
+      ],
+      "category": "bahasa"
+    },
+    {
+      "key": "bahasa jepang",
+      "aliases": [
+        "jlpt",
+        "japanese"
+      ],
+      "category": "bahasa"
+    },
+    {
+      "key": "bahasa mandarin",
+      "aliases": [
+        "hsk",
+        "mandarin"
+      ],
+      "category": "bahasa"
+    },
+    {
+      "key": "bahasa korea",
+      "aliases": [
+        "topik",
+        "korean"
       ],
       "category": "bahasa"
     },
@@ -166,9 +1019,132 @@
         "kemampuan komunikasi"
       ],
       "category": "soft"
+    },
+    {
+      "key": "kepemimpinan",
+      "aliases": [
+        "leadership",
+        "memimpin tim"
+      ],
+      "category": "soft"
+    },
+    {
+      "key": "problem solving",
+      "aliases": [
+        "pemecahan masalah",
+        "analytical thinking",
+        "critical thinking",
+        "berpikir analitis"
+      ],
+      "category": "soft"
+    },
+    {
+      "key": "manajemen waktu",
+      "aliases": [
+        "time management"
+      ],
+      "category": "soft"
+    },
+    {
+      "key": "negosiasi",
+      "aliases": [
+        "negotiation",
+        "kemampuan negosiasi"
+      ],
+      "category": "soft"
     }
   ],
   "majors": [
+    {
+      "key": "teknik informatika",
+      "aliases": [
+        "informatika",
+        "ilmu komputer",
+        "sistem informasi",
+        "teknologi informasi",
+        "computer science"
+      ],
+      "group": "teknologi"
+    },
+    {
+      "key": "rekayasa perangkat lunak",
+      "aliases": [
+        "rpl"
+      ],
+      "group": "teknologi"
+    },
+    {
+      "key": "teknik komputer",
+      "aliases": [
+        "sistem komputer",
+        "computer engineering"
+      ],
+      "group": "teknologi"
+    },
+    {
+      "key": "sains data",
+      "aliases": [
+        "teknologi sains data",
+        "ilmu data"
+      ],
+      "group": "teknologi"
+    },
+    {
+      "key": "keamanan siber",
+      "aliases": [
+        "rekayasa keamanan siber"
+      ],
+      "group": "teknologi"
+    },
+    {
+      "key": "manajemen informatika",
+      "aliases": [
+        "sistem informasi akuntansi",
+        "komputerisasi akuntansi"
+      ],
+      "group": "teknologi"
+    },
+    {
+      "key": "desain komunikasi visual",
+      "aliases": [
+        "dkv",
+        "desain grafis",
+        "visual communication design"
+      ],
+      "group": "desain"
+    },
+    {
+      "key": "desain produk",
+      "aliases": [
+        "desain industri"
+      ],
+      "group": "desain"
+    },
+    {
+      "key": "desain interior",
+      "aliases": [
+        "interior design"
+      ],
+      "group": "desain"
+    },
+    {
+      "key": "film dan animasi",
+      "aliases": [
+        "animasi",
+        "film dan televisi",
+        "seni rupa",
+        "kriya"
+      ],
+      "group": "desain"
+    },
+    {
+      "key": "arsitektur",
+      "aliases": [
+        "teknik arsitektur",
+        "architecture"
+      ],
+      "group": "desain"
+    },
     {
       "key": "ilmu komunikasi",
       "aliases": [
@@ -176,43 +1152,351 @@
         "public relations",
         "hubungan masyarakat",
         "jurnalistik",
-        "broadcasting"
+        "broadcasting",
+        "ilkom",
+        "humas"
       ],
       "group": "sosial"
     },
     {
-      "key": "teknik informatika",
+      "key": "psikologi",
       "aliases": [
-        "informatika",
-        "ilmu komputer",
-        "sistem informasi",
-        "teknologi informasi"
+        "ilmu psikologi",
+        "psychology"
       ],
-      "group": "teknologi"
+      "group": "sosial"
+    },
+    {
+      "key": "hubungan internasional",
+      "aliases": [
+        "international relations"
+      ],
+      "group": "sosial"
+    },
+    {
+      "key": "administrasi publik",
+      "aliases": [
+        "ilmu administrasi negara",
+        "administrasi negara",
+        "kebijakan publik"
+      ],
+      "group": "sosial"
+    },
+    {
+      "key": "ilmu politik",
+      "aliases": [
+        "ilmu pemerintahan"
+      ],
+      "group": "sosial"
+    },
+    {
+      "key": "sosiologi",
+      "aliases": [
+        "antropologi",
+        "kesejahteraan sosial"
+      ],
+      "group": "sosial"
+    },
+    {
+      "key": "pariwisata dan perhotelan",
+      "aliases": [
+        "pariwisata",
+        "perhotelan",
+        "usaha perjalanan wisata",
+        "hospitality"
+      ],
+      "group": "sosial"
+    },
+    {
+      "key": "ilmu perpustakaan",
+      "aliases": [
+        "perpustakaan dan sains informasi",
+        "kearsipan"
+      ],
+      "group": "sosial"
     },
     {
       "key": "manajemen",
       "aliases": [
         "bisnis",
         "administrasi bisnis",
-        "manajemen bisnis"
+        "manajemen bisnis",
+        "manajemen operasional",
+        "manajemen sumber daya manusia"
       ],
       "group": "ekonomi"
     },
     {
       "key": "akuntansi",
       "aliases": [
-        "akuntan"
+        "akuntan",
+        "accounting"
       ],
       "group": "ekonomi"
     },
     {
-      "key": "desain komunikasi visual",
+      "key": "ilmu ekonomi",
       "aliases": [
-        "dkv",
-        "desain grafis"
+        "ekonomi pembangunan",
+        "ekonomi studi pembangunan",
+        "ekonomi syariah"
       ],
-      "group": "desain"
+      "group": "ekonomi"
+    },
+    {
+      "key": "keuangan dan perbankan",
+      "aliases": [
+        "perbankan",
+        "perbankan syariah",
+        "ilmu keuangan"
+      ],
+      "group": "ekonomi"
+    },
+    {
+      "key": "bisnis digital",
+      "aliases": [
+        "digital business",
+        "kewirausahaan",
+        "entrepreneurship"
+      ],
+      "group": "ekonomi"
+    },
+    {
+      "key": "pemasaran",
+      "aliases": [
+        "manajemen pemasaran",
+        "ilmu pemasaran"
+      ],
+      "group": "ekonomi"
+    },
+    {
+      "key": "perpajakan",
+      "aliases": [
+        "administrasi perpajakan"
+      ],
+      "group": "ekonomi"
+    },
+    {
+      "key": "hukum",
+      "aliases": [
+        "ilmu hukum",
+        "hukum bisnis",
+        "hukum ekonomi syariah"
+      ],
+      "group": "hukum"
+    },
+    {
+      "key": "teknik industri",
+      "aliases": [
+        "industrial engineering",
+        "manajemen rekayasa"
+      ],
+      "group": "teknik"
+    },
+    {
+      "key": "teknik elektro",
+      "aliases": [
+        "teknik listrik",
+        "teknik telekomunikasi",
+        "electrical engineering"
+      ],
+      "group": "teknik"
+    },
+    {
+      "key": "teknik mesin",
+      "aliases": [
+        "mechanical engineering",
+        "teknik otomotif"
+      ],
+      "group": "teknik"
+    },
+    {
+      "key": "teknik sipil",
+      "aliases": [
+        "civil engineering",
+        "teknik konstruksi"
+      ],
+      "group": "teknik"
+    },
+    {
+      "key": "teknik kimia",
+      "aliases": [
+        "chemical engineering",
+        "teknik bioproses"
+      ],
+      "group": "teknik"
+    },
+    {
+      "key": "teknik mekatronika",
+      "aliases": [
+        "mekatronika",
+        "teknik robotika",
+        "teknik otomasi"
+      ],
+      "group": "teknik"
+    },
+    {
+      "key": "teknik lingkungan",
+      "aliases": [
+        "environmental engineering",
+        "teknik penyehatan"
+      ],
+      "group": "teknik"
+    },
+    {
+      "key": "teknik material",
+      "aliases": [
+        "teknik metalurgi",
+        "teknik pertambangan",
+        "teknik perminyakan",
+        "teknik geologi"
+      ],
+      "group": "teknik"
+    },
+    {
+      "key": "perencanaan wilayah dan kota",
+      "aliases": [
+        "pwk",
+        "planologi",
+        "teknik geodesi",
+        "teknik geomatika"
+      ],
+      "group": "teknik"
+    },
+    {
+      "key": "statistika",
+      "aliases": [
+        "ilmu statistika",
+        "aktuaria",
+        "ilmu aktuaria"
+      ],
+      "group": "sains"
+    },
+    {
+      "key": "matematika",
+      "aliases": [
+        "ilmu matematika",
+        "pendidikan matematika"
+      ],
+      "group": "sains"
+    },
+    {
+      "key": "fisika",
+      "aliases": [
+        "ilmu fisika",
+        "geofisika",
+        "teknik fisika"
+      ],
+      "group": "sains"
+    },
+    {
+      "key": "kimia",
+      "aliases": [
+        "ilmu kimia",
+        "biokimia",
+        "analis kimia"
+      ],
+      "group": "sains"
+    },
+    {
+      "key": "biologi",
+      "aliases": [
+        "ilmu biologi",
+        "bioteknologi",
+        "mikrobiologi"
+      ],
+      "group": "sains"
+    },
+    {
+      "key": "farmasi",
+      "aliases": [
+        "ilmu farmasi",
+        "apoteker"
+      ],
+      "group": "kesehatan"
+    },
+    {
+      "key": "kesehatan masyarakat",
+      "aliases": [
+        "kesmas",
+        "keselamatan dan kesehatan kerja",
+        "kesehatan lingkungan"
+      ],
+      "group": "kesehatan"
+    },
+    {
+      "key": "ilmu gizi",
+      "aliases": [
+        "gizi",
+        "nutrisi"
+      ],
+      "group": "kesehatan"
+    },
+    {
+      "key": "kedokteran",
+      "aliases": [
+        "pendidikan dokter",
+        "kedokteran gigi"
+      ],
+      "group": "kesehatan"
+    },
+    {
+      "key": "keperawatan",
+      "aliases": [
+        "ilmu keperawatan",
+        "kebidanan",
+        "fisioterapi"
+      ],
+      "group": "kesehatan"
+    },
+    {
+      "key": "sastra inggris",
+      "aliases": [
+        "pendidikan bahasa inggris",
+        "english literature"
+      ],
+      "group": "bahasa_pendidikan"
+    },
+    {
+      "key": "sastra indonesia",
+      "aliases": [
+        "pendidikan bahasa indonesia",
+        "sastra jepang",
+        "sastra mandarin"
+      ],
+      "group": "bahasa_pendidikan"
+    },
+    {
+      "key": "pendidikan",
+      "aliases": [
+        "ilmu pendidikan",
+        "teknologi pendidikan",
+        "pgpaud",
+        "pgsd",
+        "bimbingan dan konseling"
+      ],
+      "group": "bahasa_pendidikan"
+    },
+    {
+      "key": "agribisnis",
+      "aliases": [
+        "agroteknologi",
+        "agronomi",
+        "ilmu tanah",
+        "kehutanan",
+        "peternakan",
+        "perikanan"
+      ],
+      "group": "pertanian"
+    },
+    {
+      "key": "teknologi pangan",
+      "aliases": [
+        "ilmu dan teknologi pangan",
+        "teknologi hasil pertanian",
+        "teknologi industri pertanian"
+      ],
+      "group": "pertanian"
     }
   ]
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { QueryClientContext } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Check, Plus, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { Mascot } from "@/components/brand/mascot";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,6 +9,7 @@ import { useContext, useState, type FormEvent } from "react";
 
 import { CvImportCard } from "@/components/domain/cv-import-card";
 import { ExperienceEditor } from "@/components/domain/experience-editor";
+import { SkillPicker } from "@/components/domain/skill-picker";
 import { onboardingCopy as copy } from "@/lib/copy/onboarding";
 import { DOCUMENT_OPTIONS } from "@/lib/data/documents";
 import skillsData from "@/lib/data/skills.json";
@@ -26,6 +27,9 @@ import { cn } from "@/lib/utils";
 
 const SEMESTERS = Array.from({ length: 14 }, (_, index) => String(index + 1));
 const MAX_SKILLS = 20;
+const MAJOR_SUGGESTIONS = skillsData.majors.map((item) =>
+  item.key.replace(/\b\w/g, (ch) => ch.toUpperCase()),
+);
 
 export type StartingProfile = {
   programName: string;
@@ -64,7 +68,6 @@ export function MulaiWizard({
   const [experiences, setExperiences] = useState<ProfileExperience[]>(
     initial.experiences ?? [],
   );
-  const [customSkill, setCustomSkill] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -93,18 +96,6 @@ export function MulaiWizard({
         normalizeExperiences([...current, ...parsed.experiences]),
       );
     }
-  }
-
-  function addCustomSkill() {
-    const key = customSkill.trim().toLowerCase().replace(/\s+/g, " ");
-    if (!key) return;
-    if (!skills.includes(key) && skills.length >= MAX_SKILLS) {
-      setError(`Maksimal ${MAX_SKILLS} keterampilan.`);
-      return;
-    }
-    setSkills((current) => normalizeSkills([...current, key], MAX_SKILLS));
-    setCustomSkill("");
-    setError(null);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -246,12 +237,18 @@ export function MulaiWizard({
                 id="program"
                 name="program"
                 type="text"
+                list="mulai-major-suggestions"
                 value={programName}
                 onChange={(event) => setProgramName(event.target.value)}
                 maxLength={120}
                 placeholder={copy.study.programPlaceholder}
                 className="min-h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink"
               />
+              <datalist id="mulai-major-suggestions">
+                {MAJOR_SUGGESTIONS.map((major) => (
+                  <option key={major} value={major} />
+                ))}
+              </datalist>
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -325,77 +322,11 @@ export function MulaiWizard({
               </p>
             </div>
 
-            {skills.length > 0 ? (
-              <ul
-                className="flex flex-wrap gap-2"
-                aria-label="Keterampilan dipilih"
-              >
-                {skills.map((skill) => (
-                  <li key={skill}>
-                    <button
-                      type="button"
-                      onClick={() => setSkills(toggleValue(skills, skill))}
-                      aria-label={copy.skills.remove(skill)}
-                      className="flex min-h-11 items-center gap-1.5 rounded-pill bg-navy px-3.5 font-body text-sm font-medium text-white transition-colors hover:bg-navy-2"
-                    >
-                      {skill}
-                      <X className="size-3.5" aria-hidden="true" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-
-            <div className="flex flex-wrap gap-2">
-              {skillsData.skills
-                .filter((skill) => !skills.includes(skill.key))
-                .map((skill) => (
-                  <button
-                    key={skill.key}
-                    type="button"
-                    onClick={() =>
-                      setSkills(
-                        normalizeSkills([...skills, skill.key], MAX_SKILLS),
-                      )
-                    }
-                    className="flex min-h-11 items-center gap-1 rounded-pill border border-line bg-white px-3.5 font-body text-sm text-ink-muted transition-colors hover:border-action hover:text-action"
-                  >
-                    <Plus className="size-3.5" aria-hidden="true" />
-                    {skill.key}
-                  </button>
-                ))}
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="custom-skill"
-                className="font-body text-sm font-medium text-ink"
-              >
-                {copy.skills.inputLabel}
-              </label>
-              <div className="flex gap-2">
-                <input
-                  id="custom-skill"
-                  value={customSkill}
-                  onChange={(event) => setCustomSkill(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      addCustomSkill();
-                    }
-                  }}
-                  placeholder={copy.skills.inputPlaceholder}
-                  className="min-h-11 min-w-0 flex-1 rounded-sm border border-line bg-white px-3 font-body text-base text-ink"
-                />
-                <button
-                  type="button"
-                  onClick={addCustomSkill}
-                  className="flex min-h-11 items-center rounded-sm border border-line bg-white px-4 font-body text-sm font-semibold text-navy transition-colors hover:bg-cloud"
-                >
-                  {copy.skills.add}
-                </button>
-              </div>
-            </div>
+            <SkillPicker
+              id="custom-skill"
+              skills={skills}
+              onChange={setSkills}
+            />
 
             <div className="border-t border-line pt-4">
               <ExperienceEditor
