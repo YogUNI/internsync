@@ -76,12 +76,21 @@ def merge_field(name: str, base: Field[Any], extra: Field[Any]) -> Field[Any]:
         return base
     if base.status == "tidak_disebutkan" or base.value is None:
         return extra
-    if name in NUMERIC_FIELDS:
-        return base
     if base.value == extra.value:
         evidence = list(base.evidence)
         evidence.extend(item for item in extra.evidence if item not in evidence)
         return base.model_copy(update={"evidence": evidence})
+    if name in NUMERIC_FIELDS:
+        # High-confidence deterministic Tier 1 numbers stay authoritative; low-confidence
+        # or ambiguous Tier 1 numbers conflicting with a grounded Tier 3 value surface as `ambigu`.
+        if base.status == "ditemukan" and base.confidence >= 0.85:
+            return base
+        return Field(
+            value=base.value,
+            status="ambigu",
+            confidence=0.4,
+            evidence=list(base.evidence) + list(extra.evidence),
+        )
     return Field(
         value=base.value,
         status="ambigu",

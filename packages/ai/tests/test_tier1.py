@@ -98,3 +98,47 @@ def test_benefit_certificate_is_not_counted_as_required_document() -> None:
     )
     fields = tier1(text, today=TODAY)
     assert fields["required_documents"].value == ["cv", "portofolio"]
+
+
+def test_work_mode_online_registration_does_not_override_onsite() -> None:
+    onsite_with_online_apply = (
+        "Pendaftaran online melalui formulir website. "
+        "Tahap wawancara online, penempatan WFO di kantor Jakarta."
+    )
+    fields = tier1(onsite_with_online_apply, today=TODAY)
+    assert fields["work_mode"].value == "onsite"
+
+    apply_only_online = "Pendaftaran online dibuka untuk semua mahasiswa. Seleksi online."
+    fields_apply = tier1(apply_only_online, today=TODAY)
+    assert fields_apply["work_mode"].status == "tidak_disebutkan"
+
+    remote_work = "Sistem kerja: full online (magang secara online dari mana saja)."
+    fields_remote = tier1(remote_work, today=TODAY)
+    assert fields_remote["work_mode"].value == "remote"
+
+
+def test_duration_excludes_age_and_experience_and_prefers_hinted_line() -> None:
+    text = (
+        "Syarat:\n"
+        "- Usia maksimal 24 tahun\n"
+        "- Pengalaman organisasi minimal 1 tahun\n"
+        "- Evaluasi 1 bulan pertama\n"
+        "- Durasi magang: 6 bulan\n"
+    )
+    fields = tier1(text, today=TODAY)
+    assert fields["duration_months"].status == "ditemukan"
+    assert fields["duration_months"].value == 6.0
+    assert fields["duration_months"].confidence == 0.9
+
+    noise_only = "Usia maksimal 25 tahun dengan pengalaman 2 tahun di organisasi kampus."
+    fields_noise = tier1(noise_only, today=TODAY)
+    assert fields_noise["duration_months"].status == "tidak_disebutkan"
+
+
+def test_start_date_ignores_registration_open_phrase() -> None:
+    text = (
+        "Pendaftaran mulai dibuka 10 Januari 2027.\n"
+        "Mulai magang: 1 Februari 2027."
+    )
+    fields = tier1(text, today=TODAY)
+    assert fields["start_date"].value == "2027-02-01"
