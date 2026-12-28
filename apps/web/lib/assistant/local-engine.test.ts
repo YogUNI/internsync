@@ -33,7 +33,7 @@ describe("browser-local Indonesian Assistant NLP engine (MAT-16, MAT-18)", () =>
       [
         "tambahin pengalaman magang frontend di PT Karya Digital Jan 2025 - Jun 2025",
         "add_experience",
-        {},
+        { organization: "PT Karya Digital" },
       ],
       [
         "tolong bedah lowongan ini https://karir.contoh.id/intern-data",
@@ -43,7 +43,7 @@ describe("browser-local Indonesian Assistant NLP engine (MAT-16, MAT-18)", () =>
       ["gw layak gak buat loker PR tadi?", "check_eligibility", {}],
       ["cek dong loker yg deadlinenya mepet dalam 5 hari", "list_urgent", { days_threshold: 5 }],
       ["tlg pindahin loker PR intern ke dilamar", "move_application", { target_status: "applied" }],
-      ["udah kelar bikin cv buat loker raksa", "toggle_task", { done: true }],
+      ["udah kelar bikin cv buat loker raksa", "toggle_task", { done: true, task_query: "cv" }],
       ["apa aja yg blm gw kerjain buat loker ini?", "check_plan", {}],
       ["buka halaman papan dong", "navigate", { route: "/papan" }],
       [
