@@ -16,6 +16,7 @@ import argparse
 import datetime as dt
 import json
 import math
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -172,13 +173,15 @@ def train_indobertweet_assistant(
     seed_results: list[dict[str, Any]] = []
     history_by_seed: dict[str, list[dict[str, Any]]] = {}
     best_seed_score = -1.0
-    best_seed_dir: Path | None = None
+    best_ckpt_dir = out_dir / "best"
     best_temp = 1.0
     best_tau = 0.55
 
     for seed in seeds:
         torch.manual_seed(seed)
         seed_dir = out_dir / f"seed_{seed}"
+        if seed_dir.exists():
+            shutil.rmtree(seed_dir, ignore_errors=True)
         model = AutoModelForSequenceClassification.from_pretrained(
             model_name,
             num_labels=len(ALL_INTENTS),
@@ -202,7 +205,8 @@ def train_indobertweet_assistant(
             load_best_model_at_end=True,
             metric_for_best_model="macro_f1",
             greater_is_better=True,
-            save_total_limit=2,
+            save_total_limit=1,
+            save_only_model=True,
             bf16=use_bf16,
             fp16=use_fp16,
             dataloader_num_workers=0,  # Mandatory on Windows (docs/16 §3.5)
@@ -247,10 +251,6 @@ def train_indobertweet_assistant(
                 best_obj = obj
                 chosen_tau = tau
 
-        best_ckpt_dir = seed_dir / "best"
-        trainer.save_model(str(best_ckpt_dir))
-        tokenizer.save_pretrained(str(best_ckpt_dir))
-
         # Held-out test evaluation for this seed
         test_out = trainer.predict(ds_test)
         test_probs = _softmax(test_out.predictions, temperature=temp)
@@ -269,9 +269,18 @@ def train_indobertweet_assistant(
         )
         if val_f1 > best_seed_score:
             best_seed_score = val_f1
-            best_seed_dir = best_ckpt_dir
             best_temp = temp
             best_tau = chosen_tau
+            if best_ckpt_dir.exists():
+                shutil.rmtree(best_ckpt_dir, ignore_errors=True)
+            trainer.save_model(str(best_ckpt_dir))
+            tokenizer.save_pretrained(str(best_ckpt_dir))
+
+        # Reclaim intermediate checkpoint disk space before next seed
+        del trainer, model
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+        shutil.rmtree(seed_dir, ignore_errors=True)
 
     # Plot Train vs Val Loss proof for PKM-KI
     _plot_loss_curves(history_by_seed, out_dir / "loss_curves.png")
@@ -279,7 +288,7 @@ def train_indobertweet_assistant(
         json.dumps(history_by_seed, indent=2) + "\n", encoding="utf-8"
     )
 
-    assert best_seed_dir is not None
+    assert best_ckpt_dir.is_dir()
     # Export best checkpoint to ONNX INT8 CPU & measure real CPU latency
     onnx_dir = out_dir / "onnx_int8"
     onnx_dir.mkdir(parents=True, exist_ok=True)
@@ -289,7 +298,7 @@ def train_indobertweet_assistant(
         from optimum.onnxruntime.configuration import AutoQuantizationConfig
 
         ort_model = ORTModelForSequenceClassification.from_pretrained(
-            str(best_seed_dir), export=True
+            str(best_ckpt_dir), export=True
         )
         raw_onnx_dir = out_dir / "onnx_fp32"
         ort_model.save_pretrained(str(raw_onnx_dir))
@@ -299,12 +308,13 @@ def train_indobertweet_assistant(
         qconfig = AutoQuantizationConfig.avx2(is_static=False, per_channel=False)
         quantizer.quantize(save_dir=str(onnx_dir), quantization_config=qconfig)
         tokenizer.save_pretrained(str(onnx_dir))
+        shutil.rmtree(raw_onnx_dir, ignore_errors=True)
         onnx_exported = True
     except Exception as exc:
         print(f"[warn] ONNX INT8 export dilewati: {exc}")
 
     # Full held-out report using best checkpoint on CPU
-    best_model = AutoModelForSequenceClassification.from_pretrained(str(best_seed_dir)).to("cpu")
+    best_model = AutoModelForSequenceClassification.from_pretrained(str(best_ckpt_dir)).to("cpu")
     best_model.eval()
     test_examples = [
         AssistantExample.model_validate({k: v for k, v in r.items() if k != "augmented"})

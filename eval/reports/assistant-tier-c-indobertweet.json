@@ -1,0 +1,112 @@
+{
+  "generated_at": "2026-12-28T13:56:47+00:00",
+  "tier_label": "tier-c-indobertweet-base-uncased",
+  "dataset": "assistant_corpus.jsonl",
+  "split": "test",
+  "total": 45,
+  "intent_accuracy": 1.0,
+  "intent_macro_f1": 1.0,
+  "slot_precision": 0.7368,
+  "slot_recall": 0.84,
+  "slot_f1": 0.785,
+  "oos_total": 9,
+  "oos_false_triggers": 0,
+  "oos_false_trigger_rate": 0.0,
+  "ece": 0.0001,
+  "latency_p50_ms": 38.97,
+  "latency_p95_ms": 83.29,
+  "per_intent": [
+    {
+      "intent": "update_profile",
+      "support": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "add_experience",
+      "support": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "extract_posting",
+      "support": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "check_eligibility",
+      "support": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "list_urgent",
+      "support": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "move_application",
+      "support": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "toggle_task",
+      "support": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "check_plan",
+      "support": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "navigate",
+      "support": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "start_practice",
+      "support": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "explain_feature",
+      "support": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "undo_last_action",
+      "support": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "out_of_scope",
+      "support": 9,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    }
+  ],
+  "top_confusions": []
+}

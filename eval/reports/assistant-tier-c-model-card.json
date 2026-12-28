@@ -1,0 +1,177 @@
+{
+  "generated_at": "2026-12-28T13:56:47+00:00",
+  "tier": "tier-c-indobertweet",
+  "base_model": "indolem/indobertweet-base-uncased",
+  "max_epochs": 25,
+  "early_stopping_patience": 4,
+  "dataloader_num_workers": 0,
+  "bf16": true,
+  "seeds": [
+    42,
+    1337,
+    2026
+  ],
+  "seed_results": [
+    {
+      "seed": 42,
+      "best_val_macro_f1": 1.0,
+      "test_macro_f1": 1.0,
+      "temperature": 0.3,
+      "tau": 0.4,
+      "stopped_epoch": 10.0
+    },
+    {
+      "seed": 1337,
+      "best_val_macro_f1": 0.9736,
+      "test_macro_f1": 1.0,
+      "temperature": 0.6071,
+      "tau": 0.4,
+      "stopped_epoch": 9.0
+    },
+    {
+      "seed": 2026,
+      "best_val_macro_f1": 0.9736,
+      "test_macro_f1": 1.0,
+      "temperature": 0.7172,
+      "tau": 0.4,
+      "stopped_epoch": 10.0
+    }
+  ],
+  "test_macro_f1_mean": 1.0,
+  "test_macro_f1_std": 0.0,
+  "best_temperature": 0.3,
+  "best_tau": 0.4,
+  "onnx_int8_exported": true,
+  "held_out_test_metrics": {
+    "generated_at": "2026-12-28T13:56:47+00:00",
+    "tier_label": "tier-c-indobertweet-base-uncased",
+    "dataset": "assistant_corpus.jsonl",
+    "split": "test",
+    "total": 45,
+    "intent_accuracy": 1.0,
+    "intent_macro_f1": 1.0,
+    "slot_precision": 0.7368,
+    "slot_recall": 0.84,
+    "slot_f1": 0.785,
+    "oos_total": 9,
+    "oos_false_triggers": 0,
+    "oos_false_trigger_rate": 0.0,
+    "ece": 0.0001,
+    "latency_p50_ms": 38.97,
+    "latency_p95_ms": 83.29,
+    "per_intent": [
+      {
+        "intent": "update_profile",
+        "support": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      {
+        "intent": "add_experience",
+        "support": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      {
+        "intent": "extract_posting",
+        "support": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      {
+        "intent": "check_eligibility",
+        "support": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      {
+        "intent": "list_urgent",
+        "support": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      {
+        "intent": "move_application",
+        "support": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      {
+        "intent": "toggle_task",
+        "support": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      {
+        "intent": "check_plan",
+        "support": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      {
+        "intent": "navigate",
+        "support": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      {
+        "intent": "start_practice",
+        "support": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      {
+        "intent": "explain_feature",
+        "support": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      {
+        "intent": "undo_last_action",
+        "support": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      {
+        "intent": "out_of_scope",
+        "support": 9,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      }
+    ],
+    "top_confusions": []
+  },
+  "hardware_spec": {
+    "os": "Windows 11 (10.0.26300)",
+    "machine": "AMD64",
+    "python": "3.13.5",
+    "cpu_processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "cpu_logical_cores": 16,
+    "ram_total_gb": 15.73,
+    "ram_available_gb": 2.29,
+    "cpu_physical_cores": 10,
+    "disk_free_gb": 34.11,
+    "torch_version": "2.6.0+cu124",
+    "cuda_available": true,
+    "cuda_version": "12.4",
+    "gpu_name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "gpu_vram_total_gb": 8.0,
+    "gpu_vram_free_gb": 6.39,
+    "gpu_compute_capability": "8.9",
+    "bf16_supported": true,
+    "nvidia_smi": "NVIDIA GeForce RTX 4060 Laptop GPU, 8188 MiB, 7313 MiB, 573.22"
+  }
+}

@@ -215,7 +215,8 @@ def train_single_seed(
         load_best_model_at_end=True,
         metric_for_best_model="f1",
         greater_is_better=True,
-        save_total_limit=2,
+        save_total_limit=1,
+        save_only_model=True,
         seed=seed,
         bf16=use_bf16,
         fp16=use_fp16,
@@ -258,6 +259,11 @@ def train_single_seed(
     (best_seed_dir / "labels.json").write_text(
         json.dumps(ID2LABEL, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
+    # Remove intermediate Trainer checkpoint-* subdirectories to keep disk usage compact
+    for child in seed_dir.glob("checkpoint-*"):
+        shutil.rmtree(child, ignore_errors=True)
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
 
     return {
         "seed": seed,
