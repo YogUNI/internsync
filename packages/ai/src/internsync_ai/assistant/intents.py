@@ -1,0 +1,369 @@
+"""12 in-scope intents + 1 out_of_scope guard and Tier A baseline classifier (MAT-16)."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Literal
+
+from .slang_normalizer import NormalizedUtterance
+
+AssistantIntent = Literal[
+    "update_profile",
+    "add_experience",
+    "extract_posting",
+    "check_eligibility",
+    "list_urgent",
+    "move_application",
+    "toggle_task",
+    "check_plan",
+    "navigate",
+    "start_practice",
+    "explain_feature",
+    "undo_last_action",
+    "out_of_scope",
+]
+
+ActionSafety = Literal["read_navigate", "write_undoable", "sensitive_confirm"]
+
+ALL_INTENTS: tuple[AssistantIntent, ...] = (
+    "update_profile",
+    "add_experience",
+    "extract_posting",
+    "check_eligibility",
+    "list_urgent",
+    "move_application",
+    "toggle_task",
+    "check_plan",
+    "navigate",
+    "start_practice",
+    "explain_feature",
+    "undo_last_action",
+    "out_of_scope",
+)
+
+INTENT_SAFETY: dict[AssistantIntent, ActionSafety] = {
+    "update_profile": "write_undoable",
+    "add_experience": "write_undoable",
+    "extract_posting": "read_navigate",
+    "check_eligibility": "read_navigate",
+    "list_urgent": "read_navigate",
+    "move_application": "write_undoable",
+    "toggle_task": "write_undoable",
+    "check_plan": "read_navigate",
+    "navigate": "read_navigate",
+    "start_practice": "read_navigate",
+    "explain_feature": "read_navigate",
+    "undo_last_action": "write_undoable",
+    "out_of_scope": "read_navigate",
+}
+
+DEFAULT_CONFIDENCE_THRESHOLD = 0.60
+
+_URL_RE = re.compile(
+    r"(?:https?://\S+|(?:www\.|bit\.ly/|forms\.gle/|s\.id/|linktr\.ee/)\S+)",
+    re.IGNORECASE,
+)
+
+# Strong out-of-scope domains (strictly outside INTERNSYNC).
+_OOS_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"\b(bitcoin|crypto|kripto|saham|ihsg|trading|forex|emas)\b", re.I),
+    re.compile(r"\b(cuaca|hujan|suhu|ramalan|zodiak|horoskop)\b", re.I),
+    re.compile(r"\b(film|drakor|anime|lagu|musik|resep|masak|makanan|restoran|kopi)\b", re.I),
+    re.compile(r"\b(makalah|esai|essay|puisi|cerpen|pantun|novel|terjemahkan|translate)\b", re.I),
+    re.compile(r"\b(presiden|pemilu|sepak\s*bola|liga|skor\s+bola|piala\s+dunia)\b", re.I),
+    re.compile(r"\b(matematika|integral|turunan|rumus\s+fisika|kimia\s+organik)\b", re.I),
+    re.compile(r"\b(pacar|curhat\s+cinta|gebetan|jokes|lelucon|tebak\s*tebakan)\b", re.I),
+)
+
+_INTERNSYNC_DOMAIN_CUES = re.compile(
+    r"\b(magang|lowongan|lamaran|kelayakan|layak|papan|peta|tugas|tenggat|profil|"
+    r"semester|ipk|prodi|skill|portofolio|dokumen|wawancara|sidang|presentasi|"
+    r"latihan|privasi|beranda|pengalaman|proyek|internsync|cv|transkrip|khs|"
+    r"dilamar|tersimpan|persiapan|ditarik|batal|urungkan)\b",
+    re.I,
+)
+
+_POSTING_TEXT_CUES = re.compile(
+    r"\b(kualifikasi|persyaratan|requirements|minimal\s+semester|ipk\s+min|"
+    r"open\s+recruitment|we\s+are\s+hiring|dibutuhkan|tanggung\s+jawab|"
+    r"kirim\s+cv|batas\s+pendaftaran|benefit|durasi\s+magang)\b",
+    re.I,
+)
+
+
+def _rx(pattern: str) -> re.Pattern[str]:
+    return re.compile(pattern, re.IGNORECASE)
+
+
+# Weighted phrase patterns per in-scope intent.
+_INTENT_RULES: dict[AssistantIntent, tuple[tuple[re.Pattern[str], float], ...]] = {
+    "undo_last_action": (
+        (_rx(r"\b(batal|urungkan|kembalikan|rollback|balikkan)\b"), 1.4),
+        (_rx(r"\b(barusan|tadi|terakhir|sebelumnya|salah\s+ubah|eh\s+salah)\b"), 1.1),
+        (_rx(r"\b(jangan\s+jadi|ga\s+jadi|tidak\s+jadi)\b"), 1.3),
+    ),
+    "extract_posting": (
+        (
+            _rx(r"\b(bedah|ekstrak|baca|bacakan|tempel|scan|analisis)\b.*\b(lowongan|poster|link|tautan)\b"),
+            1.8,
+        ),
+        (
+            _rx(r"\b(lowongan|tautan|link)\b.*\b(bedah|ekstrak|baca|cek\s+syarat)\b"),
+            1.6,
+        ),
+        (_rx(r"\b(ini\s+lowongan|tolong\s+bedah|tolong\s+baca)\b"), 1.3),
+    ),
+    "add_experience": (
+        (
+            _rx(r"\b(tambah|catat|simpan|masukkan)\b.*\b(pengalaman|proyek|organisasi|kepanitiaan|magang\s+di|lomba)\b"),
+            2.1,
+        ),
+        (
+            _rx(r"\b(pengalaman|proyek)\b.*\b(tambah|baru|di\s+pt|di\s+cv|tahun\s+20\d{2}|20\d{2})\b"),
+            1.9,
+        ),
+        (_rx(r"\b(pernah\s+magang|pernah\s+jadi|ikut\s+proyek|panitia\s+di)\b"), 1.6),
+    ),
+    "update_profile": (
+        (
+            _rx(r"\b(perbarui|ubah|isi|atur|set|tambah)\b.*\b(profil|ipk|semester|prodi|skill|dokumen|minat|tingkat\s+akhir)\b"),
+            2.0,
+        ),
+        (
+            _rx(r"\b(ipk|semester|prodi|skill|dokumen)\b.*\b(\d|perbarui|ubah|tambah|punya|sudah\s+punya)\b"),
+            1.7,
+        ),
+        (
+            _rx(r"\b(aku\s+(?:anak|mahasiswa|dari|sekarang|sudah))\b.*\b(semester|ipk|prodi|skill|tingkat\s+akhir)\b"),
+            1.9,
+        ),
+        (
+            _rx(r"\b(sudah\s+punya|punya)\b.*\b(cv|portofolio|transkrip|surat\s+pengantar|khs|ktm)\b"),
+            1.7,
+        ),
+        (_rx(r"\b(tingkat\s+akhir|mahasiswa\s+akhir)\b"), 1.3),
+    ),
+    "check_eligibility": (
+        (_rx(r"\b(layak|kelayakan|memenuhi|cocok|masuk\s+syarat|lolos\s+syarat)\b"), 1.8),
+        (_rx(r"\b(cek|hitung|lihat)\b.*\b(kelayakan|syarat|kecocokan)\b"), 1.9),
+        (_rx(r"\b(aku\s+bisa\s+daftar|bisa\s+melamar|kurang\s+syarat\s+apa)\b"), 1.5),
+    ),
+    "list_urgent": (
+        (
+            _rx(r"\b(tenggat\s+dekat|tenggat\s+mepet|hampir\s+tutup|mau\s+tutup|paling\s+dekat|mendesak|urgent)\b"),
+            2.1,
+        ),
+        (
+            _rx(r"\b(cek|lihat|daftar|tampilkan|ada\s+tidak)\b.*\b(tenggat|lowongan\s+aktif|lamaran\s+aktif)\b"),
+            1.5,
+        ),
+        (_rx(r"\b(tenggat)\b.*\b(\d+\s+hari|minggu\s+ini|dekat|sebentar\s+lagi)\b"), 1.9),
+    ),
+    "move_application": (
+        (
+            _rx(
+                r"\b(pindahkan|tarik)\b.*\b(lamaran|lowongan|kartu|status|"
+                r"ke\s+(?:persiapan|siap|dilamar|wawancara|hasil|ditarik))\b"
+            ),
+            2.2,
+        ),
+        (
+            _rx(r"\b(ubah\s+status|tandai\s+(?:sudah\s+)?dilamar|sudah\s+aku\s+lamar|lanjut\s+ke\s+wawancara)\b"),
+            1.9,
+        ),
+        (
+            _rx(r"\b(ke\s+kolom|ke\s+tahap)\b.*\b(persiapan|siap|dilamar|wawancara|hasil|ditarik)\b"),
+            2.0,
+        ),
+    ),
+    "toggle_task": (
+        (
+            _rx(
+                r"\b(selesai|tandai\s+selesai|belum\s+selesai)\b.*\b"
+                r"(tugas|cv|portofolio|surat\s+pengantar|berkas|lamaran|bikin|rapikan|kirim)\b"
+            ),
+            2.0,
+        ),
+        (_rx(r"\b(tugas)\b.*\b(selesai|belum|centang)\b"), 2.0),
+        (_rx(r"\b(sudah\s+selesai)\b.*\b(bikin|buat|rapikan|minta|siapkan|susun)\b"), 1.9),
+    ),
+    "check_plan": (
+        (
+            _rx(
+                r"\b(sisa\s+tugas|tugas\s+apa|apa\s+saja\s+yang\s+belum|"
+                r"daftar\s+tugas|progres\s+persiapan|peta\s+persiapan)\b"
+            ),
+            2.0,
+        ),
+        (
+            _rx(r"\b(belum\s+aku\s+kerjakan|harus\s+disiapkan|langkah\s+persiapan|jadwal\s+persiapan)\b"),
+            1.8,
+        ),
+        (_rx(r"\b(ringkas|cek|lihat)\b.*\b(peta|tugas)\b"), 1.6),
+    ),
+    "start_practice": (
+        (
+            _rx(r"\b(latihan|simulasi|coba|mulai)\b.*\b(wawancara|sidang|presentasi|ruang\s+latihan)\b"),
+            2.2,
+        ),
+        (
+            _rx(r"\b(wawancara|sidang|presentasi)\b.*\b(latihan|simulasi|ramah|standar|tegas)\b"),
+            1.9,
+        ),
+        (_rx(r"\b(mau\s+latihan|mulai\s+latihan)\b"), 1.8),
+    ),
+    "explain_feature": (
+        (
+            _rx(
+                r"\b(bagaimana|apa\s+itu|jelaskan|kenapa|apakah|cara\s+kerja|rumus)\b.*\b"
+                r"(internsync|kelayakan|privasi|profil|ai|skor|ekstraksi|"
+                r"ruang\s+latihan|audio|suara|data)\b"
+            ),
+            2.1,
+        ),
+        (
+            _rx(r"\b(aman\s+tidak|dikirim\s+ke\s+ai|disimpan\s+tidak|cara\s+pakai|fitur\s+apa)\b"),
+            1.9,
+        ),
+        (_rx(r"\b(bantuan|help|panduan\s+pakai)\b"), 1.4),
+    ),
+    "navigate": (
+        (
+            _rx(
+                r"\b(buka|ke\s+halaman|pergi\s+ke|arahkan\s+ke|tampilkan\s+halaman|masuk\s+ke)\b.*"
+                r"\b(papan|beranda|profil|akun|privasi|latihan|onboarding|mulai)\b"
+            ),
+            2.1,
+        ),
+        (
+            _rx(r"^(?:buka|ke|lihat)\s+(?:halaman\s+)?(papan|beranda|profil|akun|privasi|latihan|mulai)\b"),
+            2.2,
+        ),
+    ),
+}
+
+_EXPLAIN_BOOST_RE = _rx(r"\b(bagaimana|apakah|kenapa|cara\s+kerja|rumus|dikirim\s+ke\s+ai)\b")
+_MOVE_GUARD_RE = _rx(r"\b(pindahkan|ke\s+kolom|ke\s+tahap|status)\b")
+_EXP_BOOST_RE = _rx(r"\b(pengalaman|proyek|organisasi|kepanitiaan|pernah\s+magang)\b")
+_PLAN_BOOST_RE = _rx(r"\b(apa\s+saja|sisa\s+tugas|belum\s+aku\s+kerjakan|daftar\s+tugas|ringkas)\b")
+
+
+@dataclass(frozen=True)
+class IntentClassification:
+    intent: AssistantIntent
+    confidence: float
+    scores: dict[AssistantIntent, float]
+    top_alternatives: tuple[AssistantIntent, ...]
+
+
+def classify_intent_tier_a(utterance: NormalizedUtterance) -> IntentClassification:
+    """Tier A deterministic intent classifier with calibrated margin confidence."""
+    raw = utterance.raw.strip()
+    norm = utterance.normalized.strip()
+
+    if not norm:
+        return IntentClassification(
+            intent="out_of_scope",
+            confidence=0.95,
+            scores={"out_of_scope": 1.0},
+            top_alternatives=(),
+        )
+
+    # 1. Direct posting text or URL paste detection -> extract_posting
+    has_url = bool(_URL_RE.search(raw))
+    posting_cue_hits = len(_POSTING_TEXT_CUES.findall(raw))
+    if (len(raw) >= 120 and posting_cue_hits >= 2) or (
+        has_url
+        and not re.search(r"\b(bagaimana|jelaskan|privasi|aman)\b", norm, re.I)
+        and (
+            len(norm.split()) <= 12
+            or re.search(r"\b(bedah|ekstrak|baca|lowongan|magang|cek|link|tautan)\b", norm, re.I)
+        )
+    ):
+        return IntentClassification(
+            intent="extract_posting",
+            confidence=0.93,
+            scores={"extract_posting": 3.0},
+            top_alternatives=("check_eligibility",),
+        )
+
+    # 2. Score all 12 in-scope intents
+    scores: dict[AssistantIntent, float] = {intent: 0.0 for intent in ALL_INTENTS}
+    for intent, rules in _INTENT_RULES.items():
+        total = 0.0
+        for pattern, weight in rules:
+            if pattern.search(norm) or pattern.search(raw):
+                total += weight
+        scores[intent] = total
+
+    # Disambiguation nudges so closely related intents stay crisp
+    if scores["navigate"] > 0 and re.search(r"\b(ubah|perbarui|tambah|isi|hapus)\b", norm, re.I):
+        scores["navigate"] *= 0.4
+    if scores["explain_feature"] > 0 and _EXPLAIN_BOOST_RE.search(norm):
+        scores["explain_feature"] += 0.6
+    if scores["start_practice"] > 0 and _MOVE_GUARD_RE.search(norm):
+        scores["start_practice"] *= 0.35
+    if (
+        scores["update_profile"] > 0
+        and scores["add_experience"] > 0
+        and _EXP_BOOST_RE.search(norm)
+    ):
+        scores["add_experience"] += 0.5
+    if scores["toggle_task"] > 0 and scores["check_plan"] > 0:
+        if _PLAN_BOOST_RE.search(norm):
+            scores["check_plan"] += 0.7
+        elif re.search(r"\b(sudah\s+selesai|tandai\s+selesai)\b", norm, re.I):
+            scores["toggle_task"] += 0.7
+
+    # 3. Check explicit out-of-scope guard
+    oos_hit = any(pattern.search(norm) or pattern.search(raw) for pattern in _OOS_PATTERNS)
+    has_domain_cue = bool(
+        _INTERNSYNC_DOMAIN_CUES.search(norm) or _INTERNSYNC_DOMAIN_CUES.search(raw)
+    )
+
+    ranked = sorted(
+        ((intent, score) for intent, score in scores.items() if intent != "out_of_scope"),
+        key=lambda item: item[1],
+        reverse=True,
+    )
+    best_intent, best_score = ranked[0]
+    second_intent, second_score = ranked[1]
+
+    if (oos_hit and best_score < 1.8) or (best_score < 1.1 and not has_domain_cue):
+        oos_conf = 0.92 if oos_hit else 0.82
+        scores["out_of_scope"] = max(2.0, oos_conf * 2.5)
+        return IntentClassification(
+            intent="out_of_scope",
+            confidence=oos_conf,
+            scores=scores,
+            top_alternatives=(),
+        )
+
+    if best_score < 1.1:
+        # Domain keyword appeared, but intent is ambiguous -> request clarification.
+        alternatives = tuple(
+            intent for intent, sc in ranked[:3] if sc > 0
+        ) or ("explain_feature", "navigate")
+        return IntentClassification(
+            intent=best_intent if best_score > 0 else "explain_feature",
+            confidence=0.42,
+            scores=scores,
+            top_alternatives=alternatives,
+        )
+
+    margin = max(0.0, best_score - second_score)
+    # Smooth, calibrated confidence in [0.55, 0.96]
+    confidence = min(0.96, 0.52 + 0.14 * min(best_score, 3.0) + 0.08 * min(margin, 2.0))
+    if second_score >= best_score * 0.85 and second_score >= 1.5:
+        confidence = min(confidence, 0.58)
+
+    alternatives = tuple(
+        intent for intent, sc in ranked[:3] if sc > 0 and intent != best_intent
+    )
+    return IntentClassification(
+        intent=best_intent,
+        confidence=round(confidence, 4),
+        scores=scores,
+        top_alternatives=alternatives,
+    )
