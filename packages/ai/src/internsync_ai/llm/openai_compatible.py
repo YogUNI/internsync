@@ -1,9 +1,9 @@
-"""OpenAI-compatible chat client with retries and streaming (docs/10 3.6)."""
+"""OpenAI-compatible chat client with multi-key failover, retries and streaming (docs/10 3.6)."""
 
 from __future__ import annotations
 
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
 import httpx
@@ -18,10 +18,32 @@ from .errors import LLMResponseError, LLMUnavailable
 from .types import LLMResult
 
 RETRYABLE_STATUS = {429, 500, 502, 503, 504}
+AUTH_FAILOVER_STATUS = {401, 403}
 
 
 class _RetryableError(Exception):
     """Internal signal for tenacity; never escapes this module."""
+
+
+class _AuthFailoverError(Exception):
+    """Internal signal to rotate to the next key on 401/403."""
+
+    def __init__(self, status_code: int) -> None:
+        super().__init__(f"status {status_code}")
+        self.status_code = status_code
+
+
+def _normalize_keys(api_key: str, api_keys: Sequence[str] | None) -> tuple[str, ...]:
+    ordered: list[str] = []
+    if api_keys is not None:
+        for raw in api_keys:
+            cleaned = raw.strip()
+            if cleaned and cleaned not in ordered:
+                ordered.append(cleaned)
+    cleaned_single = api_key.strip()
+    if cleaned_single and cleaned_single not in ordered:
+        ordered.append(cleaned_single)
+    return tuple(ordered)
 
 
 class OpenAICompatibleClient:
@@ -29,31 +51,45 @@ class OpenAICompatibleClient:
 
     Temperature is always 0 and the model name comes from configuration, so no
     provider/model is hard-coded into the pipeline (docs/03 §3.4).
+    Supports automatic multi-key failover on 429/5xx/timeouts/auth errors
+    without ever exposing API key material in logs or error messages.
     """
 
     def __init__(
         self,
         *,
-        api_key: str,
+        api_key: str = "",
+        api_keys: Sequence[str] | None = None,
         model: str,
         base_url: str = "https://api.openai.com/v1",
         timeout: float = 20.0,
         max_attempts: int = 3,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
-        if not api_key:
+        keys = _normalize_keys(api_key, api_keys)
+        if not keys:
             raise ValueError("LLM_API_KEY kosong")
+        self._api_keys: tuple[str, ...] = keys
+        self._key_index: int = 0
         self._model = model
         self._max_attempts = max_attempts
         self._client = httpx.AsyncClient(
             base_url=base_url.rstrip("/"),
             timeout=timeout,
             transport=transport,
-            headers={
-                "Authorization": f"Bearer {api_key}",
-                "Content-Type": "application/json",
-            },
+            headers={"Content-Type": "application/json"},
         )
+
+    @property
+    def key_count(self) -> int:
+        return len(self._api_keys)
+
+    def _current_headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self._api_keys[self._key_index]}"}
+
+    def _rotate_key(self) -> None:
+        if len(self._api_keys) > 1:
+            self._key_index = (self._key_index + 1) % len(self._api_keys)
 
     async def aclose(self) -> None:
         await self._client.aclose()
@@ -143,27 +179,51 @@ class OpenAICompatibleClient:
         payload = self._payload(messages, model)
         payload["stream"] = True
 
-        try:
-            async with self._client.stream(
-                "POST", "/chat/completions", json=payload
-            ) as response:
-                if response.status_code >= 400:
-                    raise LLMResponseError(f"status {response.status_code}")
-                async for line in response.aiter_lines():
-                    if not line.startswith("data:"):
+        attempts = len(self._api_keys)
+        for attempt_idx in range(attempts):
+            yielded_any = False
+            has_more_keys = attempt_idx + 1 < attempts
+            try:
+                async with self._client.stream(
+                    "POST",
+                    "/chat/completions",
+                    json=payload,
+                    headers=self._current_headers(),
+                ) as response:
+                    status = response.status_code
+                    if (
+                        status in RETRYABLE_STATUS or status in AUTH_FAILOVER_STATUS
+                    ) and has_more_keys:
+                        self._rotate_key()
                         continue
-                    data = line[5:].strip()
-                    if data == "[DONE]":
-                        break
-                    try:
-                        chunk = json.loads(data)
-                        delta = chunk["choices"][0]["delta"].get("content")
-                    except (ValueError, KeyError, IndexError, TypeError):
-                        raise LLMResponseError("potongan stream tidak dikenal") from None
-                    if delta:
-                        yield delta
-        except (httpx.TimeoutException, httpx.TransportError) as exc:
-            raise LLMUnavailable(f"streaming LLM gagal: {exc}") from exc
+                    if status in RETRYABLE_STATUS:
+                        raise LLMUnavailable(f"status {status}")
+                    if status >= 400:
+                        raise LLMResponseError(f"status {status}")
+                    async for line in response.aiter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        data = line[5:].strip()
+                        if data == "[DONE]":
+                            break
+                        try:
+                            chunk = json.loads(data)
+                            delta = chunk["choices"][0]["delta"].get("content")
+                        except (ValueError, KeyError, IndexError, TypeError):
+                            raise LLMResponseError(
+                                "potongan stream tidak dikenal"
+                            ) from None
+                        if delta:
+                            yielded_any = True
+                            yield delta
+                    return
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                if not yielded_any and has_more_keys:
+                    self._rotate_key()
+                    continue
+                raise LLMUnavailable(
+                    f"streaming LLM gagal: {type(exc).__name__}"
+                ) from exc
 
     def _payload(
         self, messages: list[dict[str, str]], model: str | None
@@ -175,24 +235,41 @@ class OpenAICompatibleClient:
         }
 
     async def _post(self, path: str, payload: dict[str, Any]) -> httpx.Response:
+        total_attempts = max(self._max_attempts, len(self._api_keys))
+        tried_auth_indices: set[int] = set()
         try:
             async for attempt in AsyncRetrying(
-                stop=stop_after_attempt(self._max_attempts),
+                stop=stop_after_attempt(total_attempts),
                 wait=wait_exponential(multiplier=0.01, max=0.2),
-                retry=retry_if_exception_type(_RetryableError),
+                retry=retry_if_exception_type((_RetryableError, _AuthFailoverError)),
                 reraise=True,
             ):
                 with attempt:
+                    active_idx = self._key_index
                     try:
-                        response = await self._client.post(path, json=payload)
+                        response = await self._client.post(
+                            path,
+                            json=payload,
+                            headers=self._current_headers(),
+                        )
                     except (httpx.TransportError, httpx.TimeoutException) as exc:
-                        raise _RetryableError(str(exc)) from exc
+                        self._rotate_key()
+                        raise _RetryableError(type(exc).__name__) from exc
 
                     if response.status_code in RETRYABLE_STATUS:
+                        self._rotate_key()
                         raise _RetryableError(f"status {response.status_code}")
+                    if response.status_code in AUTH_FAILOVER_STATUS:
+                        tried_auth_indices.add(active_idx)
+                        if len(tried_auth_indices) < len(self._api_keys):
+                            self._rotate_key()
+                            raise _AuthFailoverError(response.status_code)
+                        raise LLMResponseError(f"status {response.status_code}")
                     if response.status_code >= 400:
                         raise LLMResponseError(f"status {response.status_code}")
                     return response
+        except _AuthFailoverError as exc:
+            raise LLMResponseError(f"status {exc.status_code}") from exc
         except _RetryableError as exc:
             raise LLMUnavailable(str(exc)) from exc
 

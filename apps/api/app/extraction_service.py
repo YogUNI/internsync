@@ -117,12 +117,14 @@ class ExtractionService:
         admin: SupabaseAdmin | None = None,
         client: LLMClient | None = None,
         usage: UsageService | None = None,
+        ner: pipeline.Tier2Fn | None = None,
         cache: bool = True,
     ) -> None:
         self._settings = settings
         self._admin = admin
         self._client = client
         self._usage = usage
+        self._ner = ner
         self._cache = cache
 
     async def create(
@@ -182,7 +184,12 @@ class ExtractionService:
                         "Pembacaan poster otomatis sedang tidak tersedia. "
                         "Kamu bisa mengisi manual.",
                     )
-                img_out = await extract_from_image(client, image_b64, image_mime)
+                img_out = await extract_from_image(
+                    client,
+                    image_b64,
+                    image_mime,
+                    model=self._settings.llm_model_extract or None,
+                )
                 result = to_result_dict(img_out.requirements)
                 llm_results = img_out.results
                 pipeline_version = img_out.pipeline_version
@@ -191,7 +198,13 @@ class ExtractionService:
                     text, client
                 )
             else:
-                outcome = await pipeline.run(text, client=client, budget_ok=gate.allowed)
+                outcome = await pipeline.run(
+                    text,
+                    client=client,
+                    budget_ok=gate.allowed,
+                    model=self._settings.llm_model_extract or None,
+                    ner=self._ner,
+                )
                 result = to_result_dict(outcome.requirements)
                 llm_results = outcome.llm_results
                 pipeline_version = outcome.pipeline_version

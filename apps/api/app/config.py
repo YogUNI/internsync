@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     llm_provider: str = ""
     llm_base_url: str = "https://api.openai.com/v1"
     llm_api_key: str = ""
+    llm_api_keys: str = ""
     llm_model_extract: str = ""
     llm_model_dialog: str = ""
     llm_daily_budget_usd: float = 2.0
@@ -46,6 +47,18 @@ class Settings(BaseSettings):
     rate_limit_storage_uri: str = ""
     trusted_proxy_header: str = ""
     llm_hourly_limit: int = 30
+
+    @property
+    def llm_api_keys_list(self) -> list[str]:
+        keys: list[str] = []
+        for raw in self.llm_api_keys.replace("\n", ",").split(","):
+            cleaned = raw.strip()
+            if cleaned and cleaned not in keys:
+                keys.append(cleaned)
+        primary = self.llm_api_key.strip()
+        if primary and primary not in keys:
+            keys.append(primary)
+        return keys
 
     @property
     def allowed_origins_list(self) -> list[str]:

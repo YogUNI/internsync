@@ -31,7 +31,7 @@ from app.middleware import (
 )
 from app.plan_service import PlanService
 from app.practice_service import PracticeService
-from app.providers import build_llm_client, build_usage_service
+from app.providers import build_llm_client, build_ner_model, build_usage_service
 from app.ratelimit import limiter, rate_limit_handler
 from app.reminder_service import ReminderService
 from app.routers import api_router, internal_router
@@ -46,13 +46,15 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     usage = build_usage_service(settings)
     client = build_llm_client(settings)
+    ner = build_ner_model(settings)
 
     tickets: GuestTickets | None = None
     if settings.guest_ticket_secret:
         tickets = GuestTickets(secret=settings.guest_ticket_secret)
         app.state.guest_tickets = tickets
+    app.state.ner_model = ner
     app.state.extraction_service = ExtractionService(
-        settings=settings, admin=admin, client=client, usage=usage
+        settings=settings, admin=admin, client=client, usage=usage, ner=ner
     )
     app.state.confirm_service = ConfirmService(admin=admin, tickets=tickets)
     app.state.eligibility_service = EligibilityService(admin=admin)
@@ -84,6 +86,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        await _aclose(client)
         await _aclose(usage)
         await _aclose(admin)
 
