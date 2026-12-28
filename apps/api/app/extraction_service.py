@@ -307,7 +307,7 @@ class ExtractionService:
                 "select": "id",
                 "extraction_id": f"eq.{extraction_id}",
                 "user_id": f"eq.{user_id}",
-                "order": "created_at.desc",
+                "order": "confirmed_at.desc",
             },
             limit=1,
         )

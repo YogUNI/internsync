@@ -39,6 +39,7 @@ class _StubAdmin:
         self.posting_rows = posting_rows or []
         self.consent_granted = consent_granted
         self.rpc_calls: list[tuple[str, dict[str, Any]]] = []
+        self.select_calls: list[tuple[str, dict[str, str]]] = []
 
     async def select_one(self, table: str, *, params: dict[str, str]) -> dict[str, Any] | None:
         if table == "extractions":
@@ -50,6 +51,7 @@ class _StubAdmin:
     async def select(
         self, table: str, *, params: dict[str, str], limit: int | None = None
     ) -> list[dict[str, Any]]:
+        self.select_calls.append((table, dict(params)))
         if table == "postings":
             return self.posting_rows
         return []
@@ -208,6 +210,8 @@ def test_get_extraction_returns_posting_id_when_confirmed() -> None:
     body = res.json()
     assert body["eligibility_allowed"] is True
     assert body["posting_id"] == str(POSTING_ID)
+    assert admin.select_calls[-1][0] == "postings"
+    assert admin.select_calls[-1][1]["order"] == "confirmed_at.desc"
 
 
 def test_base64_poster_payload_does_not_return_extracted_text(
