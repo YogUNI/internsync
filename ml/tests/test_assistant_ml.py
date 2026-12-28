@@ -142,6 +142,13 @@ def test_train_ner_cli_defaults_follow_rtx4060_anti_overfit_rules() -> None:
     assert args.no_bf16 is False
 
 
+def test_training_scripts_enforce_compact_disk_checkpoints() -> None:
+    for rel in ("train_ner.py", "assistant/train_indobert_joint.py"):
+        src = (_ML_DIR / rel).read_text(encoding="utf-8")
+        assert "save_only_model=True" in src
+        assert "save_total_limit=1" in src
+
+
 @pytest.mark.parametrize(
     "nb_name,is_training",
     [
