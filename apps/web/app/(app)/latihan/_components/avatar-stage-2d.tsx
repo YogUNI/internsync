@@ -3,6 +3,10 @@
 import { Mic, SkipForward, Sparkles, Volume2 } from "lucide-react";
 
 import { Mascot, type MascotPose } from "@/components/brand/mascot";
+import type {
+  AdaptiveReaction,
+  ReactionExpression,
+} from "@/lib/practice/reactions";
 import type { PracticePhase } from "@/lib/practice/session-machine";
 import { cn } from "@/lib/utils";
 
@@ -17,7 +21,22 @@ type AvatarStage2DProps = {
   turnCount: number;
   micLevel: number;
   thinkingSlow: boolean;
+  reaction?: AdaptiveReaction | null;
   onSkipSpeech?: () => void;
+};
+
+const REACTION_POSE: Record<ReactionExpression, MascotPose> = {
+  raised_brow_tilt: "pointing",
+  patient_nod: "kind",
+  curious_tilt: "curious",
+  curious_brow: "curious",
+};
+
+const REACTION_RING: Record<ReactionExpression, string> = {
+  raised_brow_tilt: "motion-safe:rotate-2 ring-2 ring-sky",
+  patient_nod: "motion-safe:translate-y-0.5 ring-2 ring-ok/80",
+  curious_tilt: "motion-safe:-rotate-2 ring-2 ring-sky/80",
+  curious_brow: "motion-safe:-rotate-1 ring-2 ring-sky/80",
 };
 
 const PHASE_COPY: Record<
@@ -67,9 +86,13 @@ export function AvatarStage2D({
   turnCount,
   micLevel,
   thinkingSlow,
+  reaction = null,
   onSkipSpeech,
 }: AvatarStage2DProps) {
   const statusInfo = PHASE_COPY[phase];
+  const activePose = reaction
+    ? REACTION_POSE[reaction.expression]
+    : statusInfo.pose;
   const captionText =
     phase === "thinking" && streamingText.trim().length > 0
       ? streamingText
@@ -80,7 +103,7 @@ export function AvatarStage2D({
   return (
     <section
       aria-label="Panggung penguji virtual"
-      className="relative overflow-hidden rounded-lg bg-navy p-5 text-white shadow-card sm:p-6"
+      className="relative overflow-hidden rounded-[28px] bg-navy p-5 text-white shadow-card sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -108,18 +131,23 @@ export function AvatarStage2D({
         <div className="flex flex-col items-center gap-2">
           <div
             data-phase={phase}
+            data-reaction={reaction?.kind ?? "none"}
             className={cn(
               "relative flex size-36 items-center justify-center rounded-full bg-navy-2/80 p-2 transition-transform duration-300",
-              phase === "asking" && "scale-[1.03] ring-2 ring-sky",
-              phase === "listening" && "ring-2 ring-ok",
-              phase === "thinking" && "-rotate-2 ring-2 ring-warn",
-              phase === "waiting_for_user" && "ring-1 ring-white/20",
-              phase === "finished" && "ring-2 ring-sky/60",
+              reaction
+                ? REACTION_RING[reaction.expression]
+                : cn(
+                    phase === "asking" && "motion-safe:scale-[1.03] ring-2 ring-sky",
+                    phase === "listening" && "ring-2 ring-ok",
+                    phase === "thinking" && "motion-safe:-rotate-2 ring-2 ring-warn",
+                    phase === "waiting_for_user" && "ring-1 ring-white/20",
+                    phase === "finished" && "ring-2 ring-sky/60",
+                  ),
             )}
           >
             <Mascot
-              pose={statusInfo.pose}
-              alt={`Karakter ${personaName} dalam status ${statusInfo.label}`}
+              pose={activePose}
+              alt={`Karakter ${personaName} dalam status ${statusInfo.label}${reaction ? `, ${reaction.label}` : ""}`}
               size={136}
               priority
               className="w-28 sm:w-32"
@@ -128,6 +156,14 @@ export function AvatarStage2D({
 
           <div className="text-center">
             <p className="font-head text-sm font-semibold text-white">{personaName}</p>
+            {reaction ? (
+              <span
+                data-testid="practice-reaction-badge"
+                className="mt-1 inline-flex rounded-pill border border-sky/35 bg-navy-2 px-2.5 py-0.5 font-mono text-xs text-sky"
+              >
+                {reaction.label}
+              </span>
+            ) : null}
             <div
               role="meter"
               aria-label="Level suara mikrofon"
@@ -176,6 +212,22 @@ export function AvatarStage2D({
             ) : null}
           </div>
 
+          {reaction?.cue ? (
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="practice-reaction-cue"
+              className="rounded-xl border border-sky/35 bg-navy-2/90 px-4 py-3"
+            >
+              <p className="font-mono text-xs text-sky">
+                Isyarat penyampaian · {reaction.label}
+              </p>
+              <p className="mt-1 font-body text-sm leading-relaxed text-cloud">
+                {reaction.cue}
+              </p>
+            </div>
+          ) : null}
+
           {phase === "listening" ? (
             <div
               aria-live="polite"
@@ -197,7 +249,7 @@ export function AvatarStage2D({
               <button
                 type="button"
                 onClick={onSkipSpeech}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-sm border border-white/25 bg-navy-2 px-4 font-body text-sm font-semibold text-white transition-colors hover:border-sky"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-white/25 bg-navy-2 px-4 font-body text-sm font-semibold text-white transition-colors hover:border-sky"
               >
                 <SkipForward className="size-4" aria-hidden="true" />
                 Lewati suara & langsung jawab

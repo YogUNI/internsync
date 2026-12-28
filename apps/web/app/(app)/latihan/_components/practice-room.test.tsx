@@ -258,4 +258,53 @@ describe("PracticeRoomClient S6 -> S7 -> S8 (docs/10 8.3)", () => {
       "Data Intern (PT Beta)",
     );
   });
+
+  it("shows non-judgmental adaptive reaction cue and lets the user toggle Reaksi karakter off (MAT-14)", async () => {
+    mockCreateSession.mockResolvedValue({
+      session_id: "sess-react",
+      scenario: "wawancara",
+      style: "standar",
+      persona: { name: "Pewawancara HR", voice: "id-ID" },
+      first_question: "Ceritakan proyek kampus yang pernah kamu kerjakan.",
+      store_transcript: false,
+    });
+    mockStreamTurn.mockResolvedValue({
+      question: "Apa hasil konkret dari kegiatan itu?",
+      turn: 1,
+      finished: false,
+    });
+
+    render(<PracticeRoomClient />);
+
+    // Reaksi karakter switch defaults to ON in S6
+    const setupSwitch = screen.getByRole("switch", { name: "Reaksi karakter" });
+    expect(setupSwitch).toHaveAttribute("aria-checked", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: /Mulai latihan sekarang/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId("practice-caption")).toBeInTheDocument();
+    });
+
+    // Answer >= 12 words without concrete result -> triggers missing_outcome cue
+    fireEvent.change(screen.getByLabelText(/Mode ketik/i), {
+      target: {
+        value:
+          "Semester lalu saya membantu panitia acara fakultas mengurus jadwal rapat koordinasi dan materi publikasi harian.",
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Kirim jawaban/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("practice-reaction-cue")).toHaveTextContent(
+        /hasil nyata/i,
+      );
+    });
+
+    // Toggling Reaksi karakter OFF in S7 immediately hides the cue
+    const activeSwitch = screen.getByRole("switch", { name: "Reaksi karakter" });
+    expect(activeSwitch).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(activeSwitch);
+    expect(activeSwitch).toHaveAttribute("aria-checked", "false");
+    expect(screen.queryByTestId("practice-reaction-cue")).toBeNull();
+  });
 });
