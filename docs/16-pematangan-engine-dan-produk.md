@@ -283,6 +283,35 @@ Dokumen ini menjadi **daftar induk perbaikan jujur** sebelum masuk ke deploy pub
 - **Lokasi:** `docs/11-pertanyaan-terbuka.md` (`C10`, `C12`, `C20`, `C24`); `docs/10-rencana-eksekusi.md` Fase 9
 - **Solusi:** Redis opsional untuk state multi-worker, Lighthouse CI (LCP ≤ 2,5 s, a11y ≥ 95), kontak privasi resmi, deploy Vercel + Fly.io/Render + konfigurasi Supabase Auth Redirect URL & Resend + cron.
 
+#### `ENG-07` (P2) — Koneksi `httpx.AsyncClient` pada `OpenAICompatibleClient` Belum Ditutup saat Shutdown FastAPI
+- **Lokasi:** `apps/api/app/main.py:86-88`
+- **Masalah nyata:** Blok `finally:` di `_lifespan` menutup `usage` dan `admin`, tetapi lupa memanggil `await _aclose(client)`.
+- **Solusi:** Tambahkan `await _aclose(client)` pada shutdown `_lifespan` di **Sub-Step A3**.
+
+#### `MAT-20` (P1 — Nilai Guna Harian Tinggi) — Ekspor Jadwal Persiapan ke Kalender HP/Laptop (`.ics`) di `/peta/[postingId]`
+- **Lokasi:** `apps/web/app/(app)/peta/[postingId]/_components/peta-view.tsx` + utilitas baru `apps/web/lib/plan/ics.ts`
+- **Solusi:** Tambah tombol 1-klik **“Tambahkan ke Kalender (.ics)”** (RFC 5545 murni di browser, 0 dependensi baru) yang mengekspor tenggat lamaran & seluruh tugas bertanggal agar masuk langsung ke Google Calendar / Apple Calendar mahasiswa.
+
+#### `MAT-21` (P1 — Keputusan Prioritas Mahasiswa) — Mode Bandingkan 2–3 Lowongan (*Compare Mode*) di `/papan`
+- **Lokasi:** `apps/web/app/(app)/papan/papan-client.tsx`
+- **Solusi:** Tambah aksi **“Bandingkan (maks 3)”** yang menampilkan tabel/drawer perbandingan berdampingan (**Status Kelayakan · Skor Keterampilan · Tenggat · Mode Kerja · Durasi · Progres Tugas**) secara 100% deterministik dari data Supabase.
+
+#### `MAT-22` (P1 — Catatan Lamaran Nyata) — Catatan Pribadi per Lamaran (*Application Notes*) di `/peta` & `/papan`
+- **Lokasi:** migrasi kecil `applications.notes text` (RLS otomatis diwarisi `applications_own`), `apps/web/app/(app)/peta/[postingId]/` & `application-card.tsx`
+- **Solusi:** Kolom catatan singkat opsional per lamaran (link portal perusahaan, kontak HR, catatan hasil wawancara) dengan auto-save aman.
+
+#### `UX-16` (P1) — A11y Fallback `/latihan` & Pintasan Lengkapi Profil dari `/kelayakan`
+- **Lokasi:** `apps/web/app/(app)/latihan/page.tsx:66`; `apps/web/app/(app)/kelayakan/[id]/_components/eligibility-ledger.tsx`
+- **Solusi:** Tambah `role="status" aria-busy="true" aria-label="Memuat ruang latihan"` pada `Suspense` fallback `/latihan`, dan pasang tautan pintas langsung ke `/akun#edit-profil` ketika syarat dokumen/keterampilan belum terpenuhi pada `/kelayakan/[id]`.
+
+#### `UX-17` (P2) — Indikator Offline / Koneksi Lemah PWA
+- **Lokasi:** `apps/web/components/layout/offline-banner.tsx` (dipasang di `providers.tsx`)
+- **Solusi:** Bilah pemberitahuan halus non-mengganggu berbasis event `offline`/`online` browser saat koneksi kampus terputus agar mahasiswa tahu aksi server sedang tertunda.
+
+#### `UX-18` (P1) — Strip Peringatan Tenggat Mendesak (`≤ 3 hari`) di `/beranda`
+- **Lokasi:** `apps/web/app/(app)/beranda/page.tsx` & `beranda-summary.tsx`
+- **Solusi:** Manfaatkan 20 lamaran aktif yang sudah diambil di `/beranda` untuk memunculkan strip fokus **“Perlu perhatian: X lamaran tenggat ≤ 3 hari”** di bagian atas agar `/beranda` benar-benar menjadi pusat kendali harian mahasiswa.
+
 ---
 
 ### Klaster 6 — Arsitektur & Pelatihan "Otak Asisten INTERNSYNC" (Task-Oriented Indonesian Conversational NLP + Agentic UI)
@@ -351,30 +380,25 @@ Dokumen ini menjadi **daftar induk perbaikan jujur** sebelum masuk ke deploy pub
 
 ---
 
-## 3. Peta Eksekusi Bertahap (7 Tahap Rapi — 1 Tahap = 1 Cabang = 1 PR)
+## 3. Peta Eksekusi Bertahap & Protokol Standar Maksimal (Zero-Mistake per Sub-Step)
 
-Setiap tahap wajib didahului rencana singkat + persetujuan `"lanjut"`, tes ditulis lebih dulu untuk logika inti, dan diverifikasi ulang secara nyata (termasuk cek Playwright/axe untuk perubahan UI).
+> **Aturan Eksekusi Wajib (Berlaku di Setiap Fase & Sub-Step — Tidak Boleh Dilanggar):**
+> 1. **Satu sub-step dalam satu waktu (1 Sub-Step = 1 Cabang = 1 PR kecil fokus):** Jangan pernah menggabungkan terlalu banyak perubahan besar dalam satu lompatan agar kualitas setiap komponen benar-benar maksimal dan mudah diaudit.
+> 2. **Rencana singkat + persetujuan `"lanjut"` dulu** sebelum menulis kode sub-step baru.
+> 3. **Test-First untuk logika inti** + periksa kasus tepi (*edge cases*, error handling, rollback, privasi/PII, Aturan Emas #1–#7).
+> 4. **Zero-Mistake Verification Gate sebelum membuka PR:** seluruh perintah uji lokal terkait (`pytest`, `ruff`, `mypy`, `vitest`, `eslint`, `tsc`, `check:tokens`, `next build`, `eval` bila relevan) wajib hijau 100%; perubahan UI wajib diverifikasi di **browser Playwright nyata** (desktop `1440×900` + mobile `390×844`, `axe = 0`, `ovX = 0`, `consoleErrs = 0`, inspeksi screenshot visual).
+> 5. **Audit mandiri sebelum merge:** cek ulang apakah ada celah kecil tertinggal, perbarui `CHANGELOG.md` + checklist hidup Bagian 5, pastikan 16/16 CI GitHub Actions hijau, baru squash-merge ke `main`.
 
-### Tahap 1 — Batch A: Fondasi Engine, Bug Kritis & Taksonomi Besar
-- **Cabang:** `fix/mat-a-taxonomy-url-failover-ner`
-- **Temuan dibereskan:** `MAT-01`, `MAT-02`, `MAT-03`, `MAT-04`, `MAT-05`, `MAT-06`, `ENG-01`
-- **Inti pekerjaan:**
-  1. Perluas `schema/skills_taxonomy.yaml` (≥ 35 jurusan + ≥ 90 skill lintas bidang) → sinkron penuh ke `apps/web/lib/data/skills.json` & `cv-parser.ts`.
-  2. Perbaiki bug `422` konfirmasi URL/Poster saat consent ON + tampilkan pratinjau poster lokal / teks asli URL di `HasilView` + tombol pintas **"Lanjut cek kelayakan →"** pada ekstraksi `confirmed`.
-  3. Tambah verifikasi kutipan wajib pada `extract_image.py` (`ENG-01`, patuh Aturan Emas #2).
-  4. Tambah Multi-Key LLM Failover (`LLM_API_KEYS`, rotasi otomatis saat `429`/timeout).
-  5. Sambungkan `NER_MODEL_PATH` ke `apps/api/app/providers.py`, `main.py`, dan `extraction_service.py`.
-- **Verifikasi wajib:** `packages/ai` & `apps/api` & `apps/web` & `eval` seluruh tes/lint/mypy/build hijau; `eval/skill_eval.py` Hard-Neg FP = `0/30`; uji nyata konfirmasi `text`, `url`, dan `image` saat `store_posting_text=true` semuanya `200`.
+### Tahap 1 — Batch A: Fondasi Engine, Bug Kritis & Taksonomi Besar (4 Sub-Step Fokus)
+Dikerjakan berurutan **A1 → A2 → A3 → A4** agar setiap komponen engine benar-benar presisi:
+- **Sub-Step A1 (`fix/mat-a1-taxonomy-expansion` — `MAT-04`):** Perluas `schema/skills_taxonomy.yaml` (≥ 38 jurusan Indonesia berkelompok `group` + ≥ 95 keterampilan lintas bidang) → sinkron penuh ke `apps/web/lib/data/skills.json` & selaraskan `cv-parser.ts`; verifikasi **`eval/skill_eval.py` Hard-Neg FP = 0/30** + seluruh tes normalizer & kelayakan hijau.
+- **Sub-Step A2 (`fix/mat-a2-image-evidence-guard` — `ENG-01`):** Tambah `verify_image_evidence()` wajib di `packages/ai/src/internsync_ai/tier3_llm/extract_image.py` (bidang vision tanpa kutipan bukti diturunkan ke `tidak_disebutkan`, patuh Aturan Emas #2) + tes unit lengkap kasus valid, kosong, dan parsial.
+- **Sub-Step A3 (`fix/mat-a3-llm-failover-ner-wiring` — `MAT-05`, `MAT-06`, `ENG-07`):** Tambah Multi-Key LLM Failover (`LLM_API_KEYS`, rotasi otomatis saat `429`/timeout/`5xx` tanpa bocor log), sambungkan `NER_MODEL_PATH` via `build_ner_model(settings)` fail-safe ke `ExtractionService` → `pipeline.run()`, serta tutup `client` di `_lifespan` `main.py` (`ENG-07`) + tes unit failover & NER wiring.
+- **Sub-Step A4 (`fix/mat-a4-url-poster-confirm-preview` — `MAT-01`, `MAT-02`, `MAT-03`):** Perbaiki bug kritis `422` konfirmasi URL/Poster saat consent ON; pisahkan `sourceMode`/`posterDataUrl` dari `rawText` sah; kembalikan `extracted_text` sementara untuk ekstraksi `url` & `posting_id` untuk ekstraksi `confirmed` (tombol pintas **"Lanjut cek kelayakan →"**); regenerasi OpenAPI & `schema.d.ts`; uji nyata `text`, `url`, dan `image` saat `store_posting_text=true` semuanya `200`.
 
-### Tahap 2 — Batch B: Presisi Engine Tier 1/Cascade, Kelayakan & Benchmark Live `0.3.0`
-- **Cabang:** `feat/mat-b-engine-precision-eval`
-- **Temuan dibereskan:** `MAT-07`, `ENG-02`, `ENG-03`, `ENG-04`, `ENG-05` (regresi luar golden), `UX-11` (kalimat alasan kelayakan rapi)
-- **Inti pekerjaan:**
-  1. Perbaiki `_WORK_MODE` `"online"` false positive (`ENG-03`), konteks `_DURATION`/`_START` + aturan merge konflik numerik `pipeline.py` (`ENG-02`).
-  2. Tingkatkan Tier 1 Rules: blok bullet kualifikasi/skill/jurusan, pola deadline, `contact` URL form pendaftaran, pola `position`/`location` berpresisi tinggi + tajaman prompt `preferred_skills`/`field_area`.
-  3. Perbaiki `_requirement_text()` (`hard.py`) agar alasan kelayakan bersih tanpa bullet mentah & tanpa titik dobel (`UX-11`), dan tangani `skill_score` saat lowongan tidak menyebut skill (`ENG-04`).
-  4. Benchmark live penuh `0.3.0` (dengan 2 Gemini key failover aktif) + arsip perbandingan `0.2.0` vs `0.3.0`.
-- **Verifikasi wajib:** `rules` saja `core_f1 ≥ 0.78`, `halluc = 0%`, `false_fill = 0%`; `rules,llm` `core_f1 ≥ 0.95`, `overall_f1 ≥ 0.88`, `galat = 0/20`, `halluc = 0%`.
+### Tahap 2 — Batch B: Presisi Engine Tier 1/Cascade, Kelayakan & Benchmark Live `0.3.0` (2 Sub-Step)
+- **Sub-Step B1 (`feat/mat-b1-rules-eligibility-precision` — `ENG-02`, `ENG-03`, `ENG-04`, `UX-11`):** Perbaiki `_WORK_MODE` `"online"` false positive, konteks `_DURATION`/`_START` + aturan merge konflik numerik `pipeline.py`, bersihkan `_requirement_text()` (`hard.py`, nol bullet mentah & nol titik dobel `..`), dan tangani `skill_score` netral saat lowongan tanpa syarat skill.
+- **Sub-Step B2 (`feat/mat-b2-tier1-prompt-eval-030` — `MAT-07`, `ENG-05`):** Tingkatkan Tier 1 Rules (blok bullet kualifikasi/skill/jurusan, deadline, `contact` URL form pendaftaran, `position`/`location`), tajamkan prompt `preferred_skills`/`field_area`, tambah fixture regresi di luar golden set (`ENG-05`), lalu jalankan benchmark live penuh `0.3.0` (target `rules` `core_f1 ≥ 0.78`, `rules,llm` `core_f1 ≥ 0.95`, `overall_f1 ≥ 0.88`, `galat 0/20`, `halluc 0%`).
 
 ### Tahap 3 — Batch C: Sapu Bersih UX, Aksesibilitas, Alur Login & Anti-Slop UI
 - **Cabang:** `fix/mat-c-ux-a11y-antislop`
@@ -386,16 +410,11 @@ Setiap tahap wajib didahului rencana singkat + persetujuan `"lanjut"`, tes ditul
   4. Sapu bersih AI-slop: pangkas maskot burung hantu dari 31 → ≤ 6 titik bernilai tinggi (ganti header kerja dengan metrik fungsional & avatar penguji per persona di Latihan), hapus 22 siku dekoratif berulang di header aplikasi, konsolidasikan 22 raw Link button ke `<Button asChild>`, dan padatkan tinggi Landing Page.
 - **Verifikasi wajib:** Klik ulang Playwright desktop `1440×900` + mobile `390×844` di seluruh 12 rute → **axe 0 pelanggaran (0 Critical, 0 Serious)**, **0 error konsol/hidrasi**, **0 peringatan LCP**, `check:tokens: OK`, `overflowX = 0`, screenshot diverifikasi ulang secara visual.
 
-### Tahap 4 — Batch D: Fitur Produk Mahasiswa (PDF Panduan, Hapus Lamaran, Alur Latihan & Riwayat S8)
-- **Cabang:** `feat/mat-d-pdf-guide-board-practice`
-- **Temuan dibereskan:** `MAT-09`, `MAT-10`, `MAT-11`, `MAT-12`, `MAT-13`
-- **Inti pekerjaan:**
-  1. Drop PDF panduan magang kampus 100% lokal di `/peta/[postingId]` (memakai `extractPdfText()`, 0 dependensi baru).
-  2. Hapus lamaran di `/papan` dengan dialog konfirmasi aman & rollback optimistis.
-  3. Tombol 1-klik **"Latihan wawancara untuk posisi ini"** (`/latihan?posting=<id>`) dari `/kelayakan/[id]` & `/peta/[postingId]`.
-  4. Buka detail rangkuman S8 sesi lama dari daftar riwayat di `/latihan` S6.
-  5. Bank pertanyaan multi-bidang di `packages/ai/src/internsync_ai/practice/personas.py`.
-- **Verifikasi wajib:** Tes unit + komponen + API + E2E Playwright untuk kelima fitur, axe 0 pelanggaran, mobile `overflowX = 0`.
+### Tahap 4 — Batch D: Fitur Produk Mahasiswa Berdaya Guna Tinggi (3 Sub-Step)
+- **Sub-Step D1 (`feat/mat-d1-pdf-guide-ics-notes` — `MAT-09`, `MAT-20`, `MAT-22`):** Drop PDF panduan magang kampus 100% lokal di `/peta/[postingId]` (pakai ulang `extractPdfText()`, 0 dep baru), tombol 1-klik **“Tambahkan ke Kalender (.ics)”** (`lib/plan/ics.ts`), dan kolom catatan pribadi per lamaran (`applications.notes` + migrasi kecil).
+- **Sub-Step D2 (`feat/mat-d2-board-delete-compare` — `MAT-10`, `MAT-21`):** Aksi **Hapus lamaran** di `/papan` (dialog konfirmasi + rollback optimistis) dan mode **Bandingkan 2–3 Lowongan** berdampingan secara deterministik.
+- **Sub-Step D3 (`feat/mat-d3-practice-bridge-history-bank` — `MAT-11`, `MAT-12`, `MAT-13`):** Tombol 1-klik **"Latihan wawancara untuk posisi ini"** (`/latihan?posting=<id>`), buka detail rangkuman S8 dari riwayat S6, dan perluasan bank pertanyaan multi-bidang di `personas.py`.
+- **Verifikasi wajib:** Tes unit + komponen + API + Playwright untuk setiap sub-step, `axe = 0`, mobile `ovX = 0`.
 
 ### Tahap 5 — Batch E: Upgrade Ruang Latihan (Reaksi Adaptif & Karakter 3D VRM)
 - **Cabang:** Dipisah 2 PR kecil:
@@ -411,24 +430,28 @@ Setiap tahap wajib didahului rencana singkat + persetujuan `"lanjut"`, tes ditul
   - **F4 (`feat/assistant-f4-hardening-ux-eval`):** uji E2E Playwright penuh alur ngobrol→ubah profil/pindah papan/tempel lowongan→auto-navigasi (desktop & mobile, `axe=0`, `ovX=0`, `prefers-reduced-motion`), plus integrasi model terbaik (Tier B/C) jika lulus seluruh ambang kualitas & latensi.
 - **Verifikasi wajib:** 0 pengiriman profil ke LLM eksternal (audit network Playwright), `OOS-FTR ≤ 5%`, seluruh aksi data mematuhi RLS & `canMove()`, uji `Urungkan` & konfirmasi aksi sensitif lulus, `axe = 0` di mode popout maupun full-screen.
 
-### Tahap 3.5 — Batch C2 (Opsional Visual Polish): Penyelarasan Visual Sisa Rute Kerja
-- **Cabang:** `feat/mat-c2-remaining-routes-studio-polish`
-- **Cakupan:** Rute `/`, `/masuk`, `/hasil`, `/papan`, `/akun`, `AppHeader`, dan `CvImportCard` sudah selaras penuh dengan bahasa desain studio baru (PR #90–#97). Sisa 5 rute kerja (`/beranda`, `/mulai`, `/kelayakan/[id]`, `/peta/[postingId]`, `/latihan`, `/privasi`) sudah mendapat `AppHeader` kapsul kaca buram, namun kartu hero, tombol, dan tipografi internalnya masih memakai geometri lama (`rounded-lg`). Batch C2 menyelaraskan seluruh rute sisa agar 100% seragam dari awal sampai akhir, diverifikasi Playwright + `axe = 0`.
+### Tahap 3.5 — Batch C2: Penyelarasan Visual Studio Sisa Rute Kerja & UX Harian (2 Sub-Step)
+- **Sub-Step C2.1 (`feat/mat-c2-beranda-mulai-kelayakan-ux` — `UX-16`, `UX-17`, `UX-18`):** Selaraskan hero/kartu `/beranda`, `/mulai`, `/kelayakan/[id]` ke gaya studio baru; pasang strip peringatan tenggat mendesak `≤ 3 hari` di `/beranda` (`UX-18`), tautan pintas lengkapi profil dari `/kelayakan` (`UX-16`), serta bilah indikator offline PWA (`UX-17`).
+- **Sub-Step C2.2 (`feat/mat-c2-peta-latihan-privasi-studio` — `SLOP-05`, `UX-16`):** Selaraskan tampilan `/peta/[postingId]` (termasuk `line-clamp-2` timeline mobile & form `Pengaturan peta` jelas), `/latihan` (termasuk `role="status"` fallback), dan `/privasi`; verifikasi Playwright desktop & mobile `axe = 0`, `ovX = 0`.
 
 ---
 
-## 3.5 Spesifikasi Pelatihan GPU Lokal (NVIDIA RTX 4060 8 GB) & Peta Notebook `.ipynb`
+## 3.5 Spesifikasi Pelatihan GPU Lokal (NVIDIA RTX 4060 8 GB), 3 Rumus Anti-Overfitting & Strategi Hybrid Dataset
 
 Karena laptop tim dibekali **GPU NVIDIA RTX 4060 Laptop (8 GB VRAM, arsitektur Ada Lovelace — mendukung `bf16`, `fp16` Tensor Cores, & CUDA 12.x)**, seluruh proses pelatihan Deep Learning / NLP / ML / evaluasi CV dijalankan **langsung di lokal via file `.ipynb` (VS Code / Jupyter)** agar jauh lebih cepat (2–5 menit per seed), bebas putus sesi Colab, dan langsung terhubung ke folder `ml/`, `eval/`, dan `packages/ai/`.
 
-### Lingkungan Pelatihan Terisolasi (Wajib Terpisah dari Produksi — Aturan Emas #6)
-- **Venv khusus pelatihan:** `.venv-train` di folder `ml/` (jangan mencampur `torch`/`transformers`/`cuda` ke `apps/api` atau `packages/ai` agar image Docker produksi tetap ramping & ringan).
-- **Verifikasi GPU awal di cell 1 setiap notebook:** cek `nvidia-smi`, `torch.cuda.is_available() == True`, nama GPU (`RTX 4060`), dan total VRAM.
-- **Setelan Sweet-Spot RTX 4060 8 GB (Windows):**
-  - Presisi: `bf16=True` (stabil di Ada Lovelace, bebas *gradient underflow*) atau `fp16=True`.
-  - Memori aman 8 GB: `per_device_train_batch_size=16`, `gradient_accumulation_steps=2` (effective batch 32), `max_length=256–384`, aktifkan `gradient_checkpointing=True` bila panjang sekuens > 384.
-  - Khusus Windows: **`dataloader_num_workers=0`** untuk menghindari hang multiprocessing PyTorch di Windows.
-  - Anti-overfitting wajib: `early_stopping_patience=2..3`, `weight_decay=0.01`, `label_smoothing=0.05`, evaluasi **3 random seed** (`42, 1337, 2026`), dan cetak grafik **Train Loss vs Val Loss + Val Macro-F1 per epoch** (lampiran bukti ilmiah PKM-KI).
+### 3 Rumus Wajib di Setiap Notebook `.ipynb` Lokal
+1. **Cell 1 — Hardware & Environment Diagnostics Otomatis:**
+   - Mencetak & menyimpan ke `hardware_spec` pada `model_card.json`: OS, versi Python/PyTorch/CUDA, model CPU + jumlah core, total & sisa RAM (`psutil`), GPU (`nvidia-smi` + `torch.cuda.get_device_name(0)` + total/free VRAM + dukungan `bf16`), serta sisa ruang disk — menjamin reproduksibilitas penuh untuk laporan PKM-KI.
+2. **Disiplin Epoch & Anti-Overfitting Ilmiah (`max_epochs = 25` + `EarlyStopping` + `Best Checkpoint`):**
+   - **Venv khusus pelatihan:** `.venv-train` di folder `ml/` (terpisah 100% dari `apps/api` produksi, Aturan Emas #6).
+   - **Batas atas lega, penghentian ilmiah:** set **`max_epochs = 25`** (bukan berhenti kaku di 3 epoch), **WAJIB dipasangkan dengan `EarlyStopping(patience=4)` + `load_best_model_at_end=True`** berbasis *Validation Macro-F1 / Val Loss* agar model bisa belajar panjang bila validasi masih membaik, namun otomatis menyimpan checkpoint terbaik sebelum overfit!
+   - **Setelan Sweet-Spot RTX 4060 8 GB (Windows):** `bf16=True`, `per_device_train_batch_size=16`, `gradient_accumulation_steps=2` (effective batch 32), `max_length=256–384`, `Cosine LR Scheduler` + `warmup_ratio=0.1`, `weight_decay=0.01`, `label_smoothing=0.05`, **`dataloader_num_workers=0`** (wajib di Windows agar multiprocessing DataLoader tidak hang).
+   - **Bukti visual & statistik wajib:** jalankan **3 random seed** (`42, 1337, 2026`), laporkan `mean ± std`, dan cetak **grafik Train Loss vs Val Loss + Val Macro-F1 per epoch** (lampiran bukti bebas overfitting di laporan PKM-KI).
+3. **Strategi Hybrid Dataset (Hugging Face / Kaggle untuk Pengayaan `train`, Data Asli Indonesia untuk `test`):**
+   - **Otak Asisten NLP (`02_train_assistant_nlp_rtx4060.ipynb`):** manfaatkan pretrained **`indolem/indobertweet-base-uncased`** dari Hugging Face (dilatih pada 26 juta teks bahasa gaul Indonesia, punya sitasi akademik) + kamus slang publik Indonesia (*Colloquial Indonesian Lexicon / IndoCollex*) untuk memperkuat normalisasi slang & `train`; **Held-Out Test Set** tetap 100% ujaran asli mahasiswa Indonesia yang ditulis anotator terpisah dan dikunci SHA-256.
+   - **Tier 2 NER Lowongan (`01_train_ner_indobert_rtx4060.ipynb`):** manfaatkan dataset lowongan kerja publik Indonesia dari Kaggle/Hugging Face (Jobstreet/Glints/Kalibrr Indonesia, bebas PII) **khusus untuk memperkaya split `train`** (500–2.000 lowongan beragam), **sementara `eval/golden/golden.jsonl` tetap 100% lowongan magang mahasiswa Indonesia asli berlabel ganda manusia** dengan cek anti-irisan organisasi (*zero org overlap*).
+   - **Evaluasi Poster CV/OCR (`03_eval_poster_cv_ocr.ipynb`):** dievaluasi pada 30–50 poster magang Indonesia asli agar mencerminkan tipografi poster kampus/IG Indonesia nyata.
 
 ### Peta 3 Notebook `.ipynb` Lokal (Siap Jalankan oleh Pemilik GPU)
 
@@ -465,11 +488,11 @@ Karena laptop tim dibekali **GPU NVIDIA RTX 4060 Laptop (8 GB VRAM, arsitektur A
 
 | Tahap | Cabang / PR | Cakupan Temuan | Status | Bukti Verifikasi Nyata |
 |---|---|---|---|---|
-| **Tahap 1 — Batch A** | `fix/mat-a-taxonomy-url-failover-ner` | `MAT-01`–`06`, `ENG-01` | `[ ] Belum mulai` | — |
-| **Tahap 2 — Batch B** | `feat/mat-b-engine-precision-eval` | `MAT-07`, `ENG-02`–`05`, `UX-11` | `[ ] Belum mulai` | — |
+| **Tahap 1 — Batch A (A1–A4)** | `fix/mat-a1..a4` | `MAT-01`–`06`, `ENG-01`, `ENG-07` | `[ ] Siap mulai (A1)` | — |
+| **Tahap 2 — Batch B (B1–B2)** | `feat/mat-b1..b2` | `MAT-07`, `ENG-02`–`05`, `UX-11` | `[ ] Belum mulai` | — |
 | **Tahap 3 — Batch C (Inti + Visual Studio)** | PR #90–#97 (`main` @ `e601bb3`) | `UX-01`–`03`, `UX-05`–`10`, `UX-12`–`15`, `SLOP-01`–`04` + Landing Sinematik, `/hasil`, `/papan`, `/masuk` (Password+Magic Link), CV Parser v2 2-Kolom, Popout Akun & `/akun` Pro | `[x] Selesai` | Seluruh 16/16 CI hijau di PR #90–#97; `check:tokens: OK`, `eslint: 0`, `tsc: 0`, `vitest: 37/37` file lulus, `next build: 19/19` route; Playwright live desktop & mobile `axe = 0`, `ovX = 0`, `consoleErrs = 0`. |
-| **Tahap 3.5 — Batch C2** | `feat/mat-c2-remaining-routes-studio-polish` | Penyelarasan visual studio rute sisa (`/beranda`, `/mulai`, `/kelayakan`, `/peta`, `/latihan`, `/privasi`) | `[ ] Belum mulai` | — |
-| **Tahap 4 — Batch D** | `feat/mat-d-pdf-guide-board-practice` | `MAT-09`–`13` | `[ ] Belum mulai` | — |
+| **Tahap 3.5 — Batch C2 (C2.1–C2.2)** | `feat/mat-c2-*` | `SLOP-05`, `UX-16`–`18` + visual studio rute sisa (`/beranda`, `/mulai`, `/kelayakan`, `/peta`, `/latihan`, `/privasi`) | `[ ] Belum mulai` | — |
+| **Tahap 4 — Batch D (D1–D3)** | `feat/mat-d1..d3` | `MAT-09`–`13`, `MAT-20`–`22` (PDF panduan, ekspor `.ics`, catatan lamaran, hapus & bandingkan lamaran, latihan) | `[ ] Belum mulai` | — |
 | **Tahap 5 — Batch E1** | `feat/8.11-reaksi-adaptif` | `MAT-14` (Tahap 3) | `[ ] Belum mulai` | — |
 | **Tahap 5 — Batch E2** | `feat/8.6-karakter-3d-vrm` | `MAT-14` (Tahap 2) | `[ ] Belum mulai` | — |
 | **Tahap 6 — Batch F (F1–F4)** | `feat/assistant-f1..f4` | `MAT-16`–`19` (Otak Asisten NLP Bahasa Mahasiswa + Agentic UI Hybrid Popout/Full-Screen) | `[ ] Belum mulai` | Arsitektur & protokol anti-overfitting terdokumentasi di Klaster 6. |
