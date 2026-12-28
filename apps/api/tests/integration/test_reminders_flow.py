@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 import httpx
@@ -20,7 +20,8 @@ from .conftest import needs_supabase, settings
 pytestmark = needs_supabase
 
 SECRET = "integration-unsubscribe-secret"
-DEADLINE = date(2026, 12, 27)
+# Relative to today so Postgres sync_reminders (deadline >= current_date) never rots.
+DEADLINE = date.today() + timedelta(days=30)
 
 
 async def _posting(admin: SupabaseAdmin, user_id: uuid.UUID) -> str:
@@ -95,27 +96,31 @@ async def test_deadline_and_consent_drive_reminder_rows(
 
     await _grant(admin, user_id)
     rows = await _reminders(admin, application_id)
+    d1 = (DEADLINE - timedelta(days=1)).isoformat()
+    d3 = (DEADLINE - timedelta(days=3)).isoformat()
+    d7 = (DEADLINE - timedelta(days=7)).isoformat()
     assert [(r["kind"], r["send_on"]) for r in rows] == [
-        ("d1", "2026-12-26"),
-        ("d3", "2026-12-24"),
-        ("d7", "2026-12-20"),
+        ("d1", d1),
+        ("d3", d3),
+        ("d7", d7),
     ]
 
     # Moving the deadline moves send_on and clears sent_at when it changed.
+    moved_deadline = DEADLINE + timedelta(days=3)
     await admin.update(
         "reminders",
         params={"application_id": f"eq.{application_id}", "kind": "eq.d7"},
-        values={"sent_at": "2026-12-20T01:00:00+00:00"},
+        values={"sent_at": f"{d7}T01:00:00+00:00"},
     )
     await admin.update(
         "applications",
         params={"id": f"eq.{application_id}"},
-        values={"deadline": "2026-12-30"},
+        values={"deadline": moved_deadline.isoformat()},
     )
     moved = {r["kind"]: r for r in await _reminders(admin, application_id)}
-    assert moved["d7"]["send_on"] == "2026-12-23"
+    assert moved["d7"]["send_on"] == (moved_deadline - timedelta(days=7)).isoformat()
     assert moved["d7"]["sent_at"] is None
-    assert moved["d3"]["send_on"] == "2026-12-27"
+    assert moved["d3"]["send_on"] == (moved_deadline - timedelta(days=3)).isoformat()
 
     # Withdrawing the consent removes every pending reminder.
     await _grant(admin, user_id, granted=False)
@@ -147,15 +152,16 @@ async def test_cron_sends_one_email_per_kind_and_skips_applied(
         api_public_url="https://api.internsync.test",
     )
 
-    first = await service.run(today=date(2026, 12, 25))
+    run_today = DEADLINE - timedelta(days=2)
+    first = await service.run(today=run_today)
     rows_one = await _reminders(admin, app_one)
     sent_kinds = sorted(r["kind"] for r in rows_one if r["sent_at"] is not None)
-    # Both d7 and d3 were due on 2026-12-25: only the closest (d3) is sent; missed d7 is cleaned up.
+    # Both d7 and d3 were due on run_today: only the closest (d3) is sent; missed d7 is cleaned up.
     assert sent_kinds == ["d3"]
     assert first.failed == 0
     assert first.sent >= 1
 
-    second = await service.run(today=date(2026, 12, 25))
+    second = await service.run(today=run_today)
     assert second.sent == 0
     rows_after = await _reminders(admin, app_one)
     assert sorted(r["kind"] for r in rows_after if r["sent_at"] is not None) == ["d3"]
@@ -214,6 +220,6 @@ async def test_unsubscribe_endpoint_revokes_and_clears_reminders(
         web_url="https://internsync.test",
         api_public_url="https://api.internsync.test",
     )
-    result = await service.run(today=date(2026, 12, 25))
+    result = await service.run(today=DEADLINE - timedelta(days=2))
     assert result.sent == 0
     assert sender.sent == []
