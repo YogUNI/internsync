@@ -161,6 +161,7 @@ async def create_extraction(
             latency_ms=outcome.latency_ms,
             result=outcome.result,
             guest_remaining=remaining,
+            extracted_text=outcome.extracted_text,
         )
         if store is not None:
             store.save(
@@ -188,6 +189,7 @@ async def create_extraction(
         cost_usd=outcome.cost_usd,
         latency_ms=outcome.latency_ms,
         result=outcome.result,
+        extracted_text=outcome.extracted_text,
     )
     if store is not None:
         store.save(
@@ -222,11 +224,19 @@ async def get_extraction(
     if principal.user_id is None:  # pragma: no cover - guarded by the dependency
         raise ProblemError(401, "unauthorized", "Unauthorized", "Token tanpa subjek.")
 
-    stored = await _service(request).fetch(extraction_id, principal.user_id)
+    service = _service(request)
+    stored = await service.fetch(extraction_id, principal.user_id)
     if stored is None:
         raise ProblemError(404, "not_found", "Not found", "Ekstraksi tidak ditemukan.")
     row = ExtractionStored.model_validate(stored)
-    return ExtractionDetail(extraction=row, eligibility_allowed=row.status == "confirmed")
+    posting_id: uuid.UUID | None = None
+    if row.status == "confirmed" and hasattr(service, "fetch_posting_id"):
+        posting_id = await service.fetch_posting_id(extraction_id, principal.user_id)
+    return ExtractionDetail(
+        extraction=row,
+        eligibility_allowed=row.status == "confirmed",
+        posting_id=posting_id,
+    )
 
 
 _CONFIRM_RESPONSES: dict[int | str, dict[str, str]] = {

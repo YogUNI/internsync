@@ -66,7 +66,10 @@ export default function GuestHasilPage() {
           ticket: data?.ticket ?? "",
           corrections,
           job_type: jobType,
-          source_text: sourceTextPayload(consents.store_posting_text, data?.text),
+          source_text: sourceTextPayload(
+            consents.store_posting_text,
+            data?.sourceMode === "image" ? undefined : data?.text || undefined,
+          ),
         },
         token as string,
       ),
@@ -132,7 +135,11 @@ export default function GuestHasilPage() {
     <>
       <HasilView
         result={data.result}
-        sourceText={data.text}
+        sourceText={data.sourceMode === "image" ? undefined : data.text || undefined}
+        sourceMode={data.sourceMode ?? "text"}
+        sourceUrl={data.sourceUrl}
+        posterDataUrl={data.posterDataUrl}
+        posterName={data.posterName}
         pipelineVersion={data.pipeline_version}
         signedIn={Boolean(token)}
         signInHref={SIGN_IN}

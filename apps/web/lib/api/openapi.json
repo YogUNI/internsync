@@ -11,7 +11,7 @@
           "extractions"
         ],
         "summary": "Create Extraction",
-        "description": "Text, public URL, and poster images (\u2264 5 MB) are processed synchronously.",
+        "description": "Text, public URL, and poster images (≤ 5 MB) are processed synchronously.",
         "operationId": "create_extraction_v1_extractions_post",
         "parameters": [
           {
@@ -172,7 +172,7 @@
           "extractions"
         ],
         "summary": "Confirm Guest Extraction",
-        "description": "Tamu menyimpan hasil: verifikasi Bearer JWT Supabase + tiket (docs/05 \u00a72).",
+        "description": "Tamu menyimpan hasil: verifikasi Bearer JWT Supabase + tiket (docs/05 §2).",
         "operationId": "confirm_guest_extraction_v1_extractions_confirm_post",
         "parameters": [
           {
@@ -684,7 +684,7 @@
           "me"
         ],
         "summary": "Delete Me",
-        "description": "Delete the caller's account (docs/05 \u00a74). The UI asks the user to type HAPUS first.",
+        "description": "Delete the caller's account (docs/05 §4). The UI asks the user to type HAPUS first.",
         "operationId": "delete_me_v1_me_delete",
         "parameters": [
           {
@@ -1037,7 +1037,7 @@
           "ops"
         ],
         "summary": "Run Retention",
-        "description": "Purge posters > 1 hour and llm_usage/audit_logs > 90 days (docs/08 \u00a74, docs/15 P1-10).",
+        "description": "Purge posters > 1 hour and llm_usage/audit_logs > 90 days (docs/08 §4, docs/15 P1-10).",
         "operationId": "run_retention_internal_cron_retention_post",
         "responses": {
           "200": {
@@ -1438,6 +1438,17 @@
               }
             ],
             "title": "Result"
+          },
+          "extracted_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extracted Text"
           }
         },
         "type": "object",
@@ -1458,6 +1469,19 @@
             "title": "Eligibility Allowed",
             "description": "True hanya bila status sudah `confirmed`.",
             "default": false
+          },
+          "posting_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posting Id",
+            "description": "ID lowongan pada tabel postings bila ekstraksi sudah `confirmed`."
           }
         },
         "type": "object",
@@ -1520,6 +1544,17 @@
               }
             ],
             "title": "Guest Remaining"
+          },
+          "extracted_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extracted Text"
           }
         },
         "type": "object",
@@ -2025,7 +2060,7 @@
           "advice"
         ],
         "title": "PracticeSummary",
-        "description": "End-of-session summary persisted in practice_sessions.summary (docs/05 \u00a75)."
+        "description": "End-of-session summary persisted in practice_sessions.summary (docs/05 §5)."
       },
       "PracticeTurnRequest": {
         "properties": {

@@ -24,7 +24,8 @@ import {
   markFreshExtraction,
   saveGuestExtraction,
   saveManualGuestExtraction,
-  saveSourceText,
+  saveSourceMeta,
+  type SourceMeta,
 } from "@/lib/extraction/session-store";
 import { cn } from "@/lib/utils";
 
@@ -68,20 +69,28 @@ export function S0Workbench({ signedIn }: { signedIn?: boolean } = {}) {
       return createExtraction(payload.text, token);
     },
     onSuccess: (response, payload) => {
-      const sourceText =
+      const sourceMeta: SourceMeta =
         payload.mode === "text"
-          ? payload.text
+          ? { mode: "text", rawText: payload.text }
           : payload.mode === "url"
-            ? payload.url
-            : `Poster: ${payload.fileName}`;
+            ? {
+                mode: "url",
+                rawText: response.extracted_text ?? undefined,
+                sourceUrl: payload.url,
+              }
+            : {
+                mode: "image",
+                posterDataUrl: `data:${payload.mime};base64,${payload.base64}`,
+                posterName: payload.fileName,
+              };
       if (isGuestResponse(response)) {
-        saveGuestExtraction(response, sourceText);
+        saveGuestExtraction(response, sourceMeta);
         markFreshExtraction("tamu");
         triggerRouteTransition();
         router.push("/hasil/tamu");
         return;
       }
-      saveSourceText(response.id, sourceText);
+      saveSourceMeta(response.id, sourceMeta);
       markFreshExtraction(response.id);
       triggerRouteTransition();
       router.push(`/hasil/${response.id}`);

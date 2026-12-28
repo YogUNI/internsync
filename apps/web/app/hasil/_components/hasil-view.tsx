@@ -11,7 +11,10 @@ import {
   ChevronUp,
   Clock,
   Copy,
+  ExternalLink,
   FileText,
+  Image as ImageIcon,
+  Link2,
   MapPin,
   Pencil,
   Quote,
@@ -64,14 +67,33 @@ import {
   type ValidJobType,
 } from "@/lib/api/fields";
 import { cn } from "@/lib/utils";
+import type { SourceMode } from "@/lib/extraction/session-store";
 
 type FilterKey = "all" | "ditemukan" | "ambigu" | "tidak_disebutkan";
 
 const EASE_EDITORIAL: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
+function safeExternalUrl(raw?: string): string | null {
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function HasilView({
   result,
   sourceText,
+  sourceMode = "text",
+  sourceUrl,
+  posterDataUrl,
+  posterName,
+  postingId,
   pipelineVersion,
   costUsd,
   latencyMs,
@@ -87,6 +109,11 @@ export function HasilView({
 }: {
   result: RequirementsResult;
   sourceText?: string;
+  sourceMode?: SourceMode;
+  sourceUrl?: string;
+  posterDataUrl?: string;
+  posterName?: string;
+  postingId?: string;
   pipelineVersion: string;
   costUsd?: number;
   latencyMs?: number | null;
@@ -427,120 +454,214 @@ export function HasilView({
     return { ...group, stepNumber: `0${idx + 1}`, items };
   }).filter((group) => group.items.length > 0);
 
-  const teksPanel = sourceText ? (
-    <div
-      ref={sourcePanelRef}
-      className="overflow-hidden rounded-[24px] border border-line bg-white shadow-card"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-cloud/60 px-4 py-3 sm:px-5">
-        <div className="flex items-center gap-2">
-          <FileText
-            className="size-4 shrink-0 text-action"
-            strokeWidth={1.75}
-            aria-hidden="true"
-          />
-          <p className="font-mono text-xs font-medium text-navy">
-            Teks yang kamu tempel
-          </p>
-          <span className="rounded-pill border border-line bg-white px-2.5 py-0.5 font-mono text-xs text-ink-muted">
-            {highlights.length} kutipan
-          </span>
-        </div>
+  const safeUrl = safeExternalUrl(sourceUrl);
+  const hasSourceVisual =
+    sourceMode === "image" ? Boolean(posterDataUrl) : Boolean(sourceText);
 
-        {orderedHighlightIds.length > 0 ? (
-          <div className="flex items-center gap-1.5">
-            <span className="mr-0.5 font-mono text-xs text-ink-muted">
-              {activeHighlightIndex >= 0
-                ? `${activeHighlightIndex + 1}/${orderedHighlightIds.length}`
-                : `0/${orderedHighlightIds.length}`}
-            </span>
-            <button
-              type="button"
-              onClick={() => stepHighlight(-1)}
-              aria-label="Kutipan sebelumnya"
-              className="inline-flex size-11 items-center justify-center rounded-pill border border-line bg-white text-navy transition-colors hover:border-line-strong hover:bg-cloud"
-            >
-              <ChevronUp className="size-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => stepHighlight(1)}
-              aria-label="Kutipan berikutnya"
-              className="inline-flex size-11 items-center justify-center rounded-pill border border-line bg-white text-navy transition-colors hover:border-line-strong hover:bg-cloud"
-            >
-              <ChevronDown className="size-4" aria-hidden="true" />
-            </button>
+  const teksPanel =
+    sourceMode === "image" ? (
+      posterDataUrl ? (
+        <div
+          ref={sourcePanelRef}
+          className="overflow-hidden rounded-[24px] border border-line bg-white shadow-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-cloud/60 px-4 py-3 sm:px-5">
+            <div className="flex min-w-0 items-center gap-2">
+              <ImageIcon
+                className="size-4 shrink-0 text-action"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <p className="font-mono text-xs font-medium text-navy">
+                Poster lowongan
+              </p>
+              {posterName ? (
+                <span className="max-w-[180px] truncate rounded-pill border border-line bg-white px-2.5 py-0.5 font-mono text-xs text-ink-muted">
+                  {posterName}
+                </span>
+              ) : null}
+            </div>
           </div>
-        ) : null}
-      </div>
 
-      <div className="paper-ruled max-h-[58vh] overflow-y-auto border-l-4 border-sky px-5 py-4">
-        <EvidenceText
-          text={sourceText}
-          highlights={highlights}
-          activeId={active}
-          onHighlightFocus={(id) => setActive(id as FieldName)}
-          onHighlightClick={activateFromHighlightClick}
-        />
-      </div>
+          <div className="flex max-h-[58vh] items-center justify-center overflow-auto bg-cloud/25 p-4">
+            {/* Local browser data URL preview — never uploaded to storage */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={posterDataUrl}
+              alt={
+                posterName
+                  ? `Pratinjau poster ${posterName}`
+                  : "Pratinjau poster lowongan magang"
+              }
+              className="max-h-[52vh] w-auto max-w-full rounded-xl border border-line object-contain shadow-card"
+            />
+          </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-cloud/55 px-4 py-3 sm:px-5">
-        {active ? (
-          <>
-            <p className="min-w-0 font-body text-xs text-navy">
-              <span className="font-mono text-ink-muted">Sorotan aktif: </span>
-              <span className="font-semibold">{FIELD_LABELS[active]}</span>
-              <span className="text-ink-muted"> · </span>
-              <span className="break-words">
-                {formatFieldValue(active, effectiveField(active))}
-              </span>
+          <div className="border-t border-line bg-cloud/55 px-4 py-3 sm:px-5">
+            <p className="font-body text-xs text-ink-muted">
+              Pratinjau poster hanya tersimpan sementara di browsermu dan tidak
+              diunggah ke penyimpanan server.
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                setTab("syarat");
-                startEdit(active);
-                window.requestAnimationFrame(() => scrollCardIntoView(active));
-              }}
-              className="inline-flex min-h-11 items-center gap-1 rounded-pill px-3 font-body text-xs font-semibold text-action transition-colors hover:bg-white"
-            >
-              <Pencil className="size-3.5" aria-hidden="true" />
-              Ubah bidang ini
-            </button>
-          </>
-        ) : (
-          <p className="font-body text-xs text-ink-muted">
-            Klik sorotan biru atau kutipan di kartu untuk mencocokkan bukti di
-            teks asli.
-          </p>
-        )}
-      </div>
-    </div>
-  ) : (
-    <div className="flex flex-col items-start gap-4 rounded-[24px] border border-dashed border-line-strong bg-white p-5 shadow-card">
-      <div className="flex items-center gap-3.5">
-        <Mascot
-          pose="kind"
-          alt="Maskot INTERNSYNC menjaga privasi teks lowongan"
-          size={72}
-          className="w-16 shrink-0"
-        />
-        <div>
-          <p className="font-head text-sm font-semibold text-navy">
-            Teks sumber tidak disimpan di server
-          </p>
-          <p className="mt-1 font-body text-xs leading-relaxed text-ink-muted">
-            Kutipan tetap tercatat pada kartu di sebelah. Tempel ulang lowongan
-            yang sama bila ingin melihat sorotan penuh, atau atur izin simpan di{" "}
-            <Link href="/akun" className="font-semibold text-action underline">
-              halaman Akun
-            </Link>
-            .
-          </p>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col items-start gap-4 rounded-[24px] border border-dashed border-line-strong bg-white p-5 shadow-card">
+          <div className="flex items-center gap-3.5">
+            <Mascot
+              pose="kind"
+              alt="Maskot INTERNSYNC menjaga privasi gambar poster"
+              size={72}
+              className="w-16 shrink-0"
+            />
+            <div>
+              <p className="font-head text-sm font-semibold text-navy">
+                Gambar poster tidak disimpan di server
+              </p>
+              <p className="mt-1 font-body text-xs leading-relaxed text-ink-muted">
+                Seluruh syarat dan kutipan teks yang terbaca dari poster tetap
+                tersimpan rapi pada kartu di sebelah.
+              </p>
+            </div>
+          </div>
+        </div>
+      )
+    ) : sourceText ? (
+      <div
+        ref={sourcePanelRef}
+        className="overflow-hidden rounded-[24px] border border-line bg-white shadow-card"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-cloud/60 px-4 py-3 sm:px-5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {sourceMode === "url" ? (
+              <Link2
+                className="size-4 shrink-0 text-action"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+            ) : (
+              <FileText
+                className="size-4 shrink-0 text-action"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+            )}
+            <p className="font-mono text-xs font-medium text-navy">
+              {sourceMode === "url"
+                ? "Teks dari tautan publik"
+                : "Teks yang kamu tempel"}
+            </p>
+            <span className="rounded-pill border border-line bg-white px-2.5 py-0.5 font-mono text-xs text-ink-muted">
+              {highlights.length} kutipan
+            </span>
+            {safeUrl ? (
+              <a
+                href={safeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-8 max-w-[200px] items-center gap-1 truncate rounded-pill border border-line bg-white px-2.5 font-mono text-xs text-action transition-colors hover:border-action/40 hover:bg-cloud/40"
+              >
+                <span className="truncate">
+                  {new URL(safeUrl).hostname.replace(/^www\./, "")}
+                </span>
+                <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
+              </a>
+            ) : null}
+          </div>
+
+          {orderedHighlightIds.length > 0 ? (
+            <div className="flex items-center gap-1.5">
+              <span className="mr-0.5 font-mono text-xs text-ink-muted">
+                {activeHighlightIndex >= 0
+                  ? `${activeHighlightIndex + 1}/${orderedHighlightIds.length}`
+                  : `0/${orderedHighlightIds.length}`}
+              </span>
+              <button
+                type="button"
+                onClick={() => stepHighlight(-1)}
+                aria-label="Kutipan sebelumnya"
+                className="inline-flex size-11 items-center justify-center rounded-pill border border-line bg-white text-navy transition-colors hover:border-line-strong hover:bg-cloud"
+              >
+                <ChevronUp className="size-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => stepHighlight(1)}
+                aria-label="Kutipan berikutnya"
+                className="inline-flex size-11 items-center justify-center rounded-pill border border-line bg-white text-navy transition-colors hover:border-line-strong hover:bg-cloud"
+              >
+                <ChevronDown className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="paper-ruled max-h-[58vh] overflow-y-auto border-l-4 border-sky px-5 py-4">
+          <EvidenceText
+            text={sourceText}
+            highlights={highlights}
+            activeId={active}
+            onHighlightFocus={(id) => setActive(id as FieldName)}
+            onHighlightClick={activateFromHighlightClick}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-cloud/55 px-4 py-3 sm:px-5">
+          {active ? (
+            <>
+              <p className="min-w-0 font-body text-xs text-navy">
+                <span className="font-mono text-ink-muted">Sorotan aktif: </span>
+                <span className="font-semibold">{FIELD_LABELS[active]}</span>
+                <span className="text-ink-muted"> · </span>
+                <span className="break-words">
+                  {formatFieldValue(active, effectiveField(active))}
+                </span>
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("syarat");
+                  startEdit(active);
+                  window.requestAnimationFrame(() => scrollCardIntoView(active));
+                }}
+                className="inline-flex min-h-11 items-center gap-1 rounded-pill px-3 font-body text-xs font-semibold text-action transition-colors hover:bg-white"
+              >
+                <Pencil className="size-3.5" aria-hidden="true" />
+                Ubah bidang ini
+              </button>
+            </>
+          ) : (
+            <p className="font-body text-xs text-ink-muted">
+              Klik sorotan biru atau kutipan di kartu untuk mencocokkan bukti di
+              teks asli.
+            </p>
+          )}
         </div>
       </div>
-    </div>
-  );
+    ) : (
+      <div className="flex flex-col items-start gap-4 rounded-[24px] border border-dashed border-line-strong bg-white p-5 shadow-card">
+        <div className="flex items-center gap-3.5">
+          <Mascot
+            pose="kind"
+            alt="Maskot INTERNSYNC menjaga privasi teks lowongan"
+            size={72}
+            className="w-16 shrink-0"
+          />
+          <div>
+            <p className="font-head text-sm font-semibold text-navy">
+              Teks sumber tidak disimpan di server
+            </p>
+            <p className="mt-1 font-body text-xs leading-relaxed text-ink-muted">
+              Kutipan tetap tercatat pada kartu di sebelah. Tempel ulang lowongan
+              yang sama bila ingin melihat sorotan penuh, atau atur izin simpan di{" "}
+              <Link href="/akun" className="font-semibold text-action underline">
+                halaman Akun
+              </Link>
+              .
+            </p>
+          </div>
+        </div>
+      </div>
+    );
 
   const syaratPanel = (
     <div ref={cardsPanelRef} className="flex flex-col gap-6">
@@ -1216,10 +1337,12 @@ export function HasilView({
           aria-selected={tab === "teks"}
           variant={tab === "teks" ? "primary" : "ghost"}
           onClick={() => setTab("teks")}
-          disabled={!sourceText}
+          disabled={!hasSourceVisual}
           className="w-full rounded-pill"
         >
-          Teks asli ({highlights.length})
+          {sourceMode === "image"
+            ? "Poster asli"
+            : `Teks asli (${highlights.length})`}
         </Button>
       </div>
 
@@ -1278,13 +1401,33 @@ export function HasilView({
           </div>
 
           {confirmed ? (
-            <Link
-              href="/papan"
-              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-pill bg-action px-5 font-body text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-action-hover active:translate-y-0"
-            >
-              Lihat papan lamaran
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
+            <div className="flex shrink-0 items-center gap-2">
+              {postingId ? (
+                <>
+                  <Link
+                    href="/papan"
+                    className="hidden min-h-11 items-center rounded-pill border border-line bg-white px-4 font-body text-xs font-semibold text-navy transition-colors hover:bg-cloud sm:inline-flex"
+                  >
+                    Papan
+                  </Link>
+                  <Link
+                    href={`/kelayakan/${postingId}`}
+                    className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-pill bg-action px-5 font-body text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-action-hover active:translate-y-0"
+                  >
+                    Lanjut cek kelayakan
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </Link>
+                </>
+              ) : (
+                <Link
+                  href="/papan"
+                  className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-pill bg-action px-5 font-body text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-action-hover active:translate-y-0"
+                >
+                  Lihat papan lamaran
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
+              )}
+            </div>
           ) : signedIn ? (
             <Button
               type="button"
