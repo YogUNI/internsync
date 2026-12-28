@@ -107,7 +107,7 @@ export function RouteTimeline({
             <div className="flex min-w-0 flex-col gap-0.5">
               <p
                 className={cn(
-                  "font-body text-sm font-semibold leading-snug",
+                  "line-clamp-2 font-body text-sm font-semibold leading-snug",
                   item.state === "now" ? "text-action" : "text-navy",
                 )}
               >

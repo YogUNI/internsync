@@ -96,22 +96,26 @@ export function PracticeSummaryView({
 
   return (
     <section className="flex flex-col gap-6 pb-12" aria-label="Rangkuman sesi latihan">
-      <header className="relative overflow-hidden rounded-lg bg-navy p-5 text-white shadow-card sm:p-6">
-        <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
+      <header className="relative overflow-hidden rounded-[32px] bg-navy p-6 text-white shadow-card sm:p-8">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-sky/12 blur-3xl"
+        />
+        <div className="relative grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
           <div className="flex min-w-0 flex-col gap-2">
-            <p className="font-mono text-xs tracking-wide text-sky">
+            <p className="inline-flex w-fit rounded-pill border border-white/15 bg-navy-2/80 px-3 py-1 font-mono text-xs tracking-wide text-sky">
               Rangkuman {scenarioLabel}
             </p>
-            <h1 className="font-head text-2xl leading-tight text-white sm:text-3xl">
+            <h1 className="font-head text-2xl font-bold leading-tight tracking-tight text-white sm:text-3xl">
               Struktur jawaban: {score} dari {totalOf} bagian terpenuhi
             </h1>
-            <p className="max-w-2xl font-body text-sm leading-relaxed text-cloud">
+            <p className="max-w-2xl font-body text-sm leading-relaxed text-cloud/90">
               Ringkasan ini hanya mengukur struktur jawaban dan pola penyampaianmu,
               tanpa menilai kepribadian atau kelayakan dirimu.
             </p>
           </div>
 
-          <div className="flex items-center gap-4 rounded-md border border-white/15 bg-navy-2 p-3.5">
+          <div className="flex items-center gap-4 rounded-2xl border border-white/15 bg-navy-2/90 p-4">
             <Mascot
               pose={mascotPose}
               alt="Ilustrasi maskot rangkuman Ruang Latihan"

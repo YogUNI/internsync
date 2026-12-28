@@ -75,8 +75,7 @@ function labelFor(date: Date, tasks: PlanTask[]): string {
     return due !== null && daysBetween(date, due) === 0;
   });
   if (sameDay.length === 1) {
-    const text = sameDay[0].title;
-    return text.length > 28 ? `${text.slice(0, 27)}…` : text;
+    return sameDay[0].title;
   }
   if (sameDay.length > 1) return `${sameDay.length} tugas`;
   return "Tugas";

@@ -61,12 +61,17 @@ export default function LatihanPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex flex-col gap-5">
-          <Skeleton className="h-36 w-full rounded-lg" />
+        <div
+          role="status"
+          aria-busy="true"
+          aria-label="Memuat ruang latihan"
+          className="flex flex-col gap-5"
+        >
+          <Skeleton className="h-40 w-full rounded-[32px]" />
           <div className="grid gap-4 md:grid-cols-3">
-            <Skeleton className="h-36 w-full rounded-lg" />
-            <Skeleton className="h-36 w-full rounded-lg" />
-            <Skeleton className="h-36 w-full rounded-lg" />
+            <Skeleton className="h-36 w-full rounded-[24px]" />
+            <Skeleton className="h-36 w-full rounded-[24px]" />
+            <Skeleton className="h-36 w-full rounded-[24px]" />
           </div>
         </div>
       }
