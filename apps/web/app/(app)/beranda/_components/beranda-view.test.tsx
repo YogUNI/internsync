@@ -3,6 +3,11 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import {
+  filterUrgentApplications,
+  urgentCountdownLabel,
+} from "@/lib/applications/urgent";
+
 import { BerandaSummary } from "./beranda-summary";
 
 afterEach(cleanup);
@@ -49,5 +54,62 @@ describe("BerandaSummary (Dashboard signed-in & guest)", () => {
     expect(
       screen.getByRole("link", { name: /Masuk untuk menyimpan/ }),
     ).toHaveAttribute("href", "/masuk");
+  });
+
+  it("filters urgent pre-apply applications within 3 days and ignores applied or distant deadlines", () => {
+    const today = new Date(2026, 11, 28); // 2026-12-28 local
+    const urgent = filterUrgentApplications(
+      [
+        {
+          id: "a-far",
+          postingId: "p-far",
+          title: "Jauh",
+          company: "PT A",
+          status: "preparing",
+          deadline: "2027-01-05",
+        },
+        {
+          id: "a-applied",
+          postingId: "p-applied",
+          title: "Sudah Lamar",
+          company: "PT B",
+          status: "applied",
+          deadline: "2026-12-29",
+        },
+        {
+          id: "a-past",
+          postingId: "p-past",
+          title: "Lewat",
+          company: "PT C",
+          status: "saved",
+          deadline: "2026-12-27",
+        },
+        {
+          id: "a-three",
+          postingId: "p-three",
+          title: "Data Intern",
+          company: "PT D",
+          status: "ready",
+          deadline: "2026-12-31",
+        },
+        {
+          id: "a-today",
+          postingId: "p-today",
+          title: "PR Intern",
+          company: "PT E",
+          status: "preparing",
+          deadline: "2026-12-28",
+        },
+      ],
+      today,
+    );
+
+    expect(urgent.map((u) => [u.id, u.daysLeft])).toEqual([
+      ["a-today", 0],
+      ["a-three", 3],
+    ]);
+    expect(urgentCountdownLabel(0)).toBe("Hari ini");
+    expect(urgentCountdownLabel(1)).toBe("Besok");
+    expect(urgentCountdownLabel(3)).toBe("3 hari lagi");
   });
 });

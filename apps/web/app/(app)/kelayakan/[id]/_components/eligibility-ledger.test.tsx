@@ -189,6 +189,6 @@ describe("EligibilityLedger", () => {
     // Secondary profile update shortcut
     expect(
       screen.getByRole("link", { name: /Perbarui profilku/ }),
-    ).toHaveAttribute("href", "/akun");
+    ).toHaveAttribute("href", "/akun#edit-profil");
   });
 });

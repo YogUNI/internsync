@@ -150,19 +150,23 @@ export function MulaiWizard({
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="relative overflow-hidden rounded-lg bg-navy p-5 text-white shadow-card sm:p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 flex-col gap-1.5">
+      <header className="relative overflow-hidden rounded-[32px] bg-navy p-6 text-white shadow-card sm:p-8">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-sky/12 blur-3xl"
+        />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-col gap-2">
             <p
-              className="font-mono text-xs tracking-wide text-sky"
+              className="inline-flex w-fit rounded-pill border border-white/15 bg-navy-2/80 px-3 py-1 font-mono text-xs tracking-wide text-sky"
               aria-live="polite"
             >
               {copy.stepLabel(step)} · {copy.steps[step - 1]}
             </p>
-            <h1 className="font-head text-2xl leading-tight text-white sm:text-3xl">
+            <h1 className="font-head text-2xl font-bold leading-tight tracking-tight text-white sm:text-3xl">
               {copy.title}
             </h1>
-            <p className="max-w-md font-body text-sm leading-relaxed text-cloud">
+            <p className="max-w-md font-body text-sm leading-relaxed text-cloud/90">
               {copy.intro}
             </p>
           </div>
@@ -176,7 +180,7 @@ export function MulaiWizard({
           />
         </div>
 
-        <ol className="mt-5 grid grid-cols-3 gap-2" aria-label="Progres profil">
+        <ol className="relative mt-6 grid grid-cols-3 gap-2" aria-label="Progres profil">
           {copy.steps.map((label, idx) => {
             const num = idx + 1;
             const done = num < step;
@@ -186,7 +190,7 @@ export function MulaiWizard({
                 key={label}
                 aria-current={current ? "step" : undefined}
                 className={cn(
-                  "flex items-center gap-2 rounded-sm border px-2.5 py-2 font-body text-xs",
+                  "flex items-center gap-2 rounded-pill border px-3 py-2 font-body text-xs",
                   current
                     ? "border-sky bg-navy-2 font-semibold text-white"
                     : done
@@ -217,7 +221,7 @@ export function MulaiWizard({
 
       <form
         onSubmit={handleSubmit}
-        className="flex flex-col gap-6 rounded-lg border border-line bg-white p-5 shadow-card sm:p-6"
+        className="flex flex-col gap-6 rounded-[24px] border border-line bg-white p-5 shadow-card sm:p-6"
         noValidate
       >
         {step === 1 ? (
