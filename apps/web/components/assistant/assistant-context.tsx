@@ -81,7 +81,13 @@ function makeId(prefix: string): string {
 export function AssistantProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const supabase = useMemo(() => createClient(), []);
+  const supabaseRef = useRef<ReturnType<typeof createClient> | null>(null);
+  const getSupabase = useCallback(() => {
+    if (!supabaseRef.current) {
+      supabaseRef.current = createClient();
+    }
+    return supabaseRef.current;
+  }, []);
 
   const [isOpen, setIsOpen] = useState(false);
   const [mode, setMode] = useState<AssistantViewMode>("popout");
@@ -169,7 +175,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       }
 
       const outcome = await executeAssistantIntent(parsed, {
-        supabase,
+        supabase: getSupabase(),
         queryClient,
         pathname: activePath,
         navigate: navigateTo,
@@ -209,7 +215,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         ),
       );
     },
-    [navigateTo, queryClient, refresh, supabase],
+    [getSupabase, navigateTo, queryClient, refresh],
   );
 
   const sendMessage = useCallback(
@@ -297,7 +303,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       setBusy(true);
       try {
         const res = await executeUndoAction(target.undo, {
-          supabase,
+          supabase: getSupabase(),
           queryClient,
           refresh,
         });
@@ -324,7 +330,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         setBusy(false);
       }
     },
-    [busy, messages, queryClient, refresh, supabase],
+    [busy, getSupabase, messages, queryClient, refresh],
   );
 
   const resolveConfirmation = useCallback(
@@ -354,7 +360,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       setBusy(true);
       try {
         const outcome = await confirmSensitiveAction(confirmation, {
-          supabase,
+          supabase: getSupabase(),
           queryClient,
           navigate: navigateTo,
           refresh,
@@ -379,7 +385,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         setBusy(false);
       }
     },
-    [busy, messages, navigateTo, queryClient, refresh, supabase],
+    [busy, getSupabase, messages, navigateTo, queryClient, refresh],
   );
 
   const value = useMemo<AssistantContextValue>(
