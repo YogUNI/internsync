@@ -131,3 +131,144 @@ async def test_stream_chat_yields_deltas() -> None:
 def test_api_key_is_required() -> None:
     with pytest.raises(ValueError):
         OpenAICompatibleClient(api_key="", model="m")
+
+
+async def test_multi_key_rotates_on_429_and_sticks_to_healthy_key() -> None:
+    seen_auth: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        auth = request.headers["authorization"]
+        seen_auth.append(auth)
+        if auth == "Bearer secret-key-1":
+            return httpx.Response(429, json={"error": "rate_limit"})
+        return httpx.Response(200, json=PAYLOAD)
+
+    async with OpenAICompatibleClient(
+        api_keys=["secret-key-1", "secret-key-2", "secret-key-1"],
+        model="test-model",
+        base_url="https://llm.test/v1",
+        transport=httpx.MockTransport(handler),
+        max_attempts=3,
+    ) as client:
+        assert client.key_count == 2
+        first = await client.chat([{"role": "user", "content": "halo"}])
+        second = await client.chat([{"role": "user", "content": "lagi"}])
+
+    assert first.model == "test-model"
+    assert second.model == "test-model"
+    # First call tried key-1 (429) -> rotated to key-2 (200); second call stayed on key-2.
+    assert seen_auth == [
+        "Bearer secret-key-1",
+        "Bearer secret-key-2",
+        "Bearer secret-key-2",
+    ]
+
+
+async def test_multi_key_rotates_on_timeout_and_never_leaks_key_in_error() -> None:
+    seen_auth: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        auth = request.headers["authorization"]
+        seen_auth.append(auth)
+        if auth == "Bearer sk-alpha-999":
+            raise httpx.ReadTimeout("timed out")
+        return httpx.Response(200, json=PAYLOAD)
+
+    async with OpenAICompatibleClient(
+        api_keys=["sk-alpha-999", "sk-beta-888"],
+        model="test-model",
+        base_url="https://llm.test/v1",
+        transport=httpx.MockTransport(handler),
+        max_attempts=2,
+    ) as client:
+        result = await client.chat([{"role": "user", "content": "uji"}])
+
+    assert result.text == '{"position": "PR Intern"}'
+    assert seen_auth == ["Bearer sk-alpha-999", "Bearer sk-beta-888"]
+
+    # When every key fails, no key material ever appears in the raised exception.
+    def always_fail(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(429, json={"error": "quota"})
+
+    async with OpenAICompatibleClient(
+        api_keys=["sk-secret-one", "sk-secret-two"],
+        model="test-model",
+        base_url="https://llm.test/v1",
+        transport=httpx.MockTransport(always_fail),
+        max_attempts=2,
+    ) as client:
+        with pytest.raises(LLMUnavailable) as excinfo:
+            await client.chat([{"role": "user", "content": "uji"}])
+
+    msg = str(excinfo.value)
+    assert "sk-secret-one" not in msg
+    assert "sk-secret-two" not in msg
+
+
+async def test_multi_key_rotates_on_401_to_backup_key() -> None:
+    seen_auth: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        auth = request.headers["authorization"]
+        seen_auth.append(auth)
+        if auth == "Bearer revoked-key":
+            return httpx.Response(401, json={"error": "invalid_api_key"})
+        return httpx.Response(200, json=PAYLOAD)
+
+    async with OpenAICompatibleClient(
+        api_keys=["revoked-key", "good-key"],
+        model="test-model",
+        base_url="https://llm.test/v1",
+        transport=httpx.MockTransport(handler),
+        max_attempts=3,
+    ) as client:
+        result = await client.chat([{"role": "user", "content": "halo"}])
+
+    assert result.model == "test-model"
+    assert seen_auth == ["Bearer revoked-key", "Bearer good-key"]
+
+    # All keys revoked -> raises LLMResponseError (not LLMUnavailable).
+    def all_401(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(401)
+
+    async with OpenAICompatibleClient(
+        api_keys=["bad-1", "bad-2"],
+        model="test-model",
+        base_url="https://llm.test/v1",
+        transport=httpx.MockTransport(all_401),
+    ) as client:
+        with pytest.raises(LLMResponseError):
+            await client.chat([{"role": "user", "content": "halo"}])
+
+
+async def test_stream_chat_rotates_on_429_before_first_byte() -> None:
+    seen_auth: list[str] = []
+    sse_body = (
+        'data: {"choices": [{"delta": {"content": "Siap"}}]}\n\n'
+        'data: {"choices": [{"delta": {"content": " magang"}}]}\n\n'
+        "data: [DONE]\n\n"
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        auth = request.headers["authorization"]
+        seen_auth.append(auth)
+        if auth == "Bearer stream-k1":
+            return httpx.Response(429)
+        return httpx.Response(
+            200,
+            content=sse_body.encode(),
+            headers={"content-type": "text/event-stream"},
+        )
+
+    async with OpenAICompatibleClient(
+        api_keys=["stream-k1", "stream-k2"],
+        model="test-model",
+        base_url="https://llm.test/v1",
+        transport=httpx.MockTransport(handler),
+    ) as client:
+        chunks = [
+            chunk async for chunk in client.stream_chat([{"role": "user", "content": "hai"}])
+        ]
+
+    assert chunks == ["Siap", " magang"]
+    assert seen_auth == ["Bearer stream-k1", "Bearer stream-k2"]
