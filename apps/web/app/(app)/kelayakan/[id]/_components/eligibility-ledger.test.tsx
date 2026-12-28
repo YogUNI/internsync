@@ -113,18 +113,25 @@ describe("EligibilityLedger", () => {
     expect(requirements).toContain("Jurusan: Tidak berlaku");
   });
 
-  it("mentions when the posting lists no skills", () => {
+  it("mentions when the posting lists no skills and shows neutral status instead of 0%", () => {
     render(
       <EligibilityLedger
-        run={run({ skill_breakdown: [], overall: "layak" })}
+        run={run({ skill_breakdown: [], skill_score: 0, overall: "layak" })}
         postingId="posting-1"
       />,
     );
+
+    const skillCard = screen.getByTestId("skill-readiness-card");
+    expect(within(skillCard).getByText("Tidak disebutkan")).toBeInTheDocument();
+    expect(within(skillCard).queryByText("0%")).not.toBeInTheDocument();
 
     fireEvent.click(
       screen.getByRole("button", { name: /Bagaimana ini dihitung/ }),
     );
 
+    expect(
+      screen.getByText("Skor keterampilan · Tidak disebutkan di lowongan"),
+    ).toBeInTheDocument();
     expect(
       screen.getByText("Lowongan ini tidak menyebut keterampilan khusus."),
     ).toBeInTheDocument();

@@ -6,6 +6,7 @@ Pure functions: no I/O, no LLM. Missing requirement or missing profile data is
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from internsync_ai.models import Field, JobRequirements
@@ -27,10 +28,21 @@ DOCUMENT_ACTIONS: dict[str, str] = {
 }
 
 
+_LEADING_BULLET = re.compile(r"^\s*(?:[-*•·–—]+|\d+[.)])\s*")
+_WHITESPACE = re.compile(r"\s+")
+
+
+def _clean_requirement_quote(raw: str) -> str:
+    cleaned = _WHITESPACE.sub(" ", raw).strip()
+    cleaned = _LEADING_BULLET.sub("", cleaned).strip()
+    return cleaned.rstrip(" .;,:")
+
+
 def _requirement_text(field: Field[Any]) -> str:
     for evidence in field.evidence:
-        if evidence.quote.strip():
-            return evidence.quote.strip()
+        cleaned = _clean_requirement_quote(evidence.quote)
+        if cleaned:
+            return cleaned
     if field.value is None:
         return ""
     if isinstance(field.value, list):

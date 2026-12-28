@@ -375,9 +375,14 @@ export function EligibilityLedger({
                         </p>
                       </div>
                     ) : (
-                      <p className="font-body text-sm text-ink-muted">
-                        Lowongan ini tidak menyebut keterampilan khusus.
-                      </p>
+                      <div className="flex flex-col gap-1">
+                        <p className="font-mono text-xs uppercase tracking-wide text-ink-muted">
+                          Skor keterampilan · Tidak disebutkan di lowongan
+                        </p>
+                        <p className="font-body text-sm text-ink-muted">
+                          Lowongan ini tidak menyebut keterampilan khusus.
+                        </p>
+                      </div>
                     )}
                   </div>
                 </AccordionContent>
@@ -405,7 +410,11 @@ export function EligibilityLedger({
                 <span className="font-head text-xl text-navy">
                   {skillPct}%
                 </span>
-              ) : null}
+              ) : (
+                <span className="shrink-0 rounded-pill border border-line bg-cloud px-2.5 py-1 font-mono text-xs font-semibold text-ink-muted">
+                  Tidak disebutkan
+                </span>
+              )}
             </div>
 
             {skills.length > 0 ? (

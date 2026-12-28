@@ -141,6 +141,37 @@ def test_numeric_fields_prefer_tier1() -> None:
     assert merged.value == 5
 
 
+def test_low_confidence_numeric_conflict_surfaces_as_ambiguous() -> None:
+    low_t1 = Field(
+        value=3.0,
+        status="ditemukan",
+        confidence=0.7,
+        evidence=[Evidence(quote="3 bulan")],
+    )
+    t3 = Field(
+        value=6.0,
+        status="ditemukan",
+        confidence=0.9,
+        evidence=[Evidence(quote="Durasi magang 6 bulan")],
+    )
+    merged = merge_field("duration_months", low_t1, t3)
+    assert merged.status == "ambigu"
+    assert merged.confidence == pytest.approx(0.4)
+    assert [e.quote for e in merged.evidence] == ["3 bulan", "Durasi magang 6 bulan"]
+
+    # Matching numeric values merge evidence without becoming ambiguous
+    same_t3 = Field(
+        value=3.0,
+        status="ditemukan",
+        confidence=0.9,
+        evidence=[Evidence(quote="Durasi 3 bulan")],
+    )
+    agreed = merge_field("duration_months", low_t1, same_t3)
+    assert agreed.status == "ditemukan"
+    assert agreed.value == 3.0
+    assert len(agreed.evidence) == 2
+
+
 def test_conflicting_non_numeric_fields_become_ambiguous() -> None:
     merged = merge_field("company", field("PT A", "PT A"), field("PT B", "PT B"))
     assert merged.status == "ambigu"

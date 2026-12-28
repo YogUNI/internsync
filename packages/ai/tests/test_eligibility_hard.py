@@ -312,3 +312,23 @@ def test_eligibility_does_not_import_llm() -> None:
         assert "LLMClient" not in source
         assert "internsync_ai.llm" not in source
         assert "openai" not in source.lower()
+
+
+def test_requirement_text_strips_leading_bullets_and_trailing_punctuation() -> None:
+    sem = check_semester(
+        profile(semester=4),
+        req(min_semester=field(5, "- Minimal semester 5.")),
+    )
+    assert sem.requirement == "Minimal semester 5"
+
+    gpa = check_gpa(
+        profile(gpa=2.9),
+        req(min_gpa=field(3.0, "• IPK minimal 3,00;")),
+    )
+    assert gpa.requirement == "IPK minimal 3,00"
+
+    major = check_major(
+        profile(program_name="Hukum"),
+        req(accepted_majors=field(["Manajemen"], "1. Jurusan Manajemen atau Akuntansi.")),
+    )
+    assert major.requirement == "Jurusan Manajemen atau Akuntansi"
