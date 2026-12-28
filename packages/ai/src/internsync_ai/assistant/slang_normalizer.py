@@ -380,6 +380,13 @@ def normalize_slang(raw_text: str) -> NormalizedUtterance:
             if stem in SLANG_MAP or stem in DOMAIN_VOCAB:
                 replacements.append(SlangReplacement(source=squeezed, target=stem, kind="slang"))
                 squeezed = stem
+            else:
+                stem_fix = _correct_domain_typo(stem)
+                if stem_fix is not None:
+                    replacements.append(
+                        SlangReplacement(source=squeezed, target=stem_fix, kind="typo")
+                    )
+                    squeezed = stem_fix
 
         if squeezed in SLANG_MAP:
             mapped = SLANG_MAP[squeezed]

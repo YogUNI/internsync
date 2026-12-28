@@ -75,4 +75,19 @@ describe("browser-local Indonesian Assistant NLP engine (MAT-16, MAT-18)", () =>
     expect(vague.actionPlan).toEqual([]);
     expect(vague.clarificationOptions.length).toBeGreaterThan(0);
   });
+
+  it("handles formal GPA wording, possessive typos, nested posting queries, and mark-applied phrasing", () => {
+    expect(parseUtteranceLocally("Tolong perbarui IPK saya menjadi 3,65 pada profil.").slots.gpa).toBe(
+      3.65,
+    );
+    expect(parseUtteranceLocally("cekin lowongan yg teggatnya dekat").intent).toBe("list_urgent");
+    expect(parseUtteranceLocally("gw layak gak buat loker PR tadi?").slots.posting_query).toBe("pr");
+    expect(
+      parseUtteranceLocally("cek kelayakan aku untuk lowongan frontend intern").slots.posting_query,
+    ).toBe("frontend intern");
+    const applied = parseUtteranceLocally("tandai lowongan data analyst sudah dilamar");
+    expect(applied.intent).toBe("move_application");
+    expect(applied.slots.target_status).toBe("applied");
+    expect(applied.slots.posting_query).toBe("data analyst");
+  });
 });
