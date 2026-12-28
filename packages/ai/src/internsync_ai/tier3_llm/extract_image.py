@@ -13,6 +13,7 @@ from internsync_ai.models import JOB_REQUIREMENT_FIELDS, JobRequirements
 from internsync_ai.pipeline import build_pipeline_version, normalize_requirements
 from internsync_ai.tier3_llm.extract import _load_json_object, extraction_schema
 from internsync_ai.tier3_llm.prompt import render_prompt
+from internsync_ai.tier3_llm.verify import verify_image_evidence
 
 MAX_ATTEMPTS = 2
 
@@ -42,7 +43,12 @@ async def extract_from_image(
 
     schema = extraction_schema()
     prompt = render_prompt(
-        text="(Lihat gambar poster lowongan magang terlampir. Baca seluruh syarat dari poster.)",
+        text=(
+            "(Lihat gambar poster lowongan magang terlampir. Baca seluruh syarat dari poster. "
+            "Setiap bidang berstatus 'ditemukan' atau 'ambigu' WAJIB menyertakan kutipan teks "
+            "persis yang terbaca pada poster di evidence[].quote; bila tidak tertulis jelas di "
+            "poster, isi status 'tidak_disebutkan' dan jangan menebak.)"
+        ),
         missing_fields=list(JOB_REQUIREMENT_FIELDS),
         schema=json.dumps(schema, ensure_ascii=False),
     )
@@ -57,8 +63,9 @@ async def extract_from_image(
             raw_obj: Any = _load_json_object(result.text)
             validated = JobRequirements.model_validate(raw_obj)
             normalized = normalize_requirements(validated)
+            verified = verify_image_evidence(normalized)
             return ImageExtractionResult(
-                requirements=normalized,
+                requirements=verified,
                 results=results,
                 pipeline_version=build_pipeline_version(model=f"{result.model}:vision"),
             )
@@ -75,3 +82,6 @@ async def extract_from_image(
             }
 
     raise LLMResponseError(f"ekstraksi poster gagal validasi: {last_error}")
+
+
+__all__ = ["ImageExtractionResult", "extract_from_image", "verify_image_evidence"]

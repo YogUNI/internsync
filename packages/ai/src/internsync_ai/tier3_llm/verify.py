@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from rapidfuzz import fuzz
 
 from internsync_ai.models import (
@@ -10,8 +12,35 @@ from internsync_ai.models import (
     Field,
     JobRequirements,
 )
+from internsync_ai.normalize.text import fold
 
 FUZZY_THRESHOLD = 90
+
+_PLACEHOLDER_QUOTES: frozenset[str] = frozenset(
+    {
+        "",
+        "na",
+        "n/a",
+        "none",
+        "null",
+        "nil",
+        "kosong",
+        "tidak ada",
+        "tidak disebutkan",
+        "tidak_disebutkan",
+        "tidak terlihat",
+        "tidak jelas",
+        "belum disebutkan",
+        "not specified",
+        "not stated",
+        "not mentioned",
+        "unknown",
+        "lihat poster",
+        "lihat gambar",
+        "poster",
+        "gambar",
+    }
+)
 
 
 def quote_is_supported(quote: Evidence, text: str) -> bool:
@@ -68,6 +97,74 @@ def verify_evidence(
     """Every `ditemukan`/`ambigu` field must keep at least one real quote."""
     updates = {
         name: _verified_field(getattr(requirements, name), text)
+        for name in JOB_REQUIREMENT_FIELDS
+    }
+    return requirements.model_copy(update=updates)
+
+
+def _has_substantive_quote(evidence: Evidence) -> bool:
+    """Return True iff `evidence.quote` contains real poster text, not a placeholder."""
+    cleaned = evidence.quote.strip()
+    if not cleaned or not any(ch.isalnum() for ch in cleaned):
+        return False
+    normalized = fold(cleaned).strip(" .,:;!?()[]{}\"'/-")
+    return normalized not in _PLACEHOLDER_QUOTES
+
+
+def _is_empty_value(value: object) -> bool:
+    if value is None:
+        return True
+    if isinstance(value, str):
+        return not value.strip()
+    if isinstance(value, list):
+        return len(value) == 0
+    return False
+
+
+def _verified_image_field(item: Field[Any]) -> Field[Any]:
+    if item.status == "tidak_disebutkan":
+        if item.value is None and not item.evidence:
+            return item
+        return Field(
+            value=None,
+            status="tidak_disebutkan",
+            confidence=item.confidence,
+            evidence=[],
+        )
+
+    if _is_empty_value(item.value):
+        return Field(
+            value=None,
+            status="tidak_disebutkan",
+            confidence=min(item.confidence, 0.2),
+            evidence=[],
+        )
+
+    supported = [ev for ev in item.evidence if _has_substantive_quote(ev)]
+    if not supported:
+        return Field(
+            value=None,
+            status="tidak_disebutkan",
+            confidence=min(item.confidence, 0.2),
+            evidence=[],
+        )
+
+    confidence = item.confidence
+    if len(supported) < len(item.evidence):
+        confidence = min(confidence, 0.5)
+    return item.model_copy(update={"evidence": supported, "confidence": confidence})
+
+
+def verify_image_evidence(requirements: JobRequirements) -> JobRequirements:
+    """Enforce Golden Rule #2 on vision output: every stated field needs a real quote.
+
+    Unlike text extraction (`verify_evidence`), poster images have no plain source
+    buffer for substring matching, so this guard verifies that every
+    `ditemukan`/`ambigu` field carries a non-empty value and at least one
+    substantive, non-placeholder quote read from the poster.
+    """
+    updates = {
+        name: _verified_image_field(getattr(requirements, name))
         for name in JOB_REQUIREMENT_FIELDS
     }
     return requirements.model_copy(update=updates)
