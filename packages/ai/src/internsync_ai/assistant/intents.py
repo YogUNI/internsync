@@ -169,7 +169,10 @@ _INTENT_RULES: dict[AssistantIntent, tuple[tuple[re.Pattern[str], float], ...]] 
             2.2,
         ),
         (
-            _rx(r"\b(ubah\s+status|tandai\s+(?:sudah\s+)?dilamar|sudah\s+aku\s+lamar|lanjut\s+ke\s+wawancara)\b"),
+            _rx(
+                r"\b(ubah\s+status|tandai\b.*\b(?:persiapan|siap|dilamar|wawancara|hasil|ditarik)|"
+                r"sudah\s+aku\s+lamar|lanjut\s+ke\s+wawancara)\b"
+            ),
             1.9,
         ),
         (
@@ -300,8 +303,23 @@ def classify_intent_tier_a(utterance: NormalizedUtterance) -> IntentClassificati
     # Disambiguation nudges so closely related intents stay crisp
     if scores["navigate"] > 0 and re.search(r"\b(ubah|perbarui|tambah|isi|hapus)\b", norm, re.I):
         scores["navigate"] *= 0.4
-    if scores["explain_feature"] > 0 and _EXPLAIN_BOOST_RE.search(norm):
+    if (
+        scores["explain_feature"] > 0
+        and _EXPLAIN_BOOST_RE.search(norm)
+        and not (
+            scores["check_eligibility"] >= 1.8
+            and re.search(r"\b(memenuhi\s+syarat|layak|masuk\s+syarat)\b", norm, re.I)
+            and re.search(r"\b(lowongan|lamaran|posisi)\b", norm, re.I)
+        )
+    ):
         scores["explain_feature"] += 0.6
+    if (
+        scores["check_eligibility"] >= 1.8
+        and scores["explain_feature"] > 0
+        and re.search(r"\b(memenuhi\s+syarat|layak|masuk\s+syarat)\b", norm, re.I)
+        and re.search(r"\b(lowongan|lamaran|posisi)\b", norm, re.I)
+    ):
+        scores["check_eligibility"] += 0.8
     if scores["start_practice"] > 0 and _MOVE_GUARD_RE.search(norm):
         scores["start_practice"] *= 0.35
     if (

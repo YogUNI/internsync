@@ -18,7 +18,7 @@ import { normalizeSlang } from "./slang-normalizer";
 
 const URL_RE = /(?:https?:\/\/\S+|(?:www\.|bit\.ly\/|forms\.gle\/|s\.id\/|linktr\.ee\/)\S+)/i;
 const SEMESTER_RE = /\bsemester\s*(?:ke\s*)?(\d{1,2})\b/i;
-const GPA_RE = /\bipk\s*(?:aku|sekarang|jadi|ke|=|:)?\s*([0-4][.,]\d{1,2})\b/i;
+const GPA_RE = /\bipk\s*(?:aku|saya|gw|sekarang)?\s*(?:jadi|menjadi|ke|=|:)?\s*([0-4][.,]\d{1,2})\b/i;
 const DAYS_RE = /\b(\d{1,2})\s*hari\b/i;
 
 const OOS_PATTERNS: RegExp[] = [
@@ -72,7 +72,7 @@ const INTENT_RULES: Record<Exclude<AssistantIntent, "out_of_scope">, [RegExp, nu
   ],
   move_application: [
     [/\b(pindahkan|tarik)\b.*\b(lamaran|lowongan|kartu|status|ke\s+(?:persiapan|siap|dilamar|wawancara|hasil|ditarik))\b/i, 2.2],
-    [/\b(ubah\s+status|tandai\s+(?:sudah\s+)?dilamar|sudah\s+aku\s+lamar|lanjut\s+ke\s+wawancara)\b/i, 1.9],
+    [/\b(ubah\s+status|tandai\b.*\b(?:persiapan|siap|dilamar|wawancara|hasil|ditarik)|sudah\s+aku\s+lamar|lanjut\s+ke\s+wawancara)\b/i, 1.9],
     [/\b(ke\s+kolom|ke\s+tahap)\b.*\b(persiapan|siap|dilamar|wawancara|hasil|ditarik)\b/i, 2.0],
   ],
   toggle_task: [
@@ -170,23 +170,41 @@ function containsPhrase(haystack: string, phrase: string): boolean {
   return re.test(haystack);
 }
 
-function extractPostingQuery(norm: string): string | undefined {
-  if (
-    /\b(tadi|barusan|terakhir|ini)\b/.test(norm) &&
-    !/\b(lowongan|lamaran|posisi)\s+[a-z]{3,}\b/.test(norm)
-  ) {
+const POSTING_POINTER_WORDS = new Set([
+  "ini",
+  "tadi",
+  "barusan",
+  "terakhir",
+  "aku",
+  "saya",
+  "kamu",
+  "yang",
+  "apa",
+  "saja",
+  "lowongan",
+  "loker",
+  "lowker",
+  "lamaran",
+  "posisi",
+  "magang",
+]);
+
+const POSTING_QUERY_RE =
+  /\b(?:lowongan|loker|lowker|lamaran|posisi|buat|untuk)\s+(?:(?:lowongan|loker|lowker|lamaran|posisi)\s+)?([a-z0-9][a-z0-9\s&/-]{1,40}?)(?=\s+(?:ke|jadi|menjadi|sudah|udh|udah|belum|blm|tadi|barusan|terakhir|ini|tidak|gak|ga|nggak|ya|dong|nih|sih|bro|pindahkan|pindahin|geserin|di\s+papan|pada)\b|[,?.!]|$)/i;
+
+function extractPostingQuery(raw: string, norm: string): string | undefined {
+  for (const source of [raw, norm]) {
+    const m = POSTING_QUERY_RE.exec(source);
+    if (!m) continue;
+    let candidate = m[1].replace(/\s+/g, " ").replace(/^[,?.!\s]+|[,?.!\s]+$/g, "").toLowerCase();
+    candidate = candidate.replace(/^(?:lowongan|loker|lowker|lamaran|posisi)\s+/, "");
+    if (!candidate || POSTING_POINTER_WORDS.has(candidate)) continue;
+    return candidate;
+  }
+  if (/\b(tadi|barusan|terakhir|ini)\b/.test(norm)) {
     return "latest";
   }
-  const m =
-    /\b(?:lowongan|lamaran|posisi|magang|untuk)\s+([a-z0-9][a-z0-9\s&-]{1,40}?)(?:\s+(?:ke|jadi|sudah|belum|tadi|di\s+papan|pada)|$)/i.exec(
-      norm,
-    );
-  if (!m) return undefined;
-  const candidate = m[1].trim();
-  if (["ini", "tadi", "terakhir", "aku", "kamu", "yang", "apa", "saja"].includes(candidate)) {
-    return "latest";
-  }
-  return candidate || undefined;
+  return undefined;
 }
 
 function extractLocalSlots(
@@ -294,7 +312,7 @@ function extractLocalSlots(
         break;
       }
     }
-    const q = extractPostingQuery(norm);
+    const q = extractPostingQuery(raw, norm);
     if (q) slots.posting_query = q;
     return slots;
   }
@@ -350,13 +368,13 @@ function extractLocalSlots(
         break;
       }
     }
-    const q = extractPostingQuery(norm);
+    const q = extractPostingQuery(raw, norm);
     if (q) slots.posting_query = q;
     return slots;
   }
 
   if (intent === "check_eligibility" || intent === "check_plan") {
-    return { posting_query: extractPostingQuery(norm) ?? "latest" };
+    return { posting_query: extractPostingQuery(raw, norm) ?? "latest" };
   }
 
   if (intent === "navigate") {
@@ -391,7 +409,7 @@ function extractLocalSlots(
         break;
       }
     }
-    const q = extractPostingQuery(norm);
+    const q = extractPostingQuery(raw, norm);
     if (q && q !== "latest") slots.posting_query = q;
     return slots;
   }
@@ -529,11 +547,19 @@ export function parseUtteranceLocally(
       if (scores.navigate > 0 && /\b(ubah|perbarui|tambah|isi|hapus)\b/i.test(norm)) {
         scores.navigate *= 0.4;
       }
+      const isEligibilityQuestion =
+        scores.check_eligibility >= 1.8 &&
+        /\b(memenuhi\s+syarat|layak|masuk\s+syarat)\b/i.test(norm) &&
+        /\b(lowongan|lamaran|posisi)\b/i.test(norm);
       if (
         scores.explain_feature > 0 &&
-        /\b(bagaimana|apakah|kenapa|cara\s+kerja|rumus|dikirim\s+ke\s+ai)\b/i.test(norm)
+        /\b(bagaimana|apakah|kenapa|cara\s+kerja|rumus|dikirim\s+ke\s+ai)\b/i.test(norm) &&
+        !isEligibilityQuestion
       ) {
         scores.explain_feature += 0.6;
+      }
+      if (isEligibilityQuestion && scores.explain_feature > 0) {
+        scores.check_eligibility += 0.8;
       }
       if (scores.start_practice > 0 && /\b(pindahkan|ke\s+kolom|ke\s+tahap|status)\b/i.test(norm)) {
         scores.start_practice *= 0.35;

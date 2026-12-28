@@ -17,7 +17,10 @@ _URL_RE = re.compile(
     re.IGNORECASE,
 )
 _SEMESTER_RE = re.compile(r"\bsemester\s*(?:ke\s*)?(\d{1,2})\b", re.IGNORECASE)
-_GPA_RE = re.compile(r"\bipk\s*(?:aku|sekarang|jadi|ke|=|:)?\s*([0-4][.,]\d{1,2})\b", re.IGNORECASE)
+_GPA_RE = re.compile(
+    r"\bipk\s*(?:aku|saya|gw|sekarang)?\s*(?:jadi|menjadi|ke|=|:)?\s*([0-4][.,]\d{1,2})\b",
+    re.IGNORECASE,
+)
 _DAYS_RE = re.compile(r"\b(\d{1,2})\s*hari\b", re.IGNORECASE)
 _PERIOD_RE = re.compile(
     r"\b((?:jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec)[a-z]*\s*\d{4}"
@@ -170,23 +173,52 @@ def _extract_documents(text: str) -> list[str]:
     return docs
 
 
-def _extract_posting_query(norm: str) -> str | None:
-    if re.search(r"\b(tadi|barusan|terakhir|ini)\b", norm) and not re.search(
-        r"\b(lowongan|lamaran|posisi)\s+[a-z]{3,}\b", norm
-    ):
+_POSTING_POINTER_WORDS = frozenset(
+    {
+        "ini",
+        "tadi",
+        "barusan",
+        "terakhir",
+        "aku",
+        "saya",
+        "kamu",
+        "yang",
+        "apa",
+        "saja",
+        "lowongan",
+        "loker",
+        "lowker",
+        "lamaran",
+        "posisi",
+        "magang",
+    }
+)
+_POSTING_QUERY_RE = re.compile(
+    r"\b(?:lowongan|loker|lowker|lamaran|posisi|buat|untuk)\s+"
+    r"(?:(?:lowongan|loker|lowker|lamaran|posisi)\s+)?"
+    r"([a-z0-9][a-z0-9\s&/-]{1,40}?)"
+    r"(?=\s+(?:ke|jadi|menjadi|sudah|udh|udah|belum|blm|tadi|barusan|terakhir|ini|"
+    r"tidak|gak|ga|nggak|ya|dong|nih|sih|bro|pindahkan|pindahin|geserin|di\s+papan|pada)\b"
+    r"|[,?.!]|$)",
+    re.IGNORECASE,
+)
+
+
+def _extract_posting_query(raw: str, norm: str) -> str | None:
+    for source in (raw, norm):
+        match = _POSTING_QUERY_RE.search(source)
+        if not match:
+            continue
+        candidate = re.sub(r"\s+", " ", match.group(1)).strip(" ,?.!").lower()
+        # Strip leading wrapper words if nested (e.g. "untuk lowongan frontend intern")
+        candidate = re.sub(r"^(?:lowongan|loker|lowker|lamaran|posisi)\s+", "", candidate)
+        if not candidate or candidate in _POSTING_POINTER_WORDS:
+            continue
+        return candidate
+
+    if re.search(r"\b(tadi|barusan|terakhir|ini)\b", norm):
         return "latest"
-    match = re.search(
-        r"\b(?:lowongan|lamaran|posisi|magang|untuk)\s+([a-z0-9][a-z0-9\s&-]{1,40}?)"
-        r"(?:\s+(?:ke|jadi|sudah|belum|tadi|di\s+papan|pada)|$)",
-        norm,
-        re.I,
-    )
-    if not match:
-        return None
-    candidate = match.group(1).strip()
-    if candidate in {"ini", "tadi", "terakhir", "aku", "kamu", "yang", "apa", "saja"}:
-        return "latest"
-    return candidate or None
+    return None
 
 
 def extract_slots(utterance: NormalizedUtterance, intent: AssistantIntent) -> dict[str, Any]:
@@ -268,7 +300,7 @@ def extract_slots(utterance: NormalizedUtterance, intent: AssistantIntent) -> di
             if any(_contains_phrase(norm, alias) for alias in aliases):
                 slots["target_status"] = status
                 break
-        query = _extract_posting_query(norm)
+        query = _extract_posting_query(raw, norm)
         if query:
             slots["posting_query"] = query
         return slots
@@ -283,13 +315,13 @@ def extract_slots(utterance: NormalizedUtterance, intent: AssistantIntent) -> di
             candidate = task_match.group(1).strip()
             if candidate and candidate not in {"tugas", "ini", "yang"}:
                 slots["task_query"] = candidate
-        query = _extract_posting_query(norm)
+        query = _extract_posting_query(raw, norm)
         if query:
             slots["posting_query"] = query
         return slots
 
     if intent in {"check_eligibility", "check_plan"}:
-        query = _extract_posting_query(norm)
+        query = _extract_posting_query(raw, norm)
         return {"posting_query": query or "latest"}
 
     if intent == "navigate":
@@ -309,7 +341,7 @@ def extract_slots(utterance: NormalizedUtterance, intent: AssistantIntent) -> di
             if _contains_phrase(norm, style):
                 slots["style"] = style
                 break
-        query = _extract_posting_query(norm)
+        query = _extract_posting_query(raw, norm)
         if query and query != "latest":
             slots["posting_query"] = query
         return slots

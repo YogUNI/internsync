@@ -128,3 +128,26 @@ def test_low_confidence_domain_message_requests_clarification_instead_of_acting(
     assert parsed.needs_clarification is True
     assert parsed.action_plan == ()
     assert len(parsed.clarification_options) >= 1
+
+
+def test_batch_f4_general_slot_and_possessive_typo_regressions() -> None:
+    gpa_formal = parse_utterance("Tolong perbarui IPK saya menjadi 3,65 pada profil.")
+    assert gpa_formal.intent == "update_profile"
+    assert gpa_formal.slots.get("gpa") == 3.65
+
+    poss_typo = parse_utterance("cekin lowongan yg teggatnya dekat")
+    assert poss_typo.intent == "list_urgent"
+    assert poss_typo.slots.get("days_threshold") == 3
+
+    pr_elig = parse_utterance("gw layak gak buat loker PR tadi?")
+    assert pr_elig.intent == "check_eligibility"
+    assert pr_elig.slots.get("posting_query") == "pr"
+
+    nested_elig = parse_utterance("cek kelayakan aku untuk lowongan frontend intern")
+    assert nested_elig.intent == "check_eligibility"
+    assert nested_elig.slots.get("posting_query") == "frontend intern"
+
+    mark_applied = parse_utterance("tandai lowongan data analyst sudah dilamar")
+    assert mark_applied.intent == "move_application"
+    assert mark_applied.slots.get("target_status") == "applied"
+    assert mark_applied.slots.get("posting_query") == "data analyst"

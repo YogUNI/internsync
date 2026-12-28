@@ -345,6 +345,12 @@ export function normalizeSlang(rawText: string): NormalizedUtterance {
       if (stem in SLANG_MAP || DOMAIN_VOCAB_SET.has(stem)) {
         replacements.push({ source: current, target: stem, kind: "slang" });
         current = stem;
+      } else {
+        const stemFix = correctDomainTypo(stem);
+        if (stemFix) {
+          replacements.push({ source: current, target: stemFix, kind: "typo" });
+          current = stemFix;
+        }
       }
     }
 
