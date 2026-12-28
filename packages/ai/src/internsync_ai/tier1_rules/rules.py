@@ -23,30 +23,50 @@ from internsync_ai.normalize.semester import parse_min_semester
 from internsync_ai.normalize.skills import extract_skills
 
 _LINE = re.compile(r"[^\n]+")
+_TABLE_DIVIDER = re.compile(r"^\s*\|?\s*[-:]+\s*(?:\|\s*[-:]+\s*)*\|?\s*$")
+_DATE_SPAN = re.compile(
+    r"\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|"
+    r"\d{1,2}\s+[A-Za-z]{3,12}(?:\s+\d{2,4})?|"
+    r"[A-Za-z]{3,12}\s+\d{1,2},?\s+\d{4})\b"
+)
 
 _POSITION = re.compile(
-    r"(?:posisi|jabatan|lowongan)\s*[:\-–—]\s*(.+)", re.IGNORECASE
+    r"(?:lowongan\s+magang|rekrutmen\s+magang|posisi|jabatan|position|role)"
+    r"\s*[:\-–—|]\s*(.+)",
+    re.IGNORECASE,
+)
+_POSITION_INLINE = re.compile(
+    r"(?:we\s+are\s+hiring|hiring|membuka\s+(?:kesempatan|lowongan)\s+magang"
+    r"(?:\s+untuk\s+posisi)?|untuk\s+posisi)\s*[:!\-–—]?\s*"
+    r"([A-Za-z0-9/&() \-]{3,60}\b(?:Intern(?:ship)?|Trainee))\b",
+    re.IGNORECASE,
 )
 _COMPANY_LABEL = re.compile(
-    r"(?:nama\s+perusahaan|perusahaan|company)\s*[:\-–—]\s*(.+)", re.IGNORECASE
+    r"(?:nama\s+perusahaan|perusahaan|company|instansi|organisasi)"
+    r"\s*[:\-–—|]\s*(.+)",
+    re.IGNORECASE,
 )
 _COMPANY_NAME = re.compile(
     r"\b(PT|CV)\s+(?:[A-Z][A-Za-z0-9&.\-]*)(?:\s+[A-Z][A-Za-z0-9&.\-]*)*"
 )
 _LOCATION = re.compile(
-    r"(?:lokasi|location|penempatan)\s*[:\-–—]\s*(.+)", re.IGNORECASE
+    r"(?:lokasi|location|penempatan)\s*[:\-–—|]\s*(.+)", re.IGNORECASE
 )
 _FIELD_AREA = re.compile(
-    r"(?:bidang|departemen|divisi)\s*[:\-–—]\s*(.+)", re.IGNORECASE
+    r"(?:bidang|departemen|divisi|department)\s*[:\-–—|]\s*(.+)", re.IGNORECASE
 )
 _DEADLINE = re.compile(
-    r"(?:batas\s+akhir|deadline|tenggat|ditutup|closing\s+date|apply\s+before)"
-    r"\s*(?:pendaftaran)?\s*[:\-–—]?\s*([^\n|;]{4,40})",
+    r"(?:application\s+deadline|batas\s+(?:akhir|pendaftaran|kirim|pengiriman|pengumpulan)"
+    r"(?:\s+(?:pendaftaran|lamaran|berkas))?|deadline(?:\s+pendaftaran)?|"
+    r"tenggat(?:\s+pendaftaran)?|closing\s+date|last\s+submission|paling\s+lambat|"
+    r"ditutup(?:\s+pada)?|tutup|apply\s+before|close\s+on|sebelum)"
+    r"\s*[:\-–—|]?\s*([^\n|;]{4,45})",
     re.IGNORECASE,
 )
 _START = re.compile(
     r"\b(?:tanggal\s+mulai(?:\s+magang)?|mulai\s+(?:magang|kerja|program)|"
-    r"awal\s+magang|start\s+date|onboarding|mulai|start)\s*[:\-–—]?\s*([^\n|;]{4,40})",
+    r"awal\s+magang|start\s+date|onboarding|mulai|start)"
+    r"\s*[:\-–—|]?\s*([^\n|;]{4,45})",
     re.IGNORECASE,
 )
 _DURATION = re.compile(
@@ -55,6 +75,10 @@ _DURATION = re.compile(
     re.IGNORECASE,
 )
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_URL_CONTACT = re.compile(
+    r"(?:https?://[^\s<>\"'()|]+|\b(?:bit\.ly|forms\.gle|s\.id|linktr\.ee)/[^\s<>\"'()|]+)",
+    re.IGNORECASE,
+)
 _PHONE = re.compile(r"(?:\+62|62|0)8\d(?:[\s-]?\d){6,11}")
 _WORK_MODE = (
     (re.compile(r"\bhybrid\b", re.IGNORECASE), "hybrid"),
@@ -74,6 +98,14 @@ _WORK_MODE = (
         ),
         "onsite",
     ),
+)
+_WORK_MODE_PARENS = re.compile(
+    r"\s*\(\s*(?:hybrid|onsite|on-?site|wfo|remote|wfh|daring|full\s+online|100%\s+remote)\s*\)\s*$",
+    re.IGNORECASE,
+)
+_PURE_WORK_MODE = re.compile(
+    r"^(?:hybrid|onsite|on-?site|wfo|remote|wfh|daring|100%\s+remote|full\s+online)$",
+    re.IGNORECASE,
 )
 _DURATION_EXCLUDE = re.compile(
     r"\b(?:usia|umur|age|pengalaman|experience|berpengalaman|minimal\s+berusia|"
@@ -113,16 +145,41 @@ _PROGRAM_TYPE = (
     ),
 )
 _MAJOR_HINT = re.compile(
-    r"(jurusan|program\s+studi|prodi|mahasiswa\s+dari)", re.IGNORECASE
+    r"\b(?:jurusan|program\s+studi|prodi|mahasiswa|terbuka\s+untuk|"
+    r"latar\s+belakang|pendidikan|fakultas|major(?:ing)?|degree|students?\s+from)\b",
+    re.IGNORECASE,
+)
+_HEADER_SKIP_LINE = re.compile(
+    r"^\s*\|?\s*(?:posisi|jabatan|position|role|perusahaan|company|"
+    r"bidang|departemen|divisi|lokasi|location|penempatan|"
+    r"benefit|fasilitas|kompensasi|dokumen|berkas)\s*[:\-–—|]",
+    re.IGNORECASE,
 )
 _DOCUMENT_HINT = re.compile(
-    r"(dokumen|lampirkan|berkas|kirim|persyaratan|syarat)", re.IGNORECASE
+    r"(dokumen|lampirkan|berkas|kirim|submit|persyaratan|syarat)", re.IGNORECASE
 )
 _SKILL_HINT = re.compile(
-    r"(menguasai|mahir|kemampuan|skill|keahlian|kompetensi|syarat)", re.IGNORECASE
+    r"\b(?:menguasai|mahir|kemampuan|skills?|keahlian|kompetensi|syarat|"
+    r"terbiasa|memahami|paham|familiar|proficient|experience\s+with|"
+    r"knowledge\s+of|mampu\s+menggunakan|kualifikasi|requirements?|"
+    r"qualifications?|tech\s+stack|tools)\b",
+    re.IGNORECASE,
+)
+_SKILL_BLOCK_HEADING = re.compile(
+    r"^\s*(?:keahlian|skills?|kualifikasi|requirements?|qualifications?|"
+    r"persyaratan|kompetensi)\s*[:\-–—]?\s*$",
+    re.IGNORECASE,
 )
 _PREFERRED_HINT = re.compile(
-    r"(diutamakan|nilai\s+plus|preferred|bonus|menjadi\s+nilai\s+tambah|nilai\s+tambah)",
+    r"(?:diutamakan|nilai\s+plus|plus\s+point|preferred|bonus|"
+    r"menjadi\s+nilai\s+tambah|nilai\s+tambah|nilai\s+lebih|"
+    r"nice\s+to\s+have|good\s+to\s+have|akan\s+sangat\s+membantu|"
+    r"menjadi\s+keunggulan|advantage|\bplus\s*[:\-–—])",
+    re.IGNORECASE,
+)
+_PREFERRED_BLOCK_HEADING = re.compile(
+    r"^\s*(?:nilai\s+tambah|nilai\s+plus|plus\s+point|preferred(?:\s+skills?)?|"
+    r"nice\s+to\s+have|diutamakan)\s*[:\-–—]?\s*$",
     re.IGNORECASE,
 )
 
@@ -132,7 +189,21 @@ def _lines(text: str) -> list[tuple[int, str]]:
 
 
 def _clean(value: str) -> str:
-    return value.split("|")[0].strip(" \t.,;:-–—")
+    return value.split("|")[0].strip(" \t.,;:-–—|")
+
+
+def _clean_location(value: str) -> str:
+    cleaned = _clean(value)
+    cleaned = _WORK_MODE_PARENS.sub("", cleaned).strip(" \t.,;:-–—|")
+    if not cleaned or _PURE_WORK_MODE.match(cleaned):
+        return ""
+    return cleaned
+
+
+def _clean_position(value: str) -> str:
+    cleaned = value.split("|")[0].split("@")[0].strip(" \t.,;:-–—|!")
+    cleaned = _WORK_MODE_PARENS.sub("", cleaned).strip(" \t.,;:-–—|!")
+    return cleaned
 
 
 def _field(
@@ -146,13 +217,20 @@ def _field(
     )
 
 
-def _first_label(text: str, pattern: re.Pattern[str]) -> Field[Any] | None:
+def _first_label(
+    text: str,
+    pattern: re.Pattern[str],
+    *,
+    cleaner: Any = _clean,
+) -> Field[Any] | None:
     for offset, line in _lines(text):
+        if _TABLE_DIVIDER.match(line):
+            continue
         match = pattern.search(line)
         if not match:
             continue
-        value = _clean(match.group(1))
-        if not value:
+        value = cleaner(match.group(1))
+        if not value or _TABLE_DIVIDER.match(value):
             continue
         index = line.find(value, match.start(1))
         if index < 0:
@@ -160,6 +238,28 @@ def _first_label(text: str, pattern: re.Pattern[str]) -> Field[Any] | None:
         start = offset + index
         end = start + len(value)
         return _field(value, text, start, end)
+    return None
+
+
+def _position(text: str) -> Field[Any] | None:
+    labeled = _first_label(text, _POSITION, cleaner=_clean_position)
+    if labeled is not None:
+        return labeled
+    for offset, line in _lines(text):
+        if _TABLE_DIVIDER.match(line):
+            continue
+        match = _POSITION_INLINE.search(line)
+        if not match:
+            continue
+        value = _clean_position(match.group(1))
+        if not value:
+            continue
+        index = line.find(value, match.start(1))
+        if index < 0:
+            index = match.start(1)
+        start = offset + index
+        end = start + len(value)
+        return _field(value, text, start, end, confidence=0.85)
     return None
 
 
@@ -172,8 +272,7 @@ def _date_field(
     skip_registration_open: bool = False,
 ) -> Field[Any] | None:
     for offset, line in _lines(text):
-        match = pattern.search(line)
-        if not match:
+        if _TABLE_DIVIDER.match(line):
             continue
         if (
             skip_registration_open
@@ -181,46 +280,52 @@ def _date_field(
             and not _START_INTERNSHIP_HINT.search(line)
         ):
             continue
-        phrase = _clean(match.group(1))
-        parsed = parse_date(phrase, today=today)
-        if parsed is None:
-            continue
-        index = line.find(phrase, match.start(1))
-        if index < 0:
-            index = match.start(1)
-        start = offset + index
-        end = start + len(phrase)
-        status: FieldStatus = "ambigu" if parsed.ambiguous else "ditemukan"
-        return Field(
-            value=parsed.value.isoformat(),
-            status=status,
-            confidence=0.6 if parsed.ambiguous else confidence,
-            evidence=[Evidence(quote=phrase, start=start, end=end)],
-        )
+        for match in pattern.finditer(line):
+            phrase = _clean(match.group(1))
+            if not phrase:
+                continue
+            parsed = parse_date(phrase, today=today)
+            if parsed is None:
+                date_match = _DATE_SPAN.search(phrase)
+                if date_match:
+                    phrase = date_match.group(0)
+                    parsed = parse_date(phrase, today=today)
+            if parsed is None:
+                continue
+            index = line.find(phrase, match.start(1))
+            if index < 0:
+                index = match.start(1)
+            start = offset + index
+            end = start + len(phrase)
+            status: FieldStatus = "ambigu" if parsed.ambiguous else "ditemukan"
+            return Field(
+                value=parsed.value.isoformat(),
+                status=status,
+                confidence=0.6 if parsed.ambiguous else confidence,
+                evidence=[Evidence(quote=phrase, start=start, end=end)],
+            )
     return None
 
 
-def _scan_lines(
-    text: str, hint: re.Pattern[str], extractor: Any
-) -> tuple[list[str], tuple[int, int]] | None:
+def _majors(text: str) -> Field[Any] | None:
+    values: list[str] = []
+    evidence: list[Evidence] = []
     for offset, line in _lines(text):
-        if not hint.search(line):
+        if _TABLE_DIVIDER.match(line) or _HEADER_SKIP_LINE.match(line):
             continue
-        values = extractor(line)
-        if values:
-            start = offset + line.find(line.strip())
-            return values, (start, start + len(line.strip()))
-    return None
-
-
-def _list_field(
-    text: str, hint: re.Pattern[str], extractor: Any, confidence: float = 0.8
-) -> Field[Any] | None:
-    found = _scan_lines(text, hint, extractor)
-    if found is None:
+        if not _MAJOR_HINT.search(line):
+            continue
+        found = extract_majors(line)
+        new_items = [item for item in found if item not in values]
+        if not new_items:
+            continue
+        values.extend(new_items)
+        stripped = line.strip()
+        start = offset + line.find(stripped)
+        evidence.append(Evidence(quote=stripped, start=start, end=start + len(stripped)))
+    if not values:
         return None
-    values, (start, end) = found
-    return _field(values, text, start, end, confidence)
+    return Field(value=values, status="ditemukan", confidence=0.8, evidence=evidence)
 
 
 def _work_mode(text: str) -> Field[Any] | None:
@@ -275,10 +380,15 @@ def _duration(text: str) -> Field[Any] | None:
 
 
 def _contact(text: str) -> Field[Any] | None:
-    match = _EMAIL.search(text) or _PHONE.search(text)
+    match = _EMAIL.search(text) or _URL_CONTACT.search(text) or _PHONE.search(text)
     if not match:
         return None
-    return _field(match.group(0), text, match.start(), match.end(), confidence=0.9)
+    raw = match.group(0)
+    cleaned = raw.rstrip(".,;:!?)")
+    if not cleaned:
+        return None
+    start = match.start()
+    return _field(cleaned, text, start, start + len(cleaned), confidence=0.9)
 
 
 _OPTIONAL_DOC_HINT = re.compile(
@@ -300,7 +410,7 @@ def _documents(text: str) -> Field[Any] | None:
 
     for offset, line in lines:
         stripped = line.strip()
-        if not stripped:
+        if not stripped or _TABLE_DIVIDER.match(line):
             in_doc_block = False
             continue
 
@@ -339,10 +449,34 @@ def _skills(text: str) -> tuple[Field[Any] | None, Field[Any] | None]:
     req_ev: list[Evidence] = []
     pref_vals: list[str] = []
     pref_ev: list[Evidence] = []
+    in_skill_block = False
+    in_pref_block = False
 
     for offset, line in _lines(text):
-        cleaned_line = strip_major_mentions(line)
         stripped = line.strip()
+        if not stripped or _TABLE_DIVIDER.match(line):
+            in_skill_block = False
+            in_pref_block = False
+            continue
+
+        if _PREFERRED_BLOCK_HEADING.match(stripped):
+            in_pref_block = True
+            in_skill_block = False
+            continue
+        if _SKILL_BLOCK_HEADING.match(stripped):
+            in_skill_block = True
+            in_pref_block = False
+            continue
+
+        is_bullet = bool(_BULLET_LINE.match(line))
+        if not is_bullet:
+            in_skill_block = False
+            in_pref_block = False
+
+        if _HEADER_SKIP_LINE.match(line):
+            continue
+
+        cleaned_line = strip_major_mentions(line)
         start = offset + line.find(stripped)
         ev = Evidence(quote=stripped, start=start, end=start + len(stripped))
 
@@ -352,25 +486,42 @@ def _skills(text: str) -> tuple[Field[Any] | None, Field[Any] | None]:
             after = cleaned_line[pref_match.end() :]
             before_skills = extract_skills(before)
             after_skills = extract_skills(after)
-            is_suffix_preferred = not after.strip(" .():;-")
+            is_suffix_preferred = not after.strip(" .():;-|")
             if is_suffix_preferred and before_skills and not after_skills:
-                pref_hits = [v for v in before_skills if v not in pref_vals]
+                pref_hits = [
+                    v for v in before_skills if v not in pref_vals and v not in req_vals
+                ]
                 if pref_hits:
                     pref_vals.extend(pref_hits)
                     pref_ev.append(ev)
             else:
-                if before_skills and _SKILL_HINT.search(before):
+                if before_skills and (_SKILL_HINT.search(before) or in_skill_block):
                     req_hits = [v for v in before_skills if v not in req_vals]
                     if req_hits:
                         req_vals.extend(req_hits)
                         req_ev.append(ev)
-                pref_hits = [v for v in after_skills if v not in pref_vals]
+                pref_hits = [
+                    v for v in after_skills if v not in pref_vals and v not in req_vals
+                ]
                 if pref_hits:
                     pref_vals.extend(pref_hits)
                     pref_ev.append(ev)
             continue
 
-        if not _SKILL_HINT.search(cleaned_line):
+        if in_pref_block:
+            pref_hits = [
+                v
+                for v in extract_skills(cleaned_line)
+                if v not in pref_vals and v not in req_vals
+            ]
+            if pref_hits:
+                pref_vals.extend(pref_hits)
+                pref_ev.append(ev)
+            continue
+
+        if not (_SKILL_HINT.search(cleaned_line) or in_skill_block):
+            continue
+        if _MAJOR_HINT.search(line) and not _SKILL_HINT.search(cleaned_line):
             continue
         added = [v for v in extract_skills(cleaned_line) if v not in req_vals]
         if added:
@@ -394,13 +545,15 @@ def tier1_requirements(text: str, *, today: date | None = None) -> JobRequiremen
     """Extract the fields Tier 1 can prove; everything else stays `tidak_disebutkan`."""
     requirements = JobRequirements()
 
-    requirements.position = _first_label(text, _POSITION) or missing_field()
+    requirements.position = _position(text) or missing_field()
     requirements.company = (
         _first_label(text, _COMPANY_LABEL)
         or _contact_name(text)
         or missing_field()
     )
-    requirements.location = _first_label(text, _LOCATION) or missing_field()
+    requirements.location = (
+        _first_label(text, _LOCATION, cleaner=_clean_location) or missing_field()
+    )
     requirements.field_area = _first_label(text, _FIELD_AREA) or missing_field()
 
     requirements.deadline = _date_field(text, _DEADLINE, today=today) or missing_field()
@@ -411,8 +564,7 @@ def tier1_requirements(text: str, *, today: date | None = None) -> JobRequiremen
     requirements.min_semester = parse_min_semester(text)
     requirements.min_gpa = parse_min_gpa(text)
 
-    majors = _list_field(text, _MAJOR_HINT, extract_majors)
-    requirements.accepted_majors = majors or missing_field()
+    requirements.accepted_majors = _majors(text) or missing_field()
 
     documents = _documents(text)
     requirements.required_documents = documents or missing_field()
