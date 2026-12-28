@@ -1,11 +1,19 @@
-# Training-only dependencies for Google Colab / Kaggle GPU (NOT installed in production).
+# Training-only dependencies for local GPU (NVIDIA RTX 4060 8 GB) or Colab/Kaggle.
+# NEVER installed in production apps/api or packages/ai (Golden Rule #6).
 torch>=2.5.0
 transformers>=4.48.0
 datasets>=3.2.0
 accelerate>=1.3.0
 seqeval>=1.2.2
 numpy>=1.26.0
+scipy>=1.14.0
+scikit-learn>=1.5.0
+joblib>=1.4.0
+matplotlib>=3.9.0
+psutil>=6.0.0
 onnx>=1.17.0
 onnxruntime>=1.20.0
 optimum[onnxruntime]>=1.24.0
 tokenizers>=0.21.0
+jupyter>=1.1.0
+ipykernel>=6.29.0
