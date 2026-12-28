@@ -147,7 +147,9 @@ describe("PetaView (S4 Peta Persiapan)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Tambah tugas/ }));
     expect(onAddTask).toHaveBeenCalledWith("Minta tanda tangan kaprodi", "");
 
-    fireEvent.click(screen.getByRole("button", { name: /Tempel panduan/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /Unggah PDF \/ tempel panduan/ }),
+    );
     expect(onOpenGuide).toHaveBeenCalledOnce();
   });
 
@@ -222,5 +224,78 @@ describe("PetaView (S4 Peta Persiapan)", () => {
       target: { value: "wajib_kuliah" },
     });
     expect(onChangeJobType).toHaveBeenCalledWith("wajib_kuliah");
+  });
+
+  it("supports .ics calendar export button and personal application notes card", () => {
+    const onExportIcs = vi.fn();
+    const onSaveNotes = vi.fn();
+
+    render(
+      <PetaView
+        postingId="post-1"
+        title="PR Intern"
+        company="PT Contoh Media Nusantara"
+        deadline="2027-01-20"
+        tasks={TASKS}
+        today={TODAY}
+        adding={false}
+        notes="Portal: karir.contoh.co.id"
+        onToggle={vi.fn()}
+        onChangeDue={vi.fn()}
+        onAddTask={vi.fn()}
+        onOpenGuide={vi.fn()}
+        onExportIcs={onExportIcs}
+        onSaveNotes={onSaveNotes}
+      />,
+    );
+
+    const exportButton = screen.getByRole("button", {
+      name: /Tambahkan ke Kalender \(\.ics\)/,
+    });
+    expect(exportButton).toBeEnabled();
+    fireEvent.click(exportButton);
+    expect(onExportIcs).toHaveBeenCalledOnce();
+
+    const saveNotesButton = screen.getByRole("button", {
+      name: "Simpan catatan",
+    });
+    expect(saveNotesButton).toBeDisabled();
+    expect(screen.getByText("Tersimpan")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Catatan pribadi lamaran"), {
+      target: { value: "Portal: karir.contoh.co.id | HR: Bu Dina" },
+    });
+    expect(screen.getByText("Belum disimpan")).toBeInTheDocument();
+    expect(saveNotesButton).toBeEnabled();
+    fireEvent.click(saveNotesButton);
+    expect(onSaveNotes).toHaveBeenCalledWith(
+      "Portal: karir.contoh.co.id | HR: Bu Dina",
+    );
+  });
+
+  it("disables .ics export when no deadline and no unfinished dated tasks exist", () => {
+    render(
+      <PetaView
+        postingId="post-1"
+        title="PR Intern"
+        company={null}
+        deadline={null}
+        tasks={[{ ...TASKS[0], status: "done" }]}
+        today={TODAY}
+        adding={false}
+        onToggle={vi.fn()}
+        onChangeDue={vi.fn()}
+        onAddTask={vi.fn()}
+        onOpenGuide={vi.fn()}
+        onExportIcs={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: /Tambahkan ke Kalender \(\.ics\)/ }),
+    ).toBeDisabled();
+    expect(
+      screen.getByText(/Isi tenggat atau tanggal tugas dulu/i),
+    ).toBeInTheDocument();
   });
 });

@@ -12,6 +12,7 @@ type Row = {
   id: string;
   status: string;
   deadline: string | null;
+  notes: string | null;
   posting_id: string;
   postings: {
     title: string;
@@ -29,6 +30,7 @@ function toCard(row: Row): BoardCard {
     title: row.postings?.title ?? "Lowongan",
     company: row.postings?.company ?? null,
     deadline: row.deadline ?? row.postings?.deadline ?? null,
+    notes: row.notes ?? null,
     status: row.status as ApplicationStatus,
     done: tasks.filter((task) => task.status === "done").length,
     total: tasks.length,
@@ -41,7 +43,7 @@ async function PapanContent() {
   const { data } = await supabase
     .from("applications")
     .select(
-      "id, status, deadline, posting_id, postings(title, company, deadline), tasks(status)",
+      "id, status, deadline, notes, posting_id, postings(title, company, deadline), tasks(status)",
     )
     .order("updated_at", { ascending: false });
 

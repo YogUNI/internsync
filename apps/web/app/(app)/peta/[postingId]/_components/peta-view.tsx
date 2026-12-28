@@ -7,12 +7,14 @@ import {
   Check,
   ChevronRight,
   Clock,
+  Download,
   FileText,
   LayoutGrid,
   Pencil,
   Plus,
   Route,
   SlidersHorizontal,
+  StickyNote,
   Trash2,
   X,
 } from "lucide-react";
@@ -29,6 +31,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import type { PlanTask } from "@/lib/api/client";
 import { formatIndonesianDate } from "@/lib/api/fields";
+import { countExportableEvents } from "@/lib/plan/ics";
 import {
   countdownLabel,
   formatDue,
@@ -38,6 +41,8 @@ import {
   timelineFor,
 } from "@/lib/plan/view";
 import { cn } from "@/lib/utils";
+
+const MAX_NOTES_LENGTH = 2000;
 
 type TaskFilter = "all" | "pending" | "done";
 
@@ -64,6 +69,8 @@ export function PetaView({
   today,
   adding,
   updatingSettings = false,
+  notes = "",
+  savingNotes = false,
   onToggle,
   onChangeDue,
   onEditTask,
@@ -72,6 +79,8 @@ export function PetaView({
   onChangeJobType,
   onAddTask,
   onOpenGuide,
+  onSaveNotes,
+  onExportIcs,
 }: {
   postingId: string;
   title: string | null;
@@ -82,6 +91,8 @@ export function PetaView({
   today: Date;
   adding: boolean;
   updatingSettings?: boolean;
+  notes?: string;
+  savingNotes?: boolean;
   onToggle: (task: PlanTask, checked: boolean) => void;
   onChangeDue: (task: PlanTask, value: string) => void;
   onEditTask?: (task: PlanTask, nextTitle: string) => void;
@@ -90,6 +101,8 @@ export function PetaView({
   onChangeJobType?: (nextJobType: string) => void;
   onAddTask: (title: string, due: string) => void;
   onOpenGuide: () => void;
+  onSaveNotes?: (nextNotes: string) => Promise<boolean> | boolean | void;
+  onExportIcs?: () => void;
 }) {
   const [filter, setFilter] = useState<TaskFilter>("all");
   const [newTitle, setNewTitle] = useState("");
@@ -98,10 +111,17 @@ export function PetaView({
   const [editingTitle, setEditingTitle] = useState("");
   const [deadlineDraft, setDeadlineDraft] = useState(deadline ?? "");
   const [deadlineSynced, setDeadlineSynced] = useState(deadline ?? "");
+  const [notesDraft, setNotesDraft] = useState(notes);
+  const [notesSynced, setNotesSynced] = useState(notes);
 
   if ((deadline ?? "") !== deadlineSynced) {
     setDeadlineSynced(deadline ?? "");
     setDeadlineDraft(deadline ?? "");
+  }
+
+  if (notes !== notesSynced) {
+    setNotesSynced(notes);
+    setNotesDraft(notes);
   }
 
   const progress = useMemo(() => progressOf(tasks), [tasks]);
@@ -119,6 +139,11 @@ export function PetaView({
     () => tasks.filter((task) => isUrgent(task, today)).length,
     [tasks, today],
   );
+  const exportableEvents = useMemo(
+    () => countExportableEvents(deadline, tasks),
+    [deadline, tasks],
+  );
+  const isNotesDirty = notesDraft.trim() !== notes.trim();
 
   const visibleTasks = useMemo(() => {
     if (filter === "done") return tasks.filter((task) => task.status === "done");
@@ -282,14 +307,35 @@ export function PetaView({
       </header>
 
       <div className="rounded-[24px] border border-line bg-white p-5 shadow-card sm:p-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-head text-base font-bold text-navy">
-            Jalur tenggat
-          </h2>
-          <p className="font-mono text-xs text-ink-muted">
-            {timeline.length} tonggak dari hari ini
-          </p>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2 className="font-head text-base font-bold text-navy">
+              Jalur tenggat
+            </h2>
+            <p className="font-mono text-xs text-ink-muted">
+              {timeline.length} tonggak dari hari ini
+            </p>
+          </div>
+          {onExportIcs ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onExportIcs}
+              disabled={exportableEvents === 0}
+              className="min-h-11 rounded-pill px-4"
+            >
+              <Download className="size-4" aria-hidden="true" />
+              Tambahkan ke Kalender (.ics)
+            </Button>
+          ) : null}
         </div>
+        {onExportIcs && exportableEvents === 0 ? (
+          <p className="mb-4 font-body text-xs text-ink-muted">
+            Isi tenggat atau tanggal tugas dulu untuk mengekspor jadwal ke
+            kalender HP atau laptopmu.
+          </p>
+        ) : null}
         <div className="hidden md:block">
           <RouteTimeline items={timeline} orientation="horizontal" />
         </div>
@@ -642,9 +688,9 @@ export function PetaView({
                   Punya panduan magang dari kampusmu?
                 </h2>
                 <p className="mt-1 font-body text-xs leading-relaxed text-ink-muted">
-                  Tempel panduannya; kami baca langkahnya lalu kamu pilih mana
-                  yang dipakai. Hanya kamu yang menempelkannya; kami tidak
-                  menghubungi kampusmu.
+                  Unggah PDF (dibaca 100% lokal di browsermu) atau tempel teks
+                  panduan kampusmu. Kami baca langkahnya lalu kamu pilih mana
+                  yang masuk ke peta.
                 </p>
               </div>
             </div>
@@ -655,9 +701,68 @@ export function PetaView({
               onClick={onOpenGuide}
             >
               <FileText className="size-4" aria-hidden="true" />
-              Tempel panduan
+              Unggah PDF / tempel panduan
             </Button>
           </div>
+
+          {onSaveNotes ? (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (savingNotes || !isNotesDirty) return;
+                void onSaveNotes(notesDraft);
+              }}
+              className="flex flex-col gap-3 rounded-[24px] border border-line bg-white p-5 shadow-card"
+            >
+              <div className="flex items-start gap-2.5">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-cloud text-action">
+                  <StickyNote className="size-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <h2 className="font-head text-base font-bold text-navy">
+                    Catatan pribadi lamaran
+                  </h2>
+                  <p className="mt-1 font-body text-xs leading-relaxed text-ink-muted">
+                    Simpan tautan portal perusahaan, kontak HR, atau catatan
+                    persiapanmu. Hanya kamu yang bisa melihatnya.
+                  </p>
+                </div>
+              </div>
+              <label htmlFor="application-notes" className="sr-only">
+                Catatan pribadi lamaran
+              </label>
+              <textarea
+                id="application-notes"
+                rows={4}
+                maxLength={MAX_NOTES_LENGTH}
+                value={notesDraft}
+                onChange={(event) => setNotesDraft(event.target.value)}
+                disabled={savingNotes}
+                placeholder="Contoh: Portal karir perusahaan, email HR, atau poin penting untuk wawancara…"
+                className="min-h-24 w-full resize-y rounded-xl border border-line bg-white px-3 py-2.5 font-body text-sm text-ink placeholder:text-ink-muted focus:border-action focus:outline-none"
+              />
+              <div className="flex items-center justify-between font-mono text-xs text-ink-muted">
+                <span>
+                  {isNotesDirty
+                    ? "Belum disimpan"
+                    : notes.trim()
+                      ? "Tersimpan"
+                      : "Opsional"}
+                </span>
+                <span>
+                  {notesDraft.length}/{MAX_NOTES_LENGTH}
+                </span>
+              </div>
+              <Button
+                type="submit"
+                variant={isNotesDirty ? "primary" : "outline"}
+                disabled={savingNotes || !isNotesDirty}
+                className="min-h-11 w-full rounded-pill"
+              >
+                {savingNotes ? "Menyimpan…" : "Simpan catatan"}
+              </Button>
+            </form>
+          ) : null}
 
           <div className="flex flex-col gap-3 rounded-[24px] border border-line bg-white p-5 shadow-card">
             <h2 className="font-head text-base font-bold text-navy">
@@ -667,13 +772,12 @@ export function PetaView({
               Kalau semua berkas sudah siap, pindahkan kartu lowongan ini ke
               kolom Siap atau Dilamar di papan lamaranmu.
             </p>
-            <Link
-              href="/papan"
-              className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-sm bg-action px-4 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
-            >
-              Buka papan lamaran
-              <ChevronRight className="size-4" aria-hidden="true" />
-            </Link>
+            <Button asChild variant="primary" className="w-full rounded-pill">
+              <Link href="/papan">
+                Buka papan lamaran
+                <ChevronRight className="size-4" aria-hidden="true" />
+              </Link>
+            </Button>
             <p className="border-t border-line pt-3 font-body text-xs leading-relaxed text-ink-muted">
               Hasil ini alat bantu. Aturan resmi perusahaan dan kampusmu tetap
               yang berlaku.

@@ -14,6 +14,14 @@
 
 export const MAX_CV_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
 export const MAX_CV_PAGES = 10;
+export const MAX_GUIDE_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_GUIDE_PAGES = 25;
+
+export type ExtractPdfOptions = {
+  maxBytes?: number;
+  maxPages?: number;
+  documentLabel?: string;
+};
 
 export class CvPdfError extends Error {
   constructor(message: string) {
@@ -221,7 +229,15 @@ export function reconstructPageLines(
   return [...headerLines, ...leftLines, ...rightLines];
 }
 
-export async function extractPdfTextLocally(file: File): Promise<string> {
+export async function extractPdfTextLocally(
+  file: File,
+  options: ExtractPdfOptions = {},
+): Promise<string> {
+  const maxBytes = options.maxBytes ?? MAX_CV_FILE_BYTES;
+  const maxPages = options.maxPages ?? MAX_CV_PAGES;
+  const documentLabel = options.documentLabel ?? "CV";
+  const maxMb = Math.max(1, Math.round(maxBytes / (1024 * 1024)));
+
   const isPdfMime = file.type === "application/pdf";
   const isPdfName = file.name.toLowerCase().endsWith(".pdf");
   if (!isPdfMime && !isPdfName) {
@@ -230,8 +246,10 @@ export async function extractPdfTextLocally(file: File): Promise<string> {
   if (file.size === 0) {
     throw new CvPdfError("Berkas PDF kosong.");
   }
-  if (file.size > MAX_CV_FILE_BYTES) {
-    throw new CvPdfError("Ukuran berkas CV maksimal 5 MB.");
+  if (file.size > maxBytes) {
+    throw new CvPdfError(
+      `Ukuran berkas ${documentLabel} maksimal ${maxMb} MB.`,
+    );
   }
 
   const buffer = await file.arrayBuffer();
@@ -252,7 +270,7 @@ export async function extractPdfTextLocally(file: File): Promise<string> {
     );
   }
 
-  const totalPages = Math.min(doc.numPages, MAX_CV_PAGES);
+  const totalPages = Math.min(doc.numPages, maxPages);
   const pages: string[] = [];
 
   try {
@@ -295,9 +313,11 @@ export async function extractPdfTextLocally(file: File): Promise<string> {
 
   const joined = pages.join("\n\n").trim();
   if (joined.length < 30) {
-    throw new CvPdfError(
-      "PDF ini tampak berupa hasil scan gambar tanpa teks. Kamu bisa isi manual atau ekspor ulang CV sebagai PDF teks (dari Word/Google Docs/Canva).",
-    );
+    const hint =
+      documentLabel === "CV"
+        ? "PDF ini tampak berupa hasil scan gambar tanpa teks. Kamu bisa isi manual atau ekspor ulang CV sebagai PDF teks (dari Word/Google Docs/Canva)."
+        : "PDF ini tampak berupa hasil scan gambar tanpa teks. Kamu bisa salin teks panduannya manual lalu tempel di kotak di bawah.";
+    throw new CvPdfError(hint);
   }
   return joined;
 }

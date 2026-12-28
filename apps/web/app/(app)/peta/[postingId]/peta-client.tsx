@@ -1,8 +1,9 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { FileUp, Loader2 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 
 import { Mascot } from "@/components/brand/mascot";
 import { ErrorState } from "@/components/domain/error-state";
@@ -25,11 +26,15 @@ import {
 } from "@/lib/api/client";
 import { problemMessage } from "@/lib/api/problem";
 import { useAccessToken } from "@/lib/auth/use-access-token";
+import { downloadPlanIcs } from "@/lib/plan/ics";
 import { isUrgent } from "@/lib/plan/view";
 import { createClient } from "@/lib/supabase/client";
 
 import { PetaSkeleton } from "./_components/peta-skeleton";
 import { PetaView } from "./_components/peta-view";
+
+const MAX_GUIDE_CHARS = 20000;
+const MAX_NOTES_CHARS = 2000;
 
 export function PetaClient({ postingId }: { postingId: string }) {
   const { token, ready } = useAccessToken();
@@ -53,6 +58,10 @@ export function PetaClient({ postingId }: { postingId: string }) {
   const [chosen, setChosen] = useState<number[]>([]);
   const [guideError, setGuideError] = useState<string | null>(null);
   const [readingGuide, setReadingGuide] = useState(false);
+  const [readingPdf, setReadingPdf] = useState(false);
+  const [pdfNotice, setPdfNotice] = useState<string | null>(null);
+  const [notes, setNotes] = useState("");
+  const [savingNotes, setSavingNotes] = useState(false);
 
   const query = useQuery({
     queryKey: ["plan", postingId, token],
@@ -89,6 +98,25 @@ export function PetaClient({ postingId }: { postingId: string }) {
   const plan = query.data;
   const tasks = useMemo(() => plan?.tasks ?? [], [plan]);
   const today = useMemo(() => new Date(), []);
+
+  useEffect(() => {
+    if (!ready || !token || !plan?.application_id) return;
+    let cancelled = false;
+    const supabase = createClient();
+    void supabase
+      .from("applications")
+      .select("notes")
+      .eq("id", plan.application_id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!cancelled) {
+          setNotes(data?.notes ?? "");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [plan?.application_id, ready, token]);
 
   function setTasks(updater: (current: PlanTask[]) => PlanTask[]) {
     queryClient.setQueryData<Plan>(["plan", postingId, token], (current) =>
@@ -288,6 +316,92 @@ export function PetaClient({ postingId }: { postingId: string }) {
     }
   }
 
+  async function saveNotes(nextNotes: string): Promise<boolean> {
+    if (!plan) return false;
+    const cleaned = nextNotes.trim().slice(0, MAX_NOTES_CHARS);
+    setSavingNotes(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("applications")
+        .update({ notes: cleaned || null })
+        .eq("id", plan.application_id);
+      if (error) throw error;
+      setNotes(cleaned);
+      void queryClient.invalidateQueries({ queryKey: ["applications"] });
+      show("Catatan lamaran tersimpan.");
+      return true;
+    } catch {
+      show("Catatan belum tersimpan. Coba lagi.");
+      return false;
+    } finally {
+      setSavingNotes(false);
+    }
+  }
+
+  function handleExportIcs() {
+    if (!plan) return;
+    const exported = downloadPlanIcs({
+      postingId,
+      title: postingMeta.title,
+      company: postingMeta.company,
+      deadline: plan.deadline ?? postingMeta.deadline ?? null,
+      tasks,
+    });
+    if (!exported) {
+      show("Belum ada tenggat atau tugas bertanggal untuk diekspor.");
+      return;
+    }
+    show(
+      `Kalender diunduh (${exported.eventCount} agenda). Buka berkas .ics untuk masuk ke kalendermu.`,
+    );
+  }
+
+  async function handleGuidePdfChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setReadingPdf(true);
+    setGuideError(null);
+    setPdfNotice(null);
+    try {
+      const {
+        extractPdfTextLocally,
+        MAX_GUIDE_FILE_BYTES,
+        MAX_GUIDE_PAGES,
+        CvPdfError,
+      } = await import("@/lib/profile/extract-pdf");
+      try {
+        const extracted = await extractPdfTextLocally(file, {
+          maxBytes: MAX_GUIDE_FILE_BYTES,
+          maxPages: MAX_GUIDE_PAGES,
+          documentLabel: "panduan",
+        });
+        if (extracted.length > MAX_GUIDE_CHARS) {
+          setGuideText(extracted.slice(0, MAX_GUIDE_CHARS));
+          setPdfNotice(
+            `PDF "${file.name}" terbaca lokal. Teks dipotong ke ${MAX_GUIDE_CHARS.toLocaleString("id-ID")} karakter pertama; cek atau sunting sebelum tekan Baca panduan.`,
+          );
+        } else {
+          setGuideText(extracted);
+          setPdfNotice(
+            `PDF "${file.name}" terbaca lokal di browser (${extracted.length.toLocaleString("id-ID")} karakter). Cek teks di bawah lalu tekan Baca panduan.`,
+          );
+        }
+      } catch (error) {
+        if (error instanceof CvPdfError) {
+          setGuideError(error.message);
+        } else {
+          setGuideError(
+            "PDF panduan belum bisa dibaca. Coba salin teksnya manual lalu tempel di bawah.",
+          );
+        }
+      }
+    } finally {
+      setReadingPdf(false);
+      event.target.value = "";
+    }
+  }
+
   async function readGuide() {
     if (!guideText.trim() || !token) return;
     setReadingGuide(true);
@@ -331,6 +445,7 @@ export function PetaClient({ postingId }: { postingId: string }) {
       setGuideText("");
       setGuideSteps([]);
       setGuideId(null);
+      setPdfNotice(null);
       show("Langkah dari panduan masuk ke peta.");
     },
     onError: (error) => setGuideError(problemMessage(error)),
@@ -393,6 +508,8 @@ export function PetaClient({ postingId }: { postingId: string }) {
         today={today}
         adding={adding}
         updatingSettings={updatingSettings}
+        notes={notes}
+        savingNotes={savingNotes}
         onToggle={(task, checked) => toggle.mutate({ task, checked })}
         onChangeDue={(task, value) => void changeDue(task, value)}
         onEditTask={(task, nextTitle) => void editTask(task, nextTitle)}
@@ -400,27 +517,82 @@ export function PetaClient({ postingId }: { postingId: string }) {
         onUpdateDeadline={(nextDeadline) => void updateDeadline(nextDeadline)}
         onChangeJobType={(nextJobType) => void changeJobType(nextJobType)}
         onAddTask={(titleText, dueDate) => void addTask(titleText, dueDate)}
-        onOpenGuide={() => setGuideOpen(true)}
+        onOpenGuide={() => {
+          setGuideError(null);
+          setPdfNotice(null);
+          setGuideOpen(true);
+        }}
+        onSaveNotes={saveNotes}
+        onExportIcs={handleExportIcs}
       />
 
       <Dialog open={guideOpen} onOpenChange={setGuideOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Tempel panduan magang</DialogTitle>
+            <DialogTitle>Panduan magang kampus</DialogTitle>
             <DialogDescription>
-              Panduan hanya dipakai untuk membaca langkah. Teksnya tidak
-              disimpan; yang tersimpan hanya langkah yang kamu pilih sebagai
-              tugas.
+              Unggah PDF panduan (dibaca 100% lokal di browsermu) atau tempel
+              teksnya langsung. Teks panduan tidak disimpan; hanya langkah yang
+              kamu pilih yang masuk sebagai tugas.
             </DialogDescription>
           </DialogHeader>
 
           {guideSteps.length === 0 ? (
             <>
+              <div className="flex flex-col gap-2 rounded-2xl border border-dashed border-line-strong bg-cloud/50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-head text-sm font-semibold text-navy">
+                      Baca dari berkas PDF (lokal di browser)
+                    </p>
+                    <p className="font-body text-xs text-ink-muted">
+                      Maks 10 MB, 25 halaman pertama. File PDF tidak diunggah ke
+                      server.
+                    </p>
+                  </div>
+                  <div className="shrink-0">
+                    <input
+                      id="guide-pdf-upload"
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      onChange={(event) => void handleGuidePdfChange(event)}
+                      disabled={readingPdf || readingGuide}
+                      className="peer sr-only"
+                    />
+                    <label
+                      htmlFor="guide-pdf-upload"
+                      className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill border border-line-strong bg-white px-4 font-body text-xs font-semibold text-navy transition-colors hover:border-action hover:text-action peer-focus-visible:ring-2 peer-focus-visible:ring-action peer-focus-visible:ring-offset-2 peer-disabled:pointer-events-none peer-disabled:opacity-50"
+                    >
+                      {readingPdf ? (
+                        <Loader2
+                          className="size-4 animate-spin text-action"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <FileUp
+                          className="size-4 text-action"
+                          aria-hidden="true"
+                        />
+                      )}
+                      {readingPdf ? "Membaca PDF…" : "Pilih PDF panduan"}
+                    </label>
+                  </div>
+                </div>
+                {pdfNotice ? (
+                  <p
+                    role="status"
+                    className="rounded-xl bg-ok-bg px-3 py-2 font-body text-xs text-ok"
+                  >
+                    {pdfNotice}
+                  </p>
+                ) : null}
+              </div>
+
               <PasteBox
                 value={guideText}
                 onChange={setGuideText}
-                maxLength={20000}
-                placeholder="Tempel teks panduan magang kampusmu di sini…"
+                maxLength={MAX_GUIDE_CHARS}
+                placeholder="Atau tempel teks panduan magang kampusmu di sini…"
                 label="Teks panduan"
                 id="guide-paste"
               />
@@ -433,7 +605,8 @@ export function PetaClient({ postingId }: { postingId: string }) {
                 <Button
                   type="button"
                   onClick={() => void readGuide()}
-                  disabled={readingGuide || !guideText.trim()}
+                  disabled={readingGuide || readingPdf || !guideText.trim()}
+                  className="rounded-pill"
                 >
                   {readingGuide ? "Membaca panduan…" : "Baca panduan"}
                 </Button>
