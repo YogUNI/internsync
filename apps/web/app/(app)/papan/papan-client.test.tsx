@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -10,9 +17,27 @@ import {
 import { BoardList } from "@/components/domain/board-list";
 import { ToastProvider } from "@/components/ui/toast";
 
+const mockDeleteEq = vi.fn();
+
+vi.mock("@/lib/supabase/client", () => ({
+  createClient: () => ({
+    from: () => ({
+      delete: () => ({
+        eq: mockDeleteEq,
+      }),
+      update: () => ({
+        eq: vi.fn().mockResolvedValue({ error: null }),
+      }),
+    }),
+  }),
+}));
+
 import { PapanClient } from "./papan-client";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  mockDeleteEq.mockReset();
+});
 
 function makeCard(overrides: Partial<BoardCard> = {}): BoardCard {
   return {
@@ -133,5 +158,143 @@ describe("PapanClient (S5 Papan Lamaran)", () => {
     expect(sortBtn).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(sortBtn);
     expect(sortBtn).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("deletes an application via confirmation dialog and rolls back when Supabase fails (MAT-10)", async () => {
+    const cards: BoardCard[] = [
+      makeCard({ id: "a1", title: "PR Intern", status: "preparing" }),
+      makeCard({ id: "a2", title: "Backend Intern", status: "saved" }),
+    ];
+
+    // 1. Failure path -> optimistic remove then rollback
+    mockDeleteEq.mockResolvedValueOnce({ error: { message: "RLS fail" } });
+    render(
+      <ToastProvider>
+        <PapanClient initial={cards} />
+      </ToastProvider>,
+    );
+
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Hapus lamaran PR Intern" })[0],
+    );
+    const dialog = screen.getByTestId("delete-application-dialog");
+    expect(dialog).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Ya, hapus lamaran" }));
+
+    await waitFor(() => {
+      expect(mockDeleteEq).toHaveBeenCalledWith("id", "a1");
+      expect(screen.getAllByText("PR Intern").length).toBeGreaterThan(0);
+    });
+
+    // 2. Success path -> removes card permanently
+    mockDeleteEq.mockResolvedValueOnce({ error: null });
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Hapus lamaran PR Intern" })[0],
+    );
+    const dialog2 = screen.getByTestId("delete-application-dialog");
+    fireEvent.click(
+      within(dialog2).getByRole("button", { name: "Ya, hapus lamaran" }),
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByText("PR Intern")).toBeNull();
+      expect(screen.getByTestId("papan-active-count")).toHaveTextContent("1");
+    });
+  });
+
+  it("compares 2-3 applications side by side deterministically and enforces max 3 cap (MAT-21)", () => {
+    const cards: BoardCard[] = [
+      makeCard({
+        id: "a1",
+        postingId: "p1",
+        title: "Frontend Intern",
+        company: "PT Alpha",
+        status: "preparing",
+        workMode: "hybrid",
+        durationMonths: 6,
+        eligibilityOverall: "layak",
+        skillScore: 0.85,
+        hasSkillCriteria: true,
+        done: 3,
+        total: 5,
+      }),
+      makeCard({
+        id: "a2",
+        postingId: "p2",
+        title: "Backend Intern",
+        company: "PT Beta",
+        status: "ready",
+        workMode: "remote",
+        durationMonths: 3,
+        eligibilityOverall: "perlu_upaya",
+        skillScore: null,
+        hasSkillCriteria: false,
+        done: 4,
+        total: 4,
+      }),
+      makeCard({
+        id: "a3",
+        postingId: "p3",
+        title: "Data Intern",
+        company: "PT Gamma",
+        status: "saved",
+        workMode: "onsite",
+        durationMonths: 4,
+        eligibilityOverall: null,
+      }),
+      makeCard({
+        id: "a4",
+        postingId: "p4",
+        title: "QA Intern",
+        company: "PT Delta",
+        status: "saved",
+      }),
+    ];
+
+    render(
+      <ToastProvider>
+        <PapanClient initial={cards} />
+      </ToastProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Bandingkan \(maks 3\)/ }));
+    expect(screen.getByTestId("compare-bar")).toBeInTheDocument();
+
+    const kanban = screen.getByTestId("kanban-board");
+    const boardCards = within(kanban).getAllByTestId("board-card");
+    const pickByTitle = (title: string) => {
+      const cardEl = boardCards.find((el) => el.textContent?.includes(title));
+      if (!cardEl) throw new Error(`Card not found: ${title}`);
+      return within(cardEl).getByRole("button", {
+        name: `Pilih ${title} untuk dibandingkan`,
+      });
+    };
+
+    // Pick 3 specific cards
+    fireEvent.click(pickByTitle("Frontend Intern"));
+    fireEvent.click(pickByTitle("Backend Intern"));
+    fireEvent.click(pickByTitle("Data Intern"));
+    // 4th pick should be rejected cleanly by max-3 cap
+    fireEvent.click(pickByTitle("QA Intern"));
+
+    expect(
+      screen.getByRole("button", { name: /Bandingkan sekarang \(3\)/ }),
+    ).toBeEnabled();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Bandingkan sekarang \(3\)/ }),
+    );
+    const compareDialog = screen.getByTestId("compare-dialog");
+    expect(within(compareDialog).getByText("Frontend Intern")).toBeInTheDocument();
+    expect(within(compareDialog).getByText("Backend Intern")).toBeInTheDocument();
+    expect(within(compareDialog).getByText("Data Intern")).toBeInTheDocument();
+    expect(within(compareDialog).getByText("Memenuhi")).toBeInTheDocument();
+    expect(within(compareDialog).getByText("85%")).toBeInTheDocument();
+    expect(within(compareDialog).getByText("Hybrid")).toBeInTheDocument();
+    expect(within(compareDialog).getByText("Remote (WFH)")).toBeInTheDocument();
+    expect(within(compareDialog).getByText("6 bulan")).toBeInTheDocument();
+    expect(within(compareDialog).getByText("3 bulan")).toBeInTheDocument();
+    expect(within(compareDialog).getByText("3/5 tugas (60%)")).toBeInTheDocument();
   });
 });

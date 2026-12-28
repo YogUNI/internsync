@@ -3,9 +3,11 @@
 import {
   AlertTriangle,
   ArrowUpDown,
+  Columns3,
   LayoutGrid,
   Plus,
   Search,
+  Trash2,
   X,
 } from "lucide-react";
 import {
@@ -25,10 +27,24 @@ import {
   type BoardCard,
 } from "@/components/domain/application-card";
 import { BoardList } from "@/components/domain/board-list";
+import { CompareDialog } from "@/components/domain/compare-dialog";
 import { KanbanBoard } from "@/components/domain/kanban-board";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import {
+  MAX_COMPARE,
+  MIN_COMPARE,
+  toggleCompareSelection,
+} from "@/lib/applications/compare";
 import {
   allowedMoves,
   canMove,
@@ -54,6 +70,11 @@ export function PapanClient({ initial }: { initial: BoardCard[] }) {
   const [query, setQuery] = useState("");
   const [urgentOnly, setUrgentOnly] = useState(false);
   const [sortByDeadline, setSortByDeadline] = useState(false);
+  const [compareMode, setCompareMode] = useState(false);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<BoardCard | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const { show } = useToast();
 
   const today = useMemo(() => new Date(), []);
@@ -65,6 +86,13 @@ export function PapanClient({ initial }: { initial: BoardCard[] }) {
   const withdrawn = useMemo(
     () => cards.filter((card) => card.status === "withdrawn"),
     [cards],
+  );
+  const compareCards = useMemo(
+    () =>
+      compareIds
+        .map((id) => cards.find((card) => card.id === id))
+        .filter((card): card is BoardCard => Boolean(card)),
+    [cards, compareIds],
   );
 
   const stats = useMemo<PipelineStats>(() => {
@@ -140,6 +168,45 @@ export function PapanClient({ initial }: { initial: BoardCard[] }) {
       return;
     }
     show(`Dipindah ke ${statusLabel(to)}.`);
+  }
+
+  function handleToggleCompare(id: string) {
+    const result = toggleCompareSelection(compareIds, id, MAX_COMPARE);
+    if (result.limitReached) {
+      show(`Maksimal ${MAX_COMPARE} lamaran bisa dibandingkan sekaligus.`);
+      return;
+    }
+    setCompareIds(result.next);
+    if (compareOpen && result.next.length < MIN_COMPARE) {
+      setCompareOpen(false);
+    }
+  }
+
+  async function confirmDeleteApplication() {
+    if (!deleteTarget || deleting) return;
+    const target = deleteTarget;
+    const beforeCards = cards;
+    const beforeCompare = compareIds;
+
+    setDeleting(true);
+    setDeleteTarget(null);
+    setCards((current) => current.filter((card) => card.id !== target.id));
+    setCompareIds((current) => current.filter((id) => id !== target.id));
+
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("applications")
+      .delete()
+      .eq("id", target.id);
+
+    setDeleting(false);
+    if (error) {
+      setCards(beforeCards);
+      setCompareIds(beforeCompare);
+      show("Lamaran belum terhapus. Coba lagi, ya.");
+      return;
+    }
+    show(`Lamaran “${target.title}” dihapus dari papan.`);
   }
 
   if (cards.length === 0) {
@@ -232,6 +299,35 @@ export function PapanClient({ initial }: { initial: BoardCard[] }) {
             </button>
           ) : null}
 
+          <button
+            type="button"
+            aria-pressed={compareMode}
+            disabled={cards.length < MIN_COMPARE}
+            title={
+              cards.length < MIN_COMPARE
+                ? "Butuh minimal 2 lamaran untuk membandingkan"
+                : undefined
+            }
+            onClick={() => {
+              if (compareMode) {
+                setCompareMode(false);
+                setCompareIds([]);
+                setCompareOpen(false);
+              } else {
+                setCompareMode(true);
+              }
+            }}
+            className={cn(
+              "inline-flex min-h-11 items-center gap-1.5 rounded-pill border px-3.5 font-body text-xs font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50",
+              compareMode
+                ? "border-action bg-action text-white"
+                : "border-line bg-white text-ink-muted hover:border-line-strong hover:text-navy",
+            )}
+          >
+            <Columns3 className="size-3.5" aria-hidden="true" />
+            Bandingkan (maks {MAX_COMPARE})
+          </button>
+
           {hasActiveFilter ? (
             <Button
               type="button"
@@ -250,6 +346,64 @@ export function PapanClient({ initial }: { initial: BoardCard[] }) {
           ) : null}
         </div>
       </div>
+
+      {compareMode ? (
+        <div
+          data-testid="compare-bar"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[24px] border border-action/30 bg-white p-4 shadow-card"
+        >
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <p className="font-head text-sm font-semibold text-navy">
+              Pilih {MIN_COMPARE} sampai {MAX_COMPARE} lamaran untuk
+              dibandingkan ({compareCards.length}/{MAX_COMPARE} dipilih)
+            </p>
+            {compareCards.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {compareCards.map((card) => (
+                  <button
+                    key={card.id}
+                    type="button"
+                    onClick={() => handleToggleCompare(card.id)}
+                    aria-label={`Keluarkan ${card.title} dari pilihan perbandingan`}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-pill bg-cloud px-3.5 font-body text-xs font-medium text-navy transition-colors hover:bg-line"
+                  >
+                    <span className="max-w-44 truncate">{card.title}</span>
+                    <X className="size-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="font-body text-xs text-ink-muted">
+                Tekan tombol “Pilih” pada kartu lowongan di bawah.
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="primary"
+              className="rounded-pill"
+              disabled={compareCards.length < MIN_COMPARE}
+              onClick={() => setCompareOpen(true)}
+            >
+              <Columns3 className="size-4" aria-hidden="true" />
+              Bandingkan sekarang ({compareCards.length})
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-pill"
+              onClick={() => {
+                setCompareMode(false);
+                setCompareIds([]);
+                setCompareOpen(false);
+              }}
+            >
+              Selesai
+            </Button>
+          </div>
+        </div>
+      ) : null}
 
       {filteredActive.length === 0 && active.length > 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-[24px] border border-dashed border-line-strong bg-white p-8 text-center">
@@ -278,12 +432,20 @@ export function PapanClient({ initial }: { initial: BoardCard[] }) {
             <KanbanBoard
               cards={filteredActive}
               onMove={(id, to, from) => void move(id, to, from)}
+              onDelete={(card) => setDeleteTarget(card)}
+              compareMode={compareMode}
+              compareIds={compareIds}
+              onToggleCompare={handleToggleCompare}
             />
           </div>
           <div className="md:hidden">
             <BoardList
               cards={filteredActive}
               onMove={(id, to, from) => void move(id, to, from)}
+              onDelete={(card) => setDeleteTarget(card)}
+              compareMode={compareMode}
+              compareIds={compareIds}
+              onToggleCompare={handleToggleCompare}
             />
           </div>
         </>
@@ -311,12 +473,71 @@ export function PapanClient({ initial }: { initial: BoardCard[] }) {
                   card={card}
                   moves={allowedMoves(card.status)}
                   onMove={(to) => void move(card.id, to, card.status)}
+                  onDelete={() => setDeleteTarget(card)}
+                  compareMode={compareMode}
+                  compareSelected={compareIds.includes(card.id)}
+                  onToggleCompare={() => handleToggleCompare(card.id)}
                 />
               </li>
             ))}
           </ul>
         </div>
       ) : null}
+
+      <CompareDialog
+        open={compareOpen}
+        onOpenChange={setCompareOpen}
+        cards={compareCards}
+        onRemove={handleToggleCompare}
+        onClear={() => {
+          setCompareIds([]);
+          setCompareOpen(false);
+        }}
+      />
+
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen && !deleting) setDeleteTarget(null);
+        }}
+      >
+        <DialogContent
+          data-testid="delete-application-dialog"
+          className="sm:max-w-md"
+        >
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 font-head text-navy">
+              <Trash2 className="size-5 text-danger" aria-hidden="true" />
+              Hapus lamaran “{deleteTarget?.title}”?
+            </DialogTitle>
+            <DialogDescription>
+              Lamaran ini beserta seluruh tugas persiapan dan pengingat emailnya
+              akan dihapus dari papanmu. Data lowongan yang pernah dibedah tetap
+              aman.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-pill"
+              disabled={deleting}
+              onClick={() => setDeleteTarget(null)}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              className="rounded-pill"
+              disabled={deleting}
+              onClick={() => void confirmDeleteApplication()}
+            >
+              {deleting ? "Menghapus…" : "Ya, hapus lamaran"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

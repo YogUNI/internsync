@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApplicationCard, type BoardCard } from "./application-card";
@@ -41,5 +41,35 @@ describe("ApplicationCard", () => {
     );
 
     expect(screen.queryByTestId("board-card-notes")).toBeNull();
+  });
+
+  it("supports compare toggle button and delete trigger callback", () => {
+    const onDelete = vi.fn();
+    const onToggleCompare = vi.fn();
+
+    render(
+      <ApplicationCard
+        card={BASE_CARD}
+        moves={["ready", "withdrawn"]}
+        onMove={vi.fn()}
+        onDelete={onDelete}
+        compareMode
+        compareSelected
+        onToggleCompare={onToggleCompare}
+      />,
+    );
+
+    const compareBtn = screen.getByRole("button", {
+      name: "Batalkan pilihan Frontend Intern",
+    });
+    expect(compareBtn).toHaveTextContent("Dipilih");
+    expect(compareBtn).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(compareBtn);
+    expect(onToggleCompare).toHaveBeenCalledOnce();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Hapus lamaran Frontend Intern" }),
+    );
+    expect(onDelete).toHaveBeenCalledOnce();
   });
 });

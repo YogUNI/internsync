@@ -3,10 +3,12 @@
 import {
   AlertTriangle,
   ArrowRight,
+  Check,
   Clock,
   GripVertical,
   MoveRight,
   StickyNote,
+  Trash2,
 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -34,6 +36,12 @@ export type BoardCard = {
   company: string | null;
   deadline: string | null;
   notes?: string | null;
+  workMode?: string | null;
+  durationMonths?: number | null;
+  location?: string | null;
+  eligibilityOverall?: string | null;
+  skillScore?: number | null;
+  hasSkillCriteria?: boolean;
   status: ApplicationStatus;
   done: number;
   total: number;
@@ -59,12 +67,20 @@ export function ApplicationCard({
   card,
   moves,
   onMove,
+  onDelete,
+  compareMode = false,
+  compareSelected = false,
+  onToggleCompare,
   timeline = false,
   dragHandleProps,
 }: {
   card: BoardCard;
   moves: ApplicationStatus[];
   onMove: (to: ApplicationStatus) => void;
+  onDelete?: () => void;
+  compareMode?: boolean;
+  compareSelected?: boolean;
+  onToggleCompare?: () => void;
   timeline?: boolean;
   dragHandleProps?: React.ButtonHTMLAttributes<HTMLButtonElement>;
 }) {
@@ -80,8 +96,36 @@ export function ApplicationCard({
     <article
       data-testid="board-card"
       data-status={card.status}
-      className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-3.5 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-float"
+      className={cn(
+        "flex flex-col gap-3 rounded-2xl border bg-white p-3.5 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-float",
+        compareSelected
+          ? "border-action ring-2 ring-action/25"
+          : "border-line hover:border-line-strong",
+      )}
     >
+      {compareMode && onToggleCompare ? (
+        <button
+          type="button"
+          aria-pressed={compareSelected}
+          aria-label={
+            compareSelected
+              ? `Batalkan pilihan ${card.title}`
+              : `Pilih ${card.title} untuk dibandingkan`
+          }
+          onClick={onToggleCompare}
+          className={cn(
+            "inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-pill border px-3 font-body text-xs font-semibold transition-colors",
+            compareSelected
+              ? "border-navy bg-navy text-white"
+              : "border-line bg-cloud/60 text-navy hover:border-action hover:bg-cloud",
+          )}
+        >
+          {compareSelected ? (
+            <Check className="size-3.5 shrink-0" aria-hidden="true" />
+          ) : null}
+          <span>{compareSelected ? "Dipilih" : "Pilih"}</span>
+        </button>
+      ) : null}
       <div className="flex items-start gap-1">
         {timeline ? (
           <button
@@ -180,6 +224,17 @@ export function ApplicationCard({
             <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
           </Link>
         </div>
+        {onDelete ? (
+          <button
+            type="button"
+            onClick={onDelete}
+            aria-label={`Hapus lamaran ${card.title}`}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-pill font-body text-xs font-medium text-ink-muted transition-colors hover:bg-danger-bg hover:text-danger"
+          >
+            <Trash2 className="size-3.5 shrink-0" aria-hidden="true" />
+            Hapus lamaran
+          </button>
+        ) : null}
       </div>
 
       <p className="sr-only" aria-live="polite">
