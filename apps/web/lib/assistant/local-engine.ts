@@ -299,10 +299,57 @@ function extractLocalSlots(
     return slots;
   }
 
+  if (intent === "add_experience") {
+    const slots: Record<string, unknown> = {};
+    const periodMatch =
+      /\b((?:jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec)[a-z]*\s*(?:20\d{2})?\s*[-–]\s*(?:jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec|sekarang|now)[a-z]*(?:\s*20\d{2})?|20\d{2}\s*[-–]\s*(?:20\d{2}|sekarang|now)|(?:tahun\s+)?20\d{2})\b/i.exec(
+        raw,
+      );
+    if (periodMatch) {
+      slots.period = periodMatch[1].replace(/^tahun\s+/i, "").trim();
+    }
+    const orgMatch =
+      /\b(?:di|at|pada)\s+([A-Za-z0-9][A-Za-z0-9.&'\-\s]{1,45}?)(?=\s+(?:jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec|tahun|20\d{2}|selama|sebagai|untuk|,|$))/i.exec(
+        raw,
+      );
+    if (orgMatch) {
+      slots.organization = orgMatch[1].trim();
+    }
+    const titleMatch =
+      /\b(?:pengalaman|proyek|project|projek|organisasi|kepanitiaan|magang|pernah\s+jadi|panitia)\s+([A-Za-z0-9][A-Za-z0-9/+&\-\s]{1,50}?)(?=\s+(?:di|at|pada|tahun|20\d{2}|jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec|,|$))/i.exec(
+        raw,
+      );
+    if (titleMatch) {
+      slots.title = titleMatch[1].trim();
+    } else if (/\bmagang\b/i.test(raw)) {
+      slots.title = "Magang";
+    } else if (/\bproyek|project|projek\b/i.test(raw)) {
+      slots.title = "Proyek";
+    } else if (/\borganisasi|panitia|kepanitiaan\b/i.test(raw)) {
+      slots.title = "Organisasi";
+    }
+    return slots;
+  }
+
   if (intent === "toggle_task") {
     const slots: Record<string, unknown> = {
       done: !/\b(belum\s+selesai|batal\s+selesai)\b/i.test(norm),
     };
+    const taskKeywords: [string, string[]][] = [
+      ["cv", ["cv", "resume", "curriculum vitae"]],
+      ["portofolio", ["portofolio", "portfolio"]],
+      ["surat pengantar", ["surat pengantar"]],
+      ["transkrip", ["transkrip", "khs"]],
+      ["surat rekomendasi", ["surat rekomendasi", "rekomendasi"]],
+      ["motivation letter", ["motivation letter", "cover letter"]],
+      ["lamaran", ["kirim lamaran", "submit lamaran", "lamaran"]],
+    ];
+    for (const [label, aliases] of taskKeywords) {
+      if (aliases.some((a) => containsPhrase(norm, a))) {
+        slots.task_query = label;
+        break;
+      }
+    }
     const q = extractPostingQuery(norm);
     if (q) slots.posting_query = q;
     return slots;
