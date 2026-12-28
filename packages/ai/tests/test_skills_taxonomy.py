@@ -94,7 +94,48 @@ def test_same_group_only_within_a_rumpun() -> None:
         ("Public Relations", "ilmu komunikasi"),
         ("broadcasting", "ilmu komunikasi"),
         ("administrasi bisnis", "manajemen"),
+        ("Teknik Industri", "teknik industri"),
+        ("Teknik Mesin", "teknik mesin"),
+        ("Psikologi", "psikologi"),
+        ("Ilmu Hukum", "hukum"),
+        ("Farmasi", "farmasi"),
+        ("PWK", "perencanaan wilayah dan kota"),
+        ("Sains Data", "sains data"),
+        ("Bisnis Digital", "bisnis digital"),
     ],
 )
 def test_more_major_aliases(text: str, expected: str) -> None:
     assert canonical_major(text) == expected
+
+
+def test_expanded_major_groups_and_boundaries() -> None:
+    assert same_group("Teknik Mesin", "Teknik Industri") is True
+    assert same_group("Sains Data", "Teknik Informatika") is True
+    assert same_group("Bisnis Digital", "Manajemen") is True
+    assert same_group("Farmasi", "Kesehatan Masyarakat") is True
+    assert same_group("Teknik Mesin", "Ilmu Hukum") is False
+    assert same_group("Farmasi", "Desain Komunikasi Visual") is False
+
+
+@pytest.mark.parametrize(
+    ("a", "b"),
+    [
+        ("Java", "JavaScript"),
+        ("Bahasa C", "C#"),
+        ("SQL", "NoSQL"),
+        ("Microsoft Excel", "Microsoft PowerPoint"),
+        ("Adobe Photoshop", "Adobe Premiere Pro"),
+        ("Public Speaking", "Public Relations"),
+        ("Copywriting", "Copyright Law"),
+        ("Data Entry", "Machine Learning"),
+        ("React", "Laravel"),
+        ("Android Kotlin", "iOS Swift"),
+        ("Google Docs", "PostgreSQL"),
+        ("Riset Pasar", "Riset Laboratorium Kimia"),
+    ],
+)
+def test_hard_negative_skill_pairs_never_collide(a: str, b: str) -> None:
+    key_a = canonical_skill(a)
+    key_b = canonical_skill(b)
+    if key_a is not None and key_b is not None:
+        assert key_a != key_b, f"tabrakan hard negative: {a!r} vs {b!r} -> {key_a!r}"

@@ -64,6 +64,7 @@ import {
 } from "@/lib/consents";
 import { accountCopy as copy } from "@/lib/copy/account";
 import { DOCUMENT_OPTIONS } from "@/lib/data/documents";
+import skillsData from "@/lib/data/skills.json";
 import { downloadJson, exportFilename } from "@/lib/export";
 import type { ParsedCvProfile } from "@/lib/profile/cv-parser";
 import {
@@ -79,6 +80,9 @@ import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 const SEMESTERS = Array.from({ length: 14 }, (_, index) => String(index + 1));
+const MAJOR_SUGGESTIONS = skillsData.majors.map((item) =>
+  item.key.replace(/\b\w/g, (ch) => ch.toUpperCase()),
+);
 const EASE_EDITORIAL: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 function toggleValue(values: string[], value: string): string[] {
@@ -816,11 +820,17 @@ export function AkunForm({
                   </label>
                   <input
                     id="program"
+                    list="akun-major-suggestions"
                     value={programName}
                     onChange={(event) => setProgramName(event.target.value)}
                     maxLength={120}
                     className="min-h-11 w-full rounded-xl border border-line bg-cloud/25 px-3.5 font-body text-base text-ink transition-colors focus:border-action focus:bg-white"
                   />
+                  <datalist id="akun-major-suggestions">
+                    {MAJOR_SUGGESTIONS.map((major) => (
+                      <option key={major} value={major} />
+                    ))}
+                  </datalist>
                 </div>
 
                 <div className="flex flex-col gap-1.5">

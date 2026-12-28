@@ -450,10 +450,15 @@ const CATEGORY_TO_INTEREST: Record<string, string> = {
   data: "analisis data",
   tek: "teknologi & produk",
   pemrograman: "pengembangan perangkat lunak",
+  web_mobile: "pengembangan web",
+  devops: "teknologi & produk",
+  qa_security: "teknologi & produk",
   bisnis: "bisnis & operasional",
+  manajemen: "manajemen proyek",
   keuangan: "keuangan & akuntansi",
   hr: "human resources",
   teknik: "rekayasa & teknik",
+  hukum: "hukum & kepatuhan",
 };
 
 const INTEREST_KEYWORDS: { label: string; pattern: RegExp }[] = [
