@@ -171,14 +171,18 @@ export function EligibilityLedger({
         </span>
       </div>
 
-      <header className="relative overflow-hidden rounded-lg bg-navy p-5 text-white shadow-card sm:p-6">
-        <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
+      <header className="relative overflow-hidden rounded-[32px] bg-navy p-6 text-white shadow-card sm:p-8">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-sky/12 blur-3xl"
+        />
+        <div className="relative grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
           <div className="flex min-w-0 flex-col gap-2">
-            <p className="inline-flex w-fit items-center gap-1.5 font-mono text-xs tracking-wide text-sky">
+            <p className="inline-flex w-fit items-center gap-1.5 rounded-pill border border-white/15 bg-navy-2/80 px-3 py-1 font-mono text-xs tracking-wide text-sky">
               <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
               Diperiksa aturan pasti · tanpa tebakan AI
             </p>
-            <h1 className="font-head text-2xl leading-tight break-words text-white sm:text-3xl">
+            <h1 className="font-head text-2xl font-bold leading-tight tracking-tight break-words text-white sm:text-3xl">
               {headline}
             </h1>
             {companyName ? (
@@ -197,7 +201,7 @@ export function EligibilityLedger({
             ) : null}
           </div>
 
-          <div className="flex items-center gap-4 rounded-md border border-white/15 bg-navy-2 p-3.5 sm:min-w-72">
+          <div className="flex items-center gap-4 rounded-2xl border border-white/15 bg-navy-2/90 p-4 sm:min-w-72">
             <Mascot
               pose={mascotPose}
               alt={mascotAlt}
@@ -242,7 +246,7 @@ export function EligibilityLedger({
 
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_360px]">
         <div className="flex min-w-0 flex-col gap-5">
-          <div className="rounded-lg border border-line bg-white p-5 shadow-card">
+          <div className="rounded-[24px] border border-line bg-white p-5 shadow-card sm:p-6">
             <div className="mb-3 flex flex-col gap-2 border-b border-line pb-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="font-head text-base text-navy">
@@ -277,7 +281,7 @@ export function EligibilityLedger({
             ))}
           </div>
 
-          <div className="rounded-lg border border-line bg-white px-5 py-1 shadow-card">
+          <div className="rounded-[24px] border border-line bg-white px-5 py-1 shadow-card sm:px-6">
             <Accordion type="single" collapsible>
               <AccordionItem value="how" className="border-b-0">
                 <AccordionTrigger>Bagaimana ini dihitung?</AccordionTrigger>
@@ -391,10 +395,10 @@ export function EligibilityLedger({
           </div>
         </div>
 
-        <aside className="flex flex-col gap-4 lg:sticky lg:top-20">
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
           <div
             data-testid="skill-readiness-card"
-            className="flex flex-col gap-3 rounded-lg border border-line bg-white p-5 shadow-card"
+            className="flex flex-col gap-3 rounded-[24px] border border-line bg-white p-5 shadow-card"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -432,14 +436,14 @@ export function EligibilityLedger({
                     return (
                       <li
                         key={item.skill}
-                        className="flex items-center justify-between gap-2 rounded-sm border border-line bg-cloud/50 px-3 py-2"
+                        className="flex items-center justify-between gap-2 rounded-xl border border-line bg-cloud/50 px-3 py-2"
                       >
                         <span className="min-w-0 truncate font-body text-sm font-medium text-navy">
                           {item.skill}
                         </span>
                         <span
                           className={cn(
-                            "shrink-0 rounded-pill px-2 py-0.5 font-mono text-xs font-semibold",
+                            "shrink-0 rounded-pill px-2.5 py-0.5 font-mono text-xs font-semibold",
                             pct >= 80
                               ? "bg-ok-bg text-ok"
                               : pct > 0
@@ -453,6 +457,15 @@ export function EligibilityLedger({
                     );
                   })}
                 </ul>
+                {skills.some((item) => item.match === 0) ? (
+                  <Link
+                    href="/akun#edit-profil"
+                    className="inline-flex min-h-11 items-center justify-between rounded-xl border border-line bg-cloud/40 px-3.5 font-body text-xs font-semibold text-action transition-colors hover:border-action/40 hover:bg-cloud"
+                  >
+                    Sudah punya skill ini? Tambahkan di profil
+                    <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+                  </Link>
+                ) : null}
               </>
             ) : (
               <p className="font-body text-sm leading-relaxed text-ink-muted">
@@ -462,8 +475,10 @@ export function EligibilityLedger({
             )}
           </div>
 
-          <div className="flex flex-col gap-3 rounded-lg border border-line bg-white p-5 shadow-card">
-            <h2 className="font-head text-base text-navy">Langkah berikutnya</h2>
+          <div className="flex flex-col gap-3 rounded-[24px] border border-line bg-white p-5 shadow-card">
+            <h2 className="font-head text-base font-bold text-navy">
+              Langkah berikutnya
+            </h2>
             <p className="font-body text-sm leading-relaxed text-ink-muted">
               {nextStepCopy}
             </p>
@@ -472,14 +487,14 @@ export function EligibilityLedger({
               <Link
                 href={`/peta/${postingId}`}
                 prefetch={false}
-                className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-sm bg-action px-4 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-pill bg-action px-4 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
               >
                 Lihat peta persiapan
                 <ChevronRight className="size-4" aria-hidden="true" />
               </Link>
               <Link
-                href="/akun"
-                className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-sm border border-line bg-white px-4 font-body text-sm font-semibold text-navy transition-colors hover:bg-cloud"
+                href="/akun#edit-profil"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-pill border border-line bg-white px-4 font-body text-sm font-semibold text-navy transition-colors hover:bg-cloud"
               >
                 <UserCog className="size-4" aria-hidden="true" />
                 Perbarui profilku

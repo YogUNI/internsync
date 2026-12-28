@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Suspense, useState, type ReactNode } from "react";
 
+import { OfflineBanner } from "@/components/layout/offline-banner";
 import { RouteTransitionLoader } from "@/components/layout/route-transition-loader";
 import { ToastProvider } from "@/components/ui/toast";
 
@@ -20,6 +21,7 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <ToastProvider>
+        <OfflineBanner />
         <Suspense fallback={null}>
           <RouteTransitionLoader />
         </Suspense>

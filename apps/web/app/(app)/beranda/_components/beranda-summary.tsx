@@ -45,7 +45,7 @@ export function BerandaSummary({
   if (!email) {
     return (
       <aside className="flex flex-col gap-4">
-        <div className="flex flex-col items-start gap-4 rounded-lg border border-line bg-white p-5 shadow-card">
+        <div className="flex flex-col items-start gap-4 rounded-[24px] border border-line bg-white p-5 shadow-card">
           <div className="flex items-center gap-3">
             <Mascot
               pose="kind"
@@ -85,18 +85,20 @@ export function BerandaSummary({
 
   return (
     <aside className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 rounded-lg border border-line bg-white p-5 shadow-card">
+      <div className="flex flex-col gap-3 rounded-[24px] border border-line bg-white p-5 shadow-card">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <LayoutGrid
               className="size-4 shrink-0 text-action"
               aria-hidden="true"
             />
-            <h2 className="font-head text-base text-navy">Lamaran terakhir</h2>
+            <h2 className="font-head text-base font-bold text-navy">
+              Lamaran terakhir
+            </h2>
           </div>
           <Link
             href="/papan"
-            className="inline-flex min-h-11 items-center gap-1 rounded-sm px-2 font-body text-xs font-semibold text-action hover:bg-cloud"
+            className="inline-flex min-h-11 items-center gap-1 rounded-pill px-3 font-body text-xs font-semibold text-action hover:bg-cloud"
           >
             Buka papan ({activeCount})
             <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -145,7 +147,7 @@ export function BerandaSummary({
         )}
       </div>
 
-      <div className="flex flex-col gap-3 rounded-lg border border-line bg-white p-5 shadow-card">
+      <div className="flex flex-col gap-3 rounded-[24px] border border-line bg-white p-5 shadow-card">
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2">
             {hasProfile ? (
@@ -159,11 +161,13 @@ export function BerandaSummary({
                 aria-hidden="true"
               />
             )}
-            <h2 className="font-head text-base text-navy">Profil kelayakan</h2>
+            <h2 className="font-head text-base font-bold text-navy">
+              Profil kelayakan
+            </h2>
           </div>
           <Link
-            href={hasProfile ? "/akun" : "/mulai"}
-            className="inline-flex min-h-11 items-center rounded-sm px-2 font-body text-xs font-semibold text-action hover:bg-cloud"
+            href={hasProfile ? "/akun#edit-profil" : "/mulai"}
+            className="inline-flex min-h-11 items-center rounded-pill px-3 font-body text-xs font-semibold text-action hover:bg-cloud"
           >
             {hasProfile ? "Ubah profil" : "Lengkapi"}
           </Link>
