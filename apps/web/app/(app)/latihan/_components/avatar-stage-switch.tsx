@@ -4,8 +4,10 @@ import dynamic from "next/dynamic";
 import { Component, type ReactNode, useCallback, useMemo, useState } from "react";
 
 import type { PracticeScenario, PracticeStyle } from "@/lib/api/practice";
+import type { LipSyncController } from "@/lib/practice/lipsync";
 import type { AdaptiveReaction } from "@/lib/practice/reactions";
 import type { PracticePhase } from "@/lib/practice/session-machine";
+import type { TtsRate } from "@/lib/practice/use-tts";
 import {
   detectWebGlSupport,
   type AvatarRenderMode,
@@ -74,6 +76,14 @@ export type AvatarStageSwitchProps = {
   micLevel: number;
   thinkingSlow: boolean;
   reaction?: AdaptiveReaction | null;
+  lipSync?: LipSyncController | null;
+  ttsSupported?: boolean;
+  ttsSpeaking?: boolean;
+  ttsRate?: TtsRate;
+  ttsMuted?: boolean;
+  onChangeTtsRate?: (rate: TtsRate) => void;
+  onToggleTtsMute?: () => void;
+  onReplayQuestion?: () => void;
   onSkipSpeech?: () => void;
   onAutoFallback?: (reason: string) => void;
 };
@@ -93,6 +103,14 @@ export function AvatarStageSwitch({
   micLevel,
   thinkingSlow,
   reaction = null,
+  lipSync = null,
+  ttsSupported = false,
+  ttsSpeaking = false,
+  ttsRate = 1.0,
+  ttsMuted = false,
+  onChangeTtsRate,
+  onToggleTtsMute,
+  onReplayQuestion,
   onSkipSpeech,
   onAutoFallback,
 }: AvatarStageSwitchProps) {
@@ -124,6 +142,13 @@ export function AvatarStageSwitch({
       micLevel={micLevel}
       thinkingSlow={thinkingSlow}
       reaction={reaction}
+      ttsSupported={ttsSupported}
+      ttsSpeaking={ttsSpeaking}
+      ttsRate={ttsRate}
+      ttsMuted={ttsMuted}
+      onChangeTtsRate={onChangeTtsRate}
+      onToggleTtsMute={onToggleTtsMute}
+      onReplayQuestion={onReplayQuestion}
       onSkipSpeech={onSkipSpeech}
     />
   );
@@ -157,6 +182,14 @@ export function AvatarStageSwitch({
         micLevel={micLevel}
         thinkingSlow={thinkingSlow}
         reaction={reaction}
+        lipSync={lipSync}
+        ttsSupported={ttsSupported}
+        ttsSpeaking={ttsSpeaking}
+        ttsRate={ttsRate}
+        ttsMuted={ttsMuted}
+        onChangeTtsRate={onChangeTtsRate}
+        onToggleTtsMute={onToggleTtsMute}
+        onReplayQuestion={onReplayQuestion}
         onSkipSpeech={onSkipSpeech}
         onFallbackTo2D={handleFallback}
       />

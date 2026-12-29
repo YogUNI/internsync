@@ -1,27 +1,31 @@
 "use client";
 
 import { VRM, VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
-import {
-  Box,
-  Loader2,
-  Mic,
-  SkipForward,
-  Sparkles,
-  Volume2,
-} from "lucide-react";
+import { Box, Loader2, Mic, Sparkles, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 import type { PracticeScenario, PracticeStyle } from "@/lib/api/practice";
+import {
+  createZeroVisemes,
+  type LipSyncController,
+} from "@/lib/practice/lipsync";
 import type { AdaptiveReaction } from "@/lib/practice/reactions";
 import type { PracticePhase } from "@/lib/practice/session-machine";
+import type { TtsRate } from "@/lib/practice/use-tts";
+import {
+  applyVrmPose,
+  createProceduralVrmAnimator,
+} from "@/lib/practice/vrm-animator";
 import {
   createFpsWatchdog,
   DEFAULT_AVATAR_URL,
 } from "@/lib/practice/webgl-guard";
 import { cn } from "@/lib/utils";
+
+import { VoiceControlsBar } from "./voice-controls-bar";
 
 export type AvatarStage3DProps = {
   phase: PracticePhase;
@@ -37,6 +41,14 @@ export type AvatarStage3DProps = {
   micLevel: number;
   thinkingSlow: boolean;
   reaction?: AdaptiveReaction | null;
+  lipSync?: LipSyncController | null;
+  ttsSupported?: boolean;
+  ttsSpeaking?: boolean;
+  ttsRate?: TtsRate;
+  ttsMuted?: boolean;
+  onChangeTtsRate?: (rate: TtsRate) => void;
+  onToggleTtsMute?: () => void;
+  onReplayQuestion?: () => void;
   onSkipSpeech?: () => void;
   onFallbackTo2D: (reason: string) => void;
 };
@@ -144,16 +156,6 @@ function applyNaturalSeatedPose(vrm: VRM): void {
   }
 }
 
-function setVrmExpression(vrm: VRM, name: string, value: number): void {
-  const mgr = vrm.expressionManager;
-  if (!mgr) return;
-  try {
-    mgr.setValue(name, Math.max(0, Math.min(1, value)));
-  } catch {
-    // Expression preset may not exist on custom avatars
-  }
-}
-
 export function AvatarStage3D({
   phase,
   scenario,
@@ -168,6 +170,14 @@ export function AvatarStage3D({
   micLevel,
   thinkingSlow,
   reaction = null,
+  lipSync = null,
+  ttsSupported = false,
+  ttsSpeaking = false,
+  ttsRate = 1.0,
+  ttsMuted = false,
+  onChangeTtsRate,
+  onToggleTtsMute,
+  onReplayQuestion,
   onSkipSpeech,
   onFallbackTo2D,
 }: AvatarStage3DProps) {
@@ -176,19 +186,31 @@ export function AvatarStage3D({
 
   // Live reactive refs read inside requestAnimationFrame without recreating WebGL context
   const phaseRef = useRef<PracticePhase>(phase);
+  const styleRef = useRef<PracticeStyle>(style);
   const micLevelRef = useRef<number>(micLevel);
   const reactionRef = useRef<AdaptiveReaction | null>(reaction);
+  const lipSyncRef = useRef<LipSyncController | null>(lipSync);
+  const speakingRef = useRef<boolean>(ttsSpeaking || phase === "asking");
   const fallbackRef = useRef(onFallbackTo2D);
 
   useEffect(() => {
     phaseRef.current = phase;
   }, [phase]);
   useEffect(() => {
+    styleRef.current = style;
+  }, [style]);
+  useEffect(() => {
     micLevelRef.current = micLevel;
   }, [micLevel]);
   useEffect(() => {
     reactionRef.current = reaction;
   }, [reaction]);
+  useEffect(() => {
+    lipSyncRef.current = lipSync;
+  }, [lipSync]);
+  useEffect(() => {
+    speakingRef.current = ttsSpeaking || phase === "asking";
+  }, [phase, ttsSpeaking]);
   useEffect(() => {
     fallbackRef.current = onFallbackTo2D;
   }, [onFallbackTo2D]);
@@ -297,11 +319,16 @@ export function AvatarStage3D({
     deskMesh.position.set(0, 0.95, 0.35);
     scene.add(deskMesh);
 
+    // Dedicated eye look-at target node (camera eye-contact + micro-glances)
+    const lookAtNode = new THREE.Object3D();
+    lookAtNode.position.set(0, 1.42, 1.38);
+    scene.add(lookAtNode);
+
     // Portrait lens camera (FOV 28° avoids wide-angle facial distortion)
     const width = Math.max(container.clientWidth, 240);
     const height = Math.max(container.clientHeight, 260);
     const camera = new THREE.PerspectiveCamera(28, width / height, 0.1, 20);
-    camera.position.set(0, 1.42, 1.18);
+    camera.position.set(0, 1.42, 1.38);
     camera.lookAt(0, 1.36, 0);
     renderer.setSize(width, height, false);
 
@@ -364,8 +391,13 @@ export function AvatarStage3D({
             baseHeadY = headPos.y;
             camera.position.set(0, baseHeadY - 0.01, 1.38);
             camera.lookAt(0, baseHeadY - 0.05, 0);
+            lookAtNode.position.set(0, baseHeadY, 1.38);
             haloMesh.position.set(0, baseHeadY - 0.05, -0.58);
             deskMesh.position.set(0, baseHeadY - 0.52, 0.35);
+          }
+
+          if (vrm.lookAt) {
+            vrm.lookAt.target = lookAtNode;
           }
 
           activeVrm = vrm;
@@ -380,12 +412,10 @@ export function AvatarStage3D({
       );
     });
 
-    // Animation loop + sustained FPS watchdog (< 20 fps for 3s -> auto-fallback to 2D)
+    // Procedural VRM animator + sustained FPS watchdog (< 20 fps for 3s -> auto-fallback to 2D)
+    const animator = createProceduralVrmAnimator();
     const watchdog = createFpsWatchdog({ minFps: 20, sustainMs: 3000 });
     let lastTime = performance.now();
-    let elapsed = 0;
-    let nextBlinkAt = 3.2;
-    let blinkProgress = -1;
     let fpsUpdateAcc = 0;
 
     const animate = (now: number) => {
@@ -394,8 +424,7 @@ export function AvatarStage3D({
 
       const deltaMs = now - lastTime;
       lastTime = now;
-      const delta = Math.min(deltaMs / 1000, 0.1);
-      elapsed += delta;
+      const delta = Math.min(Math.max(deltaMs / 1000, 0.001), 0.1);
 
       if (activeVrm) {
         const sample = watchdog.sample(deltaMs);
@@ -411,90 +440,40 @@ export function AvatarStage3D({
           return;
         }
 
-        const curPhase = phaseRef.current;
-        const curMic = micLevelRef.current;
-        const curReaction = reactionRef.current;
+        const isSpeaking = speakingRef.current;
+        const visemes = lipSyncRef.current
+          ? lipSyncRef.current.step(delta, isSpeaking)
+          : createZeroVisemes();
 
-        if (!prefersReduced) {
-          // Gentle chest breathing (4.2s sine cycle)
-          const chest = activeVrm.humanoid?.getNormalizedBoneNode("chest");
-          if (chest) {
-            chest.rotation.x = Math.sin(elapsed * 1.5) * 0.018;
-          }
+        const pose = animator.step({
+          deltaSec: delta,
+          phase: phaseRef.current,
+          style: styleRef.current,
+          micLevel: micLevelRef.current,
+          reaction: reactionRef.current,
+          visemes,
+          speaking: isSpeaking,
+          prefersReducedMotion: prefersReduced,
+        });
 
-          // Natural head motion per session phase & adaptive reaction
-          const head = activeVrm.humanoid?.getNormalizedBoneNode("head");
-          if (head) {
-            let targetX = 0;
-            let targetY = Math.sin(elapsed * 0.45) * 0.035;
-            let targetZ = 0;
+        applyVrmPose(activeVrm, pose);
 
-            if (curPhase === "listening") {
-              targetX = Math.sin(elapsed * 2.4) * (0.035 + curMic * 0.03);
-            } else if (curPhase === "asking") {
-              targetX = Math.sin(elapsed * 3.1) * 0.025;
-            } else if (curPhase === "thinking") {
-              targetZ = 0.085;
-              targetY = -0.06;
-            }
-
-            if (curReaction) {
-              if (curReaction.expression === "raised_brow_tilt") targetZ = -0.09;
-              if (curReaction.expression === "curious_tilt") targetZ = 0.1;
-              if (curReaction.expression === "curious_brow") targetX = -0.04;
-              if (curReaction.expression === "patient_nod") {
-                targetX = Math.sin(elapsed * 2.1) * 0.055;
-              }
-            }
-
-            const lerpFactor = Math.min(1, delta * 5.5);
-            head.rotation.x += (targetX - head.rotation.x) * lerpFactor;
-            head.rotation.y += (targetY - head.rotation.y) * lerpFactor;
-            head.rotation.z += (targetZ - head.rotation.z) * lerpFactor;
-          }
-
-          // Natural random blink every 3.0–5.5s
-          if (elapsed >= nextBlinkAt && blinkProgress < 0) {
-            blinkProgress = 0;
-            nextBlinkAt = elapsed + 3.0 + ((Math.sin(elapsed * 12.9898) + 1) * 1.25);
-          }
-          if (blinkProgress >= 0) {
-            blinkProgress += delta * 6.5;
-            const blinkVal =
-              blinkProgress <= 1 ? blinkProgress : Math.max(0, 2 - blinkProgress);
-            setVrmExpression(activeVrm, "blink", blinkVal);
-            if (blinkProgress >= 2) {
-              blinkProgress = -1;
-              setVrmExpression(activeVrm, "blink", 0);
-            }
-          }
-
-          // Baseline talking mouth movement during asking (upgraded to vowel sync in E2.2)
-          const talkWeight =
-            curPhase === "asking"
-              ? Math.max(0, Math.sin(elapsed * 13) * 0.35 + Math.sin(elapsed * 7.3) * 0.25 + 0.25)
-              : 0;
-          setVrmExpression(activeVrm, "aa", talkWeight);
-          setVrmExpression(
-            activeVrm,
-            "happy",
-            curPhase === "waiting_for_user" || curPhase === "finished" ? 0.24 : 0.08,
-          );
-          setVrmExpression(
-            activeVrm,
-            "surprised",
-            curReaction?.expression === "raised_brow_tilt" ? 0.3 : 0,
-          );
-
-          // Micro camera breath for subtle cinema presence
-          camera.position.x = Math.sin(elapsed * 0.35) * 0.012;
-          camera.lookAt(0, baseHeadY - 0.05, 0);
-        }
+        // Update camera micro-presence & eye look-at target
+        lookAtNode.position.set(
+          pose.lookAtOffset.x,
+          baseHeadY + pose.lookAtOffset.y,
+          1.38,
+        );
+        camera.position.set(
+          pose.cameraOffset.x,
+          baseHeadY - 0.01 + pose.cameraOffset.y,
+          1.38,
+        );
+        camera.lookAt(0, baseHeadY - 0.05, 0);
 
         activeVrm.update(delta);
+        renderer.render(scene, camera);
       }
-
-      renderer.render(scene, camera);
     };
 
     rafId = window.requestAnimationFrame(animate);
@@ -538,7 +517,7 @@ export function AvatarStage3D({
           <span className="inline-flex items-center gap-1.5 rounded-pill bg-sky px-2.5 py-1 font-mono text-xs font-semibold text-navy">
             {phase === "listening" ? (
               <Mic className="size-3.5" aria-hidden="true" />
-            ) : phase === "asking" ? (
+            ) : phase === "asking" || ttsSpeaking ? (
               <Volume2 className="size-3.5" aria-hidden="true" />
             ) : (
               <Sparkles className="size-3.5" aria-hidden="true" />
@@ -572,7 +551,7 @@ export function AvatarStage3D({
               "relative h-[280px] w-full overflow-hidden rounded-[22px] border bg-gradient-to-b from-navy-2 via-navy to-navy-2/95 transition-colors sm:h-[340px]",
               phase === "listening"
                 ? "border-ok/80"
-                : phase === "asking"
+                : phase === "asking" || ttsSpeaking
                   ? "border-sky/80"
                   : phase === "thinking"
                     ? "border-warn/80"
@@ -629,7 +608,7 @@ export function AvatarStage3D({
               const active =
                 phase === "listening"
                   ? clampedLevel >= threshold * 0.65
-                  : phase === "asking"
+                  : phase === "asking" || ttsSpeaking
                     ? idx % 2 === 0
                     : false;
               return (
@@ -697,18 +676,18 @@ export function AvatarStage3D({
             </p>
           )}
 
-          {phase === "asking" && onSkipSpeech ? (
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={onSkipSpeech}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-white/25 bg-navy-2 px-4 font-body text-sm font-semibold text-white transition-colors hover:border-sky"
-              >
-                <SkipForward className="size-4" aria-hidden="true" />
-                Lewati suara & langsung jawab
-              </button>
-            </div>
-          ) : null}
+          <VoiceControlsBar
+            phase={phase}
+            hasQuestion={currentQuestion.trim().length > 0}
+            ttsSupported={ttsSupported}
+            ttsSpeaking={ttsSpeaking}
+            ttsRate={ttsRate}
+            ttsMuted={ttsMuted}
+            onChangeTtsRate={onChangeTtsRate}
+            onToggleTtsMute={onToggleTtsMute}
+            onReplayQuestion={onReplayQuestion}
+            onSkipSpeech={onSkipSpeech}
+          />
         </div>
       </div>
     </section>

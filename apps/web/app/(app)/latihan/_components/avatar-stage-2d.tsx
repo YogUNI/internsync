@@ -1,6 +1,6 @@
 "use client";
 
-import { Mic, SkipForward, Sparkles, Volume2 } from "lucide-react";
+import { Mic, Sparkles, Volume2 } from "lucide-react";
 
 import { Mascot, type MascotPose } from "@/components/brand/mascot";
 import type {
@@ -8,7 +8,10 @@ import type {
   ReactionExpression,
 } from "@/lib/practice/reactions";
 import type { PracticePhase } from "@/lib/practice/session-machine";
+import type { TtsRate } from "@/lib/practice/use-tts";
 import { cn } from "@/lib/utils";
+
+import { VoiceControlsBar } from "./voice-controls-bar";
 
 type AvatarStage2DProps = {
   phase: PracticePhase;
@@ -22,6 +25,13 @@ type AvatarStage2DProps = {
   micLevel: number;
   thinkingSlow: boolean;
   reaction?: AdaptiveReaction | null;
+  ttsSupported?: boolean;
+  ttsSpeaking?: boolean;
+  ttsRate?: TtsRate;
+  ttsMuted?: boolean;
+  onChangeTtsRate?: (rate: TtsRate) => void;
+  onToggleTtsMute?: () => void;
+  onReplayQuestion?: () => void;
   onSkipSpeech?: () => void;
 };
 
@@ -87,6 +97,13 @@ export function AvatarStage2D({
   micLevel,
   thinkingSlow,
   reaction = null,
+  ttsSupported = false,
+  ttsSpeaking = false,
+  ttsRate = 1.0,
+  ttsMuted = false,
+  onChangeTtsRate,
+  onToggleTtsMute,
+  onReplayQuestion,
   onSkipSpeech,
 }: AvatarStage2DProps) {
   const statusInfo = PHASE_COPY[phase];
@@ -110,7 +127,7 @@ export function AvatarStage2D({
           <span className="inline-flex items-center gap-1.5 rounded-pill bg-sky px-2.5 py-1 font-mono text-xs font-semibold text-navy">
             {phase === "listening" ? (
               <Mic className="size-3.5" aria-hidden="true" />
-            ) : phase === "asking" ? (
+            ) : phase === "asking" || ttsSpeaking ? (
               <Volume2 className="size-3.5" aria-hidden="true" />
             ) : (
               <Sparkles className="size-3.5" aria-hidden="true" />
@@ -137,7 +154,8 @@ export function AvatarStage2D({
               reaction
                 ? REACTION_RING[reaction.expression]
                 : cn(
-                    phase === "asking" && "motion-safe:scale-[1.03] ring-2 ring-sky",
+                    (phase === "asking" || ttsSpeaking) &&
+                      "motion-safe:scale-[1.03] ring-2 ring-sky",
                     phase === "listening" && "ring-2 ring-ok",
                     phase === "thinking" && "motion-safe:-rotate-2 ring-2 ring-warn",
                     phase === "waiting_for_user" && "ring-1 ring-white/20",
@@ -176,7 +194,7 @@ export function AvatarStage2D({
                 const active =
                   phase === "listening"
                     ? clampedLevel >= threshold * 0.65
-                    : phase === "asking"
+                    : phase === "asking" || ttsSpeaking
                       ? idx % 2 === 0
                       : false;
                 return (
@@ -244,18 +262,18 @@ export function AvatarStage2D({
             </p>
           )}
 
-          {phase === "asking" && onSkipSpeech ? (
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={onSkipSpeech}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-white/25 bg-navy-2 px-4 font-body text-sm font-semibold text-white transition-colors hover:border-sky"
-              >
-                <SkipForward className="size-4" aria-hidden="true" />
-                Lewati suara & langsung jawab
-              </button>
-            </div>
-          ) : null}
+          <VoiceControlsBar
+            phase={phase}
+            hasQuestion={currentQuestion.trim().length > 0}
+            ttsSupported={ttsSupported}
+            ttsSpeaking={ttsSpeaking}
+            ttsRate={ttsRate}
+            ttsMuted={ttsMuted}
+            onChangeTtsRate={onChangeTtsRate}
+            onToggleTtsMute={onToggleTtsMute}
+            onReplayQuestion={onReplayQuestion}
+            onSkipSpeech={onSkipSpeech}
+          />
         </div>
       </div>
     </section>

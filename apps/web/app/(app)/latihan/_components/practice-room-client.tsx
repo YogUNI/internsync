@@ -47,6 +47,7 @@ import {
 import { problemMessage } from "@/lib/api/problem";
 import { useAccessToken } from "@/lib/auth/use-access-token";
 import { useConsents } from "@/lib/hooks/use-consents";
+import { createLipSyncController } from "@/lib/practice/lipsync";
 import { computeMetrics, type TurnMetricsPayload } from "@/lib/practice/metrics";
 import {
   evaluatePauseReaction,
@@ -57,7 +58,7 @@ import {
 import { useSessionMachine } from "@/lib/practice/session-machine";
 import { useMicLevel } from "@/lib/practice/use-mic-level";
 import { useSpeechRecognition } from "@/lib/practice/use-speech-recognition";
-import { useTts } from "@/lib/practice/use-tts";
+import { type TtsRate, useTts } from "@/lib/practice/use-tts";
 import {
   loadAvatarModePreference,
   saveAvatarModePreference,
@@ -206,8 +207,35 @@ export function PracticeRoomClient({
 
   const tts = useTts("id-ID");
   const mic = useMicLevel();
+  const [lipSync] = useState(() => createLipSyncController());
   const sessionIdRef = useRef<string | null>(null);
   const tokenRef = useRef<string | null>(null);
+
+  const speakWithLipSync = useCallback(
+    (
+      text: string,
+      options?: {
+        lang?: string;
+        rate?: TtsRate;
+        forceUnmuted?: boolean;
+        onEnd?: () => void;
+      },
+    ) => {
+      tts.speak(text, {
+        lang: options?.lang ?? state.personaVoice,
+        rate: options?.rate,
+        forceUnmuted: options?.forceUnmuted,
+        onStart: (spoken) => lipSync.onSpeechStart(spoken),
+        onBoundary: ({ charIndex, charLength }) =>
+          lipSync.onBoundary(charIndex, charLength),
+        onEnd: () => {
+          lipSync.onSpeechEnd();
+          options?.onEnd?.();
+        },
+      });
+    },
+    [lipSync, state.personaVoice, tts],
+  );
 
   useEffect(() => {
     sessionIdRef.current = state.sessionId;
@@ -233,6 +261,7 @@ export function PracticeRoomClient({
       const accessToken = tokenRef.current;
       if (!sid || !accessToken) return;
       tts.cancel();
+      lipSync.onSpeechEnd();
       mic.stop();
       setFinishing(true);
       try {
@@ -244,7 +273,7 @@ export function PracticeRoomClient({
         setFinishing(false);
       }
     },
-    [mic, setError, setSummary, tts],
+    [lipSync, mic, setError, setSummary, tts],
   );
 
   const sendTurn = useCallback(
@@ -255,6 +284,7 @@ export function PracticeRoomClient({
       if (!sid || !accessToken || !cleaned) return;
 
       tts.cancel();
+      lipSync.onSpeechEnd();
       mic.stop();
       setLastMetrics(metrics);
       const nextReaction = evaluateTurnReaction({
@@ -279,7 +309,7 @@ export function PracticeRoomClient({
         if (done.finished) {
           await handleFinishSession(sid);
         } else {
-          tts.speak(done.question, {
+          speakWithLipSync(done.question, {
             lang: state.personaVoice,
             onEnd: () => markSpeechEnded(),
           });
@@ -292,10 +322,12 @@ export function PracticeRoomClient({
       appendToken,
       completeTurn,
       handleFinishSession,
+      lipSync,
       markSpeechEnded,
       mic,
       reactionsEnabled,
       setError,
+      speakWithLipSync,
       state.personaVoice,
       state.scenario,
       submitAnswer,
@@ -376,6 +408,7 @@ export function PracticeRoomClient({
     }
     if (state.phase !== "waiting_for_user" && state.phase !== "asking") return;
     tts.cancel();
+    lipSync.onSpeechEnd();
     startListening();
     const ok = speech.start();
     if (!ok) {
@@ -383,7 +416,7 @@ export function PracticeRoomClient({
       return;
     }
     await mic.start();
-  }, [mic, paused, speech, startListening, state.phase, stopListening, tts]);
+  }, [lipSync, mic, paused, speech, startListening, state.phase, stopListening, tts]);
 
   // Keyboard shortcut: Space starts/stops speaking when focus is not on an input (docs/07 §10)
   useEffect(() => {
@@ -418,6 +451,8 @@ export function PracticeRoomClient({
     setViewingHistory(null);
     const savedMode = loadAvatarModePreference();
     setAvatarMode(savedMode);
+    tts.hydratePreferences();
+    lipSync.reset();
     try {
       const created = await createPracticeSession(
         {
@@ -432,7 +467,7 @@ export function PracticeRoomClient({
         token,
       );
       startSession(created);
-      tts.speak(created.first_question, {
+      speakWithLipSync(created.first_question, {
         lang: created.persona.voice ?? "id-ID",
         onEnd: () => markSpeechEnded(),
       });
@@ -454,6 +489,7 @@ export function PracticeRoomClient({
 
   const handleRestart = () => {
     tts.cancel();
+    lipSync.reset();
     speech.reset();
     mic.stop();
     setTypedAnswer("");
@@ -465,6 +501,54 @@ export function PracticeRoomClient({
     setViewingHistory(null);
     reset();
   };
+
+  const handleChangeTtsRate = useCallback(
+    (nextRate: TtsRate) => {
+      tts.setRate(nextRate);
+      if (tts.speaking && state.currentQuestion.trim()) {
+        speakWithLipSync(state.currentQuestion, {
+          lang: state.personaVoice,
+          rate: nextRate,
+          onEnd: state.phase === "asking" ? () => markSpeechEnded() : undefined,
+        });
+      }
+    },
+    [
+      markSpeechEnded,
+      speakWithLipSync,
+      state.currentQuestion,
+      state.personaVoice,
+      state.phase,
+      tts,
+    ],
+  );
+
+  const handleToggleTtsMute = useCallback(() => {
+    const nextMuted = !tts.muted;
+    tts.setMuted(nextMuted);
+    if (nextMuted) {
+      lipSync.onSpeechEnd();
+      if (state.phase === "asking") {
+        markSpeechEnded();
+      }
+    }
+  }, [lipSync, markSpeechEnded, state.phase, tts]);
+
+  const handleReplayQuestion = useCallback(() => {
+    if (paused || !state.currentQuestion.trim()) return;
+    speakWithLipSync(state.currentQuestion, {
+      lang: state.personaVoice,
+      forceUnmuted: true,
+      onEnd: state.phase === "asking" ? () => markSpeechEnded() : undefined,
+    });
+  }, [
+    markSpeechEnded,
+    paused,
+    speakWithLipSync,
+    state.currentQuestion,
+    state.personaVoice,
+    state.phase,
+  ]);
 
   const handleToggleAvatarMode = () => {
     setAvatarMode((prev) => {
@@ -495,6 +579,7 @@ export function PracticeRoomClient({
       const next = !prev;
       if (next) {
         tts.cancel();
+        lipSync.onSpeechEnd();
         speech.stop();
         mic.stop();
         if (state.phase === "listening") {
@@ -687,8 +772,17 @@ export function PracticeRoomClient({
               micLevel={mic.level}
               thinkingSlow={state.thinkingSlow}
               reaction={reactionsEnabled ? activeReaction : null}
+              lipSync={lipSync}
+              ttsSupported={tts.supported}
+              ttsSpeaking={tts.speaking}
+              ttsRate={tts.rate}
+              ttsMuted={tts.muted}
+              onChangeTtsRate={handleChangeTtsRate}
+              onToggleTtsMute={handleToggleTtsMute}
+              onReplayQuestion={handleReplayQuestion}
               onSkipSpeech={() => {
                 tts.cancel();
+                lipSync.onSpeechEnd();
                 markSpeechEnded();
               }}
               onAutoFallback={handleAvatarAutoFallback}

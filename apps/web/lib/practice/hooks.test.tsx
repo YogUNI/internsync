@@ -6,7 +6,11 @@ import {
   type BrowserSpeechRecognition,
   useSpeechRecognition,
 } from "./use-speech-recognition";
-import { useTts } from "./use-tts";
+import {
+  formatTtsRateLabel,
+  pickBestIndonesianVoice,
+  useTts,
+} from "./use-tts";
 
 class MockSpeechRecognition implements BrowserSpeechRecognition {
   static latest: MockSpeechRecognition | null = null;
@@ -36,10 +40,29 @@ class MockSpeechRecognition implements BrowserSpeechRecognition {
   }
 }
 
-describe("useSpeechRecognition and useTts hooks (docs/10 8.2)", () => {
+class MockUtterance {
+  text: string;
+  lang = "";
+  rate = 1;
+  voice: SpeechSynthesisVoice | null = null;
+  onboundary: ((event: { charIndex: number; charLength?: number }) => void) | null =
+    null;
+  onend: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+
+  constructor(text: string) {
+    this.text = text;
+  }
+}
+
+describe("useSpeechRecognition and useTts hooks (docs/10 8.2, MAT-14B)", () => {
   afterEach(() => {
     vi.useRealTimers();
     delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
+    delete (window as unknown as { speechSynthesis?: unknown }).speechSynthesis;
+    delete (window as unknown as { SpeechSynthesisUtterance?: unknown })
+      .SpeechSynthesisUtterance;
+    window.localStorage.clear();
     MockSpeechRecognition.latest = null;
   });
 
@@ -103,5 +126,91 @@ describe("useSpeechRecognition and useTts hooks (docs/10 8.2)", () => {
     });
     await Promise.resolve();
     expect(onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it("prefers natural/neural Indonesian voices over generic fallback", () => {
+    const voices = [
+      { name: "English US", lang: "en-US", localService: true },
+      { name: "Generic ID", lang: "id-ID", localService: false },
+      {
+        name: "Microsoft Gadis Online (Natural) - Indonesian",
+        lang: "id-ID",
+        localService: false,
+      },
+    ] as unknown as SpeechSynthesisVoice[];
+
+    const picked = pickBestIndonesianVoice(voices, "id-ID");
+    expect(picked?.name).toContain("Gadis");
+    expect(formatTtsRateLabel(0.9)).toBe("0,9×");
+    expect(formatTtsRateLabel(1.0)).toBe("1,0×");
+    expect(formatTtsRateLabel(1.15)).toBe("1,15×");
+  });
+
+  it("forwards onBoundary, honors rate & mute, and supports forceUnmuted replay", async () => {
+    let latestUtterance: MockUtterance | null = null;
+    const speakSpy = vi.fn((u: MockUtterance) => {
+      latestUtterance = u;
+    });
+    const cancelSpy = vi.fn();
+
+    (window as unknown as { SpeechSynthesisUtterance: unknown })
+      .SpeechSynthesisUtterance = MockUtterance;
+    (window as unknown as { speechSynthesis: unknown }).speechSynthesis = {
+      speak: speakSpy,
+      cancel: cancelSpy,
+      getVoices: () => [
+        { name: "Google Bahasa Indonesia", lang: "id-ID", localService: false },
+      ],
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    };
+
+    const onBoundary = vi.fn();
+    const onEnd = vi.fn();
+    const { result } = renderHook(() => useTts("id-ID"));
+
+    act(() => {
+      result.current.setRate(1.15);
+    });
+    act(() => {
+      result.current.speak("Ceritakan proyek kampusmu.", { onBoundary, onEnd });
+    });
+
+    expect(speakSpy).toHaveBeenCalledTimes(1);
+    expect(latestUtterance!.rate).toBe(1.15);
+    expect(latestUtterance!.voice?.name).toBe("Google Bahasa Indonesia");
+
+    act(() => {
+      latestUtterance!.onboundary?.({ charIndex: 10, charLength: 6 });
+    });
+    expect(onBoundary).toHaveBeenCalledWith({
+      text: "Ceritakan proyek kampusmu.",
+      charIndex: 10,
+      charLength: 6,
+    });
+
+    act(() => {
+      latestUtterance!.onend?.();
+    });
+    expect(onEnd).toHaveBeenCalledTimes(1);
+
+    // Muting skips speechSynthesis.speak and resolves onEnd cleanly
+    const onMutedEnd = vi.fn();
+    act(() => {
+      result.current.setMuted(true);
+    });
+    act(() => {
+      result.current.speak("Pertanyaan berikutnya.", { onEnd: onMutedEnd });
+    });
+    await Promise.resolve();
+    expect(speakSpy).toHaveBeenCalledTimes(1);
+    expect(onMutedEnd).toHaveBeenCalledTimes(1);
+
+    // Replay with forceUnmuted re-enables sound and speaks again
+    act(() => {
+      result.current.speak("Pertanyaan berikutnya.", { forceUnmuted: true });
+    });
+    expect(result.current.muted).toBe(false);
+    expect(speakSpy).toHaveBeenCalledTimes(2);
   });
 });

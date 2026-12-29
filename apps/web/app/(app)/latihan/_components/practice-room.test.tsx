@@ -307,4 +307,81 @@ describe("PracticeRoomClient S6 -> S7 -> S8 (docs/10 8.3)", () => {
     expect(activeSwitch).toHaveAttribute("aria-checked", "false");
     expect(screen.queryByTestId("practice-reaction-cue")).toBeNull();
   });
+
+  it("renders S7 voice controls (0,9x/1,0x/1,15x, replay, mute) when speechSynthesis is available (MAT-14B)", async () => {
+    const spokenRates: number[] = [];
+    class FakeUtterance {
+      text: string;
+      lang = "";
+      rate = 1;
+      voice: SpeechSynthesisVoice | null = null;
+      onboundary: ((ev: { charIndex: number; charLength?: number }) => void) | null = null;
+      onend: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(text: string) {
+        this.text = text;
+      }
+    }
+    const speakSpy = vi.fn((u: FakeUtterance) => {
+      spokenRates.push(u.rate);
+    });
+    const cancelSpy = vi.fn();
+
+    (window as unknown as { SpeechSynthesisUtterance: unknown })
+      .SpeechSynthesisUtterance = FakeUtterance;
+    (window as unknown as { speechSynthesis: unknown }).speechSynthesis = {
+      speak: speakSpy,
+      cancel: cancelSpy,
+      getVoices: () => [
+        { name: "Google Bahasa Indonesia", lang: "id-ID", localService: false },
+      ],
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    };
+
+    try {
+      mockCreateSession.mockResolvedValue({
+        session_id: "sess-voice",
+        scenario: "wawancara",
+        style: "standar",
+        persona: { name: "Pewawancara HR", voice: "id-ID" },
+        first_question: "Ceritakan proyek kampus paling berkesan.",
+        store_transcript: false,
+      });
+
+      render(<PracticeRoomClient />);
+      fireEvent.click(screen.getByRole("button", { name: /Mulai latihan sekarang/i }));
+
+      await waitFor(() => {
+        expect(screen.getByTestId("practice-voice-controls")).toBeInTheDocument();
+      });
+
+      expect(speakSpy).toHaveBeenCalledTimes(1);
+      expect(spokenRates[0]).toBe(1.0);
+
+      // Change speed to 1,15x -> restarts speech at 1.15 rate
+      const fastBtn = screen.getByRole("button", { name: "1,15×" });
+      fireEvent.click(fastBtn);
+      expect(fastBtn).toHaveAttribute("aria-pressed", "true");
+      expect(speakSpy).toHaveBeenCalledTimes(2);
+      expect(spokenRates[1]).toBe(1.15);
+
+      // Mute button toggles pressed state & cancels active speech
+      const muteBtn = screen.getByRole("button", { name: /Bisukan suara penguji/i });
+      fireEvent.click(muteBtn);
+      expect(cancelSpy).toHaveBeenCalled();
+      expect(
+        screen.getByRole("button", { name: /Nyalakan suara penguji/i }),
+      ).toHaveAttribute("aria-pressed", "true");
+
+      // Replay unmutes and speaks current question again
+      fireEvent.click(screen.getByRole("button", { name: /Putar ulang pertanyaan/i }));
+      expect(speakSpy).toHaveBeenCalledTimes(3);
+    } finally {
+      delete (window as unknown as { speechSynthesis?: unknown }).speechSynthesis;
+      delete (window as unknown as { SpeechSynthesisUtterance?: unknown })
+        .SpeechSynthesisUtterance;
+      window.localStorage.clear();
+    }
+  });
 });
