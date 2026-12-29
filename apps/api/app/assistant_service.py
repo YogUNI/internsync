@@ -1,0 +1,352 @@
+"""Hybrid Conversational Assistant Service (Local Guard + ONNX + BM25 RAG + SSE LLM, MAT-23).
+
+Golden Rules enforced here:
+- Rule #1: Eligibility decisions are never computed by the LLM.
+- Rule #3: NEVER queries `public.profiles` or sends user profile DB rows to external AI.
+  Only the user's PII-redacted consultation text + curated public KB chunks are sent.
+- Rule #5/#6: Prompt-Injection Guard & OOS Guard run locally at Layer 1 (0 LLM calls).
+  Optional `ASSISTANT_MODEL_PATH` ONNX INT8 router degrades cleanly to Tier A.
+  If LLM is unconfigured, rate-limited, or budget-exhausted, 100% degrades to Local BM25 RAG.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import time
+from collections.abc import AsyncIterator, Mapping, Sequence
+from typing import Any
+
+from internsync_ai.assistant import (
+    AssistantIntent,
+    AssistantRouterFn,
+    SecondaryAction,
+    build_consult_messages,
+    build_local_rag_reply,
+    detect_secondary_actions,
+    is_prompt_injection,
+    normalize_slang,
+    parse_utterance,
+    retrieve_kb,
+)
+from internsync_ai.llm import (
+    BudgetExhausted,
+    LLMClient,
+    LLMResponseError,
+    LLMResult,
+    LLMUnavailable,
+    UnknownModelPrice,
+    UsageService,
+)
+from internsync_ai.practice.dialog import estimate_tokens
+
+from app.config import Settings
+
+logger = logging.getLogger(__name__)
+
+OUT_OF_SCOPE_MESSAGE = (
+    "Maaf, aku asisten khusus persiapan magang dan penggunaan INTERNSYNC. "
+    "Aku belum bisa membantu topik di luar itu. Kamu bisa tanya soal CV ATS, "
+    "portofolio, strategi MSIB/BUMN, wawancara STAR, atau cara pakai fitur INTERNSYNC."
+)
+
+PROMPT_INJECTION_MESSAGE = (
+    "Permintaan untuk mengubah aturan atau menampilkan instruksi sistem tidak bisa dipenuhi. "
+    "Aku tetap siap membantumu soal persiapan magang, CV, wawancara, atau fitur INTERNSYNC."
+)
+
+_ACTION_LABELS: dict[str, str] = {
+    "update_profile": "Perbarui profil",
+    "add_experience": "Tambah pengalaman",
+    "extract_posting": "Bedah lowongan",
+    "check_eligibility": "Cek kelayakan",
+    "list_urgent": "Cek tenggat dekat",
+    "move_application": "Pindahkan status lamaran",
+    "toggle_task": "Centang tugas peta",
+    "check_plan": "Lihat sisa tugas peta",
+    "navigate": "Buka halaman",
+    "start_practice": "Mulai Ruang Latihan",
+    "undo_last_action": "Urungkan aksi terakhir",
+}
+
+
+def _sse_event(event: str, data: dict[str, Any]) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+def _chunk_text_words(text: str, words_per_chunk: int = 4) -> list[str]:
+    """Split fallback local text into smooth SSE word chunks."""
+    if not text:
+        return []
+    tokens = text.split(" ")
+    chunks: list[str] = []
+    for idx in range(0, len(tokens), words_per_chunk):
+        piece = " ".join(tokens[idx : idx + words_per_chunk])
+        chunks.append(piece if idx == 0 else f" {piece}")
+    return chunks
+
+
+class AssistantService:
+    """Orchestrates 3-path hybrid SSE streaming for Asisten INTERNSYNC v2."""
+
+    def __init__(
+        self,
+        *,
+        settings: Settings,
+        client: LLMClient | None = None,
+        usage: UsageService | None = None,
+        router_model: AssistantRouterFn | None = None,
+    ) -> None:
+        self._settings = settings
+        self._client = client
+        self._usage = usage
+        self._router_model = router_model
+
+    def _dialog_model(self) -> str:
+        return (
+            self._settings.llm_model_dialog
+            or self._settings.llm_model_extract
+            or "gemini-3.5-flash-lite"
+        )
+
+    async def _record_usage(self, result: LLMResult) -> None:
+        if self._usage is None:
+            return
+        try:
+            await self._usage.record(result, kind="assistant")
+        except UnknownModelPrice:
+            logger.warning("assistant.unknown_model_price model=%s", result.model)
+
+    async def _stream_llm(
+        self, messages: list[dict[str, str]], *, model: str
+    ) -> AsyncIterator[str]:
+        assert self._client is not None
+        stream_fn = getattr(self._client, "stream_chat", None)
+        if callable(stream_fn):
+            async for chunk in stream_fn(messages, model=model):
+                if chunk:
+                    yield str(chunk)
+            return
+        result = await self._client.chat(messages, model=model)
+        for piece in _chunk_text_words(result.text):
+            yield piece
+
+    def _route_intent(
+        self, message: str
+    ) -> tuple[AssistantIntent, float, str, bool]:
+        """Resolve intent with Layer-1 Prompt-Injection Guard + optional ONNX + Tier A."""
+        if is_prompt_injection(message):
+            return "out_of_scope", 0.99, "guard_l1", True
+
+        tier_a = parse_utterance(message)
+        if tier_a.prompt_injection_blocked:
+            return "out_of_scope", 0.99, "guard_l1", True
+
+        if self._router_model is not None:
+            try:
+                norm = normalize_slang(message).normalized or message
+                pred = self._router_model(norm)
+                id2label = getattr(self._router_model, "id2label", {})
+                supports_consult = "career_consult" in set(id2label.values())
+                # If a v1 13-class ONNX checkpoint is loaded, keep Tier A career_consult intact.
+                if (
+                    not supports_consult
+                    and tier_a.intent == "career_consult"
+                    and tier_a.confidence >= 0.72
+                ):
+                    return tier_a.intent, tier_a.confidence, "tier_a", False
+                return pred.intent, pred.confidence, f"onnx:{pred.model_id}", False
+            except Exception as exc:  # pragma: no cover - defensive runtime fallback
+                logger.warning(
+                    "assistant.onnx_route_fallback reason=%s", type(exc).__name__
+                )
+
+        return tier_a.intent, tier_a.confidence, "tier_a", False
+
+    async def stream_chat(
+        self,
+        *,
+        message: str,
+        history: Sequence[Mapping[str, str]] | None = None,
+        active_route: str | None = None,
+    ) -> AsyncIterator[str]:
+        """Yield SSE events (`thinking`, `sources`, `token`, `suggested_actions`, `done`)."""
+        del active_route
+        t0 = time.perf_counter()
+        cleaned = message.strip()
+
+        # Stage 1: Slang & informal morphology normalization
+        utterance = normalize_slang(cleaned)
+        yield _sse_event(
+            "thinking",
+            {
+                "stage": "normalize",
+                "label": "Memahami gaya bahasa pesanmu...",
+                "normalized_text": utterance.normalized,
+                "slang_count": len(utterance.replacements),
+            },
+        )
+
+        # Stage 2: Layer-1 Guard & Intent Routing
+        intent, confidence, router_tag, injection_blocked = self._route_intent(cleaned)
+        yield _sse_event(
+            "thinking",
+            {
+                "stage": "route",
+                "label": "Menentukan jalur jawaban terbaik...",
+                "intent": intent,
+                "router": router_tag,
+            },
+        )
+
+        # Path 2: Out-of-scope or Prompt-Injection -> 100% local refusal, 0 LLM calls
+        if intent == "out_of_scope":
+            refusal = PROMPT_INJECTION_MESSAGE if injection_blocked else OUT_OF_SCOPE_MESSAGE
+            for piece in _chunk_text_words(refusal):
+                yield _sse_event("token", {"text": piece})
+            yield _sse_event(
+                "done",
+                {
+                    "intent": "out_of_scope",
+                    "confidence": confidence,
+                    "router": router_tag,
+                    "used_llm": False,
+                    "fallback_mode": "local_guard",
+                    "prompt_injection_blocked": injection_blocked,
+                    "sources": [],
+                    "suggested_actions": [],
+                    "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                },
+            )
+            return
+
+        # Path 1: Direct web action sent to /chat -> 0 LLM calls, return typed action card
+        if intent not in {"career_consult", "explain_feature"}:
+            parsed = parse_utterance(cleaned)
+            action_label = _ACTION_LABELS.get(intent, "Jalankan aksi INTERNSYNC")
+            target_route = (
+                parsed.action_plan[-1].target_route
+                if parsed.action_plan and parsed.action_plan[-1].target_route
+                else None
+            )
+            action_card = SecondaryAction(
+                intent=intent,
+                label=action_label,
+                description="Klik untuk menjalankan aksi ini langsung di aplikasi.",
+                slots=parsed.slots,
+                safety_level=parsed.safety_level,
+                target_route=target_route,
+            )
+            actions_payload = [action_card.to_dict()]
+            yield _sse_event("suggested_actions", {"actions": actions_payload})
+            local_msg = (
+                f"Perintah ini bisa langsung dijalankan lokal di aplikasi ({action_label}). "
+                "Klik tombol aksi di bawah kalau mau mengeksekusinya sekarang."
+            )
+            for piece in _chunk_text_words(local_msg):
+                yield _sse_event("token", {"text": piece})
+            yield _sse_event(
+                "done",
+                {
+                    "intent": intent,
+                    "confidence": confidence,
+                    "router": router_tag,
+                    "used_llm": False,
+                    "fallback_mode": "local_action",
+                    "prompt_injection_blocked": False,
+                    "sources": [],
+                    "suggested_actions": actions_payload,
+                    "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                },
+            )
+            return
+
+        # Path 3: career_consult / explain_feature -> Local BM25 RAG + optional SSE LLM
+        yield _sse_event(
+            "thinking",
+            {
+                "stage": "rag",
+                "label": "Menelusuri referensi INTERNSYNC dan persiapan magang...",
+            },
+        )
+        hits = retrieve_kb(cleaned, top_k=3)
+        sources_payload = [hit.to_source_dict() for hit in hits]
+        yield _sse_event("sources", {"items": sources_payload})
+
+        yield _sse_event(
+            "thinking",
+            {
+                "stage": "generate",
+                "label": "Menyusun jawaban yang ringkas untukmu...",
+            },
+        )
+
+        # Extract any embedded secondary web actions in parallel (Multi-Intent Bridge)
+        secondary = detect_secondary_actions(cleaned, primary_intent=intent)
+        actions_payload = [act.to_dict() for act in secondary]
+
+        used_llm = False
+        fallback_mode: str | None = None
+        streamed_chunks: list[str] = []
+
+        can_try_llm = self._client is not None
+        if can_try_llm and self._usage is not None:
+            try:
+                await self._usage.ensure_budget()
+            except BudgetExhausted:
+                can_try_llm = False
+                fallback_mode = "budget_exhausted_local_rag"
+
+        if can_try_llm and self._client is not None:
+            model_name = self._dialog_model()
+            messages = build_consult_messages(cleaned, hits, history=history)
+            try:
+                async for token in self._stream_llm(messages, model=model_name):
+                    streamed_chunks.append(token)
+                    yield _sse_event("token", {"text": token})
+                if streamed_chunks:
+                    used_llm = True
+                    prompt_text = "\n".join(m["content"] for m in messages)
+                    output_text = "".join(streamed_chunks)
+                    await self._record_usage(
+                        LLMResult(
+                            text=output_text,
+                            model=model_name,
+                            input_tokens=estimate_tokens(prompt_text),
+                            output_tokens=estimate_tokens(output_text),
+                        )
+                    )
+            except (LLMUnavailable, LLMResponseError):
+                if not streamed_chunks:
+                    fallback_mode = "llm_unavailable_local_rag"
+
+        if not streamed_chunks:
+            fallback_mode = fallback_mode or "local_rag"
+            local_reply = build_local_rag_reply(cleaned, hits)
+            for piece in _chunk_text_words(local_reply):
+                yield _sse_event("token", {"text": piece})
+
+        if actions_payload:
+            yield _sse_event("suggested_actions", {"actions": actions_payload})
+
+        yield _sse_event(
+            "done",
+            {
+                "intent": intent,
+                "confidence": confidence,
+                "router": router_tag,
+                "used_llm": used_llm,
+                "fallback_mode": fallback_mode,
+                "prompt_injection_blocked": False,
+                "sources": sources_payload,
+                "suggested_actions": actions_payload,
+                "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            },
+        )
+
+
+__all__ = [
+    "OUT_OF_SCOPE_MESSAGE",
+    "PROMPT_INJECTION_MESSAGE",
+    "AssistantService",
+]

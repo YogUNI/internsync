@@ -31,5 +31,6 @@ jobs:
           uv run python loader.py --check
           uv run python skill_eval.py --check
           uv run python assistant_eval.py --check
+          uv run python rag_eval.py --check
       - name: Run eval-smoke regression gate
         run: make eval-smoke

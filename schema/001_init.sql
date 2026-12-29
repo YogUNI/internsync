@@ -157,7 +157,7 @@ create table public.practice_turns (                -- hanya bila consent 'store
 create table public.llm_usage (
   id bigint generated always as identity primary key,
   user_id uuid references auth.users(id) on delete set null,
-  kind text not null,                               -- extract, guide, dialog, rubric
+  kind text not null,                               -- extract, guide, dialog, rubric, assistant
   model text not null,
   input_tokens int not null default 0,
   output_tokens int not null default 0,
@@ -169,7 +169,7 @@ create index on public.llm_usage (created_at);
 create table public.feedback (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
-  target_type text not null check (target_type in ('extraction','eligibility','practice')),
+  target_type text not null check (target_type in ('extraction','eligibility','practice','assistant')),
   target_id uuid not null,
   helpful boolean not null,
   note text,

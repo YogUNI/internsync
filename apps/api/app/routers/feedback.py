@@ -18,7 +18,7 @@ router = APIRouter(tags=["feedback"])
 class FeedbackRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    target_type: Literal["extraction", "eligibility", "practice"]
+    target_type: Literal["extraction", "eligibility", "practice", "assistant"]
     target_id: uuid.UUID
     helpful: bool
     note: str | None = Field(default=None, max_length=500)
@@ -48,7 +48,7 @@ async def submit_feedback(
     payload: FeedbackRequest,
     principal: CurrentUser,
 ) -> FeedbackResponse:
-    """Record helpfulness feedback for extraction, eligibility, or practice."""
+    """Record helpfulness feedback for extraction, eligibility, practice, or assistant."""
     del response
     if principal.is_guest or principal.user_id is None:
         raise ProblemError(

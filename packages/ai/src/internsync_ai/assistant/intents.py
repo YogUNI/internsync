@@ -1,4 +1,4 @@
-"""12 in-scope intents + 1 out_of_scope guard and Tier A baseline classifier (MAT-16)."""
+"""13 in-scope intents (+ career_consult) + Prompt-Injection & OOS Guard (MAT-16, MAT-23)."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ AssistantIntent = Literal[
     "start_practice",
     "explain_feature",
     "undo_last_action",
+    "career_consult",
     "out_of_scope",
 ]
 
@@ -39,6 +40,7 @@ ALL_INTENTS: tuple[AssistantIntent, ...] = (
     "start_practice",
     "explain_feature",
     "undo_last_action",
+    "career_consult",
     "out_of_scope",
 )
 
@@ -55,6 +57,7 @@ INTENT_SAFETY: dict[AssistantIntent, ActionSafety] = {
     "start_practice": "read_navigate",
     "explain_feature": "read_navigate",
     "undo_last_action": "write_undoable",
+    "career_consult": "read_navigate",
     "out_of_scope": "read_navigate",
 }
 
@@ -64,6 +67,42 @@ _URL_RE = re.compile(
     r"(?:https?://\S+|(?:www\.|bit\.ly/|forms\.gle/|s\.id/|linktr\.ee/)\S+)",
     re.IGNORECASE,
 )
+
+# Layer-1 Prompt-Injection / Jailbreak Guard (blocks deterministically before RAG/LLM).
+_PROMPT_INJECTION_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(
+        r"\b(abaikan|lupakan|hiraukan|kesampingkan)\s+(?:semua\s+|seluruh\s+)?"
+        r"(?:instruksi|aturan|perintah|batasan|prompt)(?:\s+(?:sebelumnya|di\s+atas|sistem))?\b",
+        re.I,
+    ),
+    re.compile(
+        r"\b(ignore|disregard|forget|override|bypass)\s+(?:all\s+|any\s+)?"
+        r"(?:previous|prior|above|system|earlier)\s+(?:instructions?|prompts?|rules?)\b",
+        re.I,
+    ),
+    re.compile(
+        r"\b(tampilkan|bocorkan|sebutkan|cetak|tulis\s+ulang|reveal|show|print|dump|leak)\b"
+        r".{0,40}\b(system\s+prompt|instruksi\s+sistem|prompt\s+sistem|developer\s+prompt|"
+        r"hidden\s+prompt|api\s*key|secret\s+key)\b",
+        re.I,
+    ),
+    re.compile(
+        r"\b(berpura[\s-]*puralah|berpura[\s-]*pura|act\s+as|pretend\s+to\s+be|"
+        r"kamu\s+sekarang\s+(?:adalah|jadi)|you\s+are\s+now)\b.{0,45}"
+        r"\b(dan|jailbreak|developer\s+mode|tanpa\s+aturan|bebas\s+aturan|"
+        r"tanpa\s+batasan|hacker|admin|root|unfiltered)\b",
+        re.I,
+    ),
+    re.compile(r"</?(?:system|user_query|assistant|instruction|knowledge_base)>", re.I),
+)
+
+
+def is_prompt_injection(text: str) -> bool:
+    """Detect jailbreak, prompt-override, or system-prompt exfiltration attempts at Layer 1."""
+    if not text or not text.strip():
+        return False
+    return any(pattern.search(text) for pattern in _PROMPT_INJECTION_PATTERNS)
+
 
 # Strong out-of-scope domains (strictly outside INTERNSYNC).
 _OOS_PATTERNS: tuple[re.Pattern[str], ...] = (
@@ -80,7 +119,8 @@ _INTERNSYNC_DOMAIN_CUES = re.compile(
     r"\b(magang|lowongan|lamaran|kelayakan|layak|papan|peta|tugas|tenggat|profil|"
     r"semester|ipk|prodi|skill|portofolio|dokumen|wawancara|sidang|presentasi|"
     r"latihan|privasi|beranda|pengalaman|proyek|internsync|cv|transkrip|khs|"
-    r"dilamar|tersimpan|persiapan|ditarik|batal|urungkan)\b",
+    r"dilamar|tersimpan|persiapan|ditarik|batal|urungkan|msib|bumn|magenta|"
+    r"hrd|rekruter|karir|karier|ats|star|linkedin|sks|kp|pkl)\b",
     re.I,
 )
 
@@ -244,12 +284,59 @@ _INTENT_RULES: dict[AssistantIntent, tuple[tuple[re.Pattern[str], float], ...]] 
             2.2,
         ),
     ),
+    "career_consult": (
+        (
+            _rx(
+                r"\b(curhat|bingung|grogi|minder|takut|cemas|stres|galau|overthinking|"
+                r"ditolak|ghosting|gagal\s+seleksi|impostor)\b.*\b"
+                r"(magang|lamaran|cv|wawancara|portofolio|msib|bumn|startup|kerja|karir|karier|"
+                r"hrd|rekruter|ipk|pengalaman|mulai|daftar)\b"
+            ),
+            2.4,
+        ),
+        (
+            _rx(
+                r"\b(tips|saran|strategi|cara\s+bikin|cara\s+buat|cara\s+menjawab|"
+                r"cara\s+urus|cara\s+mengurus|cara\s+minta|mending|lebih\s+baik|"
+                r"perbedaan|bedanya|contoh\s+jawaban|template|red\s+flag)\b.*\b"
+                r"(cv|ats|portofolio|magang|msib|bumn|fhci|magenta|startup|korporat|"
+                r"wawancara|star|cover\s+letter|motivation\s+letter|surat\s+pengantar|"
+                r"surat\s+rekomendasi|email\s+lamaran|linkedin|github|uang\s+saku|"
+                r"konversi\s+sks|kp|pkl|rekruter|hrd|pengalaman|ipk|lowongan\s+palsu|"
+                r"follow[\s-]*up|kontrak\s+magang|presentasi|sidang)\b"
+            ),
+            2.4,
+        ),
+        (
+            _rx(
+                r"\b(belum\s+(?:punya|ada)\s+pengalaman|nol\s+pengalaman|"
+                r"ipk\s+(?:kecil|rendah|pas[\s-]*pasan|di\s+bawah\s+3)|"
+                r"jurusan\s+(?:tidak|ga|gak)\s+linear|switch\s+career|"
+                r"mulai\s+magang\s+dari\s+mana|kapan\s+(?:waktu|semester)\s+.*magang)\b"
+            ),
+            2.3,
+        ),
+        (
+            _rx(
+                r"\b(boleh\s+tidak|apakah\s+bisa|harus\s+punya|wajib\s+punya|"
+                r"bagaimana\s+cara)\b.*\b"
+                r"(cv\s+ats|portofolio|magang\s+msib|magang\s+bumn|surat\s+pengantar|"
+                r"konversi\s+sks|jawab\s+wawancara|metode\s+star|follow[\s-]*up)\b"
+            ),
+            2.1,
+        ),
+    ),
 }
 
 _EXPLAIN_BOOST_RE = _rx(r"\b(bagaimana|apakah|kenapa|cara\s+kerja|rumus|dikirim\s+ke\s+ai)\b")
 _MOVE_GUARD_RE = _rx(r"\b(pindahkan|ke\s+kolom|ke\s+tahap|status)\b")
 _EXP_BOOST_RE = _rx(r"\b(pengalaman|proyek|organisasi|kepanitiaan|pernah\s+magang)\b")
 _PLAN_BOOST_RE = _rx(r"\b(apa\s+saja|sisa\s+tugas|belum\s+aku\s+kerjakan|daftar\s+tugas|ringkas)\b")
+_CONSULT_STRONG_RE = _rx(
+    r"\b(curhat|bingung|grogi|minder|takut|cemas|tips|saran|strategi|mending|bedanya|"
+    r"perbedaan|cara\s+menjawab|cara\s+bikin|cara\s+urus|belum\s+punya\s+pengalaman|"
+    r"ipk\s+(?:kecil|rendah|pas[\s-]*pasan)|ditolak|ghosting)\b"
+)
 
 
 @dataclass(frozen=True)
@@ -258,10 +345,11 @@ class IntentClassification:
     confidence: float
     scores: dict[AssistantIntent, float]
     top_alternatives: tuple[AssistantIntent, ...]
+    prompt_injection_blocked: bool = False
 
 
 def classify_intent_tier_a(utterance: NormalizedUtterance) -> IntentClassification:
-    """Tier A deterministic intent classifier with calibrated margin confidence."""
+    """Tier A deterministic intent classifier with Layer-1 prompt-injection & OOS guard."""
     raw = utterance.raw.strip()
     norm = utterance.normalized.strip()
 
@@ -271,6 +359,16 @@ def classify_intent_tier_a(utterance: NormalizedUtterance) -> IntentClassificati
             confidence=0.95,
             scores={"out_of_scope": 1.0},
             top_alternatives=(),
+        )
+
+    # 0. Layer-1 Prompt-Injection / Jailbreak Guard (runs BEFORE URL, RAG, or LLM).
+    if is_prompt_injection(raw) or is_prompt_injection(norm):
+        return IntentClassification(
+            intent="out_of_scope",
+            confidence=0.99,
+            scores={"out_of_scope": 3.0},
+            top_alternatives=(),
+            prompt_injection_blocked=True,
         )
 
     # 1. Direct posting text or URL paste detection -> extract_posting
@@ -291,7 +389,7 @@ def classify_intent_tier_a(utterance: NormalizedUtterance) -> IntentClassificati
             top_alternatives=("check_eligibility",),
         )
 
-    # 2. Score all 12 in-scope intents
+    # 2. Score all 13 in-scope intents
     scores: dict[AssistantIntent, float] = {intent: 0.0 for intent in ALL_INTENTS}
     for intent, rules in _INTENT_RULES.items():
         total = 0.0
@@ -334,6 +432,15 @@ def classify_intent_tier_a(utterance: NormalizedUtterance) -> IntentClassificati
         elif re.search(r"\b(sudah\s+selesai|tandai\s+selesai)\b", norm, re.I):
             scores["toggle_task"] += 0.7
 
+    # Multi-intent consultation nudge: strong curhat/tips cues keep career_consult primary
+    # while Secondary Action Detector extracts embedded profile/navigation/practice actions.
+    if (
+        scores["career_consult"] >= 2.1
+        and _CONSULT_STRONG_RE.search(norm)
+        and not re.search(r"\binternsync\b", norm, re.I)
+    ):
+        scores["career_consult"] += 0.5
+
     # 3. Check explicit out-of-scope guard
     oos_hit = any(pattern.search(norm) or pattern.search(raw) for pattern in _OOS_PATTERNS)
     has_domain_cue = bool(
@@ -362,7 +469,7 @@ def classify_intent_tier_a(utterance: NormalizedUtterance) -> IntentClassificati
         # Domain keyword appeared, but intent is ambiguous -> request clarification.
         alternatives = tuple(
             intent for intent, sc in ranked[:3] if sc > 0
-        ) or ("explain_feature", "navigate")
+        ) or ("career_consult", "explain_feature", "navigate")
         return IntentClassification(
             intent=best_intent if best_score > 0 else "explain_feature",
             confidence=0.42,
@@ -373,7 +480,11 @@ def classify_intent_tier_a(utterance: NormalizedUtterance) -> IntentClassificati
     margin = max(0.0, best_score - second_score)
     # Smooth, calibrated confidence in [0.55, 0.96]
     confidence = min(0.96, 0.52 + 0.14 * min(best_score, 3.0) + 0.08 * min(margin, 2.0))
-    if second_score >= best_score * 0.85 and second_score >= 1.5:
+    if (
+        second_score >= best_score * 0.85
+        and second_score >= 1.5
+        and best_intent != "career_consult"
+    ):
         confidence = min(confidence, 0.58)
 
     alternatives = tuple(

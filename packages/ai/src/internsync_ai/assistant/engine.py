@@ -1,7 +1,8 @@
-"""Unified Task-Oriented Assistant Engine (Tier A deterministic baseline, MAT-16)."""
+"""Unified Task-Oriented Assistant Engine + Secondary Action Detector (MAT-16, MAT-23)."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -11,6 +12,7 @@ from .intents import (
     ActionSafety,
     AssistantIntent,
     classify_intent_tier_a,
+    is_prompt_injection,
 )
 from .slang_normalizer import SlangReplacement, normalize_slang
 from .slots import extract_slots
@@ -21,6 +23,28 @@ class ActionStep:
     id: str
     label: str
     target_route: str | None = None
+
+
+@dataclass(frozen=True)
+class SecondaryAction:
+    """Actionable 1-click suggestion extracted alongside a consultation utterance."""
+
+    intent: AssistantIntent
+    label: str
+    description: str
+    slots: dict[str, Any]
+    safety_level: ActionSafety
+    target_route: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "intent": self.intent,
+            "label": self.label,
+            "description": self.description,
+            "slots": self.slots,
+            "safety_level": self.safety_level,
+            "target_route": self.target_route,
+        }
 
 
 @dataclass(frozen=True)
@@ -35,6 +59,32 @@ class AssistantParseResult:
     slots: dict[str, Any]
     safety_level: ActionSafety
     action_plan: tuple[ActionStep, ...]
+    suggested_actions: tuple[SecondaryAction, ...] = ()
+    prompt_injection_blocked: bool = False
+
+
+_CLAUSE_SPLIT_RE = re.compile(
+    r"(?:\b(?:sekalian|sama\s+tolong|terus\s+tolong|sambil|oh\s+iya|btw|juga\s+tolong)\b|[,;.!?]+)",
+    re.IGNORECASE,
+)
+
+_PROFILE_MUTATION_CUE = re.compile(
+    r"\b(ubah|perbarui|ganti|isi|atur|set|tambah|masukkan)\b.*\b"
+    r"(profil|semester|ipk|prodi|skill|dokumen|tingkat\s+akhir)\b",
+    re.IGNORECASE,
+)
+_PRACTICE_CUE = re.compile(
+    r"\b(wawancara|interview|presentasi|sidang|grogi|latihan)\b",
+    re.IGNORECASE,
+)
+_URGENT_CUE = re.compile(
+    r"\b(tenggat\s+dekat|tenggat\s+mepet|hampir\s+tutup|cek\s+tenggat)\b",
+    re.IGNORECASE,
+)
+_NAVIGATE_CUE = re.compile(
+    r"\b(buka|lihat|ke\s+halaman)\s+(?:halaman\s+)?(papan|beranda|profil|akun|latihan|privasi)\b",
+    re.IGNORECASE,
+)
 
 
 def _safety_for(intent: AssistantIntent, slots: dict[str, Any]) -> ActionSafety:
@@ -44,9 +94,128 @@ def _safety_for(intent: AssistantIntent, slots: dict[str, Any]) -> ActionSafety:
     return INTENT_SAFETY[intent]
 
 
+def _format_profile_summary(slots: dict[str, Any]) -> str:
+    parts: list[str] = []
+    if "program_name" in slots:
+        parts.append(f"prodi {slots['program_name']}")
+    if "semester" in slots:
+        parts.append(f"semester {slots['semester']}")
+    if "gpa" in slots:
+        parts.append(f"IPK {slots['gpa']:.2f}".replace(".", ","))
+    if slots.get("final_year"):
+        parts.append("tingkat akhir")
+    skills = slots.get("skills_add")
+    if isinstance(skills, list) and skills:
+        parts.append(f"skill {', '.join(str(s) for s in skills[:3])}")
+    docs = slots.get("documents_add")
+    if isinstance(docs, list) and docs:
+        parts.append(f"dokumen {', '.join(str(d) for d in docs[:3])}")
+    return ", ".join(parts) if parts else "data profilmu"
+
+
+def detect_secondary_actions(
+    raw_text: str,
+    *,
+    primary_intent: AssistantIntent,
+) -> tuple[SecondaryAction, ...]:
+    """Extract 1-click secondary actions embedded in consultation/curhat messages (MAT-23).
+
+    Never auto-executes mutations: returns typed action cards for user 1-click approval.
+    """
+    if primary_intent not in {"career_consult", "explain_feature"}:
+        return ()
+    if is_prompt_injection(raw_text):
+        return ()
+
+    utterance = normalize_slang(raw_text)
+    norm = utterance.normalized
+    actions: list[SecondaryAction] = []
+    seen_intents: set[AssistantIntent] = set()
+
+    # 1. Embedded profile update inside a consultation message
+    #    e.g. "gw bingung mulai magang, sekalian ubah semester jadi 6 sama tambahin skill react"
+    clauses = [c.strip() for c in _CLAUSE_SPLIT_RE.split(raw_text) if c.strip()]
+    profile_slots: dict[str, Any] = {}
+    if _PROFILE_MUTATION_CUE.search(norm):
+        profile_slots = extract_slots(utterance, "update_profile")
+    else:
+        for clause in clauses:
+            c_utt = normalize_slang(clause)
+            if _PROFILE_MUTATION_CUE.search(c_utt.normalized):
+                profile_slots.update(extract_slots(c_utt, "update_profile"))
+
+    if profile_slots:
+        seen_intents.add("update_profile")
+        summary = _format_profile_summary(profile_slots)
+        actions.append(
+            SecondaryAction(
+                intent="update_profile",
+                label="Perbarui profil sekarang",
+                description=f"Simpan {summary} ke profilmu (bisa diurungkan 1 klik).",
+                slots=profile_slots,
+                safety_level="write_undoable",
+                target_route="/akun#ringkasan-profil",
+            )
+        )
+
+    # 2. Embedded urgent deadline check
+    if "list_urgent" not in seen_intents and _URGENT_CUE.search(norm):
+        urgent_slots = extract_slots(utterance, "list_urgent")
+        seen_intents.add("list_urgent")
+        actions.append(
+            SecondaryAction(
+                intent="list_urgent",
+                label="Cek lamaran tenggat dekat",
+                description="Buka Papan Lamaran dan sorot tenggat paling dekat.",
+                slots=urgent_slots,
+                safety_level="read_navigate",
+                target_route="/papan",
+            )
+        )
+
+    # 3. Embedded navigation request
+    if "navigate" not in seen_intents and _NAVIGATE_CUE.search(norm):
+        nav_slots = extract_slots(utterance, "navigate")
+        route = str(nav_slots.get("route") or "/beranda")
+        seen_intents.add("navigate")
+        actions.append(
+            SecondaryAction(
+                intent="navigate",
+                label=f"Buka {route}",
+                description=f"Pindah langsung ke halaman {route}.",
+                slots=nav_slots,
+                safety_level="read_navigate",
+                target_route=route,
+            )
+        )
+
+    # 4. Helpful bridge to Practice Room when consulting about interviews/nervousness/presentations
+    if "start_practice" not in seen_intents and _PRACTICE_CUE.search(norm):
+        practice_slots = extract_slots(utterance, "start_practice")
+        scenario = str(practice_slots.get("scenario") or "wawancara")
+        seen_intents.add("start_practice")
+        actions.append(
+            SecondaryAction(
+                intent="start_practice",
+                label=f"Coba Ruang Latihan ({scenario})",
+                description="Simulasi tanya-jawab gratis tanpa menyimpan rekaman audio.",
+                slots=practice_slots,
+                safety_level="read_navigate",
+                target_route="/latihan",
+            )
+        )
+
+    return tuple(actions[:3])
+
+
 def _build_action_plan(intent: AssistantIntent, slots: dict[str, Any]) -> tuple[ActionStep, ...]:
     if intent == "out_of_scope":
         return (ActionStep(id="respond_oos", label="Menjelaskan batas lingkup asisten INTERNSYNC"),)
+    if intent == "career_consult":
+        return (
+            ActionStep(id="rag", label="Menelusuri referensi INTERNSYNC & persiapan magang"),
+            ActionStep(id="answer", label="Menyusun saran praktis sesuai kondisimu"),
+        )
     if intent == "update_profile":
         return (
             ActionStep(id="parse", label="Memahami pembaruan profil"),
@@ -144,6 +313,11 @@ def parse_utterance(
         else ()
     )
     action_plan = () if needs_clarification else _build_action_plan(cls.intent, slots)
+    suggested_actions = (
+        ()
+        if needs_clarification or cls.prompt_injection_blocked
+        else detect_secondary_actions(raw_text, primary_intent=cls.intent)
+    )
 
     return AssistantParseResult(
         intent=cls.intent,
@@ -156,4 +330,6 @@ def parse_utterance(
         slots=slots,
         safety_level=safety,
         action_plan=action_plan,
+        suggested_actions=suggested_actions,
+        prompt_injection_blocked=cls.prompt_injection_blocked,
     )

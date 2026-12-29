@@ -1,5 +1,5 @@
 /**
- * Typed Zod Action Protocol for the INTERNSYNC Conversational Assistant (MAT-18).
+ * Typed Zod Action Protocol for the INTERNSYNC Conversational Assistant (MAT-18, MAT-23).
  *
  * Enforces 3 safety levels before any client state or Supabase mutation occurs:
  * - read_navigate: instant read / route navigation
@@ -22,6 +22,7 @@ export const ASSISTANT_INTENTS = [
   "start_practice",
   "explain_feature",
   "undo_last_action",
+  "career_consult",
   "out_of_scope",
 ] as const;
 
@@ -38,7 +39,7 @@ export type ActionSafety = z.infer<typeof ActionSafetySchema>;
 export const SlangReplacementSchema = z.object({
   source: z.string(),
   target: z.string(),
-  kind: z.enum(["slang", "stretch", "typo"]),
+  kind: z.enum(["slang", "stretch", "typo", "morphology"]),
 });
 export type SlangReplacement = z.infer<typeof SlangReplacementSchema>;
 
@@ -52,6 +53,16 @@ export type ActionStep = z.infer<typeof ActionStepSchema>;
 export const AssistantSlotsSchema = z.record(z.string(), z.unknown());
 export type AssistantSlots = z.infer<typeof AssistantSlotsSchema>;
 
+export const SecondaryActionSchema = z.object({
+  intent: AssistantIntentSchema,
+  label: z.string().min(1),
+  description: z.string().min(1),
+  slots: AssistantSlotsSchema,
+  safetyLevel: ActionSafetySchema,
+  targetRoute: z.string().nullable().optional(),
+});
+export type SecondaryAction = z.infer<typeof SecondaryActionSchema>;
+
 export const AssistantParseResultSchema = z.object({
   intent: AssistantIntentSchema,
   confidence: z.number().min(0).max(1),
@@ -62,6 +73,8 @@ export const AssistantParseResultSchema = z.object({
   slots: AssistantSlotsSchema,
   safetyLevel: ActionSafetySchema,
   actionPlan: z.array(ActionStepSchema),
+  suggestedActions: z.array(SecondaryActionSchema).default([]),
+  promptInjectionBlocked: z.boolean().default(false),
 });
 export type AssistantParseResult = z.infer<typeof AssistantParseResultSchema>;
 
@@ -78,6 +91,7 @@ export const INTENT_LABELS: Record<AssistantIntent, string> = {
   start_practice: "Mulai Ruang Latihan",
   explain_feature: "Penjelasan fitur & privasi",
   undo_last_action: "Urungkan aksi terakhir",
+  career_consult: "Konsultasi magang & karir",
   out_of_scope: "Di luar lingkup INTERNSYNC",
 };
 

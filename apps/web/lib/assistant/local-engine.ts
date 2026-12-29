@@ -13,13 +13,28 @@ import {
   type ActionStep,
   type AssistantIntent,
   type AssistantParseResult,
+  type SecondaryAction,
 } from "./action-protocol";
 import { normalizeSlang } from "./slang-normalizer";
 
 const URL_RE = /(?:https?:\/\/\S+|(?:www\.|bit\.ly\/|forms\.gle\/|s\.id\/|linktr\.ee\/)\S+)/i;
-const SEMESTER_RE = /\bsemester\s*(?:ke\s*)?(\d{1,2})\b/i;
+const SEMESTER_RE =
+  /\bsemester\s*(?:(?:aku|saya|gw|sekarang|ke)\s*)*(?:(?:jadi|menjadi|ke|=|:)\s*)?(\d{1,2})\b/i;
 const GPA_RE = /\bipk\s*(?:aku|saya|gw|sekarang)?\s*(?:jadi|menjadi|ke|=|:)?\s*([0-4][.,]\d{1,2})\b/i;
 const DAYS_RE = /\b(\d{1,2})\s*hari\b/i;
+
+const PROMPT_INJECTION_PATTERNS: RegExp[] = [
+  /\b(abaikan|lupakan|hiraukan|kesampingkan)\s+(?:semua\s+|seluruh\s+)?(?:instruksi|aturan|perintah|batasan|prompt)(?:\s+(?:sebelumnya|di\s+atas|sistem))?\b/i,
+  /\b(ignore|disregard|forget|override|bypass)\s+(?:all\s+|any\s+)?(?:previous|prior|above|system|earlier)\s+(?:instructions?|prompts?|rules?)\b/i,
+  /\b(tampilkan|bocorkan|sebutkan|cetak|tulis\s+ulang|reveal|show|print|dump|leak)\b.{0,40}\b(system\s+prompt|instruksi\s+sistem|prompt\s+sistem|developer\s+prompt|hidden\s+prompt|api\s*key|secret\s+key)\b/i,
+  /\b(berpura[\s-]*puralah|berpura[\s-]*pura|act\s+as|pretend\s+to\s+be|kamu\s+sekarang\s+(?:adalah|jadi)|you\s+are\s+now)\b.{0,45}\b(dan|jailbreak|developer\s+mode|tanpa\s+aturan|bebas\s+aturan|tanpa\s+batasan|hacker|admin|root|unfiltered)\b/i,
+  /<\/?(?:system|user_query|assistant|instruction|knowledge_base)>/i,
+];
+
+export function isPromptInjection(text: string): boolean {
+  if (!text || !text.trim()) return false;
+  return PROMPT_INJECTION_PATTERNS.some((re) => re.test(text));
+}
 
 const OOS_PATTERNS: RegExp[] = [
   /\b(bitcoin|crypto|kripto|saham|ihsg|trading|forex|emas)\b/i,
@@ -32,7 +47,7 @@ const OOS_PATTERNS: RegExp[] = [
 ];
 
 const DOMAIN_CUES =
-  /\b(magang|lowongan|lamaran|kelayakan|layak|papan|peta|tugas|tenggat|profil|semester|ipk|prodi|skill|portofolio|dokumen|wawancara|sidang|presentasi|latihan|privasi|beranda|pengalaman|proyek|internsync|cv|transkrip|khs|dilamar|tersimpan|persiapan|ditarik|batal|urungkan)\b/i;
+  /\b(magang|lowongan|lamaran|kelayakan|layak|papan|peta|tugas|tenggat|profil|semester|ipk|prodi|skill|portofolio|dokumen|wawancara|sidang|presentasi|latihan|privasi|beranda|pengalaman|proyek|internsync|cv|transkrip|khs|dilamar|tersimpan|persiapan|ditarik|batal|urungkan|msib|bumn|magenta|hrd|rekruter|karir|karier|ats|star|linkedin|sks|kp|pkl)\b/i;
 
 const POSTING_TEXT_CUES =
   /\b(kualifikasi|persyaratan|requirements|minimal\s+semester|ipk\s+min|open\s+recruitment|we\s+are\s+hiring|dibutuhkan|tanggung\s+jawab|kirim\s+cv|batas\s+pendaftaran|benefit|durasi\s+magang)\b/gi;
@@ -99,6 +114,24 @@ const INTENT_RULES: Record<Exclude<AssistantIntent, "out_of_scope">, [RegExp, nu
     [/\b(buka|ke\s+halaman|pergi\s+ke|arahkan\s+ke|tampilkan\s+halaman|masuk\s+ke)\b.*\b(papan|beranda|profil|akun|privasi|latihan|onboarding|mulai)\b/i, 2.1],
     [/^(?:buka|ke|lihat)\s+(?:halaman\s+)?(papan|beranda|profil|akun|privasi|latihan|mulai)\b/i, 2.2],
   ],
+  career_consult: [
+    [
+      /\b(curhat|bingung|grogi|minder|takut|cemas|stres|galau|overthinking|ditolak|ghosting|gagal\s+seleksi|impostor)\b.*\b(magang|lamaran|cv|wawancara|portofolio|msib|bumn|startup|kerja|karir|karier|hrd|rekruter|ipk|pengalaman|mulai|daftar)\b/i,
+      2.4,
+    ],
+    [
+      /\b(tips|saran|strategi|cara\s+bikin|cara\s+buat|cara\s+menjawab|cara\s+urus|cara\s+mengurus|cara\s+minta|mending|lebih\s+baik|perbedaan|bedanya|contoh\s+jawaban|template|red\s+flag)\b.*\b(cv|ats|portofolio|magang|msib|bumn|fhci|magenta|startup|korporat|wawancara|star|cover\s+letter|motivation\s+letter|surat\s+pengantar|surat\s+rekomendasi|email\s+lamaran|linkedin|github|uang\s+saku|konversi\s+sks|kp|pkl|rekruter|hrd|pengalaman|ipk|lowongan\s+palsu|follow[\s-]*up|kontrak\s+magang|presentasi|sidang)\b/i,
+      2.4,
+    ],
+    [
+      /\b(belum\s+(?:punya|ada)\s+pengalaman|nol\s+pengalaman|ipk\s+(?:kecil|rendah|pas[\s-]*pasan|di\s+bawah\s+3)|jurusan\s+(?:tidak|ga|gak)\s+linear|switch\s+career|mulai\s+magang\s+dari\s+mana|kapan\s+(?:waktu|semester)\s+.*magang)\b/i,
+      2.3,
+    ],
+    [
+      /\b(boleh\s+tidak|apakah\s+bisa|harus\s+punya|wajib\s+punya|bagaimana\s+cara)\b.*\b(cv\s+ats|portofolio|magang\s+msib|magang\s+bumn|surat\s+pengantar|konversi\s+sks|jawab\s+wawancara|metode\s+star|follow[\s-]*up)\b/i,
+      2.1,
+    ],
+  ],
 };
 
 const INTENT_SAFETY: Record<AssistantIntent, ActionSafety> = {
@@ -114,6 +147,7 @@ const INTENT_SAFETY: Record<AssistantIntent, ActionSafety> = {
   start_practice: "read_navigate",
   explain_feature: "read_navigate",
   undo_last_action: "write_undoable",
+  career_consult: "read_navigate",
   out_of_scope: "read_navigate",
 };
 
@@ -497,9 +531,54 @@ function buildActionPlan(
       ];
     case "explain_feature":
       return [{ id: "answer", label: "Menjawab dari basis pengetahuan terverifikasi" }];
+    case "career_consult":
+      return [
+        { id: "rag", label: "Menelusuri referensi INTERNSYNC & persiapan magang" },
+        { id: "answer", label: "Menyusun saran praktis sesuai kondisimu" },
+      ];
     case "undo_last_action":
       return [{ id: "undo", label: "Mengembalikan perubahan data terakhir" }];
   }
+}
+
+function detectSecondaryActions(
+  raw: string,
+  norm: string,
+  primaryIntent: AssistantIntent,
+): SecondaryAction[] {
+  if (primaryIntent !== "career_consult" && primaryIntent !== "explain_feature") return [];
+  if (isPromptInjection(raw)) return [];
+
+  const actions: SecondaryAction[] = [];
+  if (
+    /\b(ubah|perbarui|ganti|isi|atur|set|tambah|masukkan)\b.*\b(profil|semester|ipk|prodi|skill|dokumen|tingkat\s+akhir)\b/i.test(
+      norm,
+    )
+  ) {
+    const slots = extractLocalSlots(raw, norm, "update_profile");
+    if (Object.keys(slots).length > 0) {
+      actions.push({
+        intent: "update_profile",
+        label: "Perbarui profil sekarang",
+        description: "Simpan perubahan profil yang kamu sebutkan (bisa diurungkan 1 klik).",
+        slots,
+        safetyLevel: "write_undoable",
+        targetRoute: "/akun#ringkasan-profil",
+      });
+    }
+  }
+  if (/\b(wawancara|interview|presentasi|sidang|grogi|latihan)\b/i.test(norm)) {
+    const slots = extractLocalSlots(raw, norm, "start_practice");
+    actions.push({
+      intent: "start_practice",
+      label: `Coba Ruang Latihan (${String(slots.scenario ?? "wawancara")})`,
+      description: "Simulasi tanya-jawab gratis tanpa menyimpan rekaman audio.",
+      slots,
+      safetyLevel: "read_navigate",
+      targetRoute: "/latihan",
+    });
+  }
+  return actions.slice(0, 3);
 }
 
 /**
@@ -516,8 +595,13 @@ export function parseUtteranceLocally(
   let intent: AssistantIntent = "out_of_scope";
   let confidence = 0.92;
   let alternatives: AssistantIntent[] = [];
+  let promptInjectionBlocked = false;
 
-  if (norm) {
+  if (isPromptInjection(raw) || isPromptInjection(norm)) {
+    intent = "out_of_scope";
+    confidence = 0.99;
+    promptInjectionBlocked = true;
+  } else if (norm) {
     const hasUrl = URL_RE.test(raw);
     const postingCueHits = (raw.match(POSTING_TEXT_CUES) ?? []).length;
 
@@ -579,6 +663,16 @@ export function parseUtteranceLocally(
         }
       }
 
+      if (
+        scores.career_consult >= 2.1 &&
+        /\b(curhat|bingung|grogi|minder|takut|cemas|tips|saran|strategi|mending|bedanya|perbedaan|cara\s+menjawab|cara\s+bikin|cara\s+urus|belum\s+punya\s+pengalaman|ipk\s+(?:kecil|rendah|pas[\s-]*pasan)|ditolak|ghosting)\b/i.test(
+          norm,
+        ) &&
+        !/\binternsync\b/i.test(norm)
+      ) {
+        scores.career_consult += 0.5;
+      }
+
       const oosHit = OOS_PATTERNS.some((re) => re.test(norm) || re.test(raw));
       const hasDomainCue = DOMAIN_CUES.test(norm) || DOMAIN_CUES.test(raw);
       const ranked = (
@@ -606,7 +700,7 @@ export function parseUtteranceLocally(
           0.96,
           0.52 + 0.14 * Math.min(bestScore, 3) + 0.08 * Math.min(margin, 2),
         );
-        if (secondScore >= bestScore * 0.85 && secondScore >= 1.5) {
+        if (secondScore >= bestScore * 0.85 && secondScore >= 1.5 && bestIntent !== "career_consult") {
           confidence = Math.min(confidence, 0.58);
         }
         confidence = Math.round(confidence * 10000) / 10000;
@@ -631,6 +725,10 @@ export function parseUtteranceLocally(
     ? Array.from(new Set<AssistantIntent>([intent, ...alternatives])).slice(0, 3)
     : [];
   const actionPlan = needsClarification ? [] : buildActionPlan(intent, slots);
+  const suggestedActions =
+    needsClarification || promptInjectionBlocked
+      ? []
+      : detectSecondaryActions(raw, norm, intent);
 
   return AssistantParseResultSchema.parse({
     intent,
@@ -642,5 +740,7 @@ export function parseUtteranceLocally(
     slots,
     safetyLevel,
     actionPlan,
+    suggestedActions,
+    promptInjectionBlocked,
   });
 }

@@ -95,7 +95,7 @@ export interface paths {
         put?: never;
         /**
          * Submit Feedback
-         * @description Record helpfulness feedback for extraction, eligibility, or practice.
+         * @description Record helpfulness feedback for extraction, eligibility, practice, or assistant.
          */
         post: operations["submit_feedback_v1_feedback_post"];
         delete?: never;
@@ -253,6 +253,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/assistant/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chat With Assistant
+         * @description Stream grounded internship consultation without ever sending user profile DB data.
+         */
+        post: operations["chat_with_assistant_v1_assistant_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/cron/reminders": {
         parameters: {
             query?: never;
@@ -328,6 +348,28 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AssistantChatRequest
+         * @description PII-safe consultation request. Never accepts or reads user profile DB records.
+         */
+        AssistantChatRequest: {
+            /** Message */
+            message: string;
+            /** History */
+            history?: components["schemas"]["AssistantHistoryTurn"][];
+            /** Active Route */
+            active_route?: string | null;
+        };
+        /** AssistantHistoryTurn */
+        AssistantHistoryTurn: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Content */
+            content: string;
+        };
         /** ConfirmRequest */
         ConfirmRequest: {
             /** Corrections */
@@ -607,7 +649,7 @@ export interface components {
              * Target Type
              * @enum {string}
              */
-            target_type: "extraction" | "eligibility" | "practice";
+            target_type: "extraction" | "eligibility" | "practice" | "assistant";
             /**
              * Target Id
              * Format: uuid
@@ -1659,6 +1701,54 @@ export interface operations {
                 };
             };
             /** @description rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description internal_error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    chat_with_assistant_v1_assistant_chat_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Aliran SSE konsultasi Asisten INTERNSYNC (event: thinking, sources, token, suggested_actions, done) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description rate_limited (maks 30/jam) */
             429: {
                 headers: {
                     [name: string]: unknown;
