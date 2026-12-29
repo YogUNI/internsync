@@ -258,12 +258,12 @@ export function AssistantShell() {
                     className="size-20 object-contain"
                   />
                   <h3 className="mt-3 font-display text-base font-semibold text-navy">
-                    Mau dibantu apa hari ini?
+                    Halo! Mau ngobrol atau dibantu apa hari ini?
                   </h3>
                   <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
-                    Ketik santai pakai bahasamu sendiri. Kamu bisa curhat atau tanya tips CV dan
-                    wawancara, memperbarui profil, mengecek tenggat dekat, memindah status papan,
-                    atau membedah teks lowongan langsung.
+                    Ketik bebas aja pakai bahasamu sendiri. Kamu bisa curhat atau tanya apa pun
+                    soal magang, CV, dan wawancara, atau langsung minta aku perbarui profil, cek
+                    tenggat dekat, dan rapikan papan lamaran.
                   </p>
 
                   <div className="mt-4 flex w-full flex-wrap justify-center gap-2">

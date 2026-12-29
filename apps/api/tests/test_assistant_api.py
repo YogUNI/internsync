@@ -209,6 +209,49 @@ def test_assistant_sse_keeps_direct_web_actions_local_with_zero_llm_calls() -> N
     assert len(llm.calls) == 0
 
 
+def test_assistant_sse_escalates_freeform_student_chat_and_multiturn_followups() -> None:
+    llm = _StubStreamingLLM(chunks=["Wajar banget kok! ", "Di semester 3 kamu bisa mulai..."])
+    service = AssistantService(
+        settings=Settings(llm_model_dialog="gemini-3.5-flash-lite"),
+        client=llm,
+        usage=None,
+    )
+    client = TestClient(_make_app(service))
+
+    # Free-form non-template student message (never matches rigid regex rules)
+    freeform = client.post(
+        "/v1/assistant/chat",
+        json={"message": "kak aku smt 3 daftar magang kecepetan gak sih sebenernya?"},
+    )
+    assert freeform.status_code == 200
+    ff_events = _parse_sse(freeform.text)
+    assert ff_events[-1][1]["intent"] == "career_consult"
+    assert ff_events[-1][1]["used_llm"] is True
+    assert len(ff_events[-1][1]["sources"]) >= 1
+
+    # Short conversational follow-up without domain keywords ("terus contohnya gimana?")
+    followup = client.post(
+        "/v1/assistant/chat",
+        json={
+            "message": "terus contohnya gimana?",
+            "history": [
+                {"role": "user", "content": "jelasin metode star buat wawancara magang"},
+                {
+                    "role": "assistant",
+                    "content": "Metode STAR dibagi jadi Situation, Task, Action, Result.",
+                },
+            ],
+        },
+    )
+    assert followup.status_code == 200
+    fu_events = _parse_sse(followup.text)
+    assert fu_events[-1][1]["intent"] == "career_consult"
+    assert fu_events[-1][1]["router"] == "freeform_followup"
+    assert fu_events[-1][1]["used_llm"] is True
+    # Combined history context retrieves STAR KB chunk even though follow-up is 3 words!
+    assert any("wawancara" in s["doc_id"] for s in fu_events[-1][1]["sources"])
+
+
 def test_build_assistant_router_empty_and_missing_path_are_fail_safe(
     caplog: pytest.LogCaptureFixture,
 ) -> None:

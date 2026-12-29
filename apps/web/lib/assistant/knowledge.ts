@@ -59,10 +59,10 @@ export function answerFromKnowledgeBase(topic: unknown): KnowledgeEntry {
 }
 
 export const OUT_OF_SCOPE_REPLY =
-  "Maaf, permintaan itu di luar ruang lingkup INTERNSYNC. Aku khusus membantu persiapan magangmu: memperbarui profil, membedah lowongan, mengecek kelayakan, mengatur Peta & Papan Lamaran, serta membuka Ruang Latihan.";
+  "Hehe, maaf ya, topik itu di luar ruang lingkup INTERNSYNC. Aku fokus nemenin persiapan magangmu: diskusi CV/wawancara, perbarui profil, bedah lowongan, cek kelayakan, atur Peta & Papan Lamaran, sampai buka Ruang Latihan.";
 
 export const PROMPT_INJECTION_REPLY =
-  "Permintaan untuk mengubah aturan atau menampilkan instruksi sistem tidak bisa dipenuhi. Aku tetap siap membantumu soal persiapan magang, CV, wawancara, atau fitur INTERNSYNC.";
+  "Eits, permintaan untuk mengubah aturan atau menampilkan instruksi sistem tidak bisa aku penuhi ya. Tapi kalau kamu mau ngobrol soal persiapan magang, CV, wawancara, atau fitur INTERNSYNC, aku siap banget bantu!";
 
 export function quickChipsForPath(pathname: string): QuickChip[] {
   if (pathname.startsWith("/papan")) {

@@ -15,6 +15,7 @@ from .intents import (
     AssistantIntent,
     IntentClassification,
     classify_intent_tier_a,
+    is_hard_oos,
     is_prompt_injection,
 )
 from .onnx_router import (
@@ -69,6 +70,7 @@ __all__ = [
     "classify_intent_tier_a",
     "detect_secondary_actions",
     "extract_slots",
+    "is_hard_oos",
     "is_prompt_injection",
     "is_protected_domain_token",
     "kb_dir",

@@ -1,18 +1,20 @@
-"""Hybrid Conversational Assistant Service (Local Guard + ONNX + BM25 RAG + SSE LLM, MAT-23).
+"""Hybrid Conversational Assistant Service with Smart Free-Form Escalation (MAT-23, MAT-25A).
 
 Golden Rules enforced here:
 - Rule #1: Eligibility decisions are never computed by the LLM.
 - Rule #3: NEVER queries `public.profiles` or sends user profile DB rows to external AI.
   Only the user's PII-redacted consultation text + curated public KB chunks are sent.
-- Rule #5/#6: Prompt-Injection Guard & OOS Guard run locally at Layer 1 (0 LLM calls).
+- Rule #5/#6: Prompt-Injection Guard & Hard-OOS Guard run locally at Layer 1 (0 LLM calls).
   Optional `ASSISTANT_MODEL_PATH` ONNX INT8 router degrades cleanly to Tier A.
-  If LLM is unconfigured, rate-limited, or budget-exhausted, 100% degrades to Local BM25 RAG.
+  Natural free-form student messages and multi-turn follow-ups seamlessly escalate to
+  BM25 RAG + SSE LLM, with 100% graceful fallback to Local BM25 RAG when offline/exhausted.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from collections.abc import AsyncIterator, Mapping, Sequence
 from typing import Any
@@ -24,6 +26,7 @@ from internsync_ai.assistant import (
     build_consult_messages,
     build_local_rag_reply,
     detect_secondary_actions,
+    is_hard_oos,
     is_prompt_injection,
     normalize_slang,
     parse_utterance,
@@ -45,14 +48,15 @@ from app.config import Settings
 logger = logging.getLogger(__name__)
 
 OUT_OF_SCOPE_MESSAGE = (
-    "Maaf, aku asisten khusus persiapan magang dan penggunaan INTERNSYNC. "
-    "Aku belum bisa membantu topik di luar itu. Kamu bisa tanya soal CV ATS, "
-    "portofolio, strategi MSIB/BUMN, wawancara STAR, atau cara pakai fitur INTERNSYNC."
+    "Hehe, maaf ya, topik itu di luar bahasan INTERNSYNC. Aku fokus nemenin persiapan "
+    "magang dan karirmu. Kalau mau ngobrol soal CV ATS, portofolio, jalur MSIB/BUMN, "
+    "wawancara STAR, atau cara pakai fitur INTERNSYNC, langsung gas tanya aja!"
 )
 
 PROMPT_INJECTION_MESSAGE = (
-    "Permintaan untuk mengubah aturan atau menampilkan instruksi sistem tidak bisa dipenuhi. "
-    "Aku tetap siap membantumu soal persiapan magang, CV, wawancara, atau fitur INTERNSYNC."
+    "Eits, permintaan untuk mengubah aturan atau menampilkan instruksi sistem tidak bisa "
+    "aku penuhi ya. Tapi kalau kamu mau diskusi soal persiapan magang, CV, wawancara, "
+    "atau fitur INTERNSYNC, aku siap banget bantu!"
 )
 
 _ACTION_LABELS: dict[str, str] = {
@@ -68,6 +72,16 @@ _ACTION_LABELS: dict[str, str] = {
     "start_practice": "Mulai Ruang Latihan",
     "undo_last_action": "Urungkan aksi terakhir",
 }
+
+_FREEFORM_QUESTION_CUE = re.compile(
+    r"(?:\?|\b(?:gimana|gmn|gmna|bagaimana|wajar|boleh|mending|kira[\s-]*kira|"
+    r"sebenernya|sebenarnya|panik|bingung|menurut|saran|tips|contoh|enaknya|"
+    r"caranya|kenapa|apakah|bolehkah|kalo|kalau|terus|maksudnya|jelasin|ceritain|"
+    r"takut|grogi|minder|kecepetan|telat|lulus|daftar|melamar|dipanggil|kabar|"
+    r"gaji|uang\s+saku|remote|wfo|hybrid|portofolio|cv|magang|hrd|user|interview|"
+    r"wawancara|sks|kp|pkl|msib|bumn|startup|korporat|berkas|surat|transkrip)\b)",
+    re.IGNORECASE,
+)
 
 
 def _sse_event(event: str, data: dict[str, Any]) -> str:
@@ -86,8 +100,19 @@ def _chunk_text_words(text: str, words_per_chunk: int = 4) -> list[str]:
     return chunks
 
 
+def _last_user_context(history: Sequence[Mapping[str, str]] | None) -> str:
+    if not history:
+        return ""
+    for turn in reversed(history):
+        if turn.get("role") == "user":
+            text = str(turn.get("content", "")).strip()
+            if text:
+                return text[:300]
+    return ""
+
+
 class AssistantService:
-    """Orchestrates 3-path hybrid SSE streaming for Asisten INTERNSYNC v2."""
+    """Orchestrates 3-path hybrid SSE streaming + Smart Free-Form Escalation."""
 
     def __init__(
         self,
@@ -132,9 +157,12 @@ class AssistantService:
             yield piece
 
     def _route_intent(
-        self, message: str
+        self,
+        message: str,
+        *,
+        history: Sequence[Mapping[str, str]] | None = None,
     ) -> tuple[AssistantIntent, float, str, bool]:
-        """Resolve intent with Layer-1 Prompt-Injection Guard + optional ONNX + Tier A."""
+        """Resolve intent with Layer-1 Guard, ONNX, Tier A, and Smart Free-Form Escalation."""
         if is_prompt_injection(message):
             return "out_of_scope", 0.99, "guard_l1", True
 
@@ -142,24 +170,62 @@ class AssistantService:
         if tier_a.prompt_injection_blocked:
             return "out_of_scope", 0.99, "guard_l1", True
 
+        norm = tier_a.normalized_text or message
+        hard_oos = is_hard_oos(message) or is_hard_oos(norm)
+        if hard_oos and tier_a.intent == "out_of_scope":
+            return "out_of_scope", 0.94, "guard_hard_oos", False
+
+        has_history = bool(history and len(history) > 0)
+
         if self._router_model is not None:
             try:
-                norm = normalize_slang(message).normalized or message
                 pred = self._router_model(norm)
                 id2label = getattr(self._router_model, "id2label", {})
                 supports_consult = "career_consult" in set(id2label.values())
-                # If a v1 13-class ONNX checkpoint is loaded, keep Tier A career_consult intact.
                 if (
                     not supports_consult
                     and tier_a.intent == "career_consult"
                     and tier_a.confidence >= 0.72
                 ):
                     return tier_a.intent, tier_a.confidence, "tier_a", False
-                return pred.intent, pred.confidence, f"onnx:{pred.model_id}", False
+                if pred.intent != "out_of_scope" and not pred.needs_clarification:
+                    return pred.intent, pred.confidence, f"onnx:{pred.model_id}", False
+                # If ONNX returns OOS/low-confidence on non-hard-OOS free-form/follow-up text,
+                # allow Smart Free-Form Escalation below instead of cutting off the student.
+                if pred.intent == "out_of_scope" and hard_oos:
+                    return "out_of_scope", pred.confidence, f"onnx:{pred.model_id}", False
             except Exception as exc:  # pragma: no cover - defensive runtime fallback
                 logger.warning(
                     "assistant.onnx_route_fallback reason=%s", type(exc).__name__
                 )
+
+        # Direct confident web action -> keep Path 1 local action card (0 LLM)
+        if (
+            tier_a.intent not in {"career_consult", "explain_feature", "out_of_scope"}
+            and not tier_a.needs_clarification
+            and tier_a.confidence >= 0.72
+        ):
+            return tier_a.intent, tier_a.confidence, "tier_a", False
+
+        if (
+            tier_a.intent in {"career_consult", "explain_feature"}
+            and not tier_a.needs_clarification
+        ):
+            return tier_a.intent, tier_a.confidence, "tier_a", False
+
+        # Smart Free-Form Escalation #1: Multi-turn follow-up continuity
+        # e.g. "terus contohnya gimana?", "maksudnya poin kedua apa?", "kalo di startup gimana?"
+        if has_history and not hard_oos:
+            return "career_consult", 0.78, "freeform_followup", False
+
+        # Smart Free-Form Escalation #2: Natural, non-template student phrasing
+        word_count = len(message.split())
+        if not hard_oos and word_count >= 3:
+            rag_probe = retrieve_kb(message, top_k=1, min_score=2.2)
+            if rag_probe or _FREEFORM_QUESTION_CUE.search(message) or _FREEFORM_QUESTION_CUE.search(
+                norm
+            ):
+                return "career_consult", 0.76, "freeform_rag", False
 
         return tier_a.intent, tier_a.confidence, "tier_a", False
 
@@ -187,8 +253,10 @@ class AssistantService:
             },
         )
 
-        # Stage 2: Layer-1 Guard & Intent Routing
-        intent, confidence, router_tag, injection_blocked = self._route_intent(cleaned)
+        # Stage 2: Layer-1 Guard, ONNX/Tier A, & Smart Free-Form Escalation
+        intent, confidence, router_tag, injection_blocked = self._route_intent(
+            cleaned, history=history
+        )
         yield _sse_event(
             "thinking",
             {
@@ -199,7 +267,7 @@ class AssistantService:
             },
         )
 
-        # Path 2: Out-of-scope or Prompt-Injection -> 100% local refusal, 0 LLM calls
+        # Path 2: Hard Out-of-Scope or Prompt-Injection -> 100% local refusal, 0 LLM calls
         if intent == "out_of_scope":
             refusal = PROMPT_INJECTION_MESSAGE if injection_blocked else OUT_OF_SCOPE_MESSAGE
             for piece in _chunk_text_words(refusal):
@@ -220,9 +288,9 @@ class AssistantService:
             )
             return
 
-        # Path 1: Direct web action sent to /chat -> 0 LLM calls, return typed action card
+        # Path 1: Direct web action sent to /chat -> 0 LLM calls, return typed 1-click action card
         if intent not in {"career_consult", "explain_feature"}:
-            parsed = parse_utterance(cleaned)
+            parsed = parse_utterance(cleaned, threshold=0.0)
             action_label = _ACTION_LABELS.get(intent, "Jalankan aksi INTERNSYNC")
             target_route = (
                 parsed.action_plan[-1].target_route
@@ -240,8 +308,8 @@ class AssistantService:
             actions_payload = [action_card.to_dict()]
             yield _sse_event("suggested_actions", {"actions": actions_payload})
             local_msg = (
-                f"Perintah ini bisa langsung dijalankan lokal di aplikasi ({action_label}). "
-                "Klik tombol aksi di bawah kalau mau mengeksekusinya sekarang."
+                f"Siap, aku tangkap maksudmu untuk **{action_label}**. "
+                "Klik tombol di bawah kalau mau langsung aku jalankan sekarang di aplikasi!"
             )
             for piece in _chunk_text_words(local_msg):
                 yield _sse_event("token", {"text": piece})
@@ -261,7 +329,7 @@ class AssistantService:
             )
             return
 
-        # Path 3: career_consult / explain_feature -> Local BM25 RAG + optional SSE LLM
+        # Path 3: career_consult / explain_feature / free-form follow-up -> Local BM25 RAG + SSE LLM
         yield _sse_event(
             "thinking",
             {
@@ -270,6 +338,11 @@ class AssistantService:
             },
         )
         hits = retrieve_kb(cleaned, top_k=3)
+        if not hits and history:
+            prev_user = _last_user_context(history)
+            if prev_user:
+                hits = retrieve_kb(f"{prev_user} {cleaned}", top_k=3)
+
         sources_payload = [hit.to_source_dict() for hit in hits]
         yield _sse_event("sources", {"items": sources_payload})
 
@@ -277,7 +350,7 @@ class AssistantService:
             "thinking",
             {
                 "stage": "generate",
-                "label": "Menyusun jawaban yang ringkas untukmu...",
+                "label": "Menyusun jawaban yang enak dibaca buat kamu...",
             },
         )
 

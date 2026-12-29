@@ -37,8 +37,50 @@ import {
   type UndoPayload,
 } from "@/lib/assistant/action-executor";
 import { PROMPT_INJECTION_REPLY } from "@/lib/assistant/knowledge";
-import { parseUtteranceLocally } from "@/lib/assistant/local-engine";
+import { isHardOos, parseUtteranceLocally } from "@/lib/assistant/local-engine";
 import { createClient } from "@/lib/supabase/client";
+
+const LOCAL_ACTION_CONFIDENCE_THRESHOLD = 0.72;
+
+function shouldEscalateToServer(
+  rawText: string,
+  parsed: AssistantParseResult,
+  hasActiveConsultation: boolean,
+): boolean {
+  if (parsed.promptInjectionBlocked) return false;
+
+  const hardOos = isHardOos(rawText) || isHardOos(parsed.normalizedText);
+  if (hardOos && parsed.intent === "out_of_scope") return false;
+
+  // Confident direct web action (12 intents + explain_feature) -> instant < 2 ms local execution (0 LLM)
+  const isLocalActionIntent =
+    parsed.intent !== "career_consult" && parsed.intent !== "out_of_scope";
+  if (
+    isLocalActionIntent &&
+    !parsed.needsClarification &&
+    parsed.confidence >= LOCAL_ACTION_CONFIDENCE_THRESHOLD
+  ) {
+    return false;
+  }
+
+  // Explicit consultation intent -> always stream from server RAG + LLM
+  if (parsed.intent === "career_consult" && !parsed.needsClarification) {
+    return true;
+  }
+
+  // Multi-turn follow-up continuity inside an active consultation thread
+  if (hasActiveConsultation && !hardOos) {
+    return true;
+  }
+
+  // Natural free-form student typing (>= 3 words, not hard OOS, not confident local action)
+  const wordCount = rawText.trim().split(/\s+/).filter(Boolean).length;
+  if (!hardOos && wordCount >= 3) {
+    return true;
+  }
+
+  return false;
+}
 
 export type AssistantViewMode = "popout" | "fullscreen";
 
@@ -136,13 +178,13 @@ function collectConsultationHistory(messages: AssistantMessage[]): AssistantHist
 function buildOfflineConsultationReply(parsed: AssistantParseResult): string {
   const actionsHint =
     parsed.suggestedActions.length > 0
-      ? "\n\nKamu juga bisa langsung menjalankan aksi yang kusiapkan di kartu bawah."
+      ? "\n\nKalau mau langsung eksekusi di aplikasi, kamu bisa klik kartu aksi di bawah ya."
       : "";
   return (
-    "Koneksi ke layanan konsultasi sedang tidak terjangkau, jadi aku bantu secara lokal dulu.\n\n" +
-    "- Mulai dari melengkapi profil atau unggah CV PDF secara lokal di `/akun`.\n" +
-    "- Tempel lowongan incaran di `/beranda` untuk membedah 17 syarat dan mengecek kelayakan deterministik.\n" +
-    "- Latih jawaban metode STAR tanpa menyimpan audio di `/latihan`." +
+    "Lagi belum tersambung ke server konsultasi nih, jadi aku bantu secara lokal dulu ya!\n\n" +
+    "- Cek dan rapikan profil atau unggah CV PDF secara lokal di `/akun`.\n" +
+    "- Tempel lowongan incaran di `/beranda` biar 17 syaratnya kebedah rapi plus cek kelayakan deterministik.\n" +
+    "- Latihan wawancara metode STAR tanpa simpan rekaman suara di `/latihan`." +
     actionsHint
   );
 }
@@ -375,6 +417,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       rawText: string,
       activePath: string,
       priorMessages: AssistantMessage[] = [],
+      forceConsult = false,
     ) => {
       if (parsed.promptInjectionBlocked) {
         setMessages((prev) =>
@@ -397,6 +440,37 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
                 }
               : m,
           ),
+        );
+        return;
+      }
+
+      // Path 3: career_consult or Smart Free-Form Escalation / Follow-Up -> SSE via /v1/assistant/chat
+      if (forceConsult || (parsed.intent === "career_consult" && !parsed.needsClarification)) {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId
+              ? {
+                  ...m,
+                  text: "",
+                  isConsultation: true,
+                  isStreaming: true,
+                  steps: undefined,
+                  thinkingStages: [
+                    {
+                      stage: "connect",
+                      label: "Lagi baca pesanmu dan nyari referensi yang pas...",
+                    },
+                  ],
+                }
+              : m,
+          ),
+        );
+        await runConsultationStream(
+          assistantId,
+          rawText,
+          parsed,
+          activePath,
+          priorMessages,
         );
         return;
       }
@@ -425,37 +499,6 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
                 }
               : m,
           ),
-        );
-        return;
-      }
-
-      // Path 3: career_consult -> SSE streaming via POST /v1/assistant/chat (RAG + fallback)
-      if (parsed.intent === "career_consult") {
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.id === assistantId
-              ? {
-                  ...m,
-                  text: "",
-                  isConsultation: true,
-                  isStreaming: true,
-                  steps: undefined,
-                  thinkingStages: [
-                    {
-                      stage: "connect",
-                      label: "Menghubungkan ke basis referensi magang...",
-                    },
-                  ],
-                }
-              : m,
-          ),
-        );
-        await runConsultationStream(
-          assistantId,
-          rawText,
-          parsed,
-          activePath,
-          priorMessages,
         );
         return;
       }
@@ -518,10 +561,9 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       const priorMessages = messagesRef.current;
 
       const parsed = parseUtteranceLocally(trimmed);
-      const isConsult =
-        parsed.intent === "career_consult" &&
-        !parsed.needsClarification &&
-        !parsed.promptInjectionBlocked;
+      const lastAssistant = [...priorMessages].reverse().find((m) => m.role === "assistant");
+      const hasActiveConsultation = Boolean(lastAssistant?.isConsultation);
+      const isConsult = shouldEscalateToServer(trimmed, parsed, hasActiveConsultation);
 
       setMessages((prev) => [
         ...prev,
@@ -545,7 +587,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
 
       setBusy(true);
       try {
-        await runParsed(assistantId, parsed, trimmed, activePath, priorMessages);
+        await runParsed(assistantId, parsed, trimmed, activePath, priorMessages, isConsult);
       } finally {
         setBusy(false);
       }

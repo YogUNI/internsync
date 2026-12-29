@@ -46,6 +46,11 @@ const OOS_PATTERNS: RegExp[] = [
   /\b(pacar|curhat\s+cinta|gebetan|jokes|lelucon|tebak\s*tebakan)\b/i,
 ];
 
+export function isHardOos(text: string): boolean {
+  if (!text || !text.trim()) return false;
+  return OOS_PATTERNS.some((re) => re.test(text));
+}
+
 const DOMAIN_CUES =
   /\b(magang|lowongan|lamaran|kelayakan|layak|papan|peta|tugas|tenggat|profil|semester|ipk|prodi|skill|portofolio|dokumen|wawancara|sidang|presentasi|latihan|privasi|beranda|pengalaman|proyek|internsync|cv|transkrip|khs|dilamar|tersimpan|persiapan|ditarik|batal|urungkan|msib|bumn|magenta|hrd|rekruter|karir|karier|ats|star|linkedin|sks|kp|pkl)\b/i;
 
@@ -661,6 +666,18 @@ export function parseUtteranceLocally(
         } else if (/\b(sudah\s+selesai|tandai\s+selesai)\b/i.test(norm)) {
           scores.toggle_task += 0.7;
         }
+      }
+
+      if (
+        scores.update_profile > 0 &&
+        !/\b(ubah|perbarui|ganti|edit|set|isi|tambah|masukkan|simpan|atur)\b/i.test(norm) &&
+        /(?:\?|\b(?:kecepetan|terlalu\s+cepat|wajar|boleh\s+(?:tidak|gak|ga)|mending|menurut|mulai\s+dari\s+mana|masih\s+bisa|bisa\s+lolos|tips|saran|bingung|takut|grogi|sebenernya|sebenarnya)\b)/i.test(
+          `${raw} ${norm}`,
+        ) &&
+        scores.check_eligibility < 1.8
+      ) {
+        scores.update_profile *= 0.35;
+        scores.career_consult = Math.max(scores.career_consult, 2.3);
       }
 
       if (

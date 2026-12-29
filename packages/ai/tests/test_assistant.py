@@ -14,6 +14,7 @@ from internsync_ai.assistant import (
     build_consult_messages,
     build_local_rag_reply,
     detect_secondary_actions,
+    is_hard_oos,
     is_prompt_injection,
     is_protected_domain_token,
     load_assistant_onnx_router,
@@ -192,6 +193,14 @@ def test_prompt_injection_guard_blocks_jailbreaks_at_layer_1() -> None:
         assert parsed.prompt_injection_blocked is True
         assert parsed.confidence >= 0.99
         assert parsed.suggested_actions == ()
+
+
+def test_is_hard_oos_separates_explicit_offtopic_from_freeform_student_chat() -> None:
+    assert is_hard_oos("berapa harga bitcoin hari ini?") is True
+    assert is_hard_oos("resep nasi goreng enak dong") is True
+    assert is_hard_oos("kak aku smt 3 daftar magang kecepetan gak sih sebenernya?") is False
+    assert is_hard_oos("terus contohnya gimana?") is False
+    assert is_hard_oos("udah ngirim 20 berkas tapi belum dipanggil wajar ga?") is False
 
 
 def test_multi_intent_bridge_detects_secondary_actions_alongside_curhat() -> None:
