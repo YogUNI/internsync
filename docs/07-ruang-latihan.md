@@ -1,6 +1,6 @@
 # 07 — Ruang Latihan (fitur tambahan)
 
-Latihan interview, sidang tugas akhir, atau presentasi dengan **penguji virtual berkarakter** yang mendengarkan jawaban mahasiswa dan bertanya lanjutan. Dibangun **bertahap setelah MVP berjalan** (keputusan D9). Setiap tahap harus bisa dirilis sendiri.
+Latihan wawancara magang atau presentasi studi kasus magang dengan **penguji virtual berkarakter** yang mendengarkan jawaban mahasiswa dan bertanya lanjutan. Dibangun **bertahap setelah MVP berjalan** (keputusan D9). Setiap tahap harus bisa dirilis sendiri. *(Catatan pembaruan 2026-12-29 / Batch G1.1: skenario "Sidang tugas akhir / skripsi" dihapus agar Ruang Latihan 100% fokus pada kesiapan magang mahasiswa.)*
 
 ## 1. Tahap
 | Tahap | Isi | Penerimaan |
@@ -31,11 +31,11 @@ Komponen: `AvatarStage` (React Three Fiber atau canvas 2D), `useSpeechRecognitio
 - Ukur WER pada 20 rekaman contoh bahasa Indonesia (aksen beragam) sebelum menjanjikan akurasi.
 
 ## 5. Dialog dan penilaian
-- **Persona dan gaya:** `prompts/interviewer.md` (basis + persona wawancara/sidang/presentasi + modifikasi gaya ramah/standar/tegas).
+- **Persona dan gaya:** `prompts/interviewer.md` (basis + persona wawancara magang & presentasi studi kasus magang + modifikasi gaya ramah/standar/tegas).
 - **Bank pertanyaan:** ambil dari `requirements` posting bila ada (keterampilan wajib, tanggung jawab), jika tidak pakai bank umum per situasi. Maksimal 3 pertanyaan inti dan 1 pertanyaan lanjutan per jawaban.
 - **Aturan LLM:** satu pertanyaan per giliran; tidak menilai pribadi/penampilan/aksen; tidak meminta data pribadi; bahasa Indonesia; singkat (≤ 40 kata).
-- **Metrik klien:** `wpm = kata / menit bicara`; `fillers` = pencocokan leksikon (`eee, emm, anu, jadi, nah, apa ya, gitu, kayak, ehm`) pada transkrip; `pauses` = jeda > 1,2 detik antar kata/kalimat (berdasarkan stempel waktu hasil sementara atau VAD); `duration_s`.
-- **Struktur jawaban (LLM berskema, `prompts/rubric.md`):** wawancara → STAR (Situasi, Tugas, Aksi, Hasil); sidang → Pertanyaan, Metode, Hasil, Keterbatasan; presentasi → Pesan, Bukti, Ajakan. Keluaran: skor per bagian (0/1), catatan, satu saran paling berdampak.
+- **Metrik klien:** `wpm = kata / menit bicara`; `fillers` = pencocokan leksikon (`eee, emm, anu, jadi, nah, apa ya, gitu, kayak, ehm`) sadar konteks pada transkrip; `pauses` = jeda > 1,2 detik antar kata/kalimat (berdasarkan stempel waktu hasil sementara atau VAD); `duration_s`.
+- **Struktur jawaban (LLM berskema, `prompts/rubric.md`):** wawancara magang → STAR (Situasi, Tugas, Aksi, Hasil); presentasi studi kasus magang → Pesan utama, Bukti/data, Ajakan. Keluaran: skor per bagian (0/1), catatan, satu saran paling berdampak.
 - **Rangkuman:** tempo, jeda, kata pengisi, struktur, saran. Penilaian hanya soal cara menyampaikan dan struktur jawaban. **Dilarang** menilai kepribadian, kecerdasan, atau kelayakan seseorang.
 
 ## 6. Suara balik (TTS)
