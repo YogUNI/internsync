@@ -161,7 +161,8 @@ test.describe("Tahap 6 Batch F4 — E2E Otak Asisten INTERNSYNC", () => {
     });
     expect(login.ok).toBeTruthy();
     const session = await login.json();
-    authCookies = sessionCookiesFor(supa.url, session, "127.0.0.1");
+    const cookieHost = new URL(process.env.E2E_BASE_URL ?? "http://127.0.0.1:3005").hostname;
+    authCookies = sessionCookiesFor(supa.url, session, cookieHost);
   });
 
   test.afterAll(async () => {
@@ -295,6 +296,82 @@ test.describe("Tahap 6 Batch F4 — E2E Otak Asisten INTERNSYNC", () => {
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
     await expect(page.getByTestId("assistant-launcher")).toBeVisible();
+
+    await context.close();
+  });
+
+  test("streams live SSE consultation (Thinking, RAG sources, 1-click Suggested Action, private feedback) with axe 0", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      reducedMotion: "reduce",
+    });
+    await context.addCookies(authCookies);
+    const page = await context.newPage();
+    const jsErrors: string[] = [];
+    page.on("pageerror", (err) => jsErrors.push(err.message));
+
+    await page.goto("/beranda", { waitUntil: "networkidle" });
+    await page.getByTestId("assistant-launcher").click();
+    const panel = page.getByTestId("assistant-panel");
+    await expect(panel).toBeVisible();
+
+    // Send a multi-intent consultation message hitting live POST /v1/assistant/chat (SSE)
+    await page
+      .getByTestId("assistant-input")
+      .fill("gw grogi banget besok wawancara, minta tips metode star dong");
+    await page.getByTestId("assistant-send").click();
+
+    await expect(page.getByTestId("assistant-thinking-toggle")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByLabel("Sumber referensi RAG")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("suggested-action-start_practice")).toBeVisible({
+      timeout: 15_000,
+    });
+
+    // Toggle thinking accordion open to verify staged reasoning list
+    await page.getByTestId("assistant-thinking-toggle").click();
+    await expect(page.getByLabel("Tahap berpikir asisten")).toBeVisible();
+
+    // Submit private thumbs-up feedback (vote + intent/doc_id only)
+    await page.getByTestId("assistant-feedback-up").click();
+    await expect(page.getByText(/Terima kasih atas masukanmu/i)).toBeVisible();
+
+    if (process.env.E2E_SCREENSHOT_DIR) {
+      fs.mkdirSync(process.env.E2E_SCREENSHOT_DIR, { recursive: true });
+      await page.screenshot({
+        path: path.join(process.env.E2E_SCREENSHOT_DIR, "f6-desktop-popout.png"),
+      });
+      await page.getByTestId("assistant-mode-toggle").click();
+      await page.screenshot({
+        path: path.join(process.env.E2E_SCREENSHOT_DIR, "f6-desktop-fullscreen.png"),
+      });
+      await page.getByTestId("assistant-mode-toggle").click();
+    }
+
+    const axeLive = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+    expect(axeLive.violations).toEqual([]);
+    expect(jsErrors).toEqual([]);
+
+    // Verify mobile 390px view on the same live consultation reply
+    if (process.env.E2E_SCREENSHOT_DIR) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      const mobileOvX = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(mobileOvX).toBe(0);
+      await page.screenshot({
+        path: path.join(process.env.E2E_SCREENSHOT_DIR, "f6-mobile-popout.png"),
+      });
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
+
+    // Click 1-click Suggested Action card -> opens /latihan seamlessly
+    await page
+      .getByTestId("suggested-action-start_practice")
+      .getByRole("button", { name: "Jalankan" })
+      .click();
+    await page.waitForURL("**/latihan**", { timeout: 10_000 });
 
     await context.close();
   });

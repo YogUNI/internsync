@@ -6,6 +6,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -14,6 +15,15 @@ import {
 
 import { triggerRouteTransition } from "@/components/layout/route-transition-loader";
 import {
+  streamAssistantChat,
+  type AssistantHistoryTurn,
+  type AssistantRagSource,
+  type AssistantSuggestedActionPayload,
+  type AssistantThinkingEvent,
+} from "@/lib/api/assistant";
+import { submitFeedback } from "@/lib/api/client";
+import {
+  AssistantParseResultSchema,
   type AssistantIntent,
   type AssistantParseResult,
   type SlangReplacement,
@@ -26,6 +36,7 @@ import {
   type PendingConfirmation,
   type UndoPayload,
 } from "@/lib/assistant/action-executor";
+import { PROMPT_INJECTION_REPLY } from "@/lib/assistant/knowledge";
 import { parseUtteranceLocally } from "@/lib/assistant/local-engine";
 import { createClient } from "@/lib/supabase/client";
 
@@ -49,24 +60,43 @@ export type AssistantMessage = {
   clarificationOptions?: AssistantIntent[];
   rawPrompt?: string;
   isBusy?: boolean;
+  // Asisten v2 (MAT-24): SSE thinking, streaming, RAG sources, 1-click suggested actions, feedback
+  isConsultation?: boolean;
+  isStreaming?: boolean;
+  thinkingStages?: AssistantThinkingEvent[];
+  sources?: AssistantRagSource[];
+  suggestedActions?: AssistantSuggestedActionPayload[];
+  executedActionIndexes?: number[];
+  usedLlm?: boolean;
+  fallbackMode?: string | null;
+  feedbackChoice?: "up" | "down" | null;
+  feedbackNote?: string | null;
 };
 
 type AssistantContextValue = {
   isOpen: boolean;
   mode: AssistantViewMode;
   busy: boolean;
+  streaming: boolean;
   messages: AssistantMessage[];
   open: (nextMode?: AssistantViewMode) => void;
   close: () => void;
   toggleOpen: () => void;
   toggleMode: () => void;
   resetChat: () => void;
+  stopStreaming: () => void;
   sendMessage: (rawText: string, currentPathname?: string) => Promise<void>;
   pickClarification: (
     messageId: string,
     intent: AssistantIntent,
     currentPathname?: string,
   ) => Promise<void>;
+  runSuggestedAction: (
+    messageId: string,
+    actionIndex: number,
+    currentPathname?: string,
+  ) => Promise<void>;
+  sendFeedback: (messageId: string, helpful: boolean) => Promise<void>;
   triggerUndo: (messageId: string) => Promise<void>;
   resolveConfirmation: (messageId: string, confirm: boolean) => Promise<void>;
   navigateTo: (href: string) => void;
@@ -76,6 +106,45 @@ const AssistantContext = createContext<AssistantContextValue | null>(null);
 
 function makeId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function makeUuid(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  const hex = (n: number) =>
+    Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join("");
+  return `${hex(8)}-${hex(4)}-4${hex(3)}-a${hex(3)}-${hex(12)}`;
+}
+
+function collectConsultationHistory(messages: AssistantMessage[]): AssistantHistoryTurn[] {
+  const turns: AssistantHistoryTurn[] = [];
+  for (const msg of messages) {
+    if (msg.isBusy || !msg.text.trim()) continue;
+    // Skip internal profile/action mutation logs so zero profile details enter consultation history
+    if (msg.role === "assistant" && !msg.isConsultation && msg.steps && msg.steps.length > 0) {
+      continue;
+    }
+    turns.push({
+      role: msg.role,
+      content: msg.text.slice(0, 800),
+    });
+  }
+  return turns.slice(-6);
+}
+
+function buildOfflineConsultationReply(parsed: AssistantParseResult): string {
+  const actionsHint =
+    parsed.suggestedActions.length > 0
+      ? "\n\nKamu juga bisa langsung menjalankan aksi yang kusiapkan di kartu bawah."
+      : "";
+  return (
+    "Koneksi ke layanan konsultasi sedang tidak terjangkau, jadi aku bantu secara lokal dulu.\n\n" +
+    "- Mulai dari melengkapi profil atau unggah CV PDF secara lokal di `/akun`.\n" +
+    "- Tempel lowongan incaran di `/beranda` untuk membedah 17 syarat dan mengecek kelayakan deterministik.\n" +
+    "- Latih jawaban metode STAR tanpa menyimpan audio di `/latihan`." +
+    actionsHint
+  );
 }
 
 export function AssistantProvider({ children }: { children: ReactNode }) {
@@ -92,8 +161,14 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const [mode, setMode] = useState<AssistantViewMode>("popout");
   const [busy, setBusy] = useState(false);
+  const [streaming, setStreaming] = useState(false);
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
+  const messagesRef = useRef<AssistantMessage[]>([]);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
   const lastUndoRef = useRef<UndoPayload | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const getActivePath = useCallback((explicitPath?: string): string => {
     if (explicitPath) return explicitPath;
@@ -135,10 +210,163 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     setMode((prev) => (prev === "popout" ? "fullscreen" : "popout"));
   }, []);
 
+  const stopStreaming = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+  }, []);
+
   const resetChat = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
     setMessages([]);
+    setBusy(false);
+    setStreaming(false);
     lastUndoRef.current = null;
   }, []);
+
+  const runConsultationStream = useCallback(
+    async (
+      assistantId: string,
+      rawText: string,
+      parsed: AssistantParseResult,
+      activePath: string,
+      priorMessages: AssistantMessage[],
+    ) => {
+      const controller = new AbortController();
+      abortRef.current = controller;
+      setStreaming(true);
+
+      let token: string | null = null;
+      try {
+        const { data } = await getSupabase().auth.getSession();
+        token = data.session?.access_token ?? null;
+      } catch {
+        token = null;
+      }
+
+      const history = collectConsultationHistory(priorMessages);
+      let streamedText = "";
+
+      try {
+        const done = await streamAssistantChat(
+          {
+            message: rawText,
+            history,
+            active_route: activePath,
+          },
+          token,
+          {
+            signal: controller.signal,
+            onThinking: (stage) => {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantId
+                    ? {
+                        ...m,
+                        thinkingStages: [...(m.thinkingStages ?? []), stage],
+                      }
+                    : m,
+                ),
+              );
+            },
+            onSources: (items) => {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantId ? { ...m, sources: items } : m,
+                ),
+              );
+            },
+            onToken: (chunk) => {
+              streamedText += chunk;
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantId ? { ...m, text: streamedText } : m,
+                ),
+              );
+            },
+            onSuggestedActions: (actions) => {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantId ? { ...m, suggestedActions: actions } : m,
+                ),
+              );
+            },
+          },
+        );
+
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId
+              ? {
+                  ...m,
+                  isBusy: false,
+                  isStreaming: false,
+                  intent: done.intent,
+                  confidence: done.confidence,
+                  sources: done.sources,
+                  suggestedActions: done.suggested_actions,
+                  usedLlm: done.used_llm,
+                  fallbackMode: done.fallback_mode ?? null,
+                }
+              : m,
+          ),
+        );
+      } catch (err) {
+        const isAbort =
+          controller.signal.aborted ||
+          (err instanceof DOMException && err.name === "AbortError") ||
+          (err instanceof Error && err.name === "AbortError");
+
+        if (isAbort) {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId
+                ? {
+                    ...m,
+                    isBusy: false,
+                    isStreaming: false,
+                    text: streamedText || "Jawaban dihentikan.",
+                  }
+                : m,
+            ),
+          );
+          return;
+        }
+
+        // Seamless local fallback when API is unreachable/offline
+        const localActions: AssistantSuggestedActionPayload[] =
+          parsed.suggestedActions.map((a) => ({
+            intent: a.intent,
+            label: a.label,
+            description: a.description,
+            slots: a.slots,
+            safety_level: a.safetyLevel,
+            target_route: a.targetRoute ?? null,
+          }));
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId
+              ? {
+                  ...m,
+                  isBusy: false,
+                  isStreaming: false,
+                  text: streamedText || buildOfflineConsultationReply(parsed),
+                  suggestedActions: localActions,
+                  usedLlm: false,
+                  fallbackMode: "offline_local_fallback",
+                }
+              : m,
+          ),
+        );
+      } finally {
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+        }
+        setStreaming(false);
+      }
+    },
+    [getSupabase],
+  );
 
   const runParsed = useCallback(
     async (
@@ -146,7 +374,33 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       parsed: AssistantParseResult,
       rawText: string,
       activePath: string,
+      priorMessages: AssistantMessage[] = [],
     ) => {
+      if (parsed.promptInjectionBlocked) {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId
+              ? {
+                  ...m,
+                  isBusy: false,
+                  isStreaming: false,
+                  text: PROMPT_INJECTION_REPLY,
+                  intent: "out_of_scope",
+                  confidence: parsed.confidence,
+                  steps: [
+                    {
+                      id: "guard",
+                      label: "Pelindung aturan sistem menolak perintah ini secara lokal",
+                      status: "done",
+                    },
+                  ],
+                }
+              : m,
+          ),
+        );
+        return;
+      }
+
       if (parsed.needsClarification) {
         setMessages((prev) =>
           prev.map((m) =>
@@ -154,6 +408,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
               ? {
                   ...m,
                   isBusy: false,
+                  isStreaming: false,
                   text: "Aku ingin memastikan maksudmu dulu biar tidak salah langkah. Pilih aksi yang paling pas di bawah ini:",
                   intent: parsed.intent,
                   confidence: parsed.confidence,
@@ -174,6 +429,38 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         return;
       }
 
+      // Path 3: career_consult -> SSE streaming via POST /v1/assistant/chat (RAG + fallback)
+      if (parsed.intent === "career_consult") {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId
+              ? {
+                  ...m,
+                  text: "",
+                  isConsultation: true,
+                  isStreaming: true,
+                  steps: undefined,
+                  thinkingStages: [
+                    {
+                      stage: "connect",
+                      label: "Menghubungkan ke basis referensi magang...",
+                    },
+                  ],
+                }
+              : m,
+          ),
+        );
+        await runConsultationStream(
+          assistantId,
+          rawText,
+          parsed,
+          activePath,
+          priorMessages,
+        );
+        return;
+      }
+
+      // Path 1 & Path 2 (12 Web Actions + OOS): 100% local execution, zero LLM API calls
       const outcome = await executeAssistantIntent(parsed, {
         supabase: getSupabase(),
         queryClient,
@@ -201,6 +488,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
             ? {
                 ...m,
                 isBusy: false,
+                isStreaming: false,
                 text: outcome.reply,
                 intent: parsed.intent,
                 confidence: parsed.confidence,
@@ -215,7 +503,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         ),
       );
     },
-    [getSupabase, navigateTo, queryClient, refresh],
+    [getSupabase, navigateTo, queryClient, refresh, runConsultationStream],
   );
 
   const sendMessage = useCallback(
@@ -227,8 +515,13 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       const assistantId = makeId("asst");
       const now = new Date().toISOString();
       const activePath = getActivePath(currentPathname);
+      const priorMessages = messagesRef.current;
 
       const parsed = parseUtteranceLocally(trimmed);
+      const isConsult =
+        parsed.intent === "career_consult" &&
+        !parsed.needsClarification &&
+        !parsed.promptInjectionBlocked;
 
       setMessages((prev) => [
         ...prev,
@@ -236,19 +529,23 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         {
           id: assistantId,
           role: "assistant",
-          text: "Sedang memproses perintahmu secara lokal...",
+          text: isConsult ? "" : "Sedang memproses perintahmu secara lokal...",
           createdAt: now,
           intent: parsed.intent,
           confidence: parsed.confidence,
           slangReplacements: parsed.slangReplacements,
-          steps: [{ id: "understand", label: "Memahami pesan secara lokal", status: "running" }],
+          steps: isConsult
+            ? undefined
+            : [{ id: "understand", label: "Memahami pesan secara lokal", status: "running" }],
           isBusy: true,
+          isConsultation: isConsult,
+          isStreaming: isConsult,
         },
       ]);
 
       setBusy(true);
       try {
-        await runParsed(assistantId, parsed, trimmed, activePath);
+        await runParsed(assistantId, parsed, trimmed, activePath, priorMessages);
       } finally {
         setBusy(false);
       }
@@ -263,7 +560,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       currentPathname?: string,
     ) => {
       if (busy) return;
-      const target = messages.find((m) => m.id === messageId);
+      const target = messagesRef.current.find((m) => m.id === messageId);
       if (!target) return;
 
       const rawText = target.rawPrompt ?? target.text;
@@ -286,18 +583,116 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         ),
       );
       try {
-        await runParsed(messageId, forced, rawText, activePath);
+        await runParsed(messageId, forced, rawText, activePath, messagesRef.current);
       } finally {
         setBusy(false);
       }
     },
-    [busy, getActivePath, messages, runParsed],
+    [busy, getActivePath, runParsed],
+  );
+
+  const runSuggestedAction = useCallback(
+    async (messageId: string, actionIndex: number, currentPathname?: string) => {
+      if (busy) return;
+      const target = messagesRef.current.find((m) => m.id === messageId);
+      const action = target?.suggestedActions?.[actionIndex];
+      if (!action) return;
+      if (target.executedActionIndexes?.includes(actionIndex)) return;
+
+      const activePath = getActivePath(currentPathname);
+      const assistantId = makeId("asst");
+      const now = new Date().toISOString();
+
+      const parsedAction = AssistantParseResultSchema.parse({
+        intent: action.intent,
+        confidence: 0.95,
+        needsClarification: false,
+        clarificationOptions: [],
+        normalizedText: action.label,
+        slangReplacements: [],
+        slots: action.slots,
+        safetyLevel: action.safety_level,
+        actionPlan: [{ id: "execute", label: action.label, targetRoute: action.target_route }],
+        suggestedActions: [],
+        promptInjectionBlocked: false,
+      });
+
+      setMessages((prev) => [
+        ...prev.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                executedActionIndexes: [...(m.executedActionIndexes ?? []), actionIndex],
+              }
+            : m,
+        ),
+        {
+          id: assistantId,
+          role: "assistant",
+          text: `Menjalankan "${action.label}"...`,
+          createdAt: now,
+          intent: action.intent,
+          confidence: 0.95,
+          steps: [{ id: "exec", label: action.label, status: "running" }],
+          isBusy: true,
+        },
+      ]);
+
+      setBusy(true);
+      try {
+        await runParsed(assistantId, parsedAction, action.label, activePath);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [busy, getActivePath, runParsed],
+  );
+
+  const sendFeedback = useCallback(
+    async (messageId: string, helpful: boolean) => {
+      const target = messagesRef.current.find((m) => m.id === messageId);
+      if (!target || target.feedbackChoice) return;
+
+      const choice: "up" | "down" = helpful ? "up" : "down";
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                feedbackChoice: choice,
+                feedbackNote: "Terima kasih atas masukanmu.",
+              }
+            : m,
+        ),
+      );
+
+      // Privacy-safe metadata ONLY: vote + intent + top doc_id (zero chat/profile text)
+      const topDoc = target.sources?.[0]?.doc_id ?? "none";
+      const note = `intent:${target.intent ?? "career_consult"}|doc:${topDoc}`;
+      try {
+        const { data } = await getSupabase().auth.getSession();
+        const token = data.session?.access_token;
+        if (!token) return;
+        await submitFeedback(
+          {
+            target_type: "assistant",
+            target_id: makeUuid(),
+            helpful,
+            note,
+          },
+          token,
+        );
+      } catch {
+        // Non-blocking: never disrupt the student's chat flow if feedback telemetry fails
+      }
+    },
+    [getSupabase],
   );
 
   const triggerUndo = useCallback(
     async (messageId: string) => {
       if (busy) return;
-      const target = messages.find((m) => m.id === messageId);
+      const target = messagesRef.current.find((m) => m.id === messageId);
       if (!target?.undo || target.undone) return;
 
       setBusy(true);
@@ -330,13 +725,13 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         setBusy(false);
       }
     },
-    [busy, getSupabase, messages, queryClient, refresh],
+    [busy, getSupabase, queryClient, refresh],
   );
 
   const resolveConfirmation = useCallback(
     async (messageId: string, confirm: boolean) => {
       if (busy) return;
-      const target = messages.find((m) => m.id === messageId);
+      const target = messagesRef.current.find((m) => m.id === messageId);
       const confirmation = target?.confirmation;
       if (!confirmation || target?.confirmationResolved) return;
 
@@ -385,7 +780,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         setBusy(false);
       }
     },
-    [busy, getSupabase, messages, navigateTo, queryClient, refresh],
+    [busy, getSupabase, navigateTo, queryClient, refresh],
   );
 
   const value = useMemo<AssistantContextValue>(
@@ -393,14 +788,18 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       isOpen,
       mode,
       busy,
+      streaming,
       messages,
       open,
       close,
       toggleOpen,
       toggleMode,
       resetChat,
+      stopStreaming,
       sendMessage,
       pickClarification,
+      runSuggestedAction,
+      sendFeedback,
       triggerUndo,
       resolveConfirmation,
       navigateTo,
@@ -409,14 +808,18 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       isOpen,
       mode,
       busy,
+      streaming,
       messages,
       open,
       close,
       toggleOpen,
       toggleMode,
       resetChat,
+      stopStreaming,
       sendMessage,
       pickClarification,
+      runSuggestedAction,
+      sendFeedback,
       triggerUndo,
       resolveConfirmation,
       navigateTo,
