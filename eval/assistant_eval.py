@@ -406,7 +406,7 @@ def render_markdown(report: AssistantEvalReport) -> str:
         "| Metrik | Nilai | Target / Catatan |",
         "|---|---:|---|",
         f"| **Intent Macro-F1** | **{report.intent_macro_f1:.4f}** "
-        "| 13 kelas (12 intent + `out_of_scope`) |",
+        f"| {len(ALL_INTENTS)} kelas ({len(ALL_INTENTS) - 1} intent + `out_of_scope`) |",
         f"| **Intent Accuracy** | {report.intent_accuracy:.4f} | Exact match intent |",
         f"| **Slot Exact-Match F1** | {report.slot_f1:.4f} "
         f"| P={report.slot_precision:.4f}, R={report.slot_recall:.4f} |",
