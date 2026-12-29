@@ -120,6 +120,8 @@ function ProfileProgressRing({ pct }: { pct: number }) {
   return (
     <div className="relative flex size-20 shrink-0 items-center justify-center">
       <svg
+        width={80}
+        height={80}
         viewBox="0 0 76 76"
         className="size-20 -rotate-90"
         aria-hidden="true"
@@ -282,7 +284,7 @@ async function BerandaContent() {
         <div className="relative grid gap-6 lg:grid-cols-[1.25fr_auto] lg:items-center">
           <div className="flex min-w-0 flex-col gap-4">
             <div className="flex flex-col gap-1.5">
-              <h1 className="font-head text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              <h1 className="break-words font-head text-2xl font-bold tracking-tight text-white sm:text-3xl">
                 {firstName
                   ? `Halo, ${firstName}. Siap lanjut persiapan magang?`
                   : "Siapkan lamaran magangmu dengan terarah."}
