@@ -73,6 +73,16 @@ _ACTION_LABELS: dict[str, str] = {
     "undo_last_action": "Urungkan aksi terakhir",
 }
 
+_CASUAL_GREETING_RE = re.compile(
+    r"^(?:(?:halo+|hai+|hey+|hi+|p+|yo+|oy+|oi+|pagi+|siang+|sore+|malam+|"
+    r"selamat\s+(?:pagi|siang|sore|malam)|assalamualaikum|salam|"
+    r"bro+|kak+|min+|bang+|cuy+|ges+|guys+|teman+|bestie+|"
+    r"apa\s+kabar|gimana\s+kabar(?:nya)?|lagi\s+apa|makasih+|terima\s+kasih|"
+    r"thanks+|thx+|oke+|ok+|sip+|mantap+|siap+|hehe+|wkwk+|haha+|ya+|nih+|dong+|"
+    r"[^\w\s])\s*)+$",
+    re.IGNORECASE,
+)
+
 _FREEFORM_QUESTION_CUE = re.compile(
     r"(?:\?|\b(?:gimana|gmn|gmna|bagaimana|wajar|boleh|mending|kira[\s-]*kira|"
     r"sebenernya|sebenarnya|panik|bingung|menurut|saran|tips|contoh|enaknya|"
@@ -213,6 +223,10 @@ class AssistantService:
         ):
             return tier_a.intent, tier_a.confidence, "tier_a", False
 
+        # Smart Free-Form Escalation #0: Warm casual greetings / thanks (0 stray RAG badges)
+        if _CASUAL_GREETING_RE.match(message.strip()):
+            return "career_consult", 0.86, "casual_greeting", False
+
         # Smart Free-Form Escalation #1: Multi-turn follow-up continuity
         # e.g. "terus contohnya gimana?", "maksudnya poin kedua apa?", "kalo di startup gimana?"
         if has_history and not hard_oos:
@@ -337,11 +351,15 @@ class AssistantService:
                 "label": "Menelusuri referensi INTERNSYNC dan persiapan magang...",
             },
         )
-        hits = retrieve_kb(cleaned, top_k=3)
-        if not hits and history:
-            prev_user = _last_user_context(history)
-            if prev_user:
-                hits = retrieve_kb(f"{prev_user} {cleaned}", top_k=3)
+        is_casual_greeting = bool(_CASUAL_GREETING_RE.match(cleaned))
+        if is_casual_greeting:
+            hits = []
+        else:
+            hits = retrieve_kb(cleaned, top_k=3, min_score=2.2)
+            if not hits and history:
+                prev_user = _last_user_context(history)
+                if prev_user and not _CASUAL_GREETING_RE.match(prev_user):
+                    hits = retrieve_kb(f"{prev_user} {cleaned}", top_k=3, min_score=2.2)
 
         sources_payload = [hit.to_source_dict() for hit in hits]
         yield _sse_event("sources", {"items": sources_payload})

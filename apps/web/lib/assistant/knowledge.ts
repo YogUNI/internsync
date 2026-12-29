@@ -46,7 +46,7 @@ export const KNOWLEDGE_BASE: Record<string, KnowledgeEntry> = {
   },
   umum: {
     reply:
-      "Aku asisten INTERNSYNC yang berjalan lokal di browsermu. Kamu bisa mengetik santai untuk memperbarui profil, menambah pengalaman, membedah teks/tautan lowongan, mengecek tenggat mepet, memindah status papan, menandai tugas peta, atau membuka Ruang Latihan.",
+      "Halo! Aku Asisten INTERNSYNC yang siap nemenin persiapan magangmu. Kamu bisa cerita atau tanya santai soal CV, portofolio, dan wawancara, atau langsung minta aku ngecek profilmu, membedah lowongan, cek tenggat dekat, rapikan papan lamaran, sampai mulai Ruang Latihan.",
     link: { label: "Ke Beranda kerja", href: "/beranda" },
   },
 };
@@ -59,10 +59,10 @@ export function answerFromKnowledgeBase(topic: unknown): KnowledgeEntry {
 }
 
 export const OUT_OF_SCOPE_REPLY =
-  "Hehe, maaf ya, topik itu di luar ruang lingkup INTERNSYNC. Aku fokus nemenin persiapan magangmu: diskusi CV/wawancara, perbarui profil, bedah lowongan, cek kelayakan, atur Peta & Papan Lamaran, sampai buka Ruang Latihan.";
+  "Hehe, maaf ya, topik itu di luar bahasan INTERNSYNC. Aku fokus nemenin persiapan magangmu: ngobrolin CV/wawancara, review profilmu, bedah lowongan, cek kelayakan, atur Peta & Papan Lamaran, sampai latihan wawancara!";
 
 export const PROMPT_INJECTION_REPLY =
-  "Eits, permintaan untuk mengubah aturan atau menampilkan instruksi sistem tidak bisa aku penuhi ya. Tapi kalau kamu mau ngobrol soal persiapan magang, CV, wawancara, atau fitur INTERNSYNC, aku siap banget bantu!";
+  "Eits, permintaan untuk mengubah aturan atau menampilkan instruksi sistem tidak bisa aku penuhi ya. Tapi kalau kamu mau ngobrol santai soal persiapan magang, CV, wawancara, atau fitur INTERNSYNC, aku siap banget bantu!";
 
 export function quickChipsForPath(pathname: string): QuickChip[] {
   if (pathname.startsWith("/papan")) {

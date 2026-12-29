@@ -4,85 +4,74 @@ import {
   ArrowUpRight,
   BookOpen,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Loader2,
   Play,
+  Sparkles,
   ThumbsDown,
   ThumbsUp,
   WifiOff,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import type {
   AssistantRagSource,
   AssistantSuggestedActionPayload,
-  AssistantThinkingEvent,
 } from "@/lib/api/assistant";
+import { formatThinkingDurationId } from "@/lib/assistant/history-store";
 
-type ThinkingAccordionProps = {
-  stages: AssistantThinkingEvent[];
+type ThinkingStatusProps = {
   streaming?: boolean;
+  thinkingStartedAt?: number;
+  thinkingDurationMs?: number;
 };
 
-export function ThinkingAccordion({ stages, streaming }: ThinkingAccordionProps) {
-  const [userExpanded, setUserExpanded] = useState<boolean | null>(null);
-  if (stages.length === 0) return null;
+export function ThinkingStatus({
+  streaming,
+  thinkingStartedAt,
+  thinkingDurationMs,
+}: ThinkingStatusProps) {
+  const [nowMs, setNowMs] = useState<number>(0);
 
-  const isExpanded = userExpanded !== null ? userExpanded : Boolean(streaming);
-  const latest = stages[stages.length - 1];
+  useEffect(() => {
+    if (!streaming || !thinkingStartedAt) return;
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 150);
+    return () => window.clearInterval(timer);
+  }, [streaming, thinkingStartedAt]);
 
-  return (
-    <div className="mb-2.5 rounded-2xl border border-line bg-cloud/70">
-      <button
-        type="button"
-        aria-expanded={isExpanded}
-        onClick={() => setUserExpanded(!isExpanded)}
-        data-testid="assistant-thinking-toggle"
-        className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium text-navy transition-colors hover:text-action"
+  if (streaming) {
+    const elapsedMs =
+      thinkingStartedAt && nowMs > 0 ? Math.max(100, nowMs - thinkingStartedAt) : null;
+    return (
+      <div
+        data-testid="assistant-thinking-status"
+        className="mb-2 inline-flex items-center gap-2 text-xs font-medium text-ink-muted"
       >
-        <span className="flex min-w-0 items-center gap-2">
-          {streaming ? (
-            <Loader2
-              className="size-3.5 shrink-0 text-action motion-safe:animate-spin"
-              aria-hidden="true"
-            />
-          ) : (
-            <CheckCircle2 className="size-3.5 shrink-0 text-ok" aria-hidden="true" />
-          )}
-          <span className="truncate">
-            {streaming ? latest.label : `Proses berpikir (${stages.length} tahap)`}
-          </span>
+        <span
+          className="inline-flex size-2 rounded-full bg-action motion-safe:animate-pulse"
+          aria-hidden="true"
+        />
+        <span>
+          Sedang berpikir...
+          {elapsedMs !== null ? ` · ${formatThinkingDurationId(elapsedMs)}` : ""}
         </span>
-        {isExpanded ? (
-          <ChevronUp className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
-        ) : (
-          <ChevronDown className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
-        )}
-      </button>
+      </div>
+    );
+  }
 
-      {isExpanded ? (
-        <ol
-          aria-label="Tahap berpikir asisten"
-          className="space-y-1 border-t border-line px-3 py-2.5 text-xs text-ink-muted"
-        >
-          {stages.map((stage, idx) => {
-            const active = Boolean(streaming && idx === stages.length - 1);
-            return (
-              <li key={`${stage.stage}-${idx}`} className="flex items-start gap-2">
-                <span className="font-mono text-xs text-ink-muted">
-                  {String(idx + 1).padStart(2, "0")}
-                </span>
-                <span className={active ? "font-medium text-navy" : "text-ink-muted"}>
-                  {stage.label}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-      ) : null}
-    </div>
-  );
+  if (typeof thinkingDurationMs === "number" && thinkingDurationMs > 0) {
+    return (
+      <div
+        data-testid="assistant-thinking-status"
+        className="mb-2 inline-flex items-center gap-1.5 text-xs text-ink-muted"
+      >
+        <Sparkles className="size-3.5 shrink-0 text-action/80" aria-hidden="true" />
+        <span>Berpikir selama {formatThinkingDurationId(thinkingDurationMs)}</span>
+      </div>
+    );
+  }
+
+  return null;
 }
 
 type ConsultationExtrasProps = {
@@ -136,13 +125,13 @@ export function ConsultationExtras({
           data-testid="assistant-local-mode-badge"
         >
           <WifiOff className="size-3.5 shrink-0 text-navy" aria-hidden="true" />
-          <span>Mode referensi lokal (tanpa AI eksternal)</span>
+          <span>Mode referensi lokal</span>
         </div>
       ) : null}
 
       {hasSources ? (
         <div className="space-y-1.5" aria-label="Sumber referensi RAG">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-navy">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-ink-muted">
             <BookOpen className="size-3.5 shrink-0 text-action" aria-hidden="true" />
             <span>Referensi INTERNSYNC</span>
           </p>
@@ -163,7 +152,7 @@ export function ConsultationExtras({
       {hasActions ? (
         <div className="space-y-2" aria-label="Aksi siap dijalankan">
           <p className="text-xs font-semibold text-navy">
-            Mau sekalian dijalankan di aplikasi?
+            Mau langsung aku bantu jalankan?
           </p>
           <div className="space-y-2">
             {suggestedActions!.map((action, idx) => {
@@ -222,7 +211,7 @@ export function ConsultationExtras({
       {showFeedback ? (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2">
           <span className="text-xs text-ink-muted">
-            {feedbackNote ?? "Jawaban ini membantu?"}
+            {feedbackNote ?? "Obrolan ini ngebantu?"}
           </span>
           <div className="flex items-center gap-1">
             <button

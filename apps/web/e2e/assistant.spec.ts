@@ -220,7 +220,13 @@ test.describe("Tahap 6 Batch F4 — E2E Otak Asisten INTERNSYNC", () => {
     await page.waitForURL("**/akun**", { timeout: 10_000 });
     await expect(panel).toBeVisible(); // Popout persists across auto-navigation!
     await expect(page.getByText(/Profilmu sudah diperbarui secara lokal/i)).toBeVisible();
-    await expect(page.getByLabel("Normalisasi bahasa mahasiswa")).toBeVisible();
+    await expect(page.getByText(/Dipahami:/i)).toHaveCount(0);
+
+    // Local deterministic Profile & Experience Review (0 external AI leaks!)
+    await input.fill("coba dong gmn menurut anda pengalaman or profil gw ini?");
+    await page.getByTestId("assistant-send").click();
+    await expect(page.getByText(/profilmu/i).last()).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/Teknik Informatika/i).first()).toBeVisible();
 
     // Verify 1-click Undo restores previous Supabase profile snapshot (semester 4, gpa 3.4)
     const undoPromise = page.waitForResponse(
@@ -281,7 +287,12 @@ test.describe("Tahap 6 Batch F4 — E2E Otak Asisten INTERNSYNC", () => {
 
     await page.getByTestId("assistant-input").fill("berapa harga bitcoin hari ini?");
     await page.getByTestId("assistant-send").click();
-    await expect(page.getByText(/di luar ruang lingkup INTERNSYNC/i)).toBeVisible();
+    await expect(page.getByText(/di luar bahasan INTERNSYNC/i)).toBeVisible();
+
+    // Open local Chat History drawer and verify timestamped saved session
+    await page.getByTestId("assistant-history-toggle").click();
+    await expect(page.getByTestId("assistant-history-view")).toBeVisible();
+    await page.getByTestId("assistant-history-toggle").click();
 
     await page.getByTestId("assistant-mode-toggle").click();
     await expect(panel).toHaveAttribute("data-mode", "fullscreen");
@@ -323,19 +334,16 @@ test.describe("Tahap 6 Batch F4 — E2E Otak Asisten INTERNSYNC", () => {
       .fill("gw grogi banget besok wawancara, minta tips metode star dong");
     await page.getByTestId("assistant-send").click();
 
-    await expect(page.getByTestId("assistant-thinking-toggle")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("assistant-thinking-status")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Berpikir selama/i)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByLabel("Sumber referensi RAG")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("suggested-action-start_practice")).toBeVisible({
       timeout: 15_000,
     });
 
-    // Toggle thinking accordion open to verify staged reasoning list
-    await page.getByTestId("assistant-thinking-toggle").click();
-    await expect(page.getByLabel("Tahap berpikir asisten")).toBeVisible();
-
     // Submit private thumbs-up feedback (vote + intent/doc_id only)
     await page.getByTestId("assistant-feedback-up").click();
-    await expect(page.getByText(/Terima kasih atas masukanmu/i)).toBeVisible();
+    await expect(page.getByText(/Makasih ya masukannya/i)).toBeVisible();
 
     if (process.env.E2E_SCREENSHOT_DIR) {
       fs.mkdirSync(process.env.E2E_SCREENSHOT_DIR, { recursive: true });
@@ -369,7 +377,7 @@ test.describe("Tahap 6 Batch F4 — E2E Otak Asisten INTERNSYNC", () => {
     // Turn 2 natural follow-up without domain keywords -> continues smoothly via 6-turn memory!
     await page.getByTestId("assistant-input").fill("terus contoh kalimat pembukanya gimana?");
     await page.getByTestId("assistant-send").click();
-    await expect(page.getByTestId("assistant-thinking-toggle")).toHaveCount(2, {
+    await expect(page.getByTestId("assistant-thinking-status")).toHaveCount(2, {
       timeout: 15_000,
     });
 

@@ -13,6 +13,8 @@ vi.mock("next/navigation", () => ({
   usePathname: () => mockPathname,
 }));
 
+let mockProfileRow: Record<string, unknown> | null = null;
+
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({
     auth: {
@@ -24,6 +26,16 @@ vi.mock("@/lib/supabase/client", () => ({
         },
       })),
     },
+    from: vi.fn().mockImplementation((table: string) => ({
+      select: vi.fn().mockReturnValue({
+        eq: vi.fn().mockReturnValue({
+          maybeSingle: vi.fn().mockImplementation(async () => ({
+            data: table === "profiles" ? mockProfileRow : null,
+            error: null,
+          })),
+        }),
+      }),
+    })),
   }),
 }));
 
@@ -59,12 +71,14 @@ function renderShell() {
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
   pushSpy.mockClear();
   refreshSpy.mockClear();
   streamChatSpy.mockReset();
   submitFeedbackSpy.mockClear();
   mockPathname = "/beranda";
   mockAccessToken = null;
+  mockProfileRow = null;
 });
 
 describe("AssistantShell hybrid UI & Gemini-grade streaming UX (MAT-19, MAT-24)", () => {
@@ -110,6 +124,7 @@ describe("AssistantShell hybrid UI & Gemini-grade streaming UX (MAT-19, MAT-24)"
     expect(screen.getByText(/membukakan halaman/i)).toBeTruthy();
     expect(screen.getByRole("button", { name: "/papan" })).toBeTruthy();
     expect(screen.getByLabelText("Log aksi asisten")).toBeTruthy();
+    expect(screen.queryByText(/Dipahami:/i)).toBeNull();
     expect(streamChatSpy).not.toHaveBeenCalled();
   });
 
@@ -123,7 +138,7 @@ describe("AssistantShell hybrid UI & Gemini-grade streaming UX (MAT-19, MAT-24)"
     fireEvent.click(screen.getByTestId("assistant-send"));
 
     await waitFor(() => {
-      expect(screen.getByText(/di luar ruang lingkup INTERNSYNC/i)).toBeTruthy();
+      expect(screen.getByText(/di luar bahasan INTERNSYNC/i)).toBeTruthy();
     });
 
     fireEvent.change(input, {
@@ -206,7 +221,9 @@ describe("AssistantShell hybrid UI & Gemini-grade streaming UX (MAT-19, MAT-24)"
     await waitFor(() => {
       expect(screen.getAllByText("Metode STAR").length).toBeGreaterThanOrEqual(2);
     });
-    expect(screen.getByTestId("assistant-thinking-toggle")).toBeTruthy();
+    expect(screen.getByTestId("assistant-thinking-status").textContent).toMatch(/Berpikir selama/i);
+    expect(screen.queryByText(/Proses berpikir/i)).toBeNull();
+    expect(screen.queryByText(/Dipahami:/i)).toBeNull();
     expect(screen.getByTestId("suggested-action-start_practice")).toBeTruthy();
 
     // 1-click private 👍 feedback sends ONLY metadata (intent + doc_id), zero chat text
@@ -303,5 +320,71 @@ describe("AssistantShell hybrid UI & Gemini-grade streaming UX (MAT-19, MAT-24)"
     expect(streamChatSpy).toHaveBeenCalledTimes(2);
     const [secondBody] = streamChatSpy.mock.calls[1] as [{ history: unknown[] }];
     expect(secondBody.history.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("reviews the student's real profile & experiences locally (0 SSE calls) when asked 'gmn menurut anda pengalaman or profil gw ini?'", async () => {
+    mockPathname = "/beranda";
+    mockAccessToken = "user-jwt-1";
+    mockProfileRow = {
+      program_name: "Teknik Informatika",
+      semester: 6,
+      final_year: false,
+      gpa: 3.72,
+      skills: ["React", "TypeScript", "Python", "SQL"],
+      interests: ["Frontend"],
+      documents_owned: ["cv", "ktm", "portofolio"],
+      experiences: [
+        {
+          title: "Frontend Intern",
+          organization: "PT Nusantara Digital",
+          period: "Jan 2025 - Jun 2025",
+          highlight: "Membangun dashboard analitik magang berbasis React.",
+        },
+      ],
+    };
+
+    renderShell();
+    fireEvent.click(screen.getByTestId("assistant-launcher"));
+    fireEvent.change(screen.getByTestId("assistant-input"), {
+      target: { value: "coba dong gmn menurut anda pengalaman or profil gw ini?" },
+    });
+    fireEvent.click(screen.getByTestId("assistant-send"));
+
+    await waitFor(() => {
+      expect(screen.getByText(/kesiapan profilmu udah di angka/i)).toBeTruthy();
+    });
+    expect(screen.getByText(/Frontend Intern/i)).toBeTruthy();
+    expect(screen.queryByText(/berjalan lokal di browsermu/i)).toBeNull();
+    expect(screen.queryByText(/Dipahami:/i)).toBeNull();
+    expect(streamChatSpy).not.toHaveBeenCalled();
+  });
+
+  it("saves chat history locally, displays relative timestamps, and lets students resume previous sessions", async () => {
+    mockPathname = "/beranda";
+    renderShell();
+
+    fireEvent.click(screen.getByTestId("assistant-launcher"));
+    fireEvent.change(screen.getByTestId("assistant-input"), {
+      target: { value: "berapa harga bitcoin hari ini?" },
+    });
+    fireEvent.click(screen.getByTestId("assistant-send"));
+
+    await waitFor(() => {
+      expect(screen.getByText(/di luar bahasan INTERNSYNC/i)).toBeTruthy();
+    });
+    expect(screen.getAllByText(/Baru saja/i).length).toBeGreaterThanOrEqual(1);
+
+    // Start new chat & open History drawer
+    fireEvent.click(screen.getByTestId("assistant-new-chat"));
+    expect(screen.getByText(/Mau ngobrol atau dibantu apa hari ini/i)).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId("assistant-history-toggle"));
+    expect(screen.getByTestId("assistant-history-view")).toBeTruthy();
+    const savedBtn = screen.getByRole("button", { name: /^berapa harga bitcoin hari ini/i });
+    fireEvent.click(savedBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText(/di luar bahasan INTERNSYNC/i)).toBeTruthy();
+    });
   });
 });

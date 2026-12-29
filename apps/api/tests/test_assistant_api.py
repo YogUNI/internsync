@@ -251,6 +251,14 @@ def test_assistant_sse_escalates_freeform_student_chat_and_multiturn_followups()
     # Combined history context retrieves STAR KB chunk even though follow-up is 3 words!
     assert any("wawancara" in s["doc_id"] for s in fu_events[-1][1]["sources"])
 
+    # Casual greeting ("halo malam broo") gets warm reply with 0 stray RAG badges
+    greet = client.post("/v1/assistant/chat", json={"message": "halo malam broo"})
+    assert greet.status_code == 200
+    gr_events = _parse_sse(greet.text)
+    assert gr_events[-1][1]["intent"] == "career_consult"
+    assert gr_events[-1][1]["sources"] == []
+    assert gr_events[-1][1]["used_llm"] is True
+
 
 def test_build_assistant_router_empty_and_missing_path_are_fail_safe(
     caplog: pytest.LogCaptureFixture,

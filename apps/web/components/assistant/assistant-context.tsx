@@ -36,11 +36,21 @@ import {
   type PendingConfirmation,
   type UndoPayload,
 } from "@/lib/assistant/action-executor";
+import {
+  clearAssistantHistory,
+  deleteAssistantSession,
+  loadAssistantHistory,
+  upsertAssistantSession,
+  type SavedChatSession,
+} from "@/lib/assistant/history-store";
 import { PROMPT_INJECTION_REPLY } from "@/lib/assistant/knowledge";
 import { isHardOos, parseUtteranceLocally } from "@/lib/assistant/local-engine";
 import { createClient } from "@/lib/supabase/client";
 
 const LOCAL_ACTION_CONFIDENCE_THRESHOLD = 0.72;
+
+const CASUAL_GREETING_RE =
+  /^(?:(?:halo+|hai+|hey+|hi+|pagi+|siang+|sore+|malam+|selamat\s+(?:pagi|siang|sore|malam)|assalamualaikum|salam|bro+|kak+|min+|bang+|apa\s+kabar|gimana\s+kabar(?:nya)?|makasih+|terima\s+kasih|thanks+|thx+|oke+|ok+|sip+|mantap+|siap+|hehe+|wkwk+|haha+|ya+|nih+|dong+|[^\w\s])\s*)+$/i;
 
 function shouldEscalateToServer(
   rawText: string,
@@ -48,6 +58,8 @@ function shouldEscalateToServer(
   hasActiveConsultation: boolean,
 ): boolean {
   if (parsed.promptInjectionBlocked) return false;
+
+  if (CASUAL_GREETING_RE.test(rawText.trim())) return true;
 
   const hardOos = isHardOos(rawText) || isHardOos(parsed.normalizedText);
   if (hardOos && parsed.intent === "out_of_scope") return false;
@@ -102,9 +114,11 @@ export type AssistantMessage = {
   clarificationOptions?: AssistantIntent[];
   rawPrompt?: string;
   isBusy?: boolean;
-  // Asisten v2 (MAT-24): SSE thinking, streaming, RAG sources, 1-click suggested actions, feedback
+  // Asisten v2 (MAT-24): SSE thinking timer, streaming, RAG sources, 1-click suggested actions, feedback
   isConsultation?: boolean;
   isStreaming?: boolean;
+  thinkingStartedAt?: number;
+  thinkingDurationMs?: number;
   thinkingStages?: AssistantThinkingEvent[];
   sources?: AssistantRagSource[];
   suggestedActions?: AssistantSuggestedActionPayload[];
@@ -121,11 +135,16 @@ type AssistantContextValue = {
   busy: boolean;
   streaming: boolean;
   messages: AssistantMessage[];
+  activeSessionId: string;
+  savedSessions: SavedChatSession[];
   open: (nextMode?: AssistantViewMode) => void;
   close: () => void;
   toggleOpen: () => void;
   toggleMode: () => void;
   resetChat: () => void;
+  selectSession: (sessionId: string) => void;
+  removeSession: (sessionId: string) => void;
+  clearHistory: () => void;
   stopStreaming: () => void;
   sendMessage: (rawText: string, currentPathname?: string) => Promise<void>;
   pickClarification: (
@@ -204,11 +223,29 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<AssistantViewMode>("popout");
   const [busy, setBusy] = useState(false);
   const [streaming, setStreaming] = useState(false);
+  const [activeSessionId, setActiveSessionId] = useState<string>("chat-initial");
+  const [savedSessions, setSavedSessions] = useState<SavedChatSession[]>([]);
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const messagesRef = useRef<AssistantMessage[]>([]);
+  const activeSessionIdRef = useRef<string>("chat-initial");
   useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
+  useEffect(() => {
+    activeSessionIdRef.current = activeSessionId;
+  }, [activeSessionId]);
+
+  const persistMessages = useCallback((nextMessages: AssistantMessage[], sessionId?: string) => {
+    let sid = sessionId ?? activeSessionIdRef.current;
+    if (sid === "chat-initial") {
+      sid = makeId("chat");
+      activeSessionIdRef.current = sid;
+      setActiveSessionId(sid);
+    }
+    if (nextMessages.length === 0) return;
+    setSavedSessions(upsertAssistantSession(sid, nextMessages));
+  }, []);
+
   const lastUndoRef = useRef<UndoPayload | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -237,6 +274,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
 
   const open = useCallback((nextMode?: AssistantViewMode) => {
     if (nextMode) setMode(nextMode);
+    setSavedSessions(loadAssistantHistory());
     setIsOpen(true);
   }, []);
 
@@ -245,7 +283,12 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const toggleOpen = useCallback(() => {
-    setIsOpen((prev) => !prev);
+    setIsOpen((prev) => {
+      if (!prev) {
+        setSavedSessions(loadAssistantHistory());
+      }
+      return !prev;
+    });
   }, []);
 
   const toggleMode = useCallback(() => {
@@ -260,10 +303,47 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const resetChat = useCallback(() => {
     abortRef.current?.abort();
     abortRef.current = null;
+    if (messagesRef.current.length > 0) {
+      setSavedSessions(upsertAssistantSession(activeSessionId, messagesRef.current));
+    }
+    setActiveSessionId(makeId("chat"));
     setMessages([]);
     setBusy(false);
     setStreaming(false);
     lastUndoRef.current = null;
+  }, [activeSessionId]);
+
+  const selectSession = useCallback(
+    (sessionId: string) => {
+      abortRef.current?.abort();
+      abortRef.current = null;
+      const all = loadAssistantHistory();
+      const found = all.find((s) => s.id === sessionId);
+      if (!found) return;
+      setActiveSessionId(found.id);
+      setMessages(found.messages);
+      setSavedSessions(all);
+      setBusy(false);
+      setStreaming(false);
+      lastUndoRef.current = null;
+    },
+    [],
+  );
+
+  const removeSession = useCallback(
+    (sessionId: string) => {
+      const next = deleteAssistantSession(sessionId);
+      setSavedSessions(next);
+      if (sessionId === activeSessionId) {
+        setActiveSessionId(makeId("chat"));
+        setMessages([]);
+      }
+    },
+    [activeSessionId],
+  );
+
+  const clearHistory = useCallback(() => {
+    setSavedSessions(clearAssistantHistory());
   }, []);
 
   const runConsultationStream = useCallback(
@@ -287,7 +367,9 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       }
 
       const history = collectConsultationHistory(priorMessages);
+      const startedAt = Date.now();
       let streamedText = "";
+      let recordedDurationMs: number | undefined;
 
       try {
         const done = await streamAssistantChat(
@@ -319,10 +401,19 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
               );
             },
             onToken: (chunk) => {
+              if (recordedDurationMs === undefined) {
+                recordedDurationMs = Math.max(100, Date.now() - startedAt);
+              }
               streamedText += chunk;
               setMessages((prev) =>
                 prev.map((m) =>
-                  m.id === assistantId ? { ...m, text: streamedText } : m,
+                  m.id === assistantId
+                    ? {
+                        ...m,
+                        text: streamedText,
+                        thinkingDurationMs: recordedDurationMs,
+                      }
+                    : m,
                 ),
               );
             },
@@ -336,13 +427,16 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
           },
         );
 
-        setMessages((prev) =>
-          prev.map((m) =>
+        const finalDurationMs =
+          recordedDurationMs ?? Math.max(100, Date.now() - startedAt);
+        setMessages((prev) => {
+          const next = prev.map((m) =>
             m.id === assistantId
               ? {
                   ...m,
                   isBusy: false,
                   isStreaming: false,
+                  thinkingDurationMs: finalDurationMs,
                   intent: done.intent,
                   confidence: done.confidence,
                   sources: done.sources,
@@ -351,27 +445,34 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
                   fallbackMode: done.fallback_mode ?? null,
                 }
               : m,
-          ),
-        );
+          );
+          persistMessages(next);
+          return next;
+        });
       } catch (err) {
         const isAbort =
           controller.signal.aborted ||
           (err instanceof DOMException && err.name === "AbortError") ||
           (err instanceof Error && err.name === "AbortError");
+        const finalDurationMs =
+          recordedDurationMs ?? Math.max(100, Date.now() - startedAt);
 
         if (isAbort) {
-          setMessages((prev) =>
-            prev.map((m) =>
+          setMessages((prev) => {
+            const next = prev.map((m) =>
               m.id === assistantId
                 ? {
                     ...m,
                     isBusy: false,
                     isStreaming: false,
+                    thinkingDurationMs: finalDurationMs,
                     text: streamedText || "Jawaban dihentikan.",
                   }
                 : m,
-            ),
-          );
+            );
+            persistMessages(next);
+            return next;
+          });
           return;
         }
 
@@ -385,21 +486,24 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
             safety_level: a.safetyLevel,
             target_route: a.targetRoute ?? null,
           }));
-        setMessages((prev) =>
-          prev.map((m) =>
+        setMessages((prev) => {
+          const next = prev.map((m) =>
             m.id === assistantId
               ? {
                   ...m,
                   isBusy: false,
                   isStreaming: false,
+                  thinkingDurationMs: finalDurationMs,
                   text: streamedText || buildOfflineConsultationReply(parsed),
                   suggestedActions: localActions,
                   usedLlm: false,
                   fallbackMode: "offline_local_fallback",
                 }
               : m,
-          ),
-        );
+          );
+          persistMessages(next);
+          return next;
+        });
       } finally {
         if (abortRef.current === controller) {
           abortRef.current = null;
@@ -407,7 +511,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         setStreaming(false);
       }
     },
-    [getSupabase],
+    [getSupabase, persistMessages],
   );
 
   const runParsed = useCallback(
@@ -430,13 +534,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
                   text: PROMPT_INJECTION_REPLY,
                   intent: "out_of_scope",
                   confidence: parsed.confidence,
-                  steps: [
-                    {
-                      id: "guard",
-                      label: "Pelindung aturan sistem menolak perintah ini secara lokal",
-                      status: "done",
-                    },
-                  ],
+                  steps: undefined,
                 }
               : m,
           ),
@@ -446,6 +544,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
 
       // Path 3: career_consult or Smart Free-Form Escalation / Follow-Up -> SSE via /v1/assistant/chat
       if (forceConsult || (parsed.intent === "career_consult" && !parsed.needsClarification)) {
+        const consultStart = Date.now();
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId
@@ -454,11 +553,13 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
                   text: "",
                   isConsultation: true,
                   isStreaming: true,
+                  thinkingStartedAt: consultStart,
+                  thinkingDurationMs: undefined,
                   steps: undefined,
                   thinkingStages: [
                     {
                       stage: "connect",
-                      label: "Lagi baca pesanmu dan nyari referensi yang pas...",
+                      label: "Sedang berpikir...",
                     },
                   ],
                 }
@@ -483,19 +584,13 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
                   ...m,
                   isBusy: false,
                   isStreaming: false,
-                  text: "Aku ingin memastikan maksudmu dulu biar tidak salah langkah. Pilih aksi yang paling pas di bawah ini:",
+                  text: "Biar aku nggak salah langkah, maksudmu yang mana ya? Pilih aja di bawah ini:",
                   intent: parsed.intent,
                   confidence: parsed.confidence,
                   slangReplacements: parsed.slangReplacements,
                   clarificationOptions: parsed.clarificationOptions,
                   rawPrompt: rawText,
-                  steps: [
-                    {
-                      id: "clarify",
-                      label: "Keyakinan di bawah ambang aman: meminta klarifikasi",
-                      status: "done",
-                    },
-                  ],
+                  steps: undefined,
                 }
               : m,
           ),
@@ -525,8 +620,8 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         lastUndoRef.current = outcome.undo;
       }
 
-      setMessages((prev) =>
-        prev.map((m) =>
+      setMessages((prev) => {
+        const next = prev.map((m) =>
           m.id === assistantId
             ? {
                 ...m,
@@ -543,10 +638,12 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
                 confirmation: outcome.confirmation,
               }
             : m,
-        ),
-      );
+        );
+        persistMessages(next);
+        return next;
+      });
     },
-    [getSupabase, navigateTo, queryClient, refresh, runConsultationStream],
+    [getSupabase, navigateTo, persistMessages, queryClient, refresh, runConsultationStream],
   );
 
   const sendMessage = useCallback(
@@ -702,7 +799,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
             ? {
                 ...m,
                 feedbackChoice: choice,
-                feedbackNote: "Terima kasih atas masukanmu.",
+                feedbackNote: "Makasih ya masukannya!",
               }
             : m,
         ),
@@ -832,11 +929,16 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       busy,
       streaming,
       messages,
+      activeSessionId,
+      savedSessions,
       open,
       close,
       toggleOpen,
       toggleMode,
       resetChat,
+      selectSession,
+      removeSession,
+      clearHistory,
       stopStreaming,
       sendMessage,
       pickClarification,
@@ -852,11 +954,16 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       busy,
       streaming,
       messages,
+      activeSessionId,
+      savedSessions,
       open,
       close,
       toggleOpen,
       toggleMode,
       resetChat,
+      selectSession,
+      removeSession,
+      clearHistory,
       stopStreaming,
       sendMessage,
       pickClarification,
