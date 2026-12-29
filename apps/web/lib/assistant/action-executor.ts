@@ -1200,6 +1200,20 @@ export async function executeAssistantIntent(
     };
   }
 
+  // 14. Career consultation (local bridge until F6 SSE streaming connects)
+  if (parsed.intent === "career_consult") {
+    return {
+      ok: true,
+      reply:
+        "Pertanyaan konsultasi magang dan karirmu sudah kuterima. Kamu bisa mulai dengan melengkapi profil di /akun, membedah syarat lowongan incaran di /beranda, atau berlatih wawancara di /latihan.",
+      steps: [
+        { id: "understand", label: "Memahami pertanyaan konsultasi magang", status: "done" },
+        { id: "answer", label: "Menyiapkan saran awal persiapan magang", status: "done" },
+      ],
+      targetLink: { label: "Buka Beranda", href: "/beranda" },
+    };
+  }
+
   return {
     ok: false,
     reply: OUT_OF_SCOPE_REPLY,

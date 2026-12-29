@@ -312,7 +312,7 @@
           "feedback"
         ],
         "summary": "Submit Feedback",
-        "description": "Record helpfulness feedback for extraction, eligibility, or practice.",
+        "description": "Record helpfulness feedback for extraction, eligibility, practice, or assistant.",
         "operationId": "submit_feedback_v1_feedback_post",
         "parameters": [
           {
@@ -997,6 +997,64 @@
         }
       }
     },
+    "/v1/assistant/chat": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Chat With Assistant",
+        "description": "Stream grounded internship consultation without ever sending user profile DB data.",
+        "operationId": "chat_with_assistant_v1_assistant_chat_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantChatRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Aliran SSE konsultasi Asisten INTERNSYNC (event: thinking, sources, token, suggested_actions, done)",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/event-stream": {}
+            }
+          },
+          "422": {
+            "description": "validation_error"
+          },
+          "429": {
+            "description": "rate_limited (maks 30/jam)"
+          },
+          "503": {
+            "description": "internal_error"
+          }
+        }
+      }
+    },
     "/internal/cron/reminders": {
       "post": {
         "tags": [
@@ -1113,6 +1171,68 @@
   },
   "components": {
     "schemas": {
+      "AssistantChatRequest": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/AssistantHistoryTurn"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "History"
+          },
+          "active_route": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Route"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "AssistantChatRequest",
+        "description": "PII-safe consultation request. Never accepts or reads user profile DB records."
+      },
+      "AssistantHistoryTurn": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 1200,
+            "minLength": 1,
+            "title": "Content"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "AssistantHistoryTurn"
+      },
       "ConfirmRequest": {
         "properties": {
           "corrections": {
@@ -1768,7 +1888,8 @@
             "enum": [
               "extraction",
               "eligibility",
-              "practice"
+              "practice",
+              "assistant"
             ],
             "title": "Target Type"
           },

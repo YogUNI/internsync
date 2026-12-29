@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 
+from internsync_ai.assistant import AssistantRouterFn, load_assistant_onnx_router
 from internsync_ai.llm import LLMClient, OpenAICompatibleClient, UsageService
 from internsync_ai.pipeline import Tier2Fn
 from internsync_ai.tier2_ner.onnx_runner import load_ner_model
@@ -37,6 +38,21 @@ def build_ner_model(settings: Settings) -> Tier2Fn | None:
     except (FileNotFoundError, RuntimeError, ValueError, OSError) as exc:
         logger.warning(
             "ner_model_load_failed",
+            extra={"reason": type(exc).__name__, "path": path},
+        )
+        return None
+
+
+def build_assistant_router(settings: Settings) -> AssistantRouterFn | None:
+    """Load optional self-hosted ONNX INT8 assistant router fail-safely."""
+    path = settings.assistant_model_path.strip()
+    if not path:
+        return None
+    try:
+        return load_assistant_onnx_router(path)
+    except (FileNotFoundError, RuntimeError, ValueError, OSError) as exc:
+        logger.warning(
+            "assistant_model_load_failed",
             extra={"reason": type(exc).__name__, "path": path},
         )
         return None

@@ -1,7 +1,9 @@
 /**
- * Browser-local Indonesian student slang, stretching, and bounded typo normalizer (MAT-16).
- * Mirror of packages/ai/src/internsync_ai/assistant/slang_normalizer.py for < 2 ms local execution.
+ * Browser-local Indonesian student slang, informal morphology, and protected-domain normalizer.
+ * Mirror of packages/ai/src/internsync_ai/assistant/slang_normalizer.py (MAT-16, MAT-23).
  */
+
+import skillsData from "@/lib/data/skills.json";
 
 import type { SlangReplacement } from "./action-protocol";
 
@@ -11,11 +13,13 @@ export const SLANG_MAP: Record<string, string> = {
   gua: "aku",
   w: "aku",
   aq: "aku",
+  akuu: "aku",
   sy: "aku",
   saya: "aku",
   lu: "kamu",
   lo: "kamu",
   loe: "kamu",
+  elu: "kamu",
   km: "kamu",
   smt: "semester",
   smstr: "semester",
@@ -90,6 +94,7 @@ export const SLANG_MAP: Record<string, string> = {
   enggak: "tidak",
   gk: "tidak",
   tdk: "tidak",
+  kagak: "tidak",
   bkn: "bukan",
   kalo: "kalau",
   klo: "kalau",
@@ -157,6 +162,58 @@ export const SLANG_MAP: Record<string, string> = {
   yaa: "",
 };
 
+const MORPH_ROOTS: Record<string, string> = {
+  cek: "cek",
+  ubah: "ubah",
+  ganti: "ubah",
+  edit: "ubah",
+  pindah: "pindahkan",
+  geser: "pindahkan",
+  tambah: "tambah",
+  masuk: "tambah",
+  siap: "siapkan",
+  kerja: "kerjakan",
+  lihat: "lihat",
+  liat: "lihat",
+  batal: "batal",
+  urung: "batal",
+  buka: "buka",
+  hapus: "hapus",
+  rapi: "rapikan",
+  bantu: "tolong",
+  tolong: "tolong",
+  daftar: "daftar",
+  lamar: "lamar",
+  kirim: "kirim",
+  simpan: "simpan",
+  simpen: "simpan",
+  bedah: "bedah",
+  ekstrak: "ekstrak",
+  atur: "atur",
+  isi: "isi",
+  susun: "susun",
+  selesai: "selesai",
+  selesain: "selesai",
+  centang: "selesai",
+  cari: "cari",
+  tanya: "tanya",
+  latih: "latihan",
+  tarik: "tarik",
+  perbarui: "perbarui",
+  update: "perbarui",
+  catat: "catat",
+  bikin: "bikin",
+  jawab: "jawab",
+  pilih: "pilih",
+  banding: "bandingkan",
+  tulis: "tulis",
+  kumpul: "kumpulkan",
+  urus: "urus",
+  minta: "minta",
+  tunjuk: "tunjukkan",
+  kasih: "berikan",
+};
+
 export const DOMAIN_VOCAB = [
   "semester",
   "portofolio",
@@ -192,46 +249,140 @@ export const DOMAIN_VOCAB = [
   "sertifikat",
   "tingkat",
   "akhir",
+  "siapkan",
+  "kerjakan",
+  "rekomendasi",
 ] as const;
 
 const DOMAIN_VOCAB_SET = new Set<string>(DOMAIN_VOCAB);
-const PROTECTED_TOKENS = new Set([
-  "react",
-  "python",
-  "docker",
-  "figma",
-  "excel",
-  "tableau",
-  "laravel",
-  "flutter",
-  "golang",
-  "fastapi",
-  "nextjs",
-  "nodejs",
-  "typescript",
-  "javascript",
-  "canva",
-  "notion",
-  "mysql",
-  "postgres",
-  "mongodb",
-  "redis",
-  "bitcoin",
-  "cuaca",
-  "makalah",
-  "skripsi",
-  "resep",
-  "film",
-  "musik",
-  "saham",
-  "kripto",
-]);
+
+type TaxonomyRow = { key?: string; aliases?: string[] };
+
+export const PROTECTED_DOMAIN_TOKENS: ReadonlySet<string> = (() => {
+  const set = new Set<string>([
+    "cv",
+    "ktm",
+    "khs",
+    "sks",
+    "ipk",
+    "kp",
+    "pkl",
+    "msib",
+    "bumn",
+    "fhci",
+    "wfo",
+    "wfh",
+    "ats",
+    "star",
+    "pdf",
+    "ics",
+    "hr",
+    "hrd",
+    "si",
+    "ti",
+    "if",
+    "hi",
+    "dkv",
+    "ilkom",
+    "pr",
+    "go",
+    "r",
+    "c",
+    "ui",
+    "ux",
+    "it",
+    "qa",
+    "ai",
+    "ml",
+    "api",
+    "sql",
+    "git",
+    "css",
+    "html",
+    "php",
+    "js",
+    "ts",
+    "seo",
+    "sem",
+    "erp",
+    "sap",
+    "crm",
+    "nda",
+    "react",
+    "python",
+    "docker",
+    "figma",
+    "excel",
+    "tableau",
+    "laravel",
+    "flutter",
+    "golang",
+    "fastapi",
+    "nextjs",
+    "nodejs",
+    "typescript",
+    "javascript",
+    "canva",
+    "notion",
+    "mysql",
+    "postgres",
+    "mongodb",
+    "redis",
+    "github",
+    "gitlab",
+    "linux",
+    "kotlin",
+    "swift",
+    "pandas",
+    "numpy",
+    "pytorch",
+    "sklearn",
+    "linkedin",
+    "behance",
+    "raksa",
+    "gojek",
+    "tokopedia",
+    "shopee",
+    "telkom",
+    "bri",
+    "bca",
+    "mandiri",
+    "pertamina",
+    "bitcoin",
+    "cuaca",
+    "makalah",
+    "skripsi",
+    "resep",
+    "film",
+    "musik",
+    "saham",
+    "kripto",
+  ]);
+  const raw = skillsData as { skills?: TaxonomyRow[]; majors?: TaxonomyRow[] };
+  for (const list of [raw.skills ?? [], raw.majors ?? []]) {
+    for (const row of list) {
+      const entries = [row.key ?? "", ...(row.aliases ?? [])];
+      for (const item of entries) {
+        const cleaned = item.trim().toLowerCase().replace(/[^a-z0-9\s]/g, " ");
+        const parts = cleaned.split(/\s+/).filter(Boolean);
+        if (parts.length === 1) set.add(parts[0]);
+      }
+    }
+  }
+  return set;
+})();
+
+export function isProtectedDomainToken(token: string): boolean {
+  return PROTECTED_DOMAIN_TOKENS.has(token.trim().toLowerCase());
+}
 
 const URL_RE = /(?:https?:\/\/\S+|(?:www\.|bit\.ly\/|forms\.gle\/|s\.id\/|linktr\.ee\/)\S+)/gi;
 const TOKEN_RE = /__url\d+__|[a-z0-9]+(?:[.,/+-][a-z0-9]+)*/gi;
 const STRETCH_RE = /([a-z])\1{2,}/gi;
 const DOUBLE_TAIL_RE = /([a-z])\1$/i;
-const POSSESSIVE_RE = /^([a-z]{3,})(?:nya|ku|mu)$/i;
+const REDUPLICATION_RE = /^([a-z]{3,})2$/i;
+const CLITIC_RE = /^([a-z]{3,}?)(?:nya|ku|mu|lah|kah)$/i;
+const VERB_SUFFIX_RE = /^([a-z]{3,}?)(?:kan|in|an)$/i;
 
 export type NormalizedUtterance = {
   raw: string;
@@ -293,7 +444,7 @@ function squeezeStretched(token: string): string {
 function correctDomainTypo(token: string): string | null {
   if (!/^[a-z]+$/.test(token) || token.length < 5) return null;
   if (
-    PROTECTED_TOKENS.has(token) ||
+    isProtectedDomainToken(token) ||
     token in SLANG_MAP ||
     DOMAIN_VOCAB_SET.has(token)
   ) {
@@ -304,6 +455,84 @@ function correctDomainTypo(token: string): string | null {
       return vocab;
     }
   }
+  return null;
+}
+
+function lookupMorphRoot(stem: string): string | null {
+  if (stem in MORPH_ROOTS) return MORPH_ROOTS[stem];
+  if (stem in SLANG_MAP && SLANG_MAP[stem]) return SLANG_MAP[stem];
+  if (DOMAIN_VOCAB_SET.has(stem)) return stem;
+  return null;
+}
+
+function stripInformalMorphology(token: string): string | null {
+  if (!/^[a-z]+$/.test(token) || token.length < 5) return null;
+  if (isProtectedDomainToken(token) || token in SLANG_MAP || DOMAIN_VOCAB_SET.has(token)) {
+    return null;
+  }
+
+  const stageClitic: string[] = [token];
+  const clitic = CLITIC_RE.exec(token);
+  if (clitic) {
+    const stem = clitic[1];
+    const direct = lookupMorphRoot(stem);
+    if (direct) return direct;
+    const stemFix = correctDomainTypo(stem);
+    if (stemFix) return stemFix;
+    stageClitic.push(stem);
+  }
+
+  const stageSuffix: string[] = [];
+  for (const cand of stageClitic) {
+    stageSuffix.push(cand);
+    const suf = VERB_SUFFIX_RE.exec(cand);
+    if (suf) {
+      const inner = suf[1];
+      stageSuffix.push(inner);
+      if (inner.endsWith("i") && inner.length >= 4) {
+        stageSuffix.push(inner.slice(0, -1));
+      }
+      if (cand.endsWith("in") && !inner.endsWith("i")) {
+        stageSuffix.push(`${inner}i`);
+      }
+      const direct = lookupMorphRoot(inner);
+      if (direct) return direct;
+    }
+  }
+
+  const hadSuffix = stageSuffix.length > 1 || stageClitic.length > 1;
+  for (const cand of stageSuffix) {
+    if (cand.startsWith("nge") && cand.length >= 6) {
+      const root = cand.slice(3);
+      for (const alt of [root, `k${root}`, `s${root}`]) {
+        const found = lookupMorphRoot(alt);
+        if (found) return found;
+      }
+    }
+    if (cand.startsWith("ng") && cand.length >= 5) {
+      const root = cand.slice(2);
+      for (const alt of [root, `k${root}`]) {
+        const found = lookupMorphRoot(alt);
+        if (found) return found;
+      }
+    }
+    if (cand.startsWith("ny") && cand.length >= 5) {
+      const root = cand.slice(2);
+      for (const alt of [`s${root}`, root]) {
+        const found = lookupMorphRoot(alt);
+        if (found) return found;
+      }
+    }
+    if (hadSuffix && cand.startsWith("di") && cand.length >= 5) {
+      const found = lookupMorphRoot(cand.slice(2));
+      if (found) return found;
+    }
+    if (hadSuffix && cand.startsWith("ke") && cand.length >= 6) {
+      const found = lookupMorphRoot(cand.slice(2));
+      if (found) return found;
+    }
+  }
+
   return null;
 }
 
@@ -334,24 +563,19 @@ export function normalizeSlang(rawText: string): NormalizedUtterance {
       }
     }
 
-    let current = squeezeStretched(low);
-    if (current !== low) {
-      replacements.push({ source: low, target: current, kind: "stretch" });
+    let current = low;
+
+    const redup = REDUPLICATION_RE.exec(current);
+    if (redup && !isProtectedDomainToken(current)) {
+      const base = redup[1];
+      replacements.push({ source: current, target: base, kind: "morphology" });
+      current = base;
     }
 
-    const poss = POSSESSIVE_RE.exec(current);
-    if (poss && !(current in SLANG_MAP) && !DOMAIN_VOCAB_SET.has(current)) {
-      const stem = poss[1];
-      if (stem in SLANG_MAP || DOMAIN_VOCAB_SET.has(stem)) {
-        replacements.push({ source: current, target: stem, kind: "slang" });
-        current = stem;
-      } else {
-        const stemFix = correctDomainTypo(stem);
-        if (stemFix) {
-          replacements.push({ source: current, target: stemFix, kind: "typo" });
-          current = stemFix;
-        }
-      }
+    const squeezed = squeezeStretched(current);
+    if (squeezed !== current) {
+      replacements.push({ source: current, target: squeezed, kind: "stretch" });
+      current = squeezed;
     }
 
     if (current in SLANG_MAP) {
@@ -362,6 +586,13 @@ export function normalizeSlang(rawText: string): NormalizedUtterance {
       if (mapped) {
         outTokens.push(...mapped.split(" "));
       }
+      continue;
+    }
+
+    const morph = stripInformalMorphology(current);
+    if (morph && morph !== current) {
+      replacements.push({ source: current, target: morph, kind: "morphology" });
+      outTokens.push(...morph.split(" "));
       continue;
     }
 

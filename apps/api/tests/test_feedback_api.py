@@ -78,3 +78,19 @@ def test_feedback_rejects_guest_and_invalid_target_type() -> None:
         },
     )
     assert bad.status_code == 422
+
+
+def test_feedback_accepts_assistant_target_type() -> None:
+    admin = _FakeAdmin()
+    res = TestClient(_make_app(admin)).post(
+        "/v1/feedback",
+        json={
+            "target_type": "assistant",
+            "target_id": str(TARGET_ID),
+            "helpful": True,
+            "note": "intent:career_consult|doc:02_cv_dan_portofolio",
+        },
+    )
+    assert res.status_code == 201
+    assert res.json()["saved"] is True
+    assert admin.rows[0]["target_type"] == "assistant"

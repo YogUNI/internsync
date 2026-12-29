@@ -224,7 +224,7 @@ export function deleteAccount(token: string): Promise<{ deleted: boolean }> {
   );
 }
 
-export type FeedbackTargetType = "extraction" | "eligibility" | "practice";
+export type FeedbackTargetType = "extraction" | "eligibility" | "practice" | "assistant";
 
 export function submitFeedback(
   payload: {

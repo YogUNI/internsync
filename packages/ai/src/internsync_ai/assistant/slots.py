@@ -16,7 +16,10 @@ _URL_RE = re.compile(
     r"(?:https?://\S+|(?:www\.|bit\.ly/|forms\.gle/|s\.id/|linktr\.ee/)\S+)",
     re.IGNORECASE,
 )
-_SEMESTER_RE = re.compile(r"\bsemester\s*(?:ke\s*)?(\d{1,2})\b", re.IGNORECASE)
+_SEMESTER_RE = re.compile(
+    r"\bsemester\s*(?:(?:aku|saya|gw|sekarang|ke)\s*)*(?:(?:jadi|menjadi|ke|=|:)\s*)?(\d{1,2})\b",
+    re.IGNORECASE,
+)
 _GPA_RE = re.compile(
     r"\bipk\s*(?:aku|saya|gw|sekarang)?\s*(?:jadi|menjadi|ke|=|:)?\s*([0-4][.,]\d{1,2})\b",
     re.IGNORECASE,

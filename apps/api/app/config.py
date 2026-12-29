@@ -28,8 +28,9 @@ class Settings(BaseSettings):
     llm_model_dialog: str = ""
     llm_daily_budget_usd: float = 2.0
 
-    # NER (optional)
+    # Optional local ONNX models (fail-safe when unset or onnxruntime not installed)
     ner_model_path: str = ""
+    assistant_model_path: str = ""
 
     # Email
     email_api_key: str = ""

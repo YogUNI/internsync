@@ -13,6 +13,7 @@ from internsync_ai.taxonomy import schema_dir
 from internsync_ai.tier3_llm.prompt import prompts_dir
 from slowapi.errors import RateLimitExceeded
 
+from app.assistant_service import AssistantService
 from app.config import get_settings
 from app.confirm_service import ConfirmService
 from app.db import SupabaseAdmin
@@ -31,7 +32,12 @@ from app.middleware import (
 )
 from app.plan_service import PlanService
 from app.practice_service import PracticeService
-from app.providers import build_llm_client, build_ner_model, build_usage_service
+from app.providers import (
+    build_assistant_router,
+    build_llm_client,
+    build_ner_model,
+    build_usage_service,
+)
 from app.ratelimit import limiter, rate_limit_handler
 from app.reminder_service import ReminderService
 from app.routers import api_router, internal_router
@@ -47,12 +53,14 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     usage = build_usage_service(settings)
     client = build_llm_client(settings)
     ner = build_ner_model(settings)
+    assistant_router = build_assistant_router(settings)
 
     tickets: GuestTickets | None = None
     if settings.guest_ticket_secret:
         tickets = GuestTickets(secret=settings.guest_ticket_secret)
         app.state.guest_tickets = tickets
     app.state.ner_model = ner
+    app.state.assistant_router = assistant_router
     app.state.extraction_service = ExtractionService(
         settings=settings, admin=admin, client=client, usage=usage, ner=ner
     )
@@ -62,6 +70,12 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.export_service = ExportService(admin=admin)
     app.state.practice_service = PracticeService(
         settings=settings, admin=admin, client=client, usage=usage
+    )
+    app.state.assistant_service = AssistantService(
+        settings=settings,
+        client=client,
+        usage=usage,
+        router_model=assistant_router,
     )
     app.state.admin = admin
     app.state.idempotency_store = IdempotencyStore()

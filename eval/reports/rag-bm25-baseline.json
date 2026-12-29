@@ -1,0 +1,13 @@
+{
+  "generated_at": "2026-12-29T05:08:51+00:00",
+  "dataset": "rag_queries.jsonl",
+  "kb_chunk_count": 65,
+  "total_queries": 30,
+  "recall_at_1": 1.0,
+  "recall_at_3": 1.0,
+  "doc_recall_at_3": 1.0,
+  "mrr_at_3": 1.0,
+  "latency_p50_ms": 0.388,
+  "latency_p95_ms": 0.564,
+  "misses": []
+}

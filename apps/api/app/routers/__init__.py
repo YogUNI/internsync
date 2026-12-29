@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter
 
+from app.routers.assistant import router as assistant_router
 from app.routers.extractions import router as extractions_router
 from app.routers.feedback import router as feedback_router
 from app.routers.internal import router as internal_router
@@ -19,5 +20,6 @@ api_router.include_router(plan_router)
 api_router.include_router(reminders_router)
 api_router.include_router(me_router)
 api_router.include_router(practice_router)
+api_router.include_router(assistant_router)
 
 __all__ = ["api_router", "internal_router"]

@@ -407,6 +407,19 @@ def test_all_remaining_tables_and_anon_are_isolated(
         )
         assert fb.status_code == 201, fb.text
 
+        fb_assistant = service.post(
+            "/rest/v1/feedback",
+            headers={"Prefer": "return=representation"},
+            json={
+                "user_id": a["id"],
+                "target_type": "assistant",
+                "target_id": ext_id,
+                "helpful": True,
+                "note": "intent:career_consult",
+            },
+        )
+        assert fb_assistant.status_code == 201, fb_assistant.text
+
         # Verify purge_expired_data() RPC returns retention summary & expired poster paths.
         purge = service.post("/rest/v1/rpc/purge_expired_data", json={})
         assert purge.status_code == 200, purge.text

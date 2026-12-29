@@ -32,6 +32,8 @@ PRACTICE_TURN_LIMIT = "120/hour"
 PRACTICE_FINISH_LIMIT = "30/hour"
 # User feedback submissions (docs/01 F8, docs/04 §2).
 FEEDBACK_LIMIT = "30/hour"
+# Conversational Assistant SSE consultation endpoint (MAT-23).
+ASSISTANT_CHAT_LIMIT = "30/hour"
 
 
 def build_limiter(settings: Settings) -> Limiter:
