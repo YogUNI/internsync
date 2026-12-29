@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ToastProvider } from "@/components/ui/toast";
@@ -13,16 +13,52 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
 
-describe("AppHeader account popout menu", () => {
-  it("opens popout menu on avatar click with Lihat profil, Edit profil, Keamanan & privasi, and Keluar", async () => {
+describe("AppWorkspaceShell / AppHeader Deep Navy Sidebar & account popout (G1.2)", () => {
+  it("renders chronological sidebar navigation, collapsible toggle, guide dialog, and account popout menu", async () => {
     render(
       <ToastProvider>
         <AppHeader email="yoga@kampus.ac.id" />
       </ToastProvider>,
     );
 
+    // Chronological Deep Navy sidebar links
+    const sidebar = screen.getByTestId("workspace-sidebar");
+    expect(sidebar).toBeInTheDocument();
+    expect(within(sidebar).getByText("Utama")).toBeInTheDocument();
+    expect(within(sidebar).getByText("Cari & siapkan")).toBeInTheDocument();
+    expect(within(sidebar).getByText("Eksekusi")).toBeInTheDocument();
+    expect(
+      within(sidebar).getByRole("link", { name: /Bedah Lowongan/i }),
+    ).toHaveAttribute("href", "/bedah");
+    expect(
+      within(sidebar).getByRole("link", { name: /Eksplor Magang/i }),
+    ).toHaveAttribute("href", "/lowongan");
+    expect(
+      within(sidebar).getByRole("link", { name: /Portofolio/i }),
+    ).toHaveAttribute("href", "/portofolio");
+
+    // Collapse toggle works cleanly
+    const collapseBtn = screen.getByTestId("sidebar-collapse-toggle");
+    expect(collapseBtn).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(collapseBtn);
+    expect(collapseBtn).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(collapseBtn);
+    expect(collapseBtn).toHaveAttribute("aria-expanded", "true");
+
+    // Quick guide dialog opens and closes cleanly (R-26 functional control)
+    fireEvent.click(screen.getByTestId("sidebar-guide-trigger"));
+    expect(screen.getByTestId("workspace-guide-dialog")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Mengerti" }));
+    await waitFor(() => {
+      expect(screen.queryByTestId("workspace-guide-dialog")).toBeNull();
+    });
+
+    // Account popout menu opens on avatar click and closes on Escape
     const trigger = screen.getByTestId("account-menu-trigger");
     expect(trigger).toHaveAttribute("aria-expanded", "false");
 
@@ -43,7 +79,6 @@ describe("AppHeader account popout menu", () => {
       screen.getByRole("menuitem", { name: "Keluar" }),
     ).toBeInTheDocument();
 
-    // Closes cleanly on Escape
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => {
       expect(screen.queryByTestId("account-menu-popout")).toBeNull();

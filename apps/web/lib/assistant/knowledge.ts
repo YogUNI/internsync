@@ -27,7 +27,7 @@ export const KNOWLEDGE_BASE: Record<string, KnowledgeEntry> = {
   ekstraksi: {
     reply:
       "Saat kamu menempel teks lowongan, tautan publik, atau mengunggah poster, mesin ekstraksi membaca 17 bidang syarat beserta kutipan aslinya. Bidang yang tidak ada di lowongan ditandai Belum disebutkan, tidak pernah ditebak.",
-    link: { label: "Coba bedah di Beranda", href: "/beranda" },
+    link: { label: "Buka Bedah Lowongan", href: "/bedah" },
   },
   peta: {
     reply:
