@@ -1,0 +1,140 @@
+{
+  "generated_at": "2026-12-29T12:06:57+00:00",
+  "tier_label": "tier-c-indobertweet-base-uncased",
+  "dataset": "assistant_corpus.jsonl",
+  "split": "test",
+  "total": 205,
+  "intent_accuracy": 0.9805,
+  "intent_macro_f1": 0.98,
+  "slot_precision": 0.9422,
+  "slot_recall": 0.976,
+  "slot_f1": 0.9588,
+  "oos_total": 78,
+  "oos_false_triggers": 0,
+  "oos_false_trigger_rate": 0.0,
+  "ece": 0.0158,
+  "latency_p50_ms": 333.352,
+  "latency_p95_ms": 748.353,
+  "per_intent": [
+    {
+      "intent": "update_profile",
+      "support": 12,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "add_experience",
+      "support": 9,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "extract_posting",
+      "support": 9,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "check_eligibility",
+      "support": 9,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "list_urgent",
+      "support": 9,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "move_application",
+      "support": 9,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "toggle_task",
+      "support": 9,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "check_plan",
+      "support": 9,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "navigate",
+      "support": 9,
+      "precision": 1.0,
+      "recall": 0.8889,
+      "f1": 0.9412
+    },
+    {
+      "intent": "start_practice",
+      "support": 9,
+      "precision": 0.9,
+      "recall": 1.0,
+      "f1": 0.9474
+    },
+    {
+      "intent": "explain_feature",
+      "support": 9,
+      "precision": 1.0,
+      "recall": 0.8889,
+      "f1": 0.9412
+    },
+    {
+      "intent": "undo_last_action",
+      "support": 9,
+      "precision": 1.0,
+      "recall": 0.8889,
+      "f1": 0.9412
+    },
+    {
+      "intent": "career_consult",
+      "support": 16,
+      "precision": 1.0,
+      "recall": 0.9375,
+      "f1": 0.9677
+    },
+    {
+      "intent": "out_of_scope",
+      "support": 78,
+      "precision": 0.963,
+      "recall": 1.0,
+      "f1": 0.9811
+    }
+  ],
+  "top_confusions": [
+    {
+      "gold": "career_consult",
+      "pred": "out_of_scope",
+      "count": 1
+    },
+    {
+      "gold": "navigate",
+      "pred": "start_practice",
+      "count": 1
+    },
+    {
+      "gold": "explain_feature",
+      "pred": "out_of_scope",
+      "count": 1
+    },
+    {
+      "gold": "undo_last_action",
+      "pred": "out_of_scope",
+      "count": 1
+    }
+  ]
+}

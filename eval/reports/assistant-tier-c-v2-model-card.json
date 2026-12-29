@@ -1,0 +1,208 @@
+{
+  "generated_at": "2026-12-29T12:06:57+00:00",
+  "tier": "tier-c-indobertweet",
+  "model_name": "indolem/indobertweet-base-uncased",
+  "base_model": "indolem/indobertweet-base-uncased",
+  "num_labels": 14,
+  "max_epochs": 25,
+  "early_stopping_patience": 4,
+  "dataloader_num_workers": 0,
+  "bf16": true,
+  "seeds": [
+    42,
+    1337,
+    2026
+  ],
+  "seed_results": [
+    {
+      "seed": 42,
+      "best_val_macro_f1": 0.9929,
+      "test_macro_f1": 0.992,
+      "temperature": 0.5893,
+      "tau": 0.4,
+      "stopped_epoch": 9.0
+    },
+    {
+      "seed": 1337,
+      "best_val_macro_f1": 1.0,
+      "test_macro_f1": 1.0,
+      "temperature": 0.3,
+      "tau": 0.4,
+      "stopped_epoch": 11.0
+    },
+    {
+      "seed": 2026,
+      "best_val_macro_f1": 0.9958,
+      "test_macro_f1": 0.9967,
+      "temperature": 0.615,
+      "tau": 0.4,
+      "stopped_epoch": 7.0
+    }
+  ],
+  "test_macro_f1_mean": 0.9962,
+  "test_macro_f1_std": 0.0033,
+  "best_temperature": 0.3,
+  "best_tau": 0.4,
+  "onnx_int8_exported": true,
+  "latency_backend": "onnxruntime_int8_cpu",
+  "held_out_test_metrics": {
+    "generated_at": "2026-12-29T12:06:57+00:00",
+    "tier_label": "tier-c-indobertweet-base-uncased",
+    "dataset": "assistant_corpus.jsonl",
+    "split": "test",
+    "total": 205,
+    "intent_accuracy": 0.9805,
+    "intent_macro_f1": 0.98,
+    "slot_precision": 0.9422,
+    "slot_recall": 0.976,
+    "slot_f1": 0.9588,
+    "oos_total": 78,
+    "oos_false_triggers": 0,
+    "oos_false_trigger_rate": 0.0,
+    "ece": 0.0158,
+    "latency_p50_ms": 333.352,
+    "latency_p95_ms": 748.353,
+    "per_intent": [
+      {
+        "intent": "update_profile",
+        "support": 12,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      {
+        "intent": "add_experience",
+        "support": 9,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      {
+        "intent": "extract_posting",
+        "support": 9,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      {
+        "intent": "check_eligibility",
+        "support": 9,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      {
+        "intent": "list_urgent",
+        "support": 9,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      {
+        "intent": "move_application",
+        "support": 9,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      {
+        "intent": "toggle_task",
+        "support": 9,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      {
+        "intent": "check_plan",
+        "support": 9,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      {
+        "intent": "navigate",
+        "support": 9,
+        "precision": 1.0,
+        "recall": 0.8889,
+        "f1": 0.9412
+      },
+      {
+        "intent": "start_practice",
+        "support": 9,
+        "precision": 0.9,
+        "recall": 1.0,
+        "f1": 0.9474
+      },
+      {
+        "intent": "explain_feature",
+        "support": 9,
+        "precision": 1.0,
+        "recall": 0.8889,
+        "f1": 0.9412
+      },
+      {
+        "intent": "undo_last_action",
+        "support": 9,
+        "precision": 1.0,
+        "recall": 0.8889,
+        "f1": 0.9412
+      },
+      {
+        "intent": "career_consult",
+        "support": 16,
+        "precision": 1.0,
+        "recall": 0.9375,
+        "f1": 0.9677
+      },
+      {
+        "intent": "out_of_scope",
+        "support": 78,
+        "precision": 0.963,
+        "recall": 1.0,
+        "f1": 0.9811
+      }
+    ],
+    "top_confusions": [
+      {
+        "gold": "career_consult",
+        "pred": "out_of_scope",
+        "count": 1
+      },
+      {
+        "gold": "navigate",
+        "pred": "start_practice",
+        "count": 1
+      },
+      {
+        "gold": "explain_feature",
+        "pred": "out_of_scope",
+        "count": 1
+      },
+      {
+        "gold": "undo_last_action",
+        "pred": "out_of_scope",
+        "count": 1
+      }
+    ]
+  },
+  "hardware_spec": {
+    "os": "Windows 11 (10.0.26300)",
+    "machine": "AMD64",
+    "python": "3.13.5",
+    "cpu_processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "cpu_logical_cores": 16,
+    "ram_total_gb": 15.73,
+    "ram_available_gb": 2.12,
+    "cpu_physical_cores": 10,
+    "disk_free_gb": 32.85,
+    "torch_version": "2.6.0+cu124",
+    "cuda_available": true,
+    "cuda_version": "12.4",
+    "gpu_name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "gpu_vram_total_gb": 8.0,
+    "gpu_vram_free_gb": 6.39,
+    "gpu_compute_capability": "8.9",
+    "bf16_supported": true,
+    "nvidia_smi": "NVIDIA GeForce RTX 4060 Laptop GPU, 8188 MiB, 7313 MiB, 573.22"
+  }
+}
