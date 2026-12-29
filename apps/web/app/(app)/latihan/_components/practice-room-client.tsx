@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Box,
   Briefcase,
   CheckCircle2,
   Clock,
@@ -57,9 +58,14 @@ import { useSessionMachine } from "@/lib/practice/session-machine";
 import { useMicLevel } from "@/lib/practice/use-mic-level";
 import { useSpeechRecognition } from "@/lib/practice/use-speech-recognition";
 import { useTts } from "@/lib/practice/use-tts";
+import {
+  loadAvatarModePreference,
+  saveAvatarModePreference,
+  type AvatarRenderMode,
+} from "@/lib/practice/webgl-guard";
 import { cn } from "@/lib/utils";
 
-import { AvatarStage2D } from "./avatar-stage-2d";
+import { AvatarStageSwitch } from "./avatar-stage-switch";
 import { PracticeSummaryView } from "./practice-summary-view";
 
 export type PostingOption = {
@@ -179,6 +185,8 @@ export function PracticeRoomClient({
   const [viewingHistory, setViewingHistory] = useState<PracticeHistoryItem | null>(null);
   const [reactionsEnabled, setReactionsEnabled] = useState(true);
   const [activeReaction, setActiveReaction] = useState<AdaptiveReaction | null>(null);
+  const [avatarMode, setAvatarMode] = useState<AvatarRenderMode>("3d");
+  const [avatarAutoFallbackNotice, setAvatarAutoFallbackNotice] = useState<string | null>(null);
 
   const {
     state,
@@ -406,7 +414,10 @@ export function PracticeRoomClient({
     setElapsedSeconds(0);
     setLastMetrics(null);
     setActiveReaction(null);
+    setAvatarAutoFallbackNotice(null);
     setViewingHistory(null);
+    const savedMode = loadAvatarModePreference();
+    setAvatarMode(savedMode);
     try {
       const created = await createPracticeSession(
         {
@@ -454,6 +465,20 @@ export function PracticeRoomClient({
     setViewingHistory(null);
     reset();
   };
+
+  const handleToggleAvatarMode = () => {
+    setAvatarMode((prev) => {
+      const next: AvatarRenderMode = prev === "3d" ? "2d" : "3d";
+      saveAvatarModePreference(next);
+      setAvatarAutoFallbackNotice(null);
+      return next;
+    });
+  };
+
+  const handleAvatarAutoFallback = useCallback((reason: string) => {
+    setAvatarMode("2d");
+    setAvatarAutoFallbackNotice(reason);
+  }, []);
 
   const handleToggleReactions = () => {
     setReactionsEnabled((prev) => {
@@ -593,6 +618,23 @@ export function PracticeRoomClient({
             <button
               type="button"
               role="switch"
+              aria-checked={avatarMode === "3d"}
+              aria-label="Karakter 3D VRM"
+              data-testid="practice-avatar-mode-toggle"
+              onClick={handleToggleAvatarMode}
+              className={cn(
+                "inline-flex min-h-11 items-center gap-1.5 rounded-pill border px-3.5 font-body text-xs font-semibold transition-colors",
+                avatarMode === "3d"
+                  ? "border-navy bg-navy text-white"
+                  : "border-line bg-white text-ink-muted hover:bg-cloud hover:text-navy",
+              )}
+            >
+              <Box className="size-3.5" aria-hidden="true" />
+              Karakter: {avatarMode === "3d" ? "3D VRM" : "2D"}
+            </button>
+            <button
+              type="button"
+              role="switch"
               aria-checked={reactionsEnabled}
               aria-label="Reaksi karakter"
               onClick={handleToggleReactions}
@@ -629,8 +671,12 @@ export function PracticeRoomClient({
 
         <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
           <div className="flex min-w-0 flex-col gap-5">
-            <AvatarStage2D
+            <AvatarStageSwitch
+              key={`avatar-stage-${avatarMode}`}
+              mode={avatarMode}
               phase={state.phase}
+              scenario={state.scenario}
+              style={state.style}
               personaName={state.personaName}
               scenarioLabel={activeScenarioMeta.title}
               styleLabel={activeSessionStyleMeta.label}
@@ -645,7 +691,18 @@ export function PracticeRoomClient({
                 tts.cancel();
                 markSpeechEnded();
               }}
+              onAutoFallback={handleAvatarAutoFallback}
             />
+
+            {avatarAutoFallbackNotice ? (
+              <div
+                role="status"
+                data-testid="avatar-fallback-notice"
+                className="rounded-md border border-line-strong bg-cloud/75 px-4 py-2.5 font-body text-xs text-navy"
+              >
+                {avatarAutoFallbackNotice}
+              </div>
+            ) : null}
 
             {state.notice ? (
               <div
@@ -1053,6 +1110,37 @@ export function PracticeRoomClient({
                 {consents.store_practice_transcript ? "Matikan" : "Aktifkan"}
               </button>
             ) : null}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-cloud/45 px-4 py-3">
+            <div className="flex min-w-0 flex-1 items-start gap-2.5">
+              <Box
+                className="mt-0.5 size-4 shrink-0 text-action"
+                aria-hidden="true"
+              />
+              <p className="font-body text-xs leading-relaxed text-ink-muted">
+                <span className="font-semibold text-navy">Tampilan penguji 3D VRM</span>{" "}
+                ({avatarMode === "3d" ? "aktif" : "mode 2D hemat daya"}): karakter 3D
+                studio PBR di browser, otomatis beralih ke 2D bila WebGL tidak didukung
+                atau performa perangkat turun di bawah 20 fps.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={avatarMode === "3d"}
+              aria-label="Tampilan penguji 3D VRM"
+              data-testid="setup-avatar-mode-toggle"
+              onClick={handleToggleAvatarMode}
+              className={cn(
+                "inline-flex min-h-11 shrink-0 items-center rounded-pill border px-3.5 font-body text-xs font-semibold transition-colors",
+                avatarMode === "3d"
+                  ? "border-navy bg-navy text-white"
+                  : "border-line bg-white text-navy hover:bg-cloud",
+              )}
+            >
+              {avatarMode === "3d" ? "Pakai 2D" : "Aktifkan 3D"}
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-cloud/45 px-4 py-3">

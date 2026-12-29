@@ -32,7 +32,7 @@ describe("buildContentSecurityPolicy", () => {
     });
 
     expect(csp).toContain(
-      "connect-src 'self' https://proj.supabase.co wss://proj.supabase.co https://api.internsync.id",
+      "connect-src 'self' blob: https://proj.supabase.co wss://proj.supabase.co https://api.internsync.id",
     );
   });
 
@@ -44,7 +44,7 @@ describe("buildContentSecurityPolicy", () => {
     });
 
     expect(csp).toContain(
-      "connect-src 'self' http://127.0.0.1:57021 ws://127.0.0.1:57021 http://127.0.0.1:8005",
+      "connect-src 'self' blob: http://127.0.0.1:57021 ws://127.0.0.1:57021 http://127.0.0.1:8005",
     );
     expect(csp).not.toContain("upgrade-insecure-requests");
   });
