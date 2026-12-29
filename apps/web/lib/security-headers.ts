@@ -47,7 +47,7 @@ export function buildContentSecurityPolicy(
     options.apiUrl ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000",
   );
 
-  const connectSources = new Set<string>(["'self'"]);
+  const connectSources = new Set<string>(["'self'", "blob:"]);
   if (supabaseOrigin) {
     connectSources.add(supabaseOrigin);
     const wsOrigin = toWebsocketOrigin(supabaseOrigin);
