@@ -317,12 +317,25 @@ def test_onnx_router_softmax_failsafe_and_mock_inference(tmp_path: Path) -> None
     assert pred.needs_clarification is False
     assert pred.model_id == "indobertweet-mock"
 
-    from internsync_ai.assistant.onnx_router import resolve_intra_op_threads
+    from internsync_ai.assistant.onnx_router import (
+        _prepare_tokenizer,
+        resolve_intra_op_threads,
+    )
 
     assert resolve_intra_op_threads(cpu_count=16) == 4
     assert resolve_intra_op_threads(cpu_count=2) == 2
     assert resolve_intra_op_threads(override=2, cpu_count=16) == 2
     assert resolve_intra_op_threads(override=0, cpu_count=16) == 1
+
+    # Verify tokenizers 1.x builder-style compile() path
+    class _V1Builder:
+        truncation = None
+
+        def compile(self) -> _FakeTokenizer:
+            return _FakeTokenizer()
+
+    compiled = _prepare_tokenizer(_V1Builder(), max_length=128)
+    assert hasattr(compiled, "encode")
 
 
 def test_update_profile_extracts_canonical_skills_from_single_taxonomy() -> None:

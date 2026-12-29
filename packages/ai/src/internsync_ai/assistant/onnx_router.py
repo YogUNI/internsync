@@ -7,6 +7,7 @@ uninstalled, the API cleanly degrades to Tier A deterministic routing.
 
 from __future__ import annotations
 
+import importlib
 import json
 import math
 import os
@@ -115,6 +116,24 @@ def _load_id2label(model_dir: Path) -> dict[int, AssistantIntent]:
     return {idx: intent for idx, intent in enumerate(ALL_INTENTS)}
 
 
+def _prepare_tokenizer(tok: Any, max_length: int) -> Any:
+    """Support both `tokenizers` 0.x (`enable_truncation`) and 1.x (`Truncation` + `compile`)."""
+    if hasattr(tok, "enable_truncation"):
+        tok.enable_truncation(max_length=max_length)
+        return tok
+    if hasattr(tok, "truncation"):
+        try:
+            _tok_mod = importlib.import_module("tokenizers")
+            trunc_cls = getattr(_tok_mod, "Truncation", None)
+            if trunc_cls is not None:
+                tok.truncation = trunc_cls(max_length=max_length)
+        except Exception:
+            pass
+    if hasattr(tok, "compile") and not hasattr(tok, "encode"):
+        return tok.compile()
+    return tok
+
+
 class AssistantOnnxRouter:
     """CPU ONNX INT8 intent classifier with calibrated temperature & tau."""
 
@@ -162,8 +181,8 @@ class AssistantOnnxRouter:
             ) from exc
 
         self._np = np
-        self._tokenizer = Tokenizer.from_file(str(tokenizer_file))
-        self._tokenizer.enable_truncation(max_length=self.max_length)
+        raw_tokenizer = Tokenizer.from_file(str(tokenizer_file))
+        self._tokenizer = _prepare_tokenizer(raw_tokenizer, self.max_length)
         sess_opts = ort.SessionOptions()
         sess_opts.intra_op_num_threads = self.intra_op_num_threads
         sess_opts.inter_op_num_threads = 1
@@ -187,9 +206,9 @@ class AssistantOnnxRouter:
             )
 
         encoded = self._tokenizer.encode(text)
-        ids = list(encoded.ids)
-        mask = list(encoded.attention_mask)
-        type_ids = list(getattr(encoded, "type_ids", [0] * len(ids)))
+        ids = list(encoded.ids)[: self.max_length]
+        mask = list(encoded.attention_mask)[: self.max_length]
+        type_ids = list(getattr(encoded, "type_ids", [0] * len(ids)))[: self.max_length]
 
         if self._np is not None:
             feed: dict[str, Any] = {
