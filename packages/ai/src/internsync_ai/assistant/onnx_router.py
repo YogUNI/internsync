@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -45,6 +46,18 @@ def temperature_softmax(logits: Sequence[float], temperature: float = 1.0) -> li
     if total <= 0.0:
         return [0.0 for _ in logits]
     return [e / total for e in exps]
+
+
+def resolve_intra_op_threads(
+    override: int | None = None,
+    *,
+    cpu_count: int | None = None,
+) -> int:
+    """Cap CPU intra-op threads to 1..4 to avoid hybrid P/E-core thread contention."""
+    if override is not None:
+        return max(1, int(override))
+    detected = cpu_count if cpu_count is not None else (os.cpu_count() or 2)
+    return max(1, min(4, int(detected)))
 
 
 def _resolve_model_file(model_dir: Path) -> Path:
@@ -114,9 +127,11 @@ class AssistantOnnxRouter:
         tokenizer: Any | None = None,
         temperature: float | None = None,
         tau: float | None = None,
+        intra_op_num_threads: int | None = None,
     ) -> None:
         self.model_dir = Path(model_dir)
         self.max_length = max_length
+        self.intra_op_num_threads = resolve_intra_op_threads(intra_op_num_threads)
         self.id2label = _load_id2label(self.model_dir)
         card_temp, card_tau, card_model_id = _load_calibration(self.model_dir)
         self.temperature = card_temp if temperature is None else float(temperature)
@@ -149,8 +164,14 @@ class AssistantOnnxRouter:
         self._np = np
         self._tokenizer = Tokenizer.from_file(str(tokenizer_file))
         self._tokenizer.enable_truncation(max_length=self.max_length)
+        sess_opts = ort.SessionOptions()
+        sess_opts.intra_op_num_threads = self.intra_op_num_threads
+        sess_opts.inter_op_num_threads = 1
+        sess_opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
         self._session = ort.InferenceSession(
-            str(model_file), providers=["CPUExecutionProvider"]
+            str(model_file),
+            sess_options=sess_opts,
+            providers=["CPUExecutionProvider"],
         )
         self._input_names = {inp.name for inp in self._session.get_inputs()}
 
@@ -200,6 +221,10 @@ class AssistantOnnxRouter:
         )
 
 
-def load_assistant_onnx_router(model_dir: str | Path) -> AssistantOnnxRouter:
+def load_assistant_onnx_router(
+    model_dir: str | Path,
+    *,
+    intra_op_num_threads: int | None = None,
+) -> AssistantOnnxRouter:
     """Load an exported ONNX INT8 assistant intent router from disk."""
-    return AssistantOnnxRouter(model_dir)
+    return AssistantOnnxRouter(model_dir, intra_op_num_threads=intra_op_num_threads)

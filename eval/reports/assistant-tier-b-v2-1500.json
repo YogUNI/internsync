@@ -1,0 +1,119 @@
+{
+  "generated_at": "2026-12-29T11:46:12+00:00",
+  "tier_label": "tier-b-tfidf-calibrated-C4.0",
+  "dataset": "assistant_corpus.jsonl",
+  "split": "test",
+  "total": 205,
+  "intent_accuracy": 1.0,
+  "intent_macro_f1": 1.0,
+  "slot_precision": 0.9483,
+  "slot_recall": 0.988,
+  "slot_f1": 0.9677,
+  "oos_total": 78,
+  "oos_false_triggers": 0,
+  "oos_false_trigger_rate": 0.0,
+  "ece": 0.0394,
+  "latency_p50_ms": 10.325,
+  "latency_p95_ms": 41.746,
+  "per_intent": [
+    {
+      "intent": "update_profile",
+      "support": 12,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "add_experience",
+      "support": 9,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "extract_posting",
+      "support": 9,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "check_eligibility",
+      "support": 9,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "list_urgent",
+      "support": 9,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "move_application",
+      "support": 9,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "toggle_task",
+      "support": 9,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "check_plan",
+      "support": 9,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "navigate",
+      "support": 9,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "start_practice",
+      "support": 9,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "explain_feature",
+      "support": 9,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "undo_last_action",
+      "support": 9,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "career_consult",
+      "support": 16,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "intent": "out_of_scope",
+      "support": 78,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    }
+  ],
+  "top_confusions": []
+}
