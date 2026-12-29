@@ -14,6 +14,11 @@ _REPO_ROOT = _ML_DIR.parent
 if str(_ML_DIR) not in sys.path:
     sys.path.insert(0, str(_ML_DIR))
 
+from assistant.build_slang_lexicon import compile_safe_slang_lexicon  # noqa: E402
+from assistant.expand_corpus_v2 import (  # noqa: E402
+    _CAREER_EXCLUSION_RE,
+    _clean_indonlu_text,
+)
 from assistant.prepare_assistant_data import (  # noqa: E402
     augment_train_only,
     load_extra_slang_lexicon,
@@ -115,11 +120,91 @@ def test_prepare_assistant_splits_runs_cleanly_on_official_corpus(tmp_path: Path
         augment_multiplier=1,
         seed=42,
     )
-    assert manifest["counts"]["train_raw"] == 205
-    assert manifest["counts"]["train_total"] > 205
-    assert manifest["counts"]["val"] == 45
-    assert manifest["counts"]["test"] == 45
+    assert manifest["counts"]["train_raw"] >= 1000
+    assert manifest["counts"]["train_total"] > manifest["counts"]["train_raw"]
+    assert manifest["counts"]["val"] >= 150
+    assert manifest["counts"]["test"] >= 150
+    total = (
+        manifest["counts"]["train_raw"]
+        + manifest["counts"]["val"]
+        + manifest["counts"]["test"]
+    )
+    assert total >= 1500
+    assert len(manifest["test_intent_distribution"]) == 14
     assert (tmp_path / "assistant_data" / "dataset_manifest.json").is_file()
+
+
+def test_compile_safe_slang_lexicon_blocks_protected_domain_tokens(tmp_path: Path) -> None:
+    raw_dir = tmp_path / "raw"
+    raw_dir.mkdir()
+    (raw_dir / "colloquial-indonesian-lexicon.csv").write_text(
+        "slang,formal\n"
+        "si,sih\n"
+        "ti,tidak\n"
+        "go,pergi\n"
+        "hr,hari\n"
+        "ats,atas\n"
+        "it,itu\n"
+        "cv,cewek\n"
+        "sql,sekali\n"
+        "react,reaksi\n"
+        "mager,malas\n"
+        "kepo,penasaran\n",
+        encoding="utf-8",
+    )
+    (raw_dir / "indocollex_full.csv").write_text(
+        "no,transformed,original-for,transformation\n"
+        "1,ml,malam,disemvoweling\n"
+        "2,baper,terbawa,affixation\n",
+        encoding="utf-8",
+    )
+    (raw_dir / "indocollex_dict.tsv").write_text(
+        "informal\tformal\n"
+        "nda\ttidak\n"
+        "gabut\tbosan\n",
+        encoding="utf-8",
+    )
+    out_csv = tmp_path / "compiled.csv"
+    stats_json = tmp_path / "stats.json"
+    stats = compile_safe_slang_lexicon(
+        data_raw_dir=raw_dir,
+        out_csv=out_csv,
+        stats_json=stats_json,
+    )
+    assert out_csv.is_file()
+    assert stats_json.is_file()
+    compiled_text = out_csv.read_text(encoding="utf-8")
+    compiled_keys = {
+        line.split(",")[0]
+        for line in compiled_text.splitlines()[1:]
+        if line.strip()
+    }
+    # Safe everyday slang accepted
+    assert {"mager", "kepo", "baper", "gabut"}.issubset(compiled_keys)
+    # Zero protected domain tokens ever slip through
+    for forbidden in ("si", "ti", "go", "hr", "ats", "it", "cv", "sql", "react", "ml", "nda"):
+        assert forbidden not in compiled_keys
+    assert stats["blocked_domain_tokens_count"] >= 8
+
+
+def test_expand_corpus_filters_career_keywords_from_indonlu() -> None:
+    cleaned = _clean_indonlu_text("[USERNAME] makan bakso enak banget @teman https://t.co/abc")
+    assert cleaned == "makan bakso enak banget"
+    assert not _CAREER_EXCLUSION_RE.search(cleaned)
+
+    for career_sent in (
+        "besok ada interview hrd di kantor baru",
+        "lagi pusing ngerjain skripsi sama persiapan magang",
+        "ipk semester ini turun drastis",
+    ):
+        assert _CAREER_EXCLUSION_RE.search(career_sent)
+
+
+def test_train_indobert_joint_benchmarks_real_onnx_int8_cpu() -> None:
+    src = (_ML_DIR / "assistant" / "train_indobert_joint.py").read_text(encoding="utf-8")
+    assert "load_assistant_onnx_router" in src
+    assert "onnxruntime_int8_cpu" in src
+    assert 'onnx_dir / "model_card.json"' in src
 
 
 def test_hardware_check_returns_reproducible_schema(tmp_path: Path) -> None:

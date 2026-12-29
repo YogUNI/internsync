@@ -28,7 +28,12 @@ for _p in (_REPO_ROOT / "packages" / "ai" / "src", _REPO_ROOT / "eval", _REPO_RO
         sys.path.insert(0, str(_p))
 
 from hardware_check import collect_hardware_spec  # noqa: E402
-from internsync_ai.assistant import ALL_INTENTS, extract_slots, normalize_slang  # noqa: E402
+from internsync_ai.assistant import (  # noqa: E402
+    ALL_INTENTS,
+    extract_slots,
+    load_assistant_onnx_router,
+    normalize_slang,
+)
 
 from assistant_eval import (  # noqa: E402
     AssistantExample,
@@ -313,45 +318,84 @@ def train_indobertweet_assistant(
     except Exception as exc:
         print(f"[warn] ONNX INT8 export dilewati: {exc}")
 
-    # Full held-out report using best checkpoint on CPU
-    best_model = AutoModelForSequenceClassification.from_pretrained(str(best_ckpt_dir)).to("cpu")
-    best_model.eval()
+    # Full held-out report on CPU: prefer real ONNX INT8 quantized runtime when exported
     test_examples = [
         AssistantExample.model_validate({k: v for k, v in r.items() if k != "augmented"})
         for r in test_rows
     ]
     preds: list[AssistantPrediction] = []
     latencies_ms: list[float] = []
-    with torch.no_grad():
+    latency_backend = "pytorch_fp32_cpu"
+
+    if onnx_exported:
+        calibration_stub = {
+            "model_name": model_name,
+            "base_model": model_name,
+            "best_temperature": best_temp,
+            "best_tau": best_tau,
+            "num_labels": len(ALL_INTENTS),
+        }
+        (onnx_dir / "model_card.json").write_text(
+            json.dumps(calibration_stub, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        onnx_router = load_assistant_onnx_router(onnx_dir)
+        # Warm up ONNX Runtime CPU session once before measuring steady-state latency
+        _ = onnx_router("halo")
+        latency_backend = "onnxruntime_int8_cpu"
         for ex in test_examples:
             t0 = time.perf_counter()
             norm_utt = normalize_slang(ex.text)
-            enc = tokenizer(
-                norm_utt.normalized or ex.text,
-                return_tensors="pt",
-                truncation=True,
-                max_length=128,
-            )
-            logits = best_model(**enc).logits.numpy()
-            probs = _softmax(logits, temperature=best_temp)[0]
-            top_i = int(np.argmax(probs))
-            pred_intent = id2label[top_i]
-            conf = float(probs[top_i])
-            needs_clar = pred_intent != "out_of_scope" and conf < best_tau
+            routed = onnx_router(norm_utt.normalized or ex.text)
             slots = (
                 {}
-                if needs_clar or pred_intent == "out_of_scope"
-                else extract_slots(norm_utt, pred_intent)
+                if routed.needs_clarification or routed.intent == "out_of_scope"
+                else extract_slots(norm_utt, routed.intent)
             )
             latencies_ms.append((time.perf_counter() - t0) * 1000.0)
             preds.append(
                 AssistantPrediction(
-                    intent=pred_intent,
-                    confidence=round(conf, 4),
-                    needs_clarification=needs_clar,
+                    intent=routed.intent,
+                    confidence=routed.confidence,
+                    needs_clarification=routed.needs_clarification,
                     slots=slots,
                 )
             )
+    else:
+        best_model = AutoModelForSequenceClassification.from_pretrained(str(best_ckpt_dir)).to(
+            "cpu"
+        )
+        best_model.eval()
+        with torch.no_grad():
+            for ex in test_examples:
+                t0 = time.perf_counter()
+                norm_utt = normalize_slang(ex.text)
+                enc = tokenizer(
+                    norm_utt.normalized or ex.text,
+                    return_tensors="pt",
+                    truncation=True,
+                    max_length=128,
+                )
+                logits = best_model(**enc).logits.numpy()
+                probs = _softmax(logits, temperature=best_temp)[0]
+                top_i = int(np.argmax(probs))
+                pred_intent = id2label[top_i]
+                conf = float(probs[top_i])
+                needs_clar = pred_intent != "out_of_scope" and conf < best_tau
+                slots = (
+                    {}
+                    if needs_clar or pred_intent == "out_of_scope"
+                    else extract_slots(norm_utt, pred_intent)
+                )
+                latencies_ms.append((time.perf_counter() - t0) * 1000.0)
+                preds.append(
+                    AssistantPrediction(
+                        intent=pred_intent,
+                        confidence=round(conf, 4),
+                        needs_clarification=needs_clar,
+                        slots=slots,
+                    )
+                )
 
     report = evaluate_predictions(
         test_examples,
@@ -369,7 +413,9 @@ def train_indobertweet_assistant(
     model_card = {
         "generated_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
         "tier": "tier-c-indobertweet",
+        "model_name": model_name,
         "base_model": model_name,
+        "num_labels": len(ALL_INTENTS),
         "max_epochs": max_epochs,
         "early_stopping_patience": patience,
         "dataloader_num_workers": 0,
@@ -381,13 +427,14 @@ def train_indobertweet_assistant(
         "best_temperature": best_temp,
         "best_tau": best_tau,
         "onnx_int8_exported": onnx_exported,
+        "latency_backend": latency_backend,
         "held_out_test_metrics": report.model_dump(),
         "hardware_spec": collect_hardware_spec(),
     }
-    (out_dir / "model_card.json").write_text(
-        json.dumps(model_card, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
+    card_json = json.dumps(model_card, indent=2, ensure_ascii=False) + "\n"
+    (out_dir / "model_card.json").write_text(card_json, encoding="utf-8")
+    if onnx_exported:
+        (onnx_dir / "model_card.json").write_text(card_json, encoding="utf-8")
 
     if report_prefix is not None:
         report_prefix.parent.mkdir(parents=True, exist_ok=True)

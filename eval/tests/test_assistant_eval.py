@@ -56,15 +56,17 @@ def test_validate_grouped_split_rejects_template_and_author_leakage() -> None:
 
 def test_locked_assistant_corpus_passes_anti_leakage_and_tier_a_baseline() -> None:
     corpus = load_assistant_corpus(verify_hash=True)
-    assert len(corpus) >= 240
+    assert len(corpus) >= 1500
 
     test_split = [ex for ex in corpus if ex.split == "test"]
-    assert len(test_split) >= 35
+    assert len(test_split) >= 150
+    assert len({ex.intent for ex in test_split}) == 14
 
     report = evaluate_tier_a(test_split, split_name="test")
-    assert report.intent_macro_f1 >= 0.80
+    assert report.intent_macro_f1 >= 0.85
     assert report.oos_false_trigger_rate <= 0.05
     assert report.latency_p95_ms <= 80.0
     md = render_markdown(report)
+    assert "14 kelas" in md
     assert "OOS False-Trigger Rate" in md
     assert "Intent Macro-F1" in md
