@@ -20,6 +20,7 @@ import {
 import { canFillManually, problemMessage } from "@/lib/api/problem";
 import { useAccessToken } from "@/lib/auth/use-access-token";
 import { SAMPLE_POSTING_TEXT } from "@/lib/copy/landing";
+import { preparePosterImage } from "@/lib/extraction/compress-image";
 import {
   markFreshExtraction,
   saveGuestExtraction,
@@ -31,8 +32,6 @@ import { cn } from "@/lib/utils";
 
 const MIN_LENGTH = 40;
 const MAX_LENGTH = 30_000;
-const MAX_POSTER_BYTES = 5 * 1024 * 1024;
-const ALLOWED_MIMES = new Set<string>(["image/png", "image/jpeg", "image/webp"]);
 
 type InputMode = "text" | "url" | "image";
 
@@ -50,7 +49,10 @@ export function S0Workbench({ signedIn }: { signedIn?: boolean } = {}) {
     mime: PosterMime;
     name: string;
     sizeKb: number;
+    originalSizeKb: number;
+    compressed: boolean;
   } | null>(null);
+  const [compressingPoster, setCompressingPoster] = useState(false);
   const [posterError, setPosterError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -105,6 +107,7 @@ export function S0Workbench({ signedIn }: { signedIn?: boolean } = {}) {
 
   const canSubmit =
     !reading &&
+    !compressingPoster &&
     (mode === "text"
       ? text.trim().length >= MIN_LENGTH && text.length <= MAX_LENGTH
       : mode === "url"
@@ -134,37 +137,27 @@ export function S0Workbench({ signedIn }: { signedIn?: boolean } = {}) {
     show("Contoh lowongan PR Intern dimuat. Klik Baca lowongan untuk mencoba.");
   }
 
-  function handlePosterChange(event: ChangeEvent<HTMLInputElement>) {
+  async function handlePosterChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     setPosterError(null);
     if (!file) return;
-    if (!ALLOWED_MIMES.has(file.type)) {
-      setPosterError("Format poster harus PNG, JPG, atau WebP.");
-      return;
-    }
-    if (file.size > MAX_POSTER_BYTES) {
-      setPosterError("Ukuran poster maksimal 5 MB.");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = typeof reader.result === "string" ? reader.result : "";
-      const base64 = result.includes(",") ? result.split(",", 2)[1] : result;
-      if (!base64) {
-        setPosterError("Gagal membaca file poster. Coba pilih ulang.");
-        return;
+    setCompressingPoster(true);
+    try {
+      const prepared = await preparePosterImage(file);
+      setPoster(prepared);
+      if (prepared.compressed) {
+        show(
+          `Poster diperkecil lokal dari ${prepared.originalSizeKb} KB ke ${prepared.sizeKb} KB.`,
+        );
       }
-      setPoster({
-        base64,
-        mime: file.type as PosterMime,
-        name: file.name,
-        sizeKb: Math.max(1, Math.round(file.size / 1024)),
-      });
-    };
-    reader.onerror = () => {
-      setPosterError("Gagal membaca file poster.");
-    };
-    reader.readAsDataURL(file);
+    } catch (err) {
+      setPoster(null);
+      setPosterError(
+        err instanceof Error ? err.message : "Gagal membaca berkas poster. Coba pilih ulang.",
+      );
+    } finally {
+      setCompressingPoster(false);
+    }
   }
 
   function handleManualFallback() {
@@ -290,7 +283,11 @@ export function S0Workbench({ signedIn }: { signedIn?: boolean } = {}) {
                   </p>
                   <p className="font-mono text-xs text-ink-muted">
                     {poster.mime.replace("image/", "").toUpperCase()} ·{" "}
-                    {poster.sizeKb} KB · tidak disimpan ke server
+                    {poster.sizeKb} KB
+                    {poster.compressed
+                      ? ` (diperkecil lokal dari ${poster.originalSizeKb} KB)`
+                      : ""}
+                    {" · tidak disimpan ke server"}
                   </p>
                 </div>
               </div>
@@ -318,10 +315,12 @@ export function S0Workbench({ signedIn }: { signedIn?: boolean } = {}) {
                 aria-hidden="true"
               />
               <span className="font-body text-sm font-semibold text-navy">
-                Pilih poster lowongan (PNG, JPG, WebP)
+                {compressingPoster
+                  ? "Memperkecil foto poster secara lokal…"
+                  : "Pilih poster lowongan (PNG, JPG, WebP)"}
               </span>
               <span className="font-body text-xs text-ink-muted">
-                Maksimal 5 MB. Poster dibaca langsung lalu tidak disimpan.
+                Foto kamera HP di atas 5 MB otomatis diperkecil secara lokal di browser sebelum dibaca.
               </span>
             </button>
           )}

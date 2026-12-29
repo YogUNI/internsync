@@ -55,8 +55,11 @@ export function ActionLogCard({
   onClarify,
 }: ActionLogCardProps) {
   const reduced = useReducedMotion();
+  const visibleSlang = (slangReplacements ?? []).filter(
+    (rep) => rep.target.trim().length > 0 && rep.source !== rep.target,
+  );
   const hasSteps = Boolean(steps && steps.length > 0);
-  const hasSlang = Boolean(slangReplacements && slangReplacements.length > 0);
+  const hasSlang = visibleSlang.length > 0;
   const hasChips = Boolean(chips && chips.length > 0);
   const hasClarify = Boolean(clarificationOptions && clarificationOptions.length > 0);
 
@@ -74,7 +77,7 @@ export function ActionLogCard({
           <span className="font-mono text-xs font-medium text-ink-muted">
             Dipahami:
           </span>
-          {slangReplacements!.slice(0, 4).map((rep, i) => (
+          {visibleSlang.slice(0, 4).map((rep, i) => (
             <span
               key={`${rep.source}-${rep.target}-${i}`}
               className="rounded-md border border-line bg-white px-2 py-0.5 font-mono text-xs text-ink-muted"

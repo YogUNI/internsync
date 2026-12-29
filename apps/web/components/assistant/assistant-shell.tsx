@@ -1,6 +1,14 @@
 "use client";
 
-import { Maximize2, Minimize2, RotateCcw, SendHorizontal, ShieldCheck, X } from "lucide-react";
+import {
+  Maximize2,
+  Minimize2,
+  RotateCcw,
+  SendHorizontal,
+  ShieldCheck,
+  Square,
+  X,
+} from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -10,6 +18,8 @@ import { quickChipsForPath } from "@/lib/assistant/knowledge";
 
 import { ActionLogCard } from "./action-log-card";
 import { useAssistant } from "./assistant-context";
+import { ConsultationExtras, ThinkingAccordion } from "./consultation-panel";
+import { MarkdownView } from "./markdown-view";
 
 const WORKSPACE_PREFIXES = [
   "/beranda",
@@ -35,13 +45,17 @@ export function AssistantShell() {
     isOpen,
     mode,
     busy,
+    streaming,
     messages,
     close,
     toggleOpen,
     toggleMode,
     resetChat,
+    stopStreaming,
     sendMessage,
     pickClarification,
+    runSuggestedAction,
+    sendFeedback,
     triggerUndo,
     resolveConfirmation,
     navigateTo,
@@ -247,8 +261,9 @@ export function AssistantShell() {
                     Mau dibantu apa hari ini?
                   </h3>
                   <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
-                    Ketik santai pakai bahasamu sendiri. Aku bisa memperbarui profil, mengecek
-                    tenggat dekat, memindah status papan, atau membedah teks lowongan langsung.
+                    Ketik santai pakai bahasamu sendiri. Kamu bisa curhat atau tanya tips CV dan
+                    wawancara, memperbarui profil, mengecek tenggat dekat, memindah status papan,
+                    atau membedah teks lowongan langsung.
                   </p>
 
                   <div className="mt-4 flex w-full flex-wrap justify-center gap-2">
@@ -298,7 +313,42 @@ export function AssistantShell() {
                           : "min-w-0 max-w-[88%] flex-1 rounded-2xl rounded-bl-sm border border-line bg-white px-4 py-3 text-sm leading-relaxed text-ink"
                       }
                     >
-                      <p className="whitespace-pre-wrap break-words">{msg.text}</p>
+                      {msg.role === "assistant" &&
+                      msg.thinkingStages &&
+                      msg.thinkingStages.length > 0 ? (
+                        <ThinkingAccordion
+                          stages={msg.thinkingStages}
+                          streaming={msg.isStreaming}
+                        />
+                      ) : null}
+
+                      {msg.role === "assistant" ? (
+                        <MarkdownView
+                          text={msg.text}
+                          streaming={msg.isStreaming}
+                          onNavigate={navigateTo}
+                        />
+                      ) : (
+                        <p className="whitespace-pre-wrap break-words">{msg.text}</p>
+                      )}
+
+                      {msg.role === "assistant" && msg.isConsultation ? (
+                        <ConsultationExtras
+                          sources={msg.sources}
+                          suggestedActions={msg.suggestedActions}
+                          executedActionIndexes={msg.executedActionIndexes}
+                          fallbackMode={msg.fallbackMode}
+                          usedLlm={msg.usedLlm}
+                          streaming={msg.isStreaming}
+                          feedbackChoice={msg.feedbackChoice}
+                          feedbackNote={msg.feedbackNote}
+                          disabled={busy}
+                          onRunSuggestedAction={(idx) =>
+                            void runSuggestedAction(msg.id, idx, pathname)
+                          }
+                          onFeedback={(helpful) => void sendFeedback(msg.id, helpful)}
+                        />
+                      ) : null}
 
                       {msg.role === "assistant" ? (
                         <ActionLogCard
@@ -366,23 +416,35 @@ export function AssistantShell() {
                     onChange={(e) => setDraft(e.target.value)}
                     onKeyDown={handleKeyDown}
                     rows={1}
-                    placeholder="Ketik perintah atau tempel lowongan..."
+                    placeholder="Tanya tips magang atau ketik perintah..."
                     aria-label="Ketik pesan untuk Asisten INTERNSYNC"
                     data-testid="assistant-input"
                     className="max-h-28 min-h-11 flex-1 resize-none rounded-2xl border border-line-strong bg-cloud/40 px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-action focus:bg-white focus-visible:ring-2 focus-visible:ring-focus"
                   />
-                  <button
-                    type="submit"
-                    disabled={busy || draft.trim().length === 0}
-                    aria-label="Kirim pesan"
-                    data-testid="assistant-send"
-                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-action text-white transition-colors hover:bg-action-hover disabled:opacity-45"
-                  >
-                    <SendHorizontal className="size-4" aria-hidden="true" />
-                  </button>
+                  {streaming ? (
+                    <button
+                      type="button"
+                      onClick={stopStreaming}
+                      aria-label="Hentikan jawaban"
+                      data-testid="assistant-stop"
+                      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-navy text-white transition-colors hover:bg-navy/90"
+                    >
+                      <Square className="size-4 fill-current" aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <button
+                      type="submit"
+                      disabled={busy || draft.trim().length === 0}
+                      aria-label="Kirim pesan"
+                      data-testid="assistant-send"
+                      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-action text-white transition-colors hover:bg-action-hover disabled:opacity-45"
+                    >
+                      <SendHorizontal className="size-4" aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
                 <p className="mt-1.5 text-xs text-ink-muted">
-                  Enter untuk kirim · Profil & obrolan tidak pernah dikirim ke AI eksternal.
+                  Enter untuk kirim · Profil & CV tidak pernah dikirim ke AI eksternal.
                 </p>
               </div>
             </form>

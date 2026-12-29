@@ -61,6 +61,9 @@ export function answerFromKnowledgeBase(topic: unknown): KnowledgeEntry {
 export const OUT_OF_SCOPE_REPLY =
   "Maaf, permintaan itu di luar ruang lingkup INTERNSYNC. Aku khusus membantu persiapan magangmu: memperbarui profil, membedah lowongan, mengecek kelayakan, mengatur Peta & Papan Lamaran, serta membuka Ruang Latihan.";
 
+export const PROMPT_INJECTION_REPLY =
+  "Permintaan untuk mengubah aturan atau menampilkan instruksi sistem tidak bisa dipenuhi. Aku tetap siap membantumu soal persiapan magang, CV, wawancara, atau fitur INTERNSYNC.";
+
 export function quickChipsForPath(pathname: string): QuickChip[] {
   if (pathname.startsWith("/papan")) {
     return [
@@ -108,8 +111,11 @@ export function quickChipsForPath(pathname: string): QuickChip[] {
     ];
   }
   return [
+    {
+      label: "Bingung mulai magang?",
+      prompt: "bro gw bingung mulai magang dari nol, minta saran langkah awal dong",
+    },
     { label: "Cek tenggat mepet", prompt: "cek loker yang deadlinenya mepet" },
     { label: "Update profil cepat", prompt: "gw anak TI smt 6 ipk 3,75 skill nambah react sm sql" },
-    { label: "Cara kerja & privasi", prompt: "bagaimana cara kerja INTERNSYNC?" },
   ];
 }
