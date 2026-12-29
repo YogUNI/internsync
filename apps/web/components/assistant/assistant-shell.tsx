@@ -84,6 +84,14 @@ export function AssistantShell() {
   const chips = quickChipsForPath(pathname);
 
   useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const nextHeight = Math.min(el.scrollHeight, 140);
+    el.style.height = `${Math.max(40, nextHeight)}px`;
+  }, [draft, isOpen, mode, showHistory]);
+
+  useEffect(() => {
     if (!isOpen) return;
     const interval = window.setInterval(() => {
       setClockTick(Date.now());
@@ -572,8 +580,8 @@ export function AssistantShell() {
               </div>
             )}
 
-            {/* Context Quick Chips Strip when conversation already started (clean hidden scrollbar) */}
-            {!showHistory && messages.length > 0 ? (
+            {/* Context Quick Chips Strip (auto-folds while typing for spacious auto-grow composer) */}
+            {!showHistory && messages.length > 0 && draft.trim().length === 0 ? (
               <div className="border-t border-line bg-white px-3.5 py-2">
                 <div
                   className={
@@ -597,23 +605,24 @@ export function AssistantShell() {
               </div>
             ) : null}
 
-            {/* Composer */}
+            {/* Unified Auto-Grow Composer (ChatGPT / Gemini style) */}
             <form
               onSubmit={(e) => void handleSubmit(e)}
               className="border-t border-line bg-white px-3.5 pt-2.5 pb-3"
             >
               <div className={mode === "fullscreen" ? "mx-auto w-full max-w-3xl" : ""}>
-                <div className="flex items-end gap-2">
+                <div className="flex items-end gap-1.5 rounded-[24px] border border-line-strong bg-cloud/45 py-1.5 pr-1.5 pl-3.5 transition-colors focus-within:border-action focus-within:bg-white focus-within:shadow-focus">
                   <textarea
                     ref={inputRef}
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     onKeyDown={handleKeyDown}
                     rows={1}
+                    spellCheck={false}
                     placeholder="Tanya magang atau ketik perintah..."
                     aria-label="Ketik pesan untuk Asisten INTERNSYNC"
                     data-testid="assistant-input"
-                    className="max-h-28 min-h-11 flex-1 resize-none rounded-2xl border border-line-strong bg-cloud/40 px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-action focus:bg-white focus-visible:ring-2 focus-visible:ring-focus"
+                    className="scrollbar-none max-h-[140px] min-h-[40px] flex-1 resize-none overflow-y-auto bg-transparent py-2 text-sm leading-relaxed text-ink placeholder:text-ink-muted focus:outline-none focus-visible:shadow-none"
                   />
                   {streaming ? (
                     <button
@@ -637,8 +646,8 @@ export function AssistantShell() {
                     </button>
                   )}
                 </div>
-                <p className="mt-1.5 text-xs text-ink-muted">
-                  Enter untuk kirim · Profil & CV tidak pernah dikirim ke AI eksternal.
+                <p className="mt-1.5 px-1 text-xs text-ink-muted">
+                  Enter kirim · Shift+Enter baris baru · Profil aman
                 </p>
               </div>
             </form>

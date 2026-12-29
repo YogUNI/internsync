@@ -45,13 +45,23 @@ export function ThinkingStatus({
     return (
       <div
         data-testid="assistant-thinking-status"
-        className="mb-2 inline-flex items-center gap-2 text-xs font-medium text-ink-muted"
+        className="mb-2 inline-flex items-center gap-2.5 rounded-pill border border-sky/40 bg-sky-soft/35 px-3 py-1.5 text-xs font-medium"
       >
-        <span
-          className="inline-flex size-2 rounded-full bg-action motion-safe:animate-pulse"
-          aria-hidden="true"
-        />
-        <span>
+        <span className="inline-flex items-center gap-1" aria-hidden="true">
+          <span
+            className="animate-liquid-float size-1.5 rounded-full bg-action"
+            style={{ animationDelay: "0ms" }}
+          />
+          <span
+            className="animate-liquid-float size-1.5 rounded-full bg-blue"
+            style={{ animationDelay: "180ms" }}
+          />
+          <span
+            className="animate-liquid-float size-1.5 rounded-full bg-sky"
+            style={{ animationDelay: "360ms" }}
+          />
+        </span>
+        <span className="assistant-liquid-text">
           Sedang berpikir...
           {elapsedMs !== null ? ` · ${formatThinkingDurationId(elapsedMs)}` : ""}
         </span>
