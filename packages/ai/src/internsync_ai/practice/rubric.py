@@ -122,10 +122,6 @@ def fallback_rubric(scenario: Scenario, *, reason: str | None = None) -> RubricR
             "Coba susun jawaban dengan pola STAR: jelaskan konteks singkat, "
             "peranmu, tindakan spesifik, lalu tutup dengan hasil terukur."
         ),
-        "sidang": (
-            "Pastikan tiap jawaban merujuk pertanyaan penelitian, alasan metode, "
-            "temuan utama, dan satu keterbatasan secara ringkas."
-        ),
         "presentasi": (
             "Mulai dari pesan inti, dukung dengan satu data konkret, lalu tutup "
             "dengan ajakan langkah berikutnya yang jelas."

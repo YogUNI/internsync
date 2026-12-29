@@ -18,13 +18,11 @@ DomainCluster = Literal[
 
 PERSONAS: dict[Scenario, PersonaInfo] = {
     "wawancara": PersonaInfo(name="Pewawancara HR", voice="id-ID"),
-    "sidang": PersonaInfo(name="Dosen penguji", voice="id-ID"),
     "presentasi": PersonaInfo(name="Audiens penanya", voice="id-ID"),
 }
 
 RUBRIC_PARTS: dict[Scenario, tuple[str, ...]] = {
     "wawancara": ("situasi", "tugas", "aksi", "hasil"),
-    "sidang": ("pertanyaan", "metode", "hasil", "keterbatasan"),
     "presentasi": ("pesan", "bukti", "ajakan"),
 }
 
@@ -53,32 +51,6 @@ SCENARIO_QUESTION_SETS: dict[Scenario, tuple[tuple[str, str, str], ...]] = {
             "Peran apa yang kamu ambil agar keputusan tetap berjalan?",
             "Jika satu hari sebelum tenggat kamu menyadari ada bagian tugas yang belum beres, "
             "bagaimana caramu berkomunikasi dengan mentor atau atasan?",
-        ),
-    ),
-    "sidang": (
-        (
-            "Selamat datang di sesi sidang. Jelaskan secara ringkas masalah utama dan "
-            "pertanyaan penelitian dari tugas akhirmu.",
-            "Mengapa kamu memilih metode tersebut dibanding alternatif lain, dan bagaimana "
-            "cara kamu memastikan hasilnya valid?",
-            "Apa temuan paling penting dari penelitianmu serta keterbatasan utama yang perlu "
-            "diperhatikan pembaca?",
-        ),
-        (
-            "Selamat datang di ruang sidang. Apa celah penelitian atau masalah nyata yang "
-            "mendorongmu mengangkat topik tugas akhir ini?",
-            "Bagaimana proses pengumpulan data atau pengujian sistem yang kamu jalankan, "
-            "dan kendala metodologis apa yang sempat muncul?",
-            "Jika penelitian ini dilanjutkan oleh peneliti berikutnya, bagian mana yang paling "
-            "perlu diperbaiki dan apa manfaat praktis utamanya?",
-        ),
-        (
-            "Silakan mulai. Dalam satu menit, apa kontribusi utama tugas akhirmu dan siapa "
-            "pihak yang paling diuntungkan dari hasilnya?",
-            "Bagaimana cara kamu mengukur keberhasilan atau keakuratan hasil penelitianmu "
-            "secara objektif?",
-            "Asumsi atau batasan ruang lingkup apa yang paling memengaruhi temuanmu, dan "
-            "bagaimana kamu menjelaskannya secara jujur?",
         ),
     ),
     "presentasi": (

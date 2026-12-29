@@ -8,7 +8,6 @@ import {
   ChevronDown,
   Clock,
   Flag,
-  GraduationCap,
   History,
   Keyboard,
   ListChecks,
@@ -124,21 +123,14 @@ const SCENARIOS: {
     key: "wawancara",
     title: "Wawancara magang",
     description:
-      "Pertanyaan HR dan user seputar pengalaman proyek, motivasi melamar, dan cara menghadapi kendala.",
+      "Pertanyaan HR dan user seputar pengalaman proyek, motivasi melamar, dan cara menghadapi kendala dengan kerangka STAR.",
     Icon: Briefcase,
   },
   {
-    key: "sidang",
-    title: "Sidang tugas akhir",
-    description:
-      "Latihan mempertahankan rumusan masalah, metode, hasil temuan, serta menjawab pertanyaan penguji.",
-    Icon: GraduationCap,
-  },
-  {
     key: "presentasi",
-    title: "Presentasi singkat",
+    title: "Presentasi & studi kasus magang",
     description:
-      "Latihan pitch 3 sampai 5 menit dengan pemantauan tempo bicara, jeda, dan kata pengisi.",
+      "Latihan pitch portofolio atau presentasi studi kasus seleksi magang 3 sampai 5 menit dengan pemantauan tempo, jeda, dan kata pengisi.",
     Icon: Presentation,
   },
 ];
@@ -1238,7 +1230,7 @@ export function PracticeRoomClient({
               Ruang Latihan
             </h1>
             <p className="max-w-xl font-body text-sm leading-relaxed text-cloud/90">
-              Latih jawaban wawancara, sidang, atau presentasi bersama penguji
+              Latih jawaban wawancara magang atau presentasi studi kasus bersama penguji
               virtual. Dapatkan ringkasan tempo, jeda, kata pengisi, dan struktur
               jawaban tanpa menilai kepribadianmu.
             </p>
@@ -1271,7 +1263,7 @@ export function PracticeRoomClient({
           <p className="font-mono text-xs text-ink-muted">3 pertanyaan inti</p>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2">
           {SCENARIOS.map(({ key, title, description, Icon }) => {
             const active = selectedScenario === key;
             return (

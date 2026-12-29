@@ -104,7 +104,7 @@ describe("adaptive practice reactions (docs/07 §8, MAT-14)", () => {
     // Does not trigger on non-wawancara scenarios
     expect(
       evaluateTurnReaction({
-        scenario: "sidang",
+        scenario: "presentasi",
         transcript: noOutcome,
         metrics: { wpm: 130, pauses: 1, fillers: 1, duration_s: 25 },
         enabled: true,

@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Scenario = Literal["wawancara", "sidang", "presentasi"]
+Scenario = Literal["wawancara", "presentasi"]
 Style = Literal["ramah", "standar", "tegas"]
 TurnRole = Literal["interviewer", "user"]
 
