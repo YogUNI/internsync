@@ -389,13 +389,13 @@ export function AppWorkspaceShell({
   }
 
   return (
-    <div className="min-h-dvh w-full bg-cloud/35">
-      {/* Desktop Fixed Non-Scrolling Deep Navy Studio Sidebar */}
+    <div className="flex min-h-dvh w-full bg-cloud/35 lg:h-dvh lg:overflow-hidden">
+      {/* Desktop Viewport-Locked Non-Scrolling Deep Navy Studio Sidebar */}
       <aside
         data-testid="workspace-sidebar"
         aria-label="Menu samping ruang kerja"
         className={cn(
-          "fixed inset-y-0 left-0 z-40 hidden h-dvh flex-col overflow-hidden border-r border-white/10 bg-navy text-white transition-[width] duration-200 motion-reduce:transition-none lg:flex",
+          "hidden h-full shrink-0 flex-col overflow-hidden border-r border-white/10 bg-navy text-white transition-[width] duration-200 motion-reduce:transition-none lg:flex",
           collapsed ? "w-[78px]" : "w-[256px]",
         )}
       >
@@ -469,11 +469,11 @@ export function AppWorkspaceShell({
         </div>
       </aside>
 
-      {/* Right Scrollable Workspace Column (offset by fixed sidebar width on desktop) */}
+      {/* Right Scrollable Workspace Column (physically beside sidebar, impossible to overlap) */}
       <div
+        data-testid="workspace-scroll-pane"
         className={cn(
-          "flex min-h-dvh min-w-0 flex-col transition-[padding] duration-200 motion-reduce:transition-none",
-          collapsed ? "lg:pl-[78px]" : "lg:pl-[256px]",
+          "flex min-h-dvh min-w-0 flex-1 flex-col lg:h-full lg:min-h-0 lg:overflow-y-auto",
           contentClassName,
         )}
       >
