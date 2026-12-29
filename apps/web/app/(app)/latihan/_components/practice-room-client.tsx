@@ -1,9 +1,11 @@
 "use client";
 
 import {
+  BookOpen,
   Box,
   Briefcase,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Flag,
   GraduationCap,
@@ -19,6 +21,7 @@ import {
   Send,
   ShieldCheck,
   Smile,
+  Volume2,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -27,6 +30,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Mascot } from "@/components/brand/mascot";
 import { DataFlowNote } from "@/components/domain/data-flow-note";
 import { FeedbackPrompt } from "@/components/domain/feedback-prompt";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Sheet,
   SheetClose,
@@ -56,6 +67,10 @@ import {
   type AdaptiveReaction,
 } from "@/lib/practice/reactions";
 import { useSessionMachine } from "@/lib/practice/session-machine";
+import {
+  formatTurnMetricsPill,
+  getScenarioCheatSheet,
+} from "@/lib/practice/summary-tools";
 import { useMicLevel } from "@/lib/practice/use-mic-level";
 import { useSpeechRecognition } from "@/lib/practice/use-speech-recognition";
 import { type TtsRate, useTts } from "@/lib/practice/use-tts";
@@ -188,6 +203,11 @@ export function PracticeRoomClient({
   const [activeReaction, setActiveReaction] = useState<AdaptiveReaction | null>(null);
   const [avatarMode, setAvatarMode] = useState<AvatarRenderMode>("3d");
   const [avatarAutoFallbackNotice, setAvatarAutoFallbackNotice] = useState<string | null>(null);
+  const [testingMic, setTestingMic] = useState(false);
+  const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
+  const [confirmFinishZeroOpen, setConfirmFinishZeroOpen] = useState(false);
+
+  const typedTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const {
     state,
@@ -354,13 +374,15 @@ export function PracticeRoomClient({
     },
   });
 
-  // Ensure microphone and speech recognition are always stopped when leaving listening phase
+  // Ensure microphone and speech recognition are always stopped when leaving listening phase (unless running S6 mic pre-flight test)
   useEffect(() => {
     if (state.phase !== "listening") {
-      mic.stop();
+      if (!(state.phase === "idle" && testingMic)) {
+        mic.stop();
+      }
       speech.stop();
     }
-  }, [mic, speech, state.phase]);
+  }, [mic, speech, state.phase, testingMic]);
 
   // Surface microphone permission denial clearly to the user
   useEffect(() => {
@@ -441,6 +463,10 @@ export function PracticeRoomClient({
       setError("Sesi masukmu belum siap. Muat ulang halaman atau masuk kembali.");
       return;
     }
+    if (testingMic) {
+      mic.stop();
+      setTestingMic(false);
+    }
     setStarting(true);
     setError("");
     setPaused(false);
@@ -448,6 +474,8 @@ export function PracticeRoomClient({
     setLastMetrics(null);
     setActiveReaction(null);
     setAvatarAutoFallbackNotice(null);
+    setCheatSheetOpen(false);
+    setConfirmFinishZeroOpen(false);
     setViewingHistory(null);
     const savedMode = loadAvatarModePreference();
     setAvatarMode(savedMode);
@@ -478,13 +506,44 @@ export function PracticeRoomClient({
     }
   };
 
-  const handleSubmitTyped = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const syncTextareaHeight = (el: HTMLTextAreaElement | null) => {
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(220, Math.max(84, el.scrollHeight))}px`;
+  };
+
+  const submitTypedAnswer = async () => {
     const cleaned = typedAnswer.trim();
-    if (!cleaned) return;
+    if (!cleaned || paused || state.phase === "thinking" || finishing) return;
     setTypedAnswer("");
+    if (typedTextareaRef.current) {
+      typedTextareaRef.current.style.height = "84px";
+    }
     const metrics = computeMetrics(cleaned, [], { durationMs: 0 });
     await sendTurn(cleaned, metrics);
+  };
+
+  const handleSubmitTyped = async (event: React.FormEvent) => {
+    event.preventDefault();
+    await submitTypedAnswer();
+  };
+
+  const handleToggleMicTest = async () => {
+    if (testingMic) {
+      mic.stop();
+      setTestingMic(false);
+      return;
+    }
+    const ok = await mic.start();
+    setTestingMic(ok);
+  };
+
+  const handleRequestFinishSession = () => {
+    if (state.turnCount === 0) {
+      setConfirmFinishZeroOpen(true);
+      return;
+    }
+    void handleFinishSession();
   };
 
   const handleRestart = () => {
@@ -492,8 +551,14 @@ export function PracticeRoomClient({
     lipSync.reset();
     speech.reset();
     mic.stop();
+    setTestingMic(false);
     setTypedAnswer("");
+    if (typedTextareaRef.current) {
+      typedTextareaRef.current.style.height = "84px";
+    }
     setSheetOpen(false);
+    setCheatSheetOpen(false);
+    setConfirmFinishZeroOpen(false);
     setPaused(false);
     setElapsedSeconds(0);
     setLastMetrics(null);
@@ -615,6 +680,13 @@ export function PracticeRoomClient({
       SCENARIOS.find((s) => s.key === viewingHistory.scenario) ?? SCENARIOS[0];
     const histStyle =
       STYLES.find((s) => s.key === viewingHistory.style) ?? STYLES[1];
+    const histIndex = history.findIndex((item) => item.id === viewingHistory.id);
+    const previousSameScenario =
+      histIndex >= 0
+        ? history
+            .slice(histIndex + 1)
+            .find((item) => item.scenario === viewingHistory.scenario)
+        : undefined;
     const subtitleParts = [`Gaya ${histStyle.label}`];
     if (viewingHistory.postingTitle) {
       subtitleParts.push(
@@ -631,6 +703,7 @@ export function PracticeRoomClient({
         summary={viewingHistory.summary}
         scenarioLabel={histScenario.title}
         sessionSubtitle={subtitleParts.join(" · ")}
+        previousSummary={previousSameScenario?.summary ?? null}
         isHistory
         onBack={() => setViewingHistory(null)}
         onRestart={() => {
@@ -650,11 +723,15 @@ export function PracticeRoomClient({
 
   // S8: End-of-session summary view
   if (state.phase === "finished" && state.summary) {
+    const previousForScenario = history.find(
+      (item) => item.scenario === state.scenario,
+    );
     return (
       <div className="flex flex-col gap-5">
         <PracticeSummaryView
           summary={state.summary}
           scenarioLabel={activeScenarioMeta.title}
+          previousSummary={previousForScenario?.summary ?? null}
           onRestart={handleRestart}
         />
         {state.sessionId ? (
@@ -671,6 +748,7 @@ export function PracticeRoomClient({
 
   // S7: Active practice stage
   if (state.phase !== "idle") {
+    const activeCheatSheet = getScenarioCheatSheet(state.scenario);
     const canAnswer =
       !paused &&
       (state.phase === "waiting_for_user" ||
@@ -827,49 +905,129 @@ export function PracticeRoomClient({
                   </p>
                 </div>
 
-                {speech.supported ? (
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    disabled={!canAnswer || finishing}
-                    onClick={() => void handleToggleVoice()}
+                    aria-expanded={cheatSheetOpen}
+                    data-testid="practice-cheatsheet-toggle"
+                    onClick={() => setCheatSheetOpen((prev) => !prev)}
                     className={cn(
-                      "inline-flex min-h-11 items-center gap-2 rounded-sm px-4 font-body text-sm font-semibold transition-colors disabled:opacity-50",
-                      state.phase === "listening"
-                        ? "bg-danger text-white"
-                        : "bg-navy text-white hover:bg-navy-2",
+                      "inline-flex min-h-11 items-center gap-1.5 rounded-pill border px-3.5 font-body text-xs font-semibold transition-colors",
+                      cheatSheetOpen
+                        ? "border-action bg-cloud text-action"
+                        : "border-line bg-white text-navy hover:bg-cloud",
                     )}
                   >
-                    {state.phase === "listening" ? (
-                      <>
-                        <MicOff className="size-4" aria-hidden="true" />
-                        Selesai menjawab
-                      </>
-                    ) : (
-                      <>
-                        <Mic className="size-4" aria-hidden="true" />
-                        Mulai bicara
-                      </>
-                    )}
+                    <BookOpen className="size-3.5 text-action" aria-hidden="true" />
+                    Panduan {activeCheatSheet.shortTitle}
+                    <ChevronDown
+                      className={cn(
+                        "size-3.5 transition-transform duration-200",
+                        cheatSheetOpen && "rotate-180",
+                      )}
+                      aria-hidden="true"
+                    />
                   </button>
-                ) : null}
+
+                  {speech.supported ? (
+                    <button
+                      type="button"
+                      disabled={!canAnswer || finishing}
+                      onClick={() => void handleToggleVoice()}
+                      className={cn(
+                        "inline-flex min-h-11 items-center gap-2 rounded-sm px-4 font-body text-sm font-semibold transition-colors disabled:opacity-50",
+                        state.phase === "listening"
+                          ? "bg-danger text-white"
+                          : "bg-navy text-white hover:bg-navy-2",
+                      )}
+                    >
+                      {state.phase === "listening" ? (
+                        <>
+                          <MicOff className="size-4" aria-hidden="true" />
+                          Selesai menjawab
+                        </>
+                      ) : (
+                        <>
+                          <Mic className="size-4" aria-hidden="true" />
+                          Mulai bicara
+                        </>
+                      )}
+                    </button>
+                  ) : null}
+                </div>
               </div>
 
-              <form onSubmit={handleSubmitTyped} className="flex flex-col gap-3">
-                <label
-                  htmlFor="practice-typed-answer"
-                  className="inline-flex items-center gap-1.5 font-body text-xs font-semibold text-navy"
+              {cheatSheetOpen ? (
+                <div
+                  data-testid="practice-cheatsheet-panel"
+                  className="flex flex-col gap-3 rounded-xl border border-blue/25 bg-cloud/55 p-4"
                 >
-                  <Keyboard className="size-3.5 text-action" aria-hidden="true" />
-                  Mode ketik (alternatif)
-                </label>
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="font-head text-sm font-semibold text-navy">
+                      {activeCheatSheet.heading}
+                    </p>
+                    <span className="font-mono text-xs text-action">
+                      Boleh diintip saat bingung
+                    </span>
+                  </div>
+                  <ol className="grid gap-2.5 sm:grid-cols-2">
+                    {activeCheatSheet.steps.map((step) => (
+                      <li
+                        key={step.code}
+                        className="flex items-start gap-2.5 rounded-lg border border-line bg-white/90 p-3"
+                      >
+                        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-navy font-mono text-xs font-semibold text-sky">
+                          {step.code}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="font-head text-xs font-semibold text-navy">
+                            {step.title}
+                          </p>
+                          <p className="mt-0.5 font-body text-xs leading-relaxed text-ink-muted">
+                            {step.prompt}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                  <p className="font-body text-xs text-navy">
+                    Tips: {activeCheatSheet.tip}
+                  </p>
+                </div>
+              ) : null}
+
+              <form onSubmit={handleSubmitTyped} className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <label
+                    htmlFor="practice-typed-answer"
+                    className="inline-flex items-center gap-1.5 font-body text-xs font-semibold text-navy"
+                  >
+                    <Keyboard className="size-3.5 text-action" aria-hidden="true" />
+                    Mode ketik (alternatif)
+                  </label>
+                  <span className="font-mono text-xs text-ink-muted">
+                    Ctrl+Enter untuk kirim
+                  </span>
+                </div>
                 <textarea
+                  ref={typedTextareaRef}
                   id="practice-typed-answer"
                   rows={3}
+                  spellCheck={false}
                   value={typedAnswer}
                   disabled={paused || state.phase === "thinking" || finishing}
-                  onChange={(e) => setTypedAnswer(e.target.value)}
+                  onChange={(e) => {
+                    setTypedAnswer(e.target.value);
+                    syncTextareaHeight(e.currentTarget);
+                  }}
+                  onKeyDown={(e) => {
+                    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                      e.preventDefault();
+                      void submitTypedAnswer();
+                    }
+                  }}
                   placeholder="Tulis jawabanmu dengan struktur jelas (mis. situasi, peran, aksi, dan hasil)..."
-                  className="w-full rounded-md border border-line bg-cloud/35 px-3.5 py-2.5 font-body text-sm text-navy placeholder:text-ink-muted focus-visible:border-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+                  className="min-h-[84px] max-h-[220px] w-full resize-none overflow-y-auto rounded-md border border-line bg-cloud/35 px-3.5 py-2.5 font-body text-sm text-navy placeholder:text-ink-muted focus-visible:border-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap gap-2">
@@ -884,7 +1042,7 @@ export function PracticeRoomClient({
                     <button
                       type="button"
                       disabled={finishing}
-                      onClick={() => void handleFinishSession()}
+                      onClick={handleRequestFinishSession}
                       className="inline-flex min-h-11 items-center gap-1.5 rounded-sm border border-line bg-white px-3.5 font-body text-sm font-semibold text-navy hover:bg-cloud disabled:opacity-50"
                     >
                       {finishing ? (
@@ -924,24 +1082,38 @@ export function PracticeRoomClient({
               </span>
             </div>
             <ol className="flex max-h-[460px] flex-col gap-3 overflow-y-auto pr-1">
-              {state.turns.map((item, idx) => (
-                <li
-                  key={`${item.role}-${idx}`}
-                  className={cn(
-                    "rounded-md border p-3",
-                    item.role === "interviewer"
-                      ? "border-line bg-cloud/45"
-                      : "border-blue/30 bg-white",
-                  )}
-                >
-                  <p className="font-mono text-xs font-semibold text-action">
-                    {item.role === "interviewer" ? state.personaName : "Kamu"}
-                  </p>
-                  <p className="mt-1 font-body text-sm leading-relaxed text-navy">
-                    {item.text}
-                  </p>
-                </li>
-              ))}
+              {state.turns.map((item, idx) => {
+                const pill =
+                  item.role === "user" ? formatTurnMetricsPill(item.metrics) : null;
+                return (
+                  <li
+                    key={`${item.role}-${idx}`}
+                    className={cn(
+                      "rounded-md border p-3",
+                      item.role === "interviewer"
+                        ? "border-line bg-cloud/45"
+                        : "border-blue/30 bg-white",
+                    )}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <p className="font-mono text-xs font-semibold text-action">
+                        {item.role === "interviewer" ? state.personaName : "Kamu"}
+                      </p>
+                      {pill ? (
+                        <span
+                          data-testid="turn-metrics-pill"
+                          className="rounded-pill bg-cloud px-2 py-0.5 font-mono text-xs text-ink-muted"
+                        >
+                          {pill}
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="mt-1 font-body text-sm leading-relaxed text-navy">
+                      {item.text}
+                    </p>
+                  </li>
+                );
+              })}
             </ol>
           </aside>
         </div>
@@ -974,27 +1146,76 @@ export function PracticeRoomClient({
               </SheetClose>
             </SheetHeader>
             <ol className="flex flex-col gap-3 overflow-y-auto">
-              {state.turns.map((item, idx) => (
-                <li
-                  key={`mobile-${item.role}-${idx}`}
-                  className={cn(
-                    "rounded-md border p-3",
-                    item.role === "interviewer"
-                      ? "border-line bg-cloud/45"
-                      : "border-blue/30 bg-white",
-                  )}
-                >
-                  <p className="font-mono text-xs font-semibold text-action">
-                    {item.role === "interviewer" ? state.personaName : "Kamu"}
-                  </p>
-                  <p className="mt-1 font-body text-sm leading-relaxed text-navy">
-                    {item.text}
-                  </p>
-                </li>
-              ))}
+              {state.turns.map((item, idx) => {
+                const pill =
+                  item.role === "user" ? formatTurnMetricsPill(item.metrics) : null;
+                return (
+                  <li
+                    key={`mobile-${item.role}-${idx}`}
+                    className={cn(
+                      "rounded-md border p-3",
+                      item.role === "interviewer"
+                        ? "border-line bg-cloud/45"
+                        : "border-blue/30 bg-white",
+                    )}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <p className="font-mono text-xs font-semibold text-action">
+                        {item.role === "interviewer" ? state.personaName : "Kamu"}
+                      </p>
+                      {pill ? (
+                        <span className="rounded-pill bg-cloud px-2 py-0.5 font-mono text-xs text-ink-muted">
+                          {pill}
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="mt-1 font-body text-sm leading-relaxed text-navy">
+                      {item.text}
+                    </p>
+                  </li>
+                );
+              })}
             </ol>
           </SheetContent>
         </Sheet>
+
+        {/* Safe confirmation dialog when ending with 0 answered turns (MAT-14C) */}
+        <Dialog
+          open={confirmFinishZeroOpen}
+          onOpenChange={setConfirmFinishZeroOpen}
+        >
+          <DialogContent
+            showCloseButton={false}
+            data-testid="confirm-finish-zero-dialog"
+          >
+            <DialogHeader>
+              <DialogTitle>Akhiri sesi tanpa jawaban?</DialogTitle>
+              <DialogDescription>
+                Kamu belum menjawab satu pertanyaan pun. Kalau diakhiri sekarang,
+                rangkuman belum bisa mengukur struktur dan tempo jawabanmu.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmFinishZeroOpen(false);
+                  void handleFinishSession();
+                }}
+                className="inline-flex min-h-11 items-center justify-center rounded-pill border border-line bg-white px-4 font-body text-sm font-semibold text-navy transition-colors hover:bg-cloud"
+              >
+                Tetap akhiri
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmFinishZeroOpen(false)}
+                className="inline-flex min-h-11 items-center justify-center rounded-pill bg-action px-4 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
+              >
+                Lanjut menjawab
+              </button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </section>
     );
   }
@@ -1167,6 +1388,111 @@ export function PracticeRoomClient({
               })() : null}
             </div>
           ) : null}
+
+          {/* Pre-Flight Audio & Microphone Check (MAT-14C, zero recording stored) */}
+          <div
+            data-testid="preflight-audio-card"
+            className="flex flex-col gap-3 rounded-xl border border-line bg-cloud/45 px-4 py-3.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <div className="flex items-center gap-2">
+                  <Volume2 className="size-4 shrink-0 text-action" aria-hidden="true" />
+                  <span className="font-head text-xs font-semibold text-navy">
+                    Cek mikrofon & audio browser
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={cn(
+                      "rounded-pill px-2.5 py-0.5 font-mono text-xs font-semibold",
+                      speech.supported
+                        ? "bg-ok-bg text-ok"
+                        : "bg-white text-ink-muted",
+                    )}
+                  >
+                    Suara ke teks: {speech.supported ? "Siap (id-ID)" : "Pakai mode ketik"}
+                  </span>
+                  <span
+                    className={cn(
+                      "rounded-pill px-2.5 py-0.5 font-mono text-xs font-semibold",
+                      tts.supported
+                        ? "bg-ok-bg text-ok"
+                        : "bg-white text-ink-muted",
+                    )}
+                  >
+                    Suara penguji: {tts.supported ? "Siap (id-ID)" : "Teks saja"}
+                  </span>
+                </div>
+              </div>
+
+              {mic.supported ? (
+                <button
+                  type="button"
+                  data-testid="preflight-mic-test-btn"
+                  aria-pressed={testingMic}
+                  onClick={() => void handleToggleMicTest()}
+                  className={cn(
+                    "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-pill border px-3.5 font-body text-xs font-semibold transition-colors",
+                    testingMic
+                      ? "border-navy bg-navy text-white"
+                      : "border-line bg-white text-navy hover:bg-cloud",
+                  )}
+                >
+                  {testingMic ? (
+                    <>
+                      <MicOff className="size-3.5 text-sky" aria-hidden="true" />
+                      Hentikan tes
+                    </>
+                  ) : (
+                    <>
+                      <Mic className="size-3.5 text-action" aria-hidden="true" />
+                      Tes mikrofon
+                    </>
+                  )}
+                </button>
+              ) : null}
+            </div>
+
+            {testingMic ? (
+              <div className="flex flex-col gap-2 rounded-lg border border-blue/25 bg-white px-3.5 py-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="font-body text-xs font-medium text-navy">
+                    Mikrofon aktif. Coba ucapkan satu kalimat singkat.
+                  </span>
+                  <div
+                    role="meter"
+                    aria-label="Level tes mikrofon"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(mic.level * 100)}
+                    className="flex h-5 items-end gap-1"
+                  >
+                    {[0.12, 0.24, 0.36, 0.5, 0.64, 0.78, 0.9, 1.0].map((bar) => (
+                      <span
+                        key={bar}
+                        className={cn(
+                          "w-1.5 rounded-pill transition-all duration-100",
+                          mic.level >= bar * 0.65
+                            ? "h-4 bg-action"
+                            : "h-1.5 bg-line",
+                        )}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <p className="font-body text-xs text-ink-muted">
+                  Hanya mengukur volume di browser; tidak ada rekaman suara yang disimpan.
+                </p>
+              </div>
+            ) : null}
+
+            {mic.permissionDenied ? (
+              <p className="font-body text-xs text-warn">
+                Izin mikrofon ditolak browser. Kamu tetap bisa berlatih penuh memakai mode ketik.
+              </p>
+            ) : null}
+          </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-cloud/45 px-4 py-3">
             <div className="flex min-w-0 flex-1 items-start gap-2.5">

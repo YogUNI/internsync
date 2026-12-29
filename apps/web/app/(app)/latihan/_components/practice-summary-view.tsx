@@ -3,20 +3,28 @@
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
   CheckCircle2,
   CircleAlert,
   Clock,
+  Copy,
   Gauge,
   MessageSquareText,
   PauseCircle,
   RotateCcw,
   Sparkles,
+  TrendingUp,
 } from "lucide-react";
-import { Mascot, type MascotPose } from "@/components/brand/mascot";
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 
+import { Mascot, type MascotPose } from "@/components/brand/mascot";
 import { MetricBar } from "@/components/domain/metric-bar";
 import type { PracticeSummary } from "@/lib/api/practice";
+import {
+  comparePracticeSummaries,
+  formatSummaryForClipboard,
+} from "@/lib/practice/summary-tools";
 import { cn } from "@/lib/utils";
 
 type StructurePart = {
@@ -29,6 +37,7 @@ type PracticeSummaryViewProps = {
   summary: PracticeSummary;
   scenarioLabel: string;
   sessionSubtitle?: string | null;
+  previousSummary?: PracticeSummary | null;
   isHistory?: boolean;
   onBack?: () => void;
   onRestart: () => void;
@@ -86,10 +95,22 @@ export function PracticeSummaryView({
   summary,
   scenarioLabel,
   sessionSubtitle,
+  previousSummary = null,
   isHistory = false,
   onBack,
   onRestart,
 }: PracticeSummaryViewProps) {
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
   const avgWpm = readNumber(summary.tempo, "avg_wpm");
   const tempoStatus = readString(summary.tempo, "status", "belum_terukur");
   const tempoMeta = TEMPO_LABELS[tempoStatus] ?? TEMPO_LABELS.belum_terukur;
@@ -102,8 +123,39 @@ export function PracticeSummaryView({
   const score = readNumber(summary.structure, "score");
   const totalOf = readNumber(summary.structure, "of") || 4;
   const parts = readParts(summary.structure);
+  const trendBadges = comparePracticeSummaries(summary, previousSummary);
   const mascotPose: MascotPose =
     score >= Math.ceil(totalOf * 0.75) ? "grateful" : "determined";
+
+  const handleCopySummary = async () => {
+    const plain = formatSummaryForClipboard({
+      summary,
+      scenarioLabel,
+      sessionSubtitle,
+    });
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(plain);
+      } else if (typeof document !== "undefined") {
+        const helper = document.createElement("textarea");
+        helper.value = plain;
+        helper.setAttribute("readonly", "true");
+        helper.style.position = "fixed";
+        helper.style.opacity = "0";
+        document.body.appendChild(helper);
+        helper.select();
+        document.execCommand("copy");
+        document.body.removeChild(helper);
+      }
+      setCopied(true);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 2200);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   return (
     <section className="flex flex-col gap-6 pb-12" aria-label="Rangkuman sesi latihan">
@@ -167,6 +219,35 @@ export function PracticeSummaryView({
           </div>
         </div>
       </header>
+
+      {trendBadges.length > 0 ? (
+        <div
+          data-testid="practice-trend-strip"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[24px] border border-line bg-white px-5 py-3.5 shadow-card"
+        >
+          <div className="flex items-center gap-2 font-head text-sm font-semibold text-navy">
+            <TrendingUp className="size-4 text-action" aria-hidden="true" />
+            Dibanding sesi sebelumnya ({scenarioLabel})
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {trendBadges.map((badge) => (
+              <span
+                key={badge.label}
+                className={cn(
+                  "rounded-pill px-3 py-1 font-mono text-xs font-semibold",
+                  badge.tone === "ok"
+                    ? "bg-ok-bg text-ok"
+                    : badge.tone === "warn"
+                      ? "bg-warn-bg text-warn"
+                      : "bg-cloud text-ink-muted",
+                )}
+              >
+                {badge.label}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <article className="flex flex-col gap-2 rounded-[24px] border border-line bg-white p-5 shadow-card">
@@ -314,6 +395,24 @@ export function PracticeSummaryView({
             >
               <RotateCcw className="size-4" aria-hidden="true" />
               Latihan lagi
+            </button>
+            <button
+              type="button"
+              data-testid="copy-summary-btn"
+              onClick={() => void handleCopySummary()}
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-pill border border-line bg-white px-4 font-body text-sm font-semibold text-navy transition-colors hover:bg-cloud"
+            >
+              {copied ? (
+                <>
+                  <Check className="size-4 text-ok" aria-hidden="true" />
+                  Rangkuman tersalin
+                </>
+              ) : (
+                <>
+                  <Copy className="size-4 text-action" aria-hidden="true" />
+                  Salin rangkuman
+                </>
+              )}
             </button>
             <Link
               href="/papan"

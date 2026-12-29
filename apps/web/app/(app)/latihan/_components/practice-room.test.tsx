@@ -384,4 +384,121 @@ describe("PracticeRoomClient S6 -> S7 -> S8 (docs/10 8.3)", () => {
       window.localStorage.clear();
     }
   });
+
+  it("supports S6 pre-flight badges, S7 0-turn finish confirmation, cheat-sheet, Ctrl+Enter, metrics pill, and S8 copy/trends (MAT-14C)", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+
+    mockCreateSession.mockResolvedValue({
+      session_id: "sess-e23",
+      scenario: "wawancara",
+      style: "standar",
+      persona: { name: "Pewawancara HR", voice: "id-ID" },
+      first_question: "Ceritakan proyek kampus yang paling kamu banggakan.",
+      store_transcript: false,
+    });
+    mockStreamTurn.mockResolvedValue({
+      question: "Terima kasih, sesi selesai.",
+      turn: 1,
+      finished: true,
+    });
+    mockFinishSession.mockResolvedValue({
+      session_id: "sess-e23",
+      summary: {
+        tempo: { avg_wpm: 138, status: "ideal" },
+        fillers: { total: 1, per_minute: 1.5 },
+        pauses: { total: 0, avg_per_turn: 0 },
+        duration_total_s: 36,
+        turns_answered: 1,
+        structure: {
+          scenario: "wawancara",
+          score: 4,
+          of: 4,
+          parts: [
+            { name: "situasi", present: 1, note: "Jelas." },
+            { name: "tugas", present: 1, note: "Jelas." },
+            { name: "aksi", present: 1, note: "Jelas." },
+            { name: "hasil", present: 1, note: "Naik 30%." },
+          ],
+        },
+        advice: "Pertahankan alur STAR ini.",
+      },
+    });
+
+    render(
+      <PracticeRoomClient
+        history={[
+          {
+            id: "prev-1",
+            scenario: "wawancara",
+            style: "standar",
+            startedAt: "2026-12-27T08:00:00Z",
+            summary: {
+              tempo: { avg_wpm: 185, status: "cepat" },
+              fillers: { total: 4, per_minute: 5.0 },
+              pauses: { total: 2, avg_per_turn: 1.0 },
+              duration_total_s: 40,
+              turns_answered: 2,
+              structure: { scenario: "wawancara", score: 3, of: 4, parts: [] },
+              advice: "Pelankan sedikit tempo.",
+            },
+          },
+        ]}
+      />,
+    );
+
+    // S6 pre-flight audio readiness card
+    expect(screen.getByTestId("preflight-audio-card")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Mulai latihan sekarang/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId("practice-caption")).toBeInTheDocument();
+    });
+
+    // Clicking finish at 0 turns opens safety confirmation dialog instead of calling API
+    fireEvent.click(screen.getByRole("button", { name: /Akhiri & lihat rangkuman/i }));
+    expect(screen.getByTestId("confirm-finish-zero-dialog")).toBeInTheDocument();
+    expect(mockFinishSession).not.toHaveBeenCalled();
+
+    // Cancel keeps user in S7
+    fireEvent.click(screen.getByRole("button", { name: /Lanjut menjawab/i }));
+    expect(screen.queryByTestId("confirm-finish-zero-dialog")).toBeNull();
+
+    // Toggle STAR cheat-sheet open & verify content
+    fireEvent.click(screen.getByTestId("practice-cheatsheet-toggle"));
+    expect(screen.getByTestId("practice-cheatsheet-panel")).toHaveTextContent(
+      /Kerangka jawaban STAR/i,
+    );
+
+    // Auto-grow textarea has spellCheck=false and submits cleanly on Ctrl+Enter
+    const textarea = screen.getByLabelText(/Mode ketik/i);
+    expect(textarea).toHaveAttribute("spellcheck", "false");
+    fireEvent.change(textarea, {
+      target: {
+        value:
+          "Saya memimpin proyek web HMJ dan berhasil menaikkan pengunjung 30 persen.",
+      },
+    });
+    fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
+
+    // S8 renders trend comparison strip & copy button
+    await waitFor(() => {
+      expect(screen.getByTestId("practice-trend-strip")).toBeInTheDocument();
+    });
+    expect(screen.getByTestId("practice-trend-strip")).toHaveTextContent(
+      /\+1 bagian struktur/i,
+    );
+    expect(screen.getByTestId("practice-trend-strip")).toHaveTextContent(
+      /3 kata pengisi lebih sedikit/i,
+    );
+
+    fireEvent.click(screen.getByTestId("copy-summary-btn"));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+    expect(writeText.mock.calls[0][0]).toContain("Struktur jawaban: 4/4 bagian terpenuhi");
+  });
 });
