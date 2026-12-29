@@ -121,7 +121,7 @@ const ROUTE_TITLES: readonly { prefix: string; title: string; subtitle: string }
   {
     prefix: "/beranda",
     title: "Beranda",
-    subtitle: "Ringkasan persiapan magang dan pintasan fitur utama",
+    subtitle: "Ringkasan persiapan magang dan akses cepat fitur",
   },
   {
     prefix: "/bedah",
@@ -227,10 +227,11 @@ export type AppWorkspaceShellProps = {
 };
 
 /**
- * Deep Navy Studio Sidebar Workspace Shell for signed-in app routes (MAT-26B / G1.2).
- * - Desktop (>= 1024px): Collapsible Deep Navy left sidebar + calm light workspace canvas + utility bar.
- * - Mobile (< 1024px): Clean top bar with left Deep Navy drawer sheet + 4-item bottom tab bar.
- * - Preserves top-right interactive account popout menu (`account-menu-trigger` / `account-menu-popout`).
+ * Fixed Non-Scrolling Deep Navy Studio Sidebar Workspace Shell (MAT-26B / G1.2).
+ * - Desktop (>= 1024px): Fixed viewport-locked Deep Navy sidebar (zero sidebar scrolling,
+ *   all nav items + Panduan alur + Profil & Akun visible simultaneously even on 1366x768 laptops);
+ *   only the right workspace content scrolls naturally.
+ * - Mobile (< 1024px): Top bar with Deep Navy left drawer + 4-item bottom tab bar.
  */
 export function AppWorkspaceShell({
   email,
@@ -302,17 +303,26 @@ export function AppWorkspaceShell({
     router.refresh();
   }
 
-  function renderNavGroups(isCompact: boolean, onNavigate?: () => void) {
+  function renderNavGroups(
+    isCompact: boolean,
+    isDrawer: boolean,
+    onNavigate?: () => void,
+  ) {
     return (
       <nav
         aria-label="Navigasi utama"
-        data-tour-target="sidebar-nav"
-        className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4"
+        data-tour-target={!isDrawer ? "sidebar-nav" : undefined}
+        className={cn(
+          "flex flex-1 flex-col",
+          isDrawer
+            ? "gap-4 overflow-y-auto px-3 py-4"
+            : "gap-3.5 overflow-hidden px-3 py-3",
+        )}
       >
         {NAV_GROUPS.map((group) => (
-          <div key={group.heading} className="flex flex-col gap-1">
+          <div key={group.heading} className="flex flex-col gap-0.5">
             {!isCompact ? (
-              <p className="px-3 pb-1 font-mono text-xs text-sky/75">
+              <p className="px-3 pb-1 font-mono text-xs text-sky/70">
                 {group.heading}
               </p>
             ) : (
@@ -333,7 +343,8 @@ export function AppWorkspaceShell({
                   aria-current={active ? "page" : undefined}
                   onClick={onNavigate}
                   className={cn(
-                    "group relative flex min-h-11 items-center gap-3 rounded-xl px-3 font-body text-sm transition-colors duration-150",
+                    "group relative flex items-center gap-3 rounded-xl px-3 font-body text-sm transition-colors duration-150",
+                    isDrawer ? "min-h-11" : "h-10",
                     isCompact && "justify-center px-2",
                     active
                       ? "bg-navy-2 font-semibold text-white ring-1 ring-sky/35"
@@ -378,14 +389,14 @@ export function AppWorkspaceShell({
   }
 
   return (
-    <div className="flex min-h-dvh w-full bg-cloud/35">
-      {/* Desktop Deep Navy Studio Sidebar */}
+    <div className="min-h-dvh w-full bg-cloud/35">
+      {/* Desktop Fixed Non-Scrolling Deep Navy Studio Sidebar */}
       <aside
         data-testid="workspace-sidebar"
         aria-label="Menu samping ruang kerja"
         className={cn(
-          "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-white/10 bg-navy text-white transition-[width] duration-200 motion-reduce:transition-none lg:flex",
-          collapsed ? "w-[80px]" : "w-[260px]",
+          "fixed inset-y-0 left-0 z-40 hidden h-dvh flex-col overflow-hidden border-r border-white/10 bg-navy text-white transition-[width] duration-200 motion-reduce:transition-none lg:flex",
+          collapsed ? "w-[78px]" : "w-[256px]",
         )}
       >
         <div
@@ -410,7 +421,7 @@ export function AppWorkspaceShell({
             aria-label={collapsed ? "Bentangkan menu samping" : "Lipat menu samping"}
             aria-expanded={!collapsed}
             onClick={handleToggleCollapse}
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-cloud/80 transition-colors hover:bg-white/10 hover:text-white"
+            className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl text-cloud/80 transition-colors hover:bg-white/10 hover:text-white"
           >
             {collapsed ? (
               <PanelLeftOpen className="size-4" aria-hidden="true" />
@@ -420,16 +431,16 @@ export function AppWorkspaceShell({
           </button>
         </div>
 
-        {renderNavGroups(collapsed)}
+        {renderNavGroups(collapsed, false)}
 
-        <div className="shrink-0 border-t border-white/10 p-3">
+        <div className="shrink-0 border-t border-white/10 px-3 py-2.5">
           <button
             type="button"
             data-testid="sidebar-guide-trigger"
             onClick={() => setGuideOpen(true)}
             title={collapsed ? "Panduan alur" : undefined}
             className={cn(
-              "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 font-body text-sm font-medium text-cloud/85 transition-colors hover:bg-white/10 hover:text-white",
+              "flex h-10 w-full items-center gap-3 rounded-xl px-3 font-body text-sm font-medium text-cloud/85 transition-colors hover:bg-white/10 hover:text-white",
               collapsed && "justify-center px-2",
             )}
           >
@@ -442,7 +453,7 @@ export function AppWorkspaceShell({
               href="/akun"
               title={collapsed ? "Profil & Akun" : undefined}
               className={cn(
-                "mt-1 flex min-h-11 items-center gap-3 rounded-xl px-3 font-body text-sm font-medium transition-colors",
+                "mt-0.5 flex h-10 items-center gap-3 rounded-xl px-3 font-body text-sm font-medium transition-colors",
                 collapsed && "justify-center px-2",
                 pathname.startsWith("/akun")
                   ? "bg-navy-2 text-white ring-1 ring-sky/35"
@@ -458,10 +469,11 @@ export function AppWorkspaceShell({
         </div>
       </aside>
 
-      {/* Right Workspace Column */}
+      {/* Right Scrollable Workspace Column (offset by fixed sidebar width on desktop) */}
       <div
         className={cn(
-          "flex min-w-0 flex-1 flex-col",
+          "flex min-h-dvh min-w-0 flex-col transition-[padding] duration-200 motion-reduce:transition-none",
+          collapsed ? "lg:pl-[78px]" : "lg:pl-[256px]",
           contentClassName,
         )}
       >
@@ -645,7 +657,7 @@ export function AppWorkspaceShell({
         {children ? (
           <main
             className={cn(
-              "mx-auto w-full max-w-[1120px] flex-1 px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pb-12",
+              "mx-auto w-full max-w-[1140px] flex-1 px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pb-12",
               mainClassName,
             )}
           >
@@ -683,7 +695,7 @@ export function AppWorkspaceShell({
             </SheetClose>
           </SheetHeader>
 
-          {renderNavGroups(false, () => setDrawerOpen(false))}
+          {renderNavGroups(false, true, () => setDrawerOpen(false))}
 
           <div className="shrink-0 border-t border-white/10 p-3">
             <button
@@ -711,7 +723,7 @@ export function AppWorkspaceShell({
         </SheetContent>
       </Sheet>
 
-      {/* Functional Quick Orientation Dialog (upgraded to interactive Spotlight Tour in G1.3) */}
+      {/* Functional Quick Orientation Dialog (upgraded to Spotlight Tour in G1.3) */}
       <Dialog open={guideOpen} onOpenChange={setGuideOpen}>
         <DialogContent
           showCloseButton={false}

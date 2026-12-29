@@ -29,10 +29,10 @@ export default function HasilLayout({ children }: { children: ReactNode }) {
     <Suspense
       fallback={
         <div className="flex min-h-dvh w-full bg-cloud">
-          <div className="hidden h-dvh w-[260px] shrink-0 bg-navy lg:block" />
+          <div className="hidden h-dvh w-[256px] shrink-0 bg-navy lg:block" />
           <div className="flex flex-1 flex-col">
             <div className="h-16 border-b border-line bg-white" />
-            <main className="mx-auto w-full max-w-[1120px] flex-1 px-4 pt-5 pb-44 sm:px-6 lg:px-8">
+            <main className="mx-auto w-full max-w-[1140px] flex-1 px-4 pt-5 pb-44 sm:px-6 lg:px-8">
               {children}
             </main>
           </div>
