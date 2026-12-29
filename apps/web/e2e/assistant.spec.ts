@@ -366,9 +366,17 @@ test.describe("Tahap 6 Batch F4 — E2E Otak Asisten INTERNSYNC", () => {
       await page.setViewportSize({ width: 1440, height: 900 });
     }
 
+    // Turn 2 natural follow-up without domain keywords -> continues smoothly via 6-turn memory!
+    await page.getByTestId("assistant-input").fill("terus contoh kalimat pembukanya gimana?");
+    await page.getByTestId("assistant-send").click();
+    await expect(page.getByTestId("assistant-thinking-toggle")).toHaveCount(2, {
+      timeout: 15_000,
+    });
+
     // Click 1-click Suggested Action card -> opens /latihan seamlessly
     await page
       .getByTestId("suggested-action-start_practice")
+      .first()
       .getByRole("button", { name: "Jalankan" })
       .click();
     await page.waitForURL("**/latihan**", { timeout: 10_000 });

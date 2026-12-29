@@ -104,6 +104,13 @@ def is_prompt_injection(text: str) -> bool:
     return any(pattern.search(text) for pattern in _PROMPT_INJECTION_PATTERNS)
 
 
+def is_hard_oos(text: str) -> bool:
+    """Return True when text hits an explicit off-topic domain (crypto, weather, recipes, etc)."""
+    if not text or not text.strip():
+        return False
+    return any(pattern.search(text) for pattern in _OOS_PATTERNS)
+
+
 # Strong out-of-scope domains (strictly outside INTERNSYNC).
 _OOS_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\b(bitcoin|crypto|kripto|saham|ihsg|trading|forex|emas)\b", re.I),
@@ -337,6 +344,12 @@ _CONSULT_STRONG_RE = _rx(
     r"perbedaan|cara\s+menjawab|cara\s+bikin|cara\s+urus|belum\s+punya\s+pengalaman|"
     r"ipk\s+(?:kecil|rendah|pas[\s-]*pasan)|ditolak|ghosting)\b"
 )
+_PROFILE_VERB_RE = _rx(r"\b(ubah|perbarui|ganti|edit|set|isi|tambah|masukkan|simpan|atur)\b")
+_ADVICE_QUESTION_RE = _rx(
+    r"(?:\?|\b(?:kecepetan|terlalu\s+cepat|wajar|boleh\s+(?:tidak|gak|ga)|mending|menurut|"
+    r"mulai\s+dari\s+mana|masih\s+bisa|bisa\s+lolos|tips|saran|bingung|takut|grogi|"
+    r"sebenernya|sebenarnya)\b)"
+)
 
 
 @dataclass(frozen=True)
@@ -431,6 +444,17 @@ def classify_intent_tier_a(utterance: NormalizedUtterance) -> IntentClassificati
             scores["check_plan"] += 0.7
         elif re.search(r"\b(sudah\s+selesai|tandai\s+selesai)\b", norm, re.I):
             scores["toggle_task"] += 0.7
+
+    # Guard against advice questions that merely mention semester/GPA as context
+    # (e.g. "kak aku smt 3 daftar magang kecepetan ga sih?" -> career_consult, NOT update_profile)
+    if (
+        scores["update_profile"] > 0
+        and not _PROFILE_VERB_RE.search(norm)
+        and (_ADVICE_QUESTION_RE.search(raw) or _ADVICE_QUESTION_RE.search(norm))
+        and scores["check_eligibility"] < 1.8
+    ):
+        scores["update_profile"] *= 0.35
+        scores["career_consult"] = max(scores["career_consult"], 2.3)
 
     # Multi-intent consultation nudge: strong curhat/tips cues keep career_consult primary
     # while Secondary Action Detector extracts embedded profile/navigation/practice actions.

@@ -240,6 +240,68 @@ describe("AssistantShell hybrid UI & Gemini-grade streaming UX (MAT-19, MAT-24)"
     await waitFor(() => {
       expect(screen.getByTestId("assistant-local-mode-badge")).toBeTruthy();
     });
-    expect(screen.getByText(/Koneksi ke layanan konsultasi sedang tidak terjangkau/i)).toBeTruthy();
+    expect(screen.getByText(/belum tersambung ke server konsultasi/i)).toBeTruthy();
+  });
+
+  it("escalates free-form non-template student questions and short multi-turn follow-ups to SSE", async () => {
+    mockPathname = "/beranda";
+
+    streamChatSpy
+      .mockImplementationOnce(
+        async (_body: unknown, _token: unknown, handlers?: StreamAssistantHandlers) => {
+          handlers?.onToken?.("Wajar banget kok, mulai siapin CV dari semester 3 itu keren.");
+          return {
+            intent: "career_consult",
+            confidence: 0.78,
+            router: "freeform_rag",
+            used_llm: true,
+            fallback_mode: null,
+            prompt_injection_blocked: false,
+            sources: [],
+            suggested_actions: [],
+            latency_ms: 25,
+          };
+        },
+      )
+      .mockImplementationOnce(
+        async (_body: unknown, _token: unknown, handlers?: StreamAssistantHandlers) => {
+          handlers?.onToken?.("Misalnya mulai dari proyek tugas besar kuliahmu di GitHub.");
+          return {
+            intent: "career_consult",
+            confidence: 0.78,
+            router: "freeform_followup",
+            used_llm: true,
+            fallback_mode: null,
+            prompt_injection_blocked: false,
+            sources: [],
+            suggested_actions: [],
+            latency_ms: 20,
+          };
+        },
+      );
+
+    renderShell();
+    fireEvent.click(screen.getByTestId("assistant-launcher"));
+    const input = screen.getByTestId("assistant-input");
+
+    // Turn 1: completely free-form question (not matching rigid templates)
+    fireEvent.change(input, {
+      target: { value: "kak aku smt 3 daftar magang kecepetan ga sih sebenernya?" },
+    });
+    fireEvent.click(screen.getByTestId("assistant-send"));
+    await waitFor(() => {
+      expect(screen.getByText(/mulai siapin CV dari semester 3/i)).toBeTruthy();
+    });
+
+    // Turn 2: natural short follow-up without domain keywords
+    fireEvent.change(input, { target: { value: "terus contohnya gimana?" } });
+    fireEvent.click(screen.getByTestId("assistant-send"));
+    await waitFor(() => {
+      expect(screen.getByText(/proyek tugas besar kuliahmu/i)).toBeTruthy();
+    });
+
+    expect(streamChatSpy).toHaveBeenCalledTimes(2);
+    const [secondBody] = streamChatSpy.mock.calls[1] as [{ history: unknown[] }];
+    expect(secondBody.history.length).toBeGreaterThanOrEqual(2);
   });
 });
