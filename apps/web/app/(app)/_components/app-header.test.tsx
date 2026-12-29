@@ -50,12 +50,12 @@ describe("AppWorkspaceShell / AppHeader Deep Navy Sidebar & account popout (G1.2
     fireEvent.click(collapseBtn);
     expect(collapseBtn).toHaveAttribute("aria-expanded", "true");
 
-    // Quick guide dialog opens and closes cleanly (R-26 functional control)
+    // Panduan alur button launches the interactive Spotlight Tour and closes cleanly on Lewati (G1.3)
     fireEvent.click(screen.getByTestId("sidebar-guide-trigger"));
-    expect(screen.getByTestId("workspace-guide-dialog")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Mengerti" }));
+    expect(await screen.findByTestId("spotlight-tour-dialog")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("spotlight-skip-btn"));
     await waitFor(() => {
-      expect(screen.queryByTestId("workspace-guide-dialog")).toBeNull();
+      expect(screen.queryByTestId("spotlight-tour-dialog")).toBeNull();
     });
 
     // Account popout menu opens on avatar click and closes on Escape

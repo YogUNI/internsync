@@ -29,6 +29,9 @@ import { MarkdownView } from "./markdown-view";
 
 const WORKSPACE_PREFIXES = [
   "/beranda",
+  "/bedah",
+  "/lowongan",
+  "/portofolio",
   "/hasil",
   "/kelayakan",
   "/peta",
@@ -663,6 +666,7 @@ export function AssistantShell() {
           onClick={toggleOpen}
           aria-label="Buka Asisten INTERNSYNC"
           data-testid="assistant-launcher"
+          data-tour-target="assistant-launcher"
           initial={reduced ? false : { opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={reduced ? { duration: 0 } : { duration: 0.18 }}
