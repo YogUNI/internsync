@@ -105,6 +105,11 @@ describe("PracticeRoomClient S6 -> S7 -> S8 (docs/10 8.3)", () => {
 
     // S6 assertions
     expect(screen.getByRole("heading", { name: "Ruang Latihan" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Wawancara magang/i })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: /Presentasi & studi kasus magang/i }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Sidang tugas akhir/i)).toBeNull();
     expect(screen.getByText(/Data yang dikirim ke AI/i)).toBeTruthy();
     expect(screen.getByText(/mati \(bawaan\)/i)).toBeTruthy();
     expect(screen.getByLabelText(/Sesuaikan dengan lowongan tersimpan/i)).toBeTruthy();

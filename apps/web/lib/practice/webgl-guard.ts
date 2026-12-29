@@ -12,7 +12,6 @@ const MODE_STORAGE_KEY = "internsync_practice_avatar_mode_v1";
 
 const SCENARIO_AVATAR_URLS: Record<PracticeScenario, string> = {
   wawancara: "/avatars/penguji-hrd.vrm",
-  sidang: "/avatars/penguji-dosen.vrm",
   presentasi: "/avatars/penguji-pitch.vrm",
 };
 

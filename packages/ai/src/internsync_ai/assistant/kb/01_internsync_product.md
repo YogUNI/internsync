@@ -33,8 +33,8 @@ Jika prodi atau kampusmu punya buku panduan KP atau magang dalam format PDF, kam
 Papan Lamaran (`/papan`) memantau seluruh lamaranmu dalam tujuh tahap: Tersimpan, Persiapan, Siap dilamar, Dilamar, Wawancara, Hasil, dan Ditarik. Perpindahan status dibatasi maju satu langkah berurutan (kecuali Ditarik) agar riwayat progresmu tetap rapi. Kamu juga bisa menyimpan catatan pribadi per lamaran, menghapus lamaran yang tidak jadi diikuti, atau memakai Mode Bandingkan untuk menjejerkan 2 sampai 3 lowongan berdampingan secara objektif.
 
 ## Ruang Latihan Wawancara dan Reaksi Adaptif
-<!-- tags: ruang latihan, latihan, wawancara, sidang, presentasi, star, tempo, audio -->
-Ruang Latihan (`/latihan`) membantumu berlatih menjawab pertanyaan wawancara magang, presentasi proyek, atau sidang KP dengan pilihan gaya penguji Ramah, Standar, atau Tegas. Kamu bisa membuka latihan langsung dengan konteks lowongan tertentu lewat tombol Latihan wawancara di `/kelayakan` atau `/peta`. Pengenalan suara berjalan di browser untuk transkrip sementara, rekaman suara tidak pernah disimpan (Aturan Emas #7), dan di akhir sesi kamu mendapat rangkuman tempo bicara, jeda, serta rubrik STAR.
+<!-- tags: ruang latihan, latihan, wawancara, presentasi, studi kasus, star, tempo, audio -->
+Ruang Latihan (`/latihan`) membantumu berlatih menjawab pertanyaan wawancara magang (HR & user) maupun presentasi studi kasus magang dengan pilihan gaya penguji Ramah, Standar, atau Tegas serta karakter 3D VRM. Kamu bisa membuka latihan langsung dengan konteks lowongan tertentu lewat tombol Latihan wawancara di `/kelayakan` atau `/peta`. Pengenalan suara berjalan di browser untuk transkrip sementara, rekaman suara tidak pernah disimpan (Aturan Emas #7), dan di akhir sesi kamu mendapat rangkuman tempo bicara, jeda, serta rubrik STAR.
 
 ## Isi Otomatis Profil dari CV PDF Secara Lokal
 <!-- tags: cv pdf, isi otomatis, profil, onboarding, mulai, pengalaman -->

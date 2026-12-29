@@ -1,6 +1,6 @@
 /**
  * Deterministic UX helpers for Practice Room S6/S7/S8 (MAT-14C / E2.3):
- * - Scenario structure cheat-sheet (STAR / Sidang / Pitch)
+ * - Scenario structure cheat-sheet (STAR / Pitch studi kasus magang)
  * - Per-turn transcript metrics pill formatter
  * - Clean Indonesian plain-text summary formatter for clipboard export
  * - Honest session-over-session trend comparison (no personality judgment)
@@ -50,36 +50,9 @@ const CHEAT_SHEETS: Record<PracticeScenario, ScenarioCheatSheet> = {
       },
     ],
   },
-  sidang: {
-    shortTitle: "Sidang",
-    heading: "Alur jawaban sidang tugas akhir",
-    tip: "Jawab langsung ke inti pertanyaan dulu dalam 1 kalimat, baru uraikan alasan metodologisnya.",
-    steps: [
-      {
-        code: "1",
-        title: "Masalah",
-        prompt: "Tegaskan celah atau pertanyaan penelitian yang ingin dijawab.",
-      },
-      {
-        code: "2",
-        title: "Metode",
-        prompt: "Jelaskan alasan memilih metode, data, dan alat ukur yang dipakai.",
-      },
-      {
-        code: "3",
-        title: "Hasil",
-        prompt: "Sampaikan temuan utama beserta angka pembanding atau bukti uji.",
-      },
-      {
-        code: "4",
-        title: "Batas",
-        prompt: "Akui keterbatasan penelitian secara jujur dan arah perbaikan ke depan.",
-      },
-    ],
-  },
   presentasi: {
     shortTitle: "Pitch",
-    heading: "Kerangka presentasi ringkas",
+    heading: "Kerangka presentasi & studi kasus magang",
     tip: "Jaga tempo 110–170 kpm dengan jeda singkat antar poin utama agar audiens mudah menangkap pesan.",
     steps: [
       {

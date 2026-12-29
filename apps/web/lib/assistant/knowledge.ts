@@ -36,7 +36,7 @@ export const KNOWLEDGE_BASE: Record<string, KnowledgeEntry> = {
   },
   latihan: {
     reply:
-      "Ruang Latihan membantu kamu berlatih wawancara, sidang, atau presentasi dengan penguji virtual (Ramah, Standar, atau Tegas). Audio hanya diolah langsung di browser dan tidak pernah direkam atau disimpan.",
+      "Ruang Latihan membantu kamu berlatih wawancara magang atau presentasi studi kasus bersama penguji virtual 3D (Ramah, Standar, atau Tegas). Audio hanya diolah langsung di browser dan tidak pernah direkam atau disimpan.",
     link: { label: "Buka Ruang Latihan", href: "/latihan" },
   },
   cara_kerja: {

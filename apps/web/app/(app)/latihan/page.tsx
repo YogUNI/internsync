@@ -99,7 +99,9 @@ async function LatihanContent({
         .filter((row) => row.summary && typeof row.summary === "object")
         .map((row) => ({
           id: String(row.id),
-          scenario: row.scenario as PracticeScenario,
+          scenario: (row.scenario === "presentasi" || row.scenario === "sidang"
+            ? "presentasi"
+            : "wawancara") as PracticeScenario,
           style: row.style as PracticeStyle,
           startedAt: String(row.started_at),
           endedAt: row.ended_at ? String(row.ended_at) : null,
@@ -139,8 +141,7 @@ export default function LatihanPage({
           className="flex flex-col gap-5"
         >
           <Skeleton className="h-40 w-full rounded-[32px]" />
-          <div className="grid gap-4 md:grid-cols-3">
-            <Skeleton className="h-36 w-full rounded-[24px]" />
+          <div className="grid gap-4 md:grid-cols-2">
             <Skeleton className="h-36 w-full rounded-[24px]" />
             <Skeleton className="h-36 w-full rounded-[24px]" />
           </div>

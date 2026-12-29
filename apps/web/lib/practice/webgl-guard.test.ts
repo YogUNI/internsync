@@ -19,10 +19,6 @@ describe("webgl-guard & FPS watchdog (Batch E2.1)", () => {
       "/avatars/penguji-hrd.vrm",
       DEFAULT_AVATAR_URL,
     ]);
-    expect(resolveAvatarCandidates("sidang")).toEqual([
-      "/avatars/penguji-dosen.vrm",
-      DEFAULT_AVATAR_URL,
-    ]);
     expect(resolveAvatarCandidates("presentasi")).toEqual([
       "/avatars/penguji-pitch.vrm",
       DEFAULT_AVATAR_URL,

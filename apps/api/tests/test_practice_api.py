@@ -329,13 +329,22 @@ def test_daily_ten_session_limit_and_budget_exhausted_and_auth_and_audio_rejecti
     admin = _FakeAdmin()
     for _ in range(DAILY_SESSION_LIMIT):
         admin.tables["practice_sessions"].append(
-            {"id": str(uuid.uuid4()), "user_id": str(uid), "scenario": "sidang", "style": "standar"}
+            {
+                "id": str(uuid.uuid4()),
+                "user_id": str(uid),
+                "scenario": "presentasi",
+                "style": "standar",
+            }
         )
 
     app, _ = _make_app(user_id=uid, admin=admin)
     http = TestClient(app)
 
-    blocked = http.post("/v1/practice/sessions", json={"scenario": "sidang"})
+    # Removed scenario 'sidang' is rejected cleanly with 422 (G1.1 / MAT-26A)
+    invalid = http.post("/v1/practice/sessions", json={"scenario": "sidang"})
+    assert invalid.status_code == 422
+
+    blocked = http.post("/v1/practice/sessions", json={"scenario": "presentasi"})
     assert blocked.status_code == 429
     assert blocked.json()["code"] == "rate_limited"
 

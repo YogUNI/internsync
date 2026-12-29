@@ -409,7 +409,7 @@ export interface components {
              * Scenario
              * @enum {string}
              */
-            scenario: "wawancara" | "sidang" | "presentasi";
+            scenario: "wawancara" | "presentasi";
             /**
              * Style
              * @enum {string}
@@ -428,7 +428,7 @@ export interface components {
              * @default wawancara
              * @enum {string}
              */
-            scenario: "wawancara" | "sidang" | "presentasi";
+            scenario: "wawancara" | "presentasi";
             /**
              * Style
              * @default standar

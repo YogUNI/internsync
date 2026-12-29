@@ -271,7 +271,10 @@ class PracticeService:
         if runtime is not None and runtime.user_id == user_id:
             return runtime, row
 
-        scenario: Scenario = row["scenario"]
+        raw_scenario = str(row.get("scenario") or "wawancara")
+        scenario: Scenario = (
+            "presentasi" if raw_scenario in ("presentasi", "sidang") else "wawancara"
+        )
         style: Style = row["style"]
         posting_id = uuid.UUID(str(row["posting_id"])) if row.get("posting_id") else None
         posting_context = await self._load_posting_context(user_id, posting_id)

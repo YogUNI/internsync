@@ -30,10 +30,10 @@ const BASE_SUMMARY: PracticeSummary = {
 };
 
 describe("Practice Room E2.3 summary tools & cheat-sheets (MAT-14C)", () => {
-  it("returns tailored cheat-sheets for wawancara, sidang, and presentasi", () => {
+  it("returns tailored cheat-sheets for wawancara and presentasi", () => {
     expect(getScenarioCheatSheet("wawancara").shortTitle).toBe("STAR");
     expect(getScenarioCheatSheet("wawancara").steps).toHaveLength(4);
-    expect(getScenarioCheatSheet("sidang").steps).toHaveLength(4);
+    expect(getScenarioCheatSheet("presentasi").shortTitle).toBe("Pitch");
     expect(getScenarioCheatSheet("presentasi").steps).toHaveLength(3);
   });
 

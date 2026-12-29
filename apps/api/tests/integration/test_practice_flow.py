@@ -43,17 +43,19 @@ async def test_practice_session_enforces_consent_gate_and_user_isolation(
     rubric_payload = json.dumps(
         {
             "parts": [
-                {"name": "pertanyaan", "present": 1, "note": "Rumusan masalah jelas."},
-                {"name": "metode", "present": 1, "note": "Menyebut evaluasi golden set."},
-                {"name": "hasil", "present": 0, "note": "Belum menyebut angka F1."},
-                {"name": "keterbatasan", "present": 0, "note": "Belum menyebut batas sampel."},
+                {"name": "pesan", "present": 1, "note": "Pesan utama jelas."},
+                {"name": "bukti", "present": 1, "note": "Menyebut evaluasi golden set."},
+                {"name": "ajakan", "present": 0, "note": "Belum menyebut langkah lanjut."},
             ],
-            "advice": "Tambahkan angka hasil utama dan satu keterbatasan penelitianmu.",
+            "advice": "Tutup presentasi dengan ajakan tindakan yang jelas.",
         }
     )
     fake_llm = FakeLLMClient(
         [
-            LLMResult(text="Mengapa metode itu yang dipilih?", model="gemini-3.5-flash-lite"),
+            LLMResult(
+                text="Bukti utama apa yang mendukung usulanmu?",
+                model="gemini-3.5-flash-lite",
+            ),
             LLMResult(text=rubric_payload, model="gemini-3.5-flash-lite"),
         ]
     )
@@ -64,7 +66,7 @@ async def test_practice_session_enforces_consent_gate_and_user_isolation(
             # 1. Default consent OFF -> store_transcript=True must be downgraded to False
             created = client.post(
                 "/v1/practice/sessions",
-                json={"scenario": "sidang", "style": "standar", "store_transcript": True},
+                json={"scenario": "presentasi", "style": "standar", "store_transcript": True},
                 headers=_auth(user_id),
             )
             assert created.status_code == 200, created.text

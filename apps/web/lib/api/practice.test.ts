@@ -92,10 +92,10 @@ describe("practice API client & SSE parser (docs/05 §5)", () => {
         new Response(
           JSON.stringify({
             session_id: "s-1",
-            scenario: "sidang",
+            scenario: "presentasi",
             style: "standar",
-            persona: { name: "Dosen penguji", voice: "id-ID" },
-            first_question: "Jelaskan masalah penelitianmu.",
+            persona: { name: "Audiens penanya", voice: "id-ID" },
+            first_question: "Apa pesan utama dari studi kasusmu?",
             store_transcript: false,
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
@@ -111,7 +111,7 @@ describe("practice API client & SSE parser (docs/05 §5)", () => {
               pauses: { total: 1, avg_per_turn: 1 },
               duration_total_s: 30,
               turns_answered: 1,
-              structure: { score: 3, of: 4, notes: "ok" },
+              structure: { score: 3, of: 3, notes: "ok" },
               advice: "Pertahankan.",
             },
           }),
@@ -120,10 +120,10 @@ describe("practice API client & SSE parser (docs/05 §5)", () => {
       );
 
     const created = await createPracticeSession(
-      { scenario: "sidang", style: "standar", store_transcript: false },
+      { scenario: "presentasi", style: "standar", store_transcript: false },
       "jwt-abc",
     );
-    expect(created.persona.name).toBe("Dosen penguji");
+    expect(created.persona.name).toBe("Audiens penanya");
 
     const finished = await finishPracticeSession("s-1", "jwt-abc");
     expect(finished.summary.advice).toBe("Pertahankan.");

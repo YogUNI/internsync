@@ -32,7 +32,7 @@ from internsync_ai.practice import (
 
 
 def test_personas_and_question_bank_tailor_to_posting_without_profile() -> None:
-    assert persona_for("sidang").name == "Dosen penguji"
+    assert persona_for("presentasi").name == "Audiens penanya"
     assert persona_for("wawancara").voice == "id-ID"
 
     ctx = posting_context_from_row(
@@ -54,9 +54,9 @@ def test_personas_and_question_bank_tailor_to_posting_without_profile() -> None:
     assert "Public Relations Intern" in bank[0]
     assert "copywriting" in bank[1]
 
-    sidang_bank = build_question_bank("sidang", ctx)
-    assert len(sidang_bank) == 3
-    assert "Public Relations Intern" not in sidang_bank[0]
+    presentasi_bank = build_question_bank("presentasi", ctx)
+    assert len(presentasi_bank) == 3
+    assert "Public Relations Intern" not in presentasi_bank[0]
 
 
 def test_build_interviewer_messages_treats_answer_as_data_and_escapes_quotes() -> None:
@@ -187,10 +187,10 @@ async def test_evaluate_rubric_fails_after_two_bad_attempts_and_fallback_works()
     )
     history = [PracticeTurnRecord(turn_index=0, role="user", text="Jawaban singkat.")]
     with pytest.raises(LLMResponseError):
-        await evaluate_rubric(client, "sidang", history)
+        await evaluate_rubric(client, "presentasi", history)
 
-    fb = fallback_rubric("sidang")
-    assert [p.name for p in fb.parts] == ["pertanyaan", "metode", "hasil", "keterbatasan"]
+    fb = fallback_rubric("presentasi")
+    assert [p.name for p in fb.parts] == ["pesan", "bukti", "ajakan"]
     assert fb.advice
 
 
@@ -304,8 +304,7 @@ def test_multi_domain_detection_and_rotating_question_variants() -> None:
     assert "Backend Intern" in bank_v1[0]
     assert "PT Kode Nusantara" in bank_v0[2]
 
-    # Sidang and presentasi also rotate cleanly across multiple curated sets
-    assert build_question_bank("sidang", variant=0) != build_question_bank("sidang", variant=1)
+    # Presentasi also rotates cleanly across multiple curated sets
     assert build_question_bank("presentasi", variant=0) != build_question_bank(
         "presentasi", variant=2
     )

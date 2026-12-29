@@ -126,7 +126,7 @@ def test_practice_session_idempotency_replays_response_and_rejects_mismatch() ->
 
     r3 = client.post(
         "/v1/practice/sessions",
-        json={"scenario": "sidang", "style": "tegas"},
+        json={"scenario": "presentasi", "style": "tegas"},
         headers=headers,
     )
     assert r3.status_code == 409
