@@ -26,14 +26,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { triggerRouteTransition } from "@/components/layout/route-transition-loader";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { SpotlightTour } from "@/components/onboarding/spotlight-tour";
 import {
   Sheet,
   SheetClose,
@@ -43,6 +36,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
+import { dispatchTourStart, setPendingTourStart } from "@/lib/onboarding/tour";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -58,6 +52,7 @@ type NavItem = {
 
 type NavGroup = {
   heading: string;
+  tourTarget?: string;
   items: readonly NavItem[];
 };
 
@@ -100,6 +95,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
   },
   {
     heading: "Eksekusi",
+    tourTarget: "nav-execution",
     items: [
       {
         href: "/papan",
@@ -170,33 +166,6 @@ const ROUTE_TITLES: readonly { prefix: string; title: string; subtitle: string }
   },
 ];
 
-const QUICK_GUIDE_STEPS = [
-  {
-    step: "1",
-    title: "Lengkapi profil atau unggah CV",
-    detail:
-      "Isi program studi, semester, keterampilan, dan dokumen di menu Profil agar pemeriksaan kelayakan berjalan tepat.",
-  },
-  {
-    step: "2",
-    title: "Bedah lowongan magang",
-    detail:
-      "Tempel teks, tautan publik, atau poster di menu Bedah Lowongan untuk membaca 17 syarat lengkap dengan kutipan aslinya.",
-  },
-  {
-    step: "3",
-    title: "Jalankan Peta & Papan Lamaran",
-    detail:
-      "Pantau tenggat, checklist persiapan mundur, dan bandingkan 2 sampai 3 lowongan sekaligus di Papan Lamaran.",
-  },
-  {
-    step: "4",
-    title: "Latihan wawancara & tanya Asisten",
-    detail:
-      "Latih jawaban STAR di Ruang Latihan 3D, atau klik tombol Asisten di pojok kanan bawah kapan pun kamu butuh bantuan.",
-  },
-] as const;
-
 const EASE_MENU: [number, number, number, number] = [0.22, 1, 0.36, 1];
 const SIDEBAR_STORAGE_KEY = "internsync_sidebar_collapsed_v1";
 
@@ -246,10 +215,20 @@ export function AppWorkspaceShell({
 
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [guideOpen, setGuideOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
+
+  function handleReplayTour() {
+    setDrawerOpen(false);
+    if (pathname === "/beranda") {
+      dispatchTourStart();
+      return;
+    }
+    setPendingTourStart();
+    triggerRouteTransition();
+    router.push("/beranda");
+  }
 
   const meta = routeMetaFor(pathname);
   const hideBedahCta = pathname === "/bedah" || pathname.startsWith("/bedah/");
@@ -320,7 +299,11 @@ export function AppWorkspaceShell({
         )}
       >
         {NAV_GROUPS.map((group) => (
-          <div key={group.heading} className="flex flex-col gap-0.5">
+          <div
+            key={group.heading}
+            data-tour-target={!isDrawer ? group.tourTarget : undefined}
+            className="flex flex-col gap-0.5"
+          >
             {!isCompact ? (
               <p className="px-3 pb-1 font-mono text-xs text-sky/70">
                 {group.heading}
@@ -437,7 +420,7 @@ export function AppWorkspaceShell({
           <button
             type="button"
             data-testid="sidebar-guide-trigger"
-            onClick={() => setGuideOpen(true)}
+            onClick={handleReplayTour}
             title={collapsed ? "Panduan alur" : undefined}
             className={cn(
               "flex h-10 w-full items-center gap-3 rounded-xl px-3 font-body text-sm font-medium text-cloud/85 transition-colors hover:bg-white/10 hover:text-white",
@@ -700,10 +683,7 @@ export function AppWorkspaceShell({
           <div className="shrink-0 border-t border-white/10 p-3">
             <button
               type="button"
-              onClick={() => {
-                setDrawerOpen(false);
-                setGuideOpen(true);
-              }}
+              onClick={handleReplayTour}
               className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 font-body text-sm font-medium text-cloud/85 hover:bg-white/10 hover:text-white"
             >
               <HelpCircle className="size-4 shrink-0 text-sky" aria-hidden="true" />
@@ -723,50 +703,8 @@ export function AppWorkspaceShell({
         </SheetContent>
       </Sheet>
 
-      {/* Functional Quick Orientation Dialog (upgraded to Spotlight Tour in G1.3) */}
-      <Dialog open={guideOpen} onOpenChange={setGuideOpen}>
-        <DialogContent
-          showCloseButton={false}
-          data-testid="workspace-guide-dialog"
-        >
-          <DialogHeader>
-            <DialogTitle>Alur cepat pakai INTERNSYNC</DialogTitle>
-            <DialogDescription>
-              Ikuti empat langkah berurutan ini untuk menyiapkan lamaran magangmu
-              tanpa bingung.
-            </DialogDescription>
-          </DialogHeader>
-          <ol className="flex flex-col gap-2.5">
-            {QUICK_GUIDE_STEPS.map((item) => (
-              <li
-                key={item.step}
-                className="flex items-start gap-3 rounded-xl border border-line bg-cloud/45 p-3"
-              >
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-navy font-mono text-xs font-semibold text-sky">
-                  {item.step}
-                </span>
-                <div className="min-w-0">
-                  <p className="font-head text-xs font-semibold text-navy">
-                    {item.title}
-                  </p>
-                  <p className="mt-0.5 font-body text-xs leading-relaxed text-ink-muted">
-                    {item.detail}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
-          <DialogFooter>
-            <button
-              type="button"
-              onClick={() => setGuideOpen(false)}
-              className="inline-flex min-h-11 items-center justify-center rounded-pill bg-action px-5 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
-            >
-              Mengerti
-            </button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Interactive 4-Step Spotlight Onboarding Tour (MAT-26C / G1.3) */}
+      <SpotlightTour signedIn={Boolean(email)} />
     </div>
   );
 }

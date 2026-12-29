@@ -184,6 +184,9 @@ test.describe("Tahap 6 Batch F4 — E2E Otak Asisten INTERNSYNC", () => {
       viewport: { width: 1440, height: 900 },
       reducedMotion: "reduce",
     });
+    await context.addInitScript(() => {
+      window.localStorage.setItem("internsync_onboarding_tour_v1", "done");
+    });
     await context.addCookies(authCookies);
     const page = await context.newPage();
 
@@ -317,6 +320,9 @@ test.describe("Tahap 6 Batch F4 — E2E Otak Asisten INTERNSYNC", () => {
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       reducedMotion: "reduce",
+    });
+    await context.addInitScript(() => {
+      window.localStorage.setItem("internsync_onboarding_tour_v1", "done");
     });
     await context.addCookies(authCookies);
     const page = await context.newPage();

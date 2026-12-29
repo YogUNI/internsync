@@ -12,6 +12,7 @@ import {
   EyeOff,
   FileCheck2,
   GraduationCap,
+  HelpCircle,
   KeyRound,
   LayoutGrid,
   Lock,
@@ -57,6 +58,7 @@ import { useToast } from "@/components/ui/toast";
 import { deleteAccount, exportMyData } from "@/lib/api/client";
 import { problemMessage } from "@/lib/api/problem";
 import { useAccessToken } from "@/lib/auth/use-access-token";
+import { setPendingTourStart } from "@/lib/onboarding/tour";
 import {
   CONSENT_PURPOSES,
   POLICY_VERSION,
@@ -1211,6 +1213,29 @@ export function AkunForm({
           </section>
 
           <DataFlowNote />
+
+          <section className="flex flex-col gap-2.5 rounded-[24px] border border-line bg-white p-5 shadow-card">
+            <h2 className="font-head text-base font-bold text-navy">
+              Panduan ruang kerja
+            </h2>
+            <p className="font-body text-xs leading-relaxed text-ink-muted">
+              Butuh melihat ulang alur fitur dari awal? Jalankan tur panduan
+              singkat 4 langkah di Beranda.
+            </p>
+            <button
+              type="button"
+              data-testid="akun-replay-tour-btn"
+              onClick={() => {
+                setPendingTourStart();
+                triggerRouteTransition();
+                router.push("/beranda");
+              }}
+              className="mt-1 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-pill border border-line-strong bg-white px-4 font-body text-sm font-semibold text-navy transition-colors hover:bg-cloud"
+            >
+              <HelpCircle className="size-4 text-action" aria-hidden="true" />
+              Ulangi tur panduan
+            </button>
+          </section>
 
           <section className="flex flex-col gap-3 rounded-[24px] border border-line bg-white p-5 shadow-card">
             <h2 className="font-head text-base font-bold text-navy">
