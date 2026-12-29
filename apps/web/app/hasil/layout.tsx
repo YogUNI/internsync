@@ -3,10 +3,9 @@ import { connection } from "next/server";
 
 import { createClient } from "@/lib/supabase/server";
 
-import { AppHeader } from "../(app)/_components/app-header";
-import { AppTabBar } from "../(app)/_components/app-tab-bar";
+import { AppWorkspaceShell } from "../(app)/_components/app-workspace-shell";
 
-async function HeaderSlot() {
+async function HasilShellSlot({ children }: { children: ReactNode }) {
   await connection();
 
   const supabase = await createClient();
@@ -14,31 +13,33 @@ async function HeaderSlot() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  return <AppHeader email={user?.email ?? null} />;
+  return (
+    <AppWorkspaceShell
+      email={user?.email ?? null}
+      contentClassName="bg-cloud"
+      mainClassName="pt-5 pb-44 sm:pb-32"
+    >
+      {children}
+    </AppWorkspaceShell>
+  );
 }
 
 export default function HasilLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-cloud">
-      <Suspense
-        fallback={
-          <div className="px-4 pt-3 pb-1 sm:px-6 sm:pt-4">
-            <div className="mx-auto h-16 max-w-[1160px] rounded-pill border border-line bg-white/80" />
+    <Suspense
+      fallback={
+        <div className="flex min-h-dvh w-full bg-cloud">
+          <div className="hidden h-dvh w-[260px] shrink-0 bg-navy lg:block" />
+          <div className="flex flex-1 flex-col">
+            <div className="h-16 border-b border-line bg-white" />
+            <main className="mx-auto w-full max-w-[1120px] flex-1 px-4 pt-5 pb-44 sm:px-6 lg:px-8">
+              {children}
+            </main>
           </div>
-        }
-      >
-        <HeaderSlot />
-      </Suspense>
-      <main className="mx-auto w-full max-w-[1160px] flex-1 px-4 pt-5 pb-44 sm:px-6 sm:pb-32">
-        {children}
-      </main>
-      <Suspense
-        fallback={
-          <div className="h-14 border-t border-line bg-white sm:hidden" />
-        }
-      >
-        <AppTabBar />
-      </Suspense>
-    </div>
+        </div>
+      }
+    >
+      <HasilShellSlot>{children}</HasilShellSlot>
+    </Suspense>
   );
 }

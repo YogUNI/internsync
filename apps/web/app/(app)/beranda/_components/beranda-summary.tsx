@@ -1,6 +1,7 @@
 import {
   ArrowRight,
   Calendar,
+  FileSearch,
   LayoutGrid,
   UserCheck,
   UserPlus,
@@ -31,6 +32,20 @@ export type ProfileSummary = {
   experiencesCount?: number;
 };
 
+export function computeProfileCompletionPct(
+  profile: ProfileSummary | null,
+): number {
+  if (!profile) return 0;
+  let score = 0;
+  if (profile.programName) score += 20;
+  if (profile.semester) score += 15;
+  if (typeof profile.gpa === "number" && !Number.isNaN(profile.gpa)) score += 15;
+  if (profile.skillsCount > 0) score += 20;
+  if (profile.documentsCount > 0) score += 15;
+  if (profile.experiencesCount && profile.experiencesCount > 0) score += 15;
+  return score;
+}
+
 export function BerandaSummary({
   email,
   profile,
@@ -44,34 +59,32 @@ export function BerandaSummary({
 }) {
   if (!email) {
     return (
-      <aside className="flex flex-col gap-4">
-        <div className="flex flex-col items-start gap-4 rounded-[24px] border border-line bg-white p-5 shadow-card">
-          <div className="flex items-center gap-3">
-            <Mascot
-              pose="kind"
-              alt="Maskot INTERNSYNC menjaga lamaran dan profil akunmu"
-              size={72}
-              className="w-16 shrink-0"
-            />
-            <div>
-              <h2 className="font-head text-base text-navy">
-                Simpan & pantau lamaranmu
-              </h2>
-              <p className="mt-1 font-body text-xs leading-relaxed text-ink-muted">
-                Kamu sedang mode tamu. Kamu tetap bisa membedah lowongan di
-                samping; masuk kalau mau menyimpan hasil ke papan dan menyalakan
-                pengingat tenggat.
-              </p>
-            </div>
+      <div className="flex flex-col items-start justify-between gap-4 rounded-[20px] border border-line bg-white p-6 sm:flex-row sm:items-center">
+        <div className="flex items-center gap-4">
+          <Mascot
+            pose="kind"
+            alt="Maskot INTERNSYNC menjaga lamaran dan profil akunmu"
+            size={68}
+            className="w-14 shrink-0"
+          />
+          <div>
+            <h2 className="font-head text-base font-bold text-navy">
+              Simpan progres dan pantau tenggatmu
+            </h2>
+            <p className="mt-1 max-w-xl font-body text-xs leading-relaxed text-ink-muted">
+              Kamu sedang dalam mode tamu. Kamu tetap bisa membedah lowongan
+              gratis, atau masuk dengan akun mahasiswa untuk menyimpan papan
+              lamaran dan mengaktifkan pengingat tenggat.
+            </p>
           </div>
-          <Button asChild variant="primary" className="w-full">
-            <Link href="/masuk">
-              Masuk untuk menyimpan
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-          </Button>
         </div>
-      </aside>
+        <Button asChild variant="primary" className="shrink-0">
+          <Link href="/masuk">
+            Masuk untuk menyimpan
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </Button>
+      </div>
     );
   }
 
@@ -84,8 +97,11 @@ export function BerandaSummary({
   );
 
   return (
-    <aside className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 rounded-[24px] border border-line bg-white p-5 shadow-card">
+    <div className="grid items-start gap-6 lg:grid-cols-[1.25fr_0.75fr]">
+      <section
+        aria-label="Lamaran terakhir"
+        className="flex flex-col gap-3 rounded-[20px] border border-line bg-white p-5 sm:p-6"
+      >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <LayoutGrid
@@ -98,7 +114,7 @@ export function BerandaSummary({
           </div>
           <Link
             href="/papan"
-            className="inline-flex min-h-11 items-center gap-1 rounded-pill px-3 font-body text-xs font-semibold text-action hover:bg-cloud"
+            className="inline-flex min-h-11 items-center gap-1 rounded-pill px-3 font-body text-xs font-semibold text-action transition-colors hover:bg-cloud"
           >
             Buka papan ({activeCount})
             <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -106,17 +122,26 @@ export function BerandaSummary({
         </div>
 
         {recent.length === 0 ? (
-          <div className="flex items-center gap-3 rounded-md border border-dashed border-line-strong bg-cloud/40 p-4">
-            <Mascot
-              pose="curious"
-              alt="Maskot INTERNSYNC menunggu lamaran pertama"
-              size={64}
-              className="w-14 shrink-0"
-            />
-            <p className="font-body text-xs leading-relaxed text-ink-muted">
-              Belum ada lamaran tersimpan. Tempel satu lowongan di kotak
-              sebelah kiri lalu konfirmasi untuk mulai memantau.
-            </p>
+          <div className="flex flex-col items-start justify-between gap-4 rounded-xl border border-dashed border-line-strong bg-cloud/35 p-4 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-3">
+              <Mascot
+                pose="curious"
+                alt="Maskot INTERNSYNC menunggu lamaran pertama"
+                size={56}
+                className="w-12 shrink-0"
+              />
+              <p className="font-body text-xs leading-relaxed text-ink-muted">
+                Belum ada lamaran tersimpan. Mulai dengan membedah satu
+                lowongan magang untuk menyusun peta persiapanmu.
+              </p>
+            </div>
+            <Link
+              href="/bedah"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-pill bg-action px-4 font-body text-xs font-semibold text-white transition-colors hover:bg-action-hover"
+            >
+              <FileSearch className="size-3.5" aria-hidden="true" />
+              Bedah lowongan
+            </Link>
           </div>
         ) : (
           <ul className="flex flex-col divide-y divide-line">
@@ -124,10 +149,10 @@ export function BerandaSummary({
               <li key={item.id} className="py-2.5 first:pt-0 last:pb-0">
                 <Link
                   href={`/peta/${item.postingId}`}
-                  className="flex min-h-11 items-center justify-between gap-3 rounded-sm px-1.5 py-1 transition-colors hover:bg-cloud/60"
+                  className="flex min-h-11 items-center justify-between gap-3 rounded-xl px-2 py-1.5 transition-colors hover:bg-cloud/55"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-head text-sm text-navy">
+                    <p className="truncate font-head text-sm font-semibold text-navy">
                       {item.title}
                     </p>
                     <p className="truncate font-body text-xs text-ink-muted">
@@ -145,10 +170,13 @@ export function BerandaSummary({
             ))}
           </ul>
         )}
-      </div>
+      </section>
 
-      <div className="flex flex-col gap-3 rounded-[24px] border border-line bg-white p-5 shadow-card">
-        <div className="flex items-start justify-between gap-2">
+      <section
+        aria-label="Ringkasan profil kelayakan"
+        className="flex flex-col gap-3 rounded-[20px] border border-line bg-white p-5 sm:p-6"
+      >
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             {hasProfile ? (
               <UserCheck
@@ -167,7 +195,7 @@ export function BerandaSummary({
           </div>
           <Link
             href={hasProfile ? "/akun#edit-profil" : "/mulai"}
-            className="inline-flex min-h-11 items-center rounded-pill px-3 font-body text-xs font-semibold text-action hover:bg-cloud"
+            className="inline-flex min-h-11 items-center rounded-pill px-3 font-body text-xs font-semibold text-action transition-colors hover:bg-cloud"
           >
             {hasProfile ? "Ubah profil" : "Lengkapi"}
           </Link>
@@ -214,7 +242,7 @@ export function BerandaSummary({
             dan dokumen agar pemeriksaan kelayakan berjalan tepat.
           </p>
         )}
-      </div>
-    </aside>
+      </section>
+    </div>
   );
 }

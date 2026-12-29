@@ -8,7 +8,10 @@ import {
   urgentCountdownLabel,
 } from "@/lib/applications/urgent";
 
-import { BerandaSummary } from "./beranda-summary";
+import {
+  BerandaSummary,
+  computeProfileCompletionPct,
+} from "./beranda-summary";
 
 afterEach(cleanup);
 
@@ -111,5 +114,29 @@ describe("BerandaSummary (Dashboard signed-in & guest)", () => {
     expect(urgentCountdownLabel(0)).toBe("Hari ini");
     expect(urgentCountdownLabel(1)).toBe("Besok");
     expect(urgentCountdownLabel(3)).toBe("3 hari lagi");
+  });
+
+  it("computes real profile completion percentage deterministically", () => {
+    expect(computeProfileCompletionPct(null)).toBe(0);
+    expect(
+      computeProfileCompletionPct({
+        programName: "Sistem Informasi",
+        semester: 6,
+        gpa: 3.75,
+        skillsCount: 4,
+        documentsCount: 2,
+        experiencesCount: 1,
+      }),
+    ).toBe(100);
+    expect(
+      computeProfileCompletionPct({
+        programName: "Ilmu Komunikasi",
+        semester: 4,
+        gpa: null,
+        skillsCount: 0,
+        documentsCount: 1,
+        experiencesCount: 0,
+      }),
+    ).toBe(50);
   });
 });
