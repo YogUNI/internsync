@@ -51,6 +51,22 @@ export function isHardOos(text: string): boolean {
   return OOS_PATTERNS.some((re) => re.test(text));
 }
 
+const PROFILE_REVIEW_RE =
+  /(?:\b(?:menurut|review|reviu|nilai|evaluasi|cek|lihat|bagus|oke|kurang\s+apa|gimana|bagaimana)\b.*\b(?:profil|pengalaman)(?:\s+(?:aku|saya|gw|gue|ku|ini|saya\s+ini|aku\s+ini))?\b|\b(?:profil|pengalaman)\s+(?:aku|saya|gw|gue|ku|ini)\b.*\b(?:gimana|bagaimana|menurut|oke|bagus|cukup|kurang|siap)\b)/i;
+
+const PROFILE_PRIVACY_RE =
+  /\b(dikirim\s+ke\s+ai|privasi|aman\s+tidak|disimpan|ekspor|hapus\s+akun|internsync)\b/i;
+
+export function isProfileReviewQuery(raw: string, normalized = ""): boolean {
+  const hay = `${raw} ${normalized}`.trim();
+  if (!hay) return false;
+  if (PROFILE_PRIVACY_RE.test(hay)) return false;
+  if (/\b(ubah|perbarui|ganti|edit|tambah|masukkan|simpan|set|catat)\b/i.test(hay)) {
+    return false;
+  }
+  return PROFILE_REVIEW_RE.test(hay);
+}
+
 const DOMAIN_CUES =
   /\b(magang|lowongan|lamaran|kelayakan|layak|papan|peta|tugas|tenggat|profil|semester|ipk|prodi|skill|portofolio|dokumen|wawancara|sidang|presentasi|latihan|privasi|beranda|pengalaman|proyek|internsync|cv|transkrip|khs|dilamar|tersimpan|persiapan|ditarik|batal|urungkan|msib|bumn|magenta|hrd|rekruter|karir|karier|ats|star|linkedin|sks|kp|pkl)\b/i;
 
@@ -454,6 +470,9 @@ function extractLocalSlots(
   }
 
   if (intent === "explain_feature") {
+    if (isProfileReviewQuery(raw, norm)) {
+      return { topic: "profile_review" };
+    }
     const topics: [string, string[]][] = [
       ["privasi", ["privasi", "dikirim ke ai", "data pribadi", "aman", "audio", "suara"]],
       ["kelayakan", ["kelayakan", "rumus", "skor", "hitung", "deterministik"]],
@@ -606,6 +625,10 @@ export function parseUtteranceLocally(
     intent = "out_of_scope";
     confidence = 0.99;
     promptInjectionBlocked = true;
+  } else if (isProfileReviewQuery(raw, norm)) {
+    intent = "explain_feature";
+    confidence = 0.91;
+    alternatives = ["update_profile", "career_consult"];
   } else if (norm) {
     const hasUrl = URL_RE.test(raw);
     const postingCueHits = (raw.match(POSTING_TEXT_CUES) ?? []).length;

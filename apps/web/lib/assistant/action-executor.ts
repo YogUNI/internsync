@@ -39,6 +39,7 @@ import type { Database } from "@/lib/supabase/database.types";
 
 import { type AssistantParseResult } from "./action-protocol";
 import { answerFromKnowledgeBase, OUT_OF_SCOPE_REPLY } from "./knowledge";
+import { buildLocalProfileReview } from "./profile-review";
 
 export type StepStatus = "pending" | "running" | "done" | "error";
 
@@ -283,20 +284,60 @@ export async function executeAssistantIntent(
 
   // 1. Out of scope
   if (parsed.intent === "out_of_scope") {
-    const doneSteps = baseSteps.map((s) => ({ ...s, status: "done" as StepStatus }));
-    emitSteps(doneSteps, ctx.onStepUpdate);
-    return { ok: true, reply: OUT_OF_SCOPE_REPLY, steps: doneSteps };
+    return { ok: true, reply: OUT_OF_SCOPE_REPLY, steps: [] };
   }
 
-  // 2. Explain feature (static verified KB)
+  // 2. Explain feature (static verified KB OR 100% local deterministic Profile Review)
   if (parsed.intent === "explain_feature") {
+    if (parsed.slots.topic === "profile_review") {
+      const reviewSteps: ExecutedStep[] = [
+        { id: "load_profile", label: "Membaca profilmu secara lokal (RLS)", status: "running" },
+      ];
+      emitSteps(reviewSteps, ctx.onStepUpdate);
+      const session = await getSignedInSession(ctx.supabase);
+      if (!session) {
+        return guestRequiredOutcome(reviewSteps, "/akun");
+      }
+      const { data: row } = await ctx.supabase
+        .from("profiles")
+        .select(
+          "program_name, semester, final_year, gpa, skills, interests, documents_owned, experiences",
+        )
+        .eq("user_id", session.userId)
+        .maybeSingle();
+
+      const review = buildLocalProfileReview(
+        row
+          ? {
+              program_name: row.program_name,
+              semester: row.semester,
+              final_year: Boolean(row.final_year),
+              gpa: row.gpa !== null ? Number(row.gpa) : null,
+              skills: Array.isArray(row.skills) ? row.skills.map(String) : [],
+              interests: Array.isArray(row.interests) ? row.interests.map(String) : [],
+              documents_owned: Array.isArray(row.documents_owned)
+                ? row.documents_owned.map(String)
+                : [],
+              experiences: parseExperiences(row.experiences),
+            }
+          : null,
+      );
+      reviewSteps[0] = { ...reviewSteps[0], status: "done" };
+      emitSteps(reviewSteps, ctx.onStepUpdate);
+      return {
+        ok: true,
+        reply: review.reply,
+        chips: review.chips,
+        steps: [],
+        targetLink: review.targetLink,
+      };
+    }
+
     const answer = answerFromKnowledgeBase(parsed.slots.topic);
-    const doneSteps = baseSteps.map((s) => ({ ...s, status: "done" as StepStatus }));
-    emitSteps(doneSteps, ctx.onStepUpdate);
     return {
       ok: true,
       reply: answer.reply,
-      steps: doneSteps,
+      steps: [],
       targetLink: answer.link,
     };
   }

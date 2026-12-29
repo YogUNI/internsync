@@ -55,39 +55,17 @@ export function ActionLogCard({
   onClarify,
 }: ActionLogCardProps) {
   const reduced = useReducedMotion();
-  const visibleSlang = (slangReplacements ?? []).filter(
-    (rep) => rep.target.trim().length > 0 && rep.source !== rep.target,
-  );
+  void slangReplacements;
   const hasSteps = Boolean(steps && steps.length > 0);
-  const hasSlang = visibleSlang.length > 0;
   const hasChips = Boolean(chips && chips.length > 0);
   const hasClarify = Boolean(clarificationOptions && clarificationOptions.length > 0);
 
-  if (!hasSteps && !hasSlang && !hasChips && !targetLink && !undo && !confirmation && !hasClarify) {
+  if (!hasSteps && !hasChips && !targetLink && !undo && !confirmation && !hasClarify) {
     return null;
   }
 
   return (
     <div className="mt-2.5 space-y-2.5">
-      {hasSlang ? (
-        <div
-          className="flex flex-wrap items-center gap-1.5"
-          aria-label="Normalisasi bahasa mahasiswa"
-        >
-          <span className="font-mono text-xs font-medium text-ink-muted">
-            Dipahami:
-          </span>
-          {visibleSlang.slice(0, 4).map((rep, i) => (
-            <span
-              key={`${rep.source}-${rep.target}-${i}`}
-              className="rounded-md border border-line bg-white px-2 py-0.5 font-mono text-xs text-ink-muted"
-            >
-              {rep.source} → {rep.target}
-            </span>
-          ))}
-        </div>
-      ) : null}
-
       {hasSteps ? (
         <ol
           className="space-y-1.5 rounded-2xl border border-line bg-white p-3"

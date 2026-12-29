@@ -174,3 +174,12 @@
 .animate-internsync-marquee:focus-within {
   animation-play-state: paused;
 }
+
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
