@@ -1,7 +1,7 @@
 # ADR 0017 — Auto-Portfolio Builder (`/portofolio`, Web Publik `/p/[slug]`, Export PDF & PPTX)
 
 - **Tanggal:** 2026-12-29 *(diperluas 2026-12-30 untuk Arsitektur Modular & Chatbot Co-Designer)*
-- **Status:** Diterima (G3.1–G3.3 selesai; G3.4A–G3.5 terencana)
+- **Status:** Diterima & selesai penuh (G3.1–G3.5 selesai)
 - **Tingkat Perubahan (`docs/14`):** Tingkat B/C (Fitur baru, rute publik baru, kebijakan privasi opt-in)
 - **Terkait:** Aturan Emas #1, #3 & #6 (`AGENTS.md`), `docs/06-ui-ux-desain.md`, `docs/08-keamanan-privasi.md`, `docs/16-pematangan-engine-dan-produk.md` Batch G3, `docs/17-arsitektur-modular-portfolio-dan-codesigner.md`
 

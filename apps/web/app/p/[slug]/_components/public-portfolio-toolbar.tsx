@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, Copy, FileDown } from "lucide-react";
+import { ArrowRight, Check, Copy, FileDown, Presentation } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -10,9 +10,10 @@ import {
   triggerPortfolioVectorPdfPrint,
   type PublicPortfolioView,
 } from "@/lib/portfolio";
+import { downloadPortfolioPptx } from "@/lib/portfolio/export-pptx";
 
 type PublicPortfolioToolbarProps = {
-  portfolio: Pick<PublicPortfolioView, "slug" | "display_name">;
+  portfolio: PublicPortfolioView;
 };
 
 /**
@@ -24,6 +25,7 @@ export function PublicPortfolioToolbar({
 }: PublicPortfolioToolbarProps) {
   const { show } = useToast();
   const [copied, setCopied] = useState(false);
+  const [pptxBusy, setPptxBusy] = useState(false);
 
   async function handleCopyLink() {
     const origin =
@@ -45,6 +47,19 @@ export function PublicPortfolioToolbar({
     const ok = triggerPortfolioVectorPdfPrint(portfolio);
     if (!ok) {
       show("Browser tidak mendukung cetak PDF otomatis. Gunakan Ctrl+P atau Cmd+P.");
+    }
+  }
+
+  async function handleExportPptx() {
+    if (pptxBusy) return;
+    setPptxBusy(true);
+    try {
+      const { fileName, slideCount } = await downloadPortfolioPptx(portfolio);
+      show(`File presentasi ${fileName} (${slideCount} slide) berhasil diunduh secara lokal.`);
+    } catch {
+      show("Gagal menyusun file PPTX di browser. Coba ulangi sebentar ya.");
+    } finally {
+      setPptxBusy(false);
     }
   }
 
@@ -94,6 +109,16 @@ export function PublicPortfolioToolbar({
           >
             <FileDown className="size-3.5" aria-hidden="true" />
             <span>Unduh PDF</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleExportPptx()}
+            disabled={pptxBusy}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-line bg-white px-3.5 font-body text-xs font-semibold text-navy transition-colors hover:border-line-strong hover:bg-cloud disabled:opacity-60"
+          >
+            <Presentation className="size-3.5 text-action" aria-hidden="true" />
+            <span>{pptxBusy ? "Menyusun..." : "Unduh PPTX"}</span>
           </button>
 
           <Link

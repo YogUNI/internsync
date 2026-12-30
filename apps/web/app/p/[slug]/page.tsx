@@ -33,9 +33,7 @@ async function PublicPortfolioContent({ params }: PageProps) {
 
   return (
     <div className="flex min-h-dvh flex-col bg-white">
-      <PublicPortfolioToolbar
-        portfolio={{ slug: portfolio.slug, display_name: portfolio.display_name }}
-      />
+      <PublicPortfolioToolbar portfolio={portfolio} />
       <main className="flex-1">
         <PortfolioRenderer portfolio={portfolio} showInternsyncBadge />
       </main>

@@ -75,14 +75,16 @@ describe("Vector PDF Print Helper & Public Toolbar (G3.3 / MAT-28C)", () => {
     expect(document.title).toBe("INTERNSYNC");
   });
 
-  it("renders PublicPortfolioToolbar actions (Unduh PDF, Salin tautan, Buat milikmu)", () => {
+  it("renders PublicPortfolioToolbar actions (Unduh PDF, Unduh PPTX, Salin tautan, Buat milikmu)", () => {
     const printSpy = vi.spyOn(window, "print").mockImplementation(() => {});
+    const draft = buildPortfolioFromProfile({
+      profile: { display_name: "Nadia Putri", program_name: "DKV" },
+    });
+    const pub = sanitizePublicPortfolio(draft);
 
     render(
       <ToastProvider>
-        <PublicPortfolioToolbar
-          portfolio={{ slug: "nadia-putri", display_name: "Nadia Putri" }}
-        />
+        <PublicPortfolioToolbar portfolio={pub} />
       </ToastProvider>,
     );
 
@@ -91,6 +93,7 @@ describe("Vector PDF Print Helper & Public Toolbar (G3.3 / MAT-28C)", () => {
       "href",
       "/portofolio",
     );
+    expect(screen.getByRole("button", { name: /Unduh PPTX/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Unduh PDF/i }));
     expect(printSpy).toHaveBeenCalledTimes(1);

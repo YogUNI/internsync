@@ -17,6 +17,7 @@ import {
   Monitor,
   Palette,
   Plus,
+  Presentation,
   RefreshCw,
   Save,
   ShieldCheck,
@@ -71,6 +72,7 @@ import {
   type PortfolioSectionRef,
   type PortfolioTemplateId,
 } from "@/lib/portfolio";
+import { downloadPortfolioPptx } from "@/lib/portfolio/export-pptx";
 import { compressAvatarLocally, CoverImageError } from "@/lib/portfolio/image-compress";
 import { parseCvText } from "@/lib/profile/cv-parser";
 import { CvPdfError, extractPdfTextLocally } from "@/lib/profile/extract-pdf";
@@ -140,6 +142,7 @@ export function PortfolioStudioClient({
   const [cvMessage, setCvMessage] = useState<string | null>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [pptxBusy, setPptxBusy] = useState(false);
   const [skillInput, setSkillInput] = useState("");
   const [copiedSlug, setCopiedSlug] = useState(false);
 
@@ -542,6 +545,19 @@ export function PortfolioStudioClient({
     }
   };
 
+  const handleExportPptx = async () => {
+    if (pptxBusy) return;
+    setPptxBusy(true);
+    try {
+      const { fileName, slideCount } = await downloadPortfolioPptx(publicPreview);
+      show(`File presentasi ${fileName} (${slideCount} slide) berhasil diunduh secara lokal.`);
+    } catch {
+      show("Gagal menyusun file PPTX di browser. Coba ulangi sebentar ya.");
+    } finally {
+      setPptxBusy(false);
+    }
+  };
+
   const canOpenLivePublic = savedRecord && draft.is_published && slugCheck.valid && !dirty;
 
   return (
@@ -622,6 +638,16 @@ export function PortfolioStudioClient({
             >
               <FileDown className="size-3.5 text-sky" aria-hidden="true" />
               Unduh PDF
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleExportPptx()}
+              disabled={pptxBusy}
+              className="inline-flex min-h-11 items-center gap-2 rounded-pill border border-white/20 bg-navy-2 px-4 font-body text-xs font-semibold text-white transition-colors hover:bg-white/15 disabled:opacity-60"
+            >
+              <Presentation className="size-3.5 text-sky" aria-hidden="true" />
+              {pptxBusy ? "Menyusun PPTX..." : "Unduh PPTX"}
             </button>
 
             {canOpenLivePublic ? (
@@ -1654,6 +1680,15 @@ export function PortfolioStudioClient({
               >
                 <FileDown className="size-4" aria-hidden="true" />
                 Unduh PDF
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleExportPptx()}
+                disabled={pptxBusy}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-pill border border-white/20 bg-navy-2 px-4 font-body text-xs font-semibold text-white hover:bg-white/15 disabled:opacity-60"
+              >
+                <Presentation className="size-4 text-sky" aria-hidden="true" />
+                {pptxBusy ? "Menyusun..." : "Unduh PPTX"}
               </button>
               <button
                 type="button"
