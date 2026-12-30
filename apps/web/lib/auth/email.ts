@@ -23,6 +23,7 @@ export type SignInPasswordForm = z.infer<typeof signInPasswordSchema>;
 
 export const signUpPasswordSchema = z
   .object({
+    fullName: z.string().trim().max(80).optional().default(""),
     email: trimmedEmail,
     password: z.string().min(8, authCopy.errors.passwordMin),
     confirmPassword: z.string().min(1, authCopy.errors.passwordRequired),
@@ -32,7 +33,7 @@ export const signUpPasswordSchema = z
     message: authCopy.errors.passwordMismatch,
   });
 
-export type SignUpPasswordForm = z.infer<typeof signUpPasswordSchema>;
+export type SignUpPasswordForm = z.input<typeof signUpPasswordSchema>;
 
 export const resetPasswordSchema = z
   .object({

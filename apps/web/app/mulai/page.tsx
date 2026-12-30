@@ -35,10 +35,16 @@ async function MulaiContent() {
     );
   }
 
+  const metaName =
+    typeof user.user_metadata?.full_name === "string"
+      ? user.user_metadata.full_name
+      : "";
+
   return (
     <MulaiWizard
       userId={user.id}
       initial={{
+        displayName: metaName,
         programName: data?.program_name ?? "",
         semester: data?.semester ? String(data.semester) : "",
         finalYear: Boolean(data?.final_year),
@@ -73,9 +79,22 @@ export default function MulaiPage() {
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-8 sm:px-6">
         <Suspense
           fallback={
-            <div className="flex flex-col gap-4">
-              <Skeleton className="h-32 w-full rounded-lg" />
-              <Skeleton className="h-64 w-full rounded-lg" />
+            <div className="flex flex-col gap-5" aria-busy="true">
+              <div className="rounded-[32px] bg-navy p-6 sm:p-8">
+                <Skeleton className="h-6 w-40 rounded-pill bg-white/15" />
+                <Skeleton className="mt-3 h-9 w-64 rounded-xl bg-white/15" />
+                <Skeleton className="mt-2 h-4 w-80 max-w-full rounded-lg bg-white/10" />
+                <div className="mt-6 grid grid-cols-3 gap-2">
+                  <Skeleton className="h-9 rounded-pill bg-white/15" />
+                  <Skeleton className="h-9 rounded-pill bg-white/10" />
+                  <Skeleton className="h-9 rounded-pill bg-white/10" />
+                </div>
+              </div>
+              <div className="rounded-[24px] border border-line bg-white p-6 shadow-card">
+                <Skeleton className="h-6 w-48 rounded-lg" />
+                <Skeleton className="mt-4 h-11 w-full rounded-xl" />
+                <Skeleton className="mt-4 h-11 w-full rounded-xl" />
+              </div>
             </div>
           }
         >

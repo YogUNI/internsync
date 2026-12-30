@@ -38,7 +38,6 @@ const WORKSPACE_PREFIXES = [
   "/papan",
   "/latihan",
   "/akun",
-  "/mulai",
 ];
 
 function isWorkspaceRoute(pathname: string): boolean {
