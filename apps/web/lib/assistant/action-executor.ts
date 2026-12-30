@@ -18,6 +18,10 @@ import {
   isGuestResponse,
 } from "@/lib/api/client";
 import {
+  fetchOpportunities,
+  type OpportunityItem,
+} from "@/lib/api/opportunities";
+import {
   allowedMoves,
   canMove,
   statusLabel,
@@ -82,6 +86,7 @@ export type ExecutionOutcome = {
   targetLink?: { label: string; href: string };
   undo?: UndoPayload;
   confirmation?: PendingConfirmation;
+  opportunities?: OpportunityItem[];
   requiresAuth?: boolean;
 };
 
@@ -496,6 +501,84 @@ export async function executeAssistantIntent(
           "Lowongan ini belum berhasil dibaca otomatis (misalnya tautan butuh login atau server sibuk). Kamu bisa menempel teks lowongannya langsung di Beranda.",
         steps,
         targetLink: { label: "Tempel di Beranda", href: "/beranda" },
+      };
+    }
+  }
+
+  // 5b. Search opportunities (Level 1 Read — works for signed-in profile ranking and guests)
+  if (parsed.intent === "search_opportunities") {
+    const q = typeof parsed.slots.query === "string" ? parsed.slots.query : "";
+    const domain = typeof parsed.slots.domain === "string" ? parsed.slots.domain : undefined;
+    const workMode =
+      typeof parsed.slots.work_mode === "string" ? parsed.slots.work_mode : undefined;
+    const steps: ExecutedStep[] = [
+      { id: "understand", label: "Membaca kata kunci pencarian magang", status: "done" },
+      { id: "search", label: "Mencari lowongan cocok di Eksplor Magang", status: "running" },
+    ];
+    emitSteps(steps, ctx.onStepUpdate);
+
+    const session = await getSignedInSession(ctx.supabase);
+    const qs = new URLSearchParams();
+    if (q) qs.set("q", q);
+    if (domain) qs.set("domain", domain);
+    if (workMode) qs.set("work_mode", workMode);
+    const exploreHref = `/lowongan${qs.toString() ? `?${qs.toString()}` : ""}`;
+
+    try {
+      const data = await fetchOpportunities(
+        {
+          q,
+          domain,
+          work_mode: workMode,
+          include_live: true,
+          limit: 4,
+        },
+        session?.accessToken,
+      );
+      const items = data.items ?? [];
+      const total = data.total ?? items.length;
+      steps[1] = {
+        ...steps[1],
+        status: "done",
+        detail: `${total} peluang ditemukan`,
+      };
+      emitSteps(steps, ctx.onStepUpdate);
+
+      if (items.length === 0) {
+        return {
+          ok: true,
+          reply:
+            "Belum ketemu lowongan yang persis cocok dengan filter tadi. Kamu bisa cek semua katalog atau pakai Radar Pencarian Langsung di halaman Eksplor Magang.",
+          steps,
+          targetLink: { label: "Buka Eksplor Magang", href: exploreHref },
+        };
+      }
+
+      const intro = data.profile_applied
+        ? `Ketemu ${total} peluang magang dan sudah aku urutkan sesuai profilmu! Ini ${items.length} yang paling pas buat kamu cek dulu:`
+        : `Ketemu ${total} peluang magang yang relevan! Ini ${items.length} pilihan teratas untukmu:`;
+      const chips: string[] = [];
+      if (domain) chips.push(`Bidang: ${domain}`);
+      if (workMode) chips.push(`Mode: ${workMode}`);
+      if (data.profile_applied) chips.push("Cocok profil otomatis");
+
+      return {
+        ok: true,
+        reply: intro,
+        chips,
+        steps,
+        opportunities: items,
+        targetLink: { label: `Lihat semua (${total}) di Eksplor Magang`, href: exploreHref },
+      };
+    } catch {
+      steps[1] = { ...steps[1], status: "error", detail: "Layanan belum terjangkau" };
+      emitSteps(steps, ctx.onStepUpdate);
+      return {
+        ok: false,
+        reply:
+          "Daftar lowongan sedang belum bisa dimuat sekarang. Kamu bisa buka halaman Eksplor Magang langsung atau coba lagi sebentar lagi.",
+        steps,
+        targetLink: { label: "Buka Eksplor Magang", href: exploreHref },
       };
     }
   }

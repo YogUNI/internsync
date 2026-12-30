@@ -3,7 +3,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { FileText, Image as ImageIcon, Link2, Upload, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 
 import { ErrorState } from "@/components/domain/error-state";
 import { PasteBox } from "@/components/domain/paste-box";
@@ -28,6 +28,11 @@ import {
   saveSourceMeta,
   type SourceMeta,
 } from "@/lib/extraction/session-store";
+import {
+  clearBedahPrefill,
+  readBedahPrefill,
+  type BedahPrefill,
+} from "@/lib/opportunities/format";
 import { cn } from "@/lib/utils";
 
 const MIN_LENGTH = 40;
@@ -54,7 +59,20 @@ export function S0Workbench({ signedIn }: { signedIn?: boolean } = {}) {
   } | null>(null);
   const [compressingPoster, setCompressingPoster] = useState(false);
   const [posterError, setPosterError] = useState<string | null>(null);
+  const [prefillBanner, setPrefillBanner] = useState<BedahPrefill | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const prefill = readBedahPrefill();
+    if (!prefill) return;
+    const rafId = window.requestAnimationFrame(() => {
+      clearBedahPrefill();
+      setMode("text");
+      setText(prefill.text);
+      setPrefillBanner(prefill);
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, []);
 
   const router = useRouter();
   const { token } = useAccessToken();
@@ -179,6 +197,29 @@ export function S0Workbench({ signedIn }: { signedIn?: boolean } = {}) {
       onSubmit={handleSubmit}
       className="flex scroll-mt-28 flex-col gap-3 rounded-lg border border-line bg-white p-4 shadow-card sm:p-5"
     >
+      {prefillBanner ? (
+        <div
+          role="status"
+          data-testid="bedah-prefill-banner"
+          className="flex items-start justify-between gap-3 rounded-xl border border-action/30 bg-cloud/60 px-4 py-3"
+        >
+          <p className="font-body text-xs leading-relaxed text-navy">
+            <span className="font-semibold">Siap dibedah dari Eksplor Magang:</span>{" "}
+            {prefillBanner.title}
+            {prefillBanner.company ? ` (${prefillBanner.company})` : ""}. Cek teks
+            di bawah lalu tekan tombol <span className="font-semibold">Baca lowongan</span>.
+          </p>
+          <button
+            type="button"
+            onClick={() => setPrefillBanner(null)}
+            aria-label="Tutup pemberitahuan prefill"
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-pill text-ink-muted hover:bg-white hover:text-navy"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
+
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div
           role="tablist"

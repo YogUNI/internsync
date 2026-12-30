@@ -126,6 +126,17 @@ const INTENT_RULES: Record<Exclude<AssistantIntent, "out_of_scope">, [RegExp, nu
     [/\b(wawancara|sidang|presentasi)\b.*\b(latihan|simulasi|ramah|standar|tegas)\b/i, 1.9],
     [/\b(mau\s+latihan|mulai\s+latihan)\b/i, 1.8],
   ],
+  search_opportunities: [
+    [
+      /\b(cari|cariin|carikan|carilah|rekomendasi|rekomendasiin|tampilkan|lihatin|kasih|ada\s+(?:tidak|gak|ga|nggak|kah)?)\b.*\b(magang|lowongan|loker|intern|internship|peluang)\b/i,
+      2.2,
+    ],
+    [
+      /\b(lowongan|loker|magang)\b.*\b(cocok|sesuai\s+profil|buat\s+(?:aku|saya|gw|semester)|untuk\s+(?:aku|saya|semester)|remote|hybrid|onsite|wfh|jakarta|bandung|surabaya|terbaru)\b/i,
+      2.1,
+    ],
+    [/\b(eksplor\s+magang|daftar\s+(?:lowongan|loker|peluang\s+magang)|info\s+magang|info\s+loker)\b/i, 2.0],
+  ],
   explain_feature: [
     [/\b(bagaimana|apa\s+itu|jelaskan|kenapa|apakah|cara\s+kerja|rumus)\b.*\b(internsync|kelayakan|privasi|profil|ai|skor|ekstraksi|ruang\s+latihan|audio|suara|data)\b/i, 2.1],
     [/\b(aman\s+tidak|dikirim\s+ke\s+ai|disimpan\s+tidak|cara\s+pakai|fitur\s+apa)\b/i, 1.9],
@@ -166,6 +177,7 @@ const INTENT_SAFETY: Record<AssistantIntent, ActionSafety> = {
   check_plan: "read_navigate",
   navigate: "read_navigate",
   start_practice: "read_navigate",
+  search_opportunities: "read_navigate",
   explain_feature: "read_navigate",
   undo_last_action: "write_undoable",
   career_consult: "read_navigate",
@@ -469,6 +481,50 @@ function extractLocalSlots(
     return slots;
   }
 
+  if (intent === "search_opportunities") {
+    const slots: Record<string, unknown> = {};
+    const combined = `${raw} ${norm}`.toLowerCase();
+    if (/\b(remote|wfh|daring)\b/i.test(combined)) {
+      slots.work_mode = "remote";
+    } else if (/\b(hybrid|hibrida)\b/i.test(combined)) {
+      slots.work_mode = "hybrid";
+    } else if (/\b(onsite|on-site|wfo)\b/i.test(combined)) {
+      slots.work_mode = "onsite";
+    }
+
+    const domainPatterns: [string, RegExp][] = [
+      ["data", /\b(data\s+analyst|data\s+science|machine\s+learning|statistika|bi\b|analitik)\b/i],
+      ["desain", /\b(ui\s*\/?\s*ux|uiux|desain|design|dkv|figma|grafis|video\s+editor|motion)\b/i],
+      ["teknologi", /\b(software|frontend|backend|fullstack|developer|programmer|mobile|flutter|react|qa\b|it\b|cyber)\b/i],
+      ["pemasaran", /\b(marketing|pemasaran|social\s+media|sosmed|copywriting|content|seo\b|public\s+relations|humas|pr\b|e-commerce)\b/i],
+      ["keuangan", /\b(akuntansi|accounting|finance|keuangan|pajak|tax|audit|perbankan)\b/i],
+      ["sdm", /\b(human\s+resources|hrd?|sdm|people|talent|rekrutmen|psikologi)\b/i],
+      ["hukum", /\b(hukum|legal|compliance|kepatuhan)\b/i],
+      ["teknik", /\b(teknik\s+(?:industri|mesin|elektro|sipil|kimia)|manufaktur|energi|autocad)\b/i],
+      ["bisnis", /\b(business|bisnis|product\s+management|project\s+management|operasional|supply\s+chain)\b/i],
+    ];
+    for (const [dom, re] of domainPatterns) {
+      if (re.test(combined)) {
+        slots.domain = dom;
+        break;
+      }
+    }
+
+    const stripped = raw
+      .toLowerCase()
+      .replace(
+        /\b(tolong|tlg|coba|dong|nih|ya|bro|kak|min|cari|cariin|carikan|carilah|rekomendasi|rekomendasiin|tampilkan|lihatin|kasih|ada|tidak|gak|ga|nggak|kah|lowongan|loker|lowker|magang|intern|internship|peluang|yang|yg|cocok|sesuai|profil|profilku|buat|untuk|aku|saya|gw|gue|anak|mahasiswa|semester\s+\d{1,2}|smt\s+\d{1,2}|remote|wfh|hybrid|onsite|wfo|di|info|daftar)\b/gi,
+        " ",
+      )
+      .replace(/[?!.,]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (stripped.length >= 2) {
+      slots.query = stripped.slice(0, 80);
+    }
+    return slots;
+  }
+
   if (intent === "explain_feature") {
     if (isProfileReviewQuery(raw, norm)) {
       return { topic: "profile_review" };
@@ -552,6 +608,11 @@ function buildActionPlan(
       return [
         { id: "prepare", label: "Menyiapkan skenario Ruang Latihan" },
         { id: "navigate", label: "Membuka Ruang Latihan", targetRoute: "/latihan" },
+      ];
+    case "search_opportunities":
+      return [
+        { id: "search", label: "Mencari lowongan magang sesuai profil dan kata kunci" },
+        { id: "present", label: "Menampilkan daftar peluang & tautan sumber asli", targetRoute: "/lowongan" },
       ];
     case "explain_feature":
       return [{ id: "answer", label: "Menjawab dari basis pengetahuan terverifikasi" }];
@@ -677,6 +738,19 @@ export function parseUtteranceLocally(
         scores.start_practice *= 0.35;
       }
       if (
+        scores.search_opportunities >= 2.0 &&
+        !/\b(tenggat|mepet|hampir\s+tutup|bedah|ekstrak|pindahkan)\b/i.test(norm)
+      ) {
+        scores.search_opportunities += 0.6;
+        if (scores.update_profile > 0 && !/\b(ubah|perbarui|ganti|edit|tambah|simpan)\b/i.test(norm)) {
+          scores.update_profile *= 0.3;
+        }
+        if (scores.check_eligibility > 0 && !/\b(layak|kelayakan|memenuhi\s+syarat)\b/i.test(norm)) {
+          scores.check_eligibility *= 0.3;
+        }
+      }
+
+      if (
         scores.update_profile > 0 &&
         scores.add_experience > 0 &&
         /\b(pengalaman|proyek|organisasi|kepanitiaan|pernah\s+magang)\b/i.test(norm)
@@ -688,6 +762,19 @@ export function parseUtteranceLocally(
           scores.check_plan += 0.7;
         } else if (/\b(sudah\s+selesai|tandai\s+selesai)\b/i.test(norm)) {
           scores.toggle_task += 0.7;
+        }
+      }
+
+      if (
+        scores.search_opportunities >= 2.0 &&
+        !/\b(tenggat|mepet|hampir\s+tutup|bedah|ekstrak|pindahkan)\b/i.test(norm)
+      ) {
+        scores.search_opportunities += 0.6;
+        if (scores.update_profile > 0 && !/\b(ubah|perbarui|ganti|edit|tambah|simpan)\b/i.test(norm)) {
+          scores.update_profile *= 0.3;
+        }
+        if (scores.check_eligibility > 0 && !/\b(layak|kelayakan|memenuhi\s+syarat)\b/i.test(norm)) {
+          scores.check_eligibility *= 0.3;
         }
       }
 

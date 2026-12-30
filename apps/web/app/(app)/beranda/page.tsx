@@ -28,6 +28,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
+import { BerandaRecommendations } from "./_components/beranda-recommendations";
 import { BerandaSkeleton } from "./_components/beranda-skeleton";
 import {
   computeProfileCompletionPct,
@@ -93,10 +94,10 @@ const FEATURE_TILES = [
     title: "Eksplor Magang",
     description:
       "Temukan daftar lowongan magang nyata yang otomatis dicocokkan dengan profilmu.",
-    cta: "Lihat pratinjau",
+    cta: "Eksplor sekarang",
     Icon: Compass,
     featured: false,
-    badge: "Segera",
+    badge: null,
   },
   {
     code: "04",
@@ -503,6 +504,9 @@ async function BerandaContent() {
               )}
             </div>
           </section>
+
+          {/* 3 Profile-Matched Internship Recommendations (G2.3) */}
+          <BerandaRecommendations />
 
           {/* Recent Applications Card */}
           <section

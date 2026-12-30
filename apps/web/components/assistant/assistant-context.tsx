@@ -22,6 +22,7 @@ import {
   type AssistantThinkingEvent,
 } from "@/lib/api/assistant";
 import { submitFeedback } from "@/lib/api/client";
+import type { OpportunityItem } from "@/lib/api/opportunities";
 import {
   AssistantParseResultSchema,
   type AssistantIntent,
@@ -111,6 +112,7 @@ export type AssistantMessage = {
   undone?: boolean;
   confirmation?: PendingConfirmation;
   confirmationResolved?: "confirmed" | "cancelled";
+  opportunities?: OpportunityItem[];
   clarificationOptions?: AssistantIntent[];
   rawPrompt?: string;
   isBusy?: boolean;
@@ -636,6 +638,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
                 targetLink: outcome.targetLink,
                 undo: outcome.undo,
                 confirmation: outcome.confirmation,
+                opportunities: outcome.opportunities,
               }
             : m,
         );
