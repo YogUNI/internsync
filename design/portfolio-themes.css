@@ -1,17 +1,16 @@
 /* ==========================================================================
-   INTERNSYNC Auto-Portfolio Builder — 3 Studio-Grade Design Themes (ADR 0017)
+   INTERNSYNC Auto-Portfolio Builder — 3 Awwwards/Studio-Grade Themes (ADR 0017)
    Isolated outside apps/web so core INTERNSYNC tokens (design/tokens.css)
    and check:tokens stay 100% pure.
 
    Templates:
    1. editorial-atelier — Warm Editorial Luxury (Kinfolk / Awwwards serif)
-   2. studio-grid       — Precision Swiss Architectural Grid (Linear / Swiss)
-   3. midnight-craft    — Dramatic Dark Creative Showcase (Matte Obsidian)
+   2. studio-grid       — Precision Swiss Architectural Grid & Browser Showcase
+   3. midnight-craft    — Dramatic Dark Obsidian Showcase + Inverted Cutouts
 
    Every foreground/background pair is calibrated for WCAG AA >= 4.5:1 contrast.
    ========================================================================== */
 
-/* Base canvas mechanics & browser surface polish */
 .pf-canvas {
   --pf-font-display: var(--font-sora), system-ui, sans-serif;
   --pf-font-serif: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
@@ -24,21 +23,27 @@
   --pf-surface-elevated: #FFFDF9;
   --pf-ink: #221A15;
   --pf-ink-muted: #5C4E43;
-  --pf-ink-soft: #77685C;
+  --pf-ink-soft: #756559;
   --pf-border: #E2D6C8;
   --pf-border-strong: #CBBBA7;
   --pf-accent: #B8421B;
-  --pf-accent-hover: #9C3513;
+  --pf-accent-hover: #993413;
   --pf-accent-soft: #F9E6DC;
   --pf-accent-ink: #FFFDF9;
   --pf-tag-bg: #EFE6DA;
   --pf-tag-ink: #3D2F26;
-  --pf-shadow: 0 20px 44px -20px rgba(34, 26, 21, 0.14);
+  --pf-inverted-bg: #221A15;
+  --pf-inverted-ink: #FAF6F0;
+  --pf-inverted-muted: #D5C8BA;
+  --pf-inverted-border: #3B2F27;
+  --pf-spotlight: radial-gradient(60% 55% at 72% 18%, rgba(184, 66, 27, 0.12) 0%, transparent 72%);
+  --pf-glass: rgba(250, 246, 240, 0.86);
+  --pf-shadow: 0 22px 46px -22px rgba(34, 26, 21, 0.16);
   --pf-specular: none;
   --pf-pattern: rgba(34, 26, 21, 0.055);
 
-  --pf-radius-card: 18px;
-  --pf-radius-media: 14px;
+  --pf-radius-card: 20px;
+  --pf-radius-media: 16px;
   --pf-radius-pill: 999px;
 
   background-color: var(--pf-bg);
@@ -66,17 +71,15 @@
 
 /* ==========================================================================
    TEMPLATE 1: EDITORIAL ATELIER
-   Warm ivory/paper editorial magazine aesthetic with Instrument Serif display,
-   asymmetric index numbering, hairline rules, and organic arch accents.
    ========================================================================== */
 .pf-canvas[data-pf-template="editorial-atelier"] {
   --pf-font-display: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
   --pf-radius-card: 20px;
-  --pf-radius-media: 16px;
+  --pf-radius-media: 14px;
   --pf-radius-pill: 999px;
 }
 
-/* Default / Terracotta Clay (Ivory + Espresso + Terracotta) */
+/* Default / Ivory & Terracotta Clay */
 .pf-canvas[data-pf-template="editorial-atelier"],
 .pf-canvas[data-pf-template="editorial-atelier"][data-pf-accent="default"],
 .pf-canvas[data-pf-template="editorial-atelier"][data-pf-accent="terracotta"] {
@@ -95,7 +98,13 @@
   --pf-accent-ink: #FFFDF9;
   --pf-tag-bg: #EFE6DA;
   --pf-tag-ink: #3D2F26;
-  --pf-shadow: 0 22px 46px -22px rgba(34, 26, 21, 0.14);
+  --pf-inverted-bg: #221A15;
+  --pf-inverted-ink: #FAF6F0;
+  --pf-inverted-muted: #D5C8BA;
+  --pf-inverted-border: #3B2F27;
+  --pf-spotlight: radial-gradient(58% 52% at 78% 16%, rgba(184, 66, 27, 0.12) 0%, transparent 72%);
+  --pf-glass: rgba(250, 246, 240, 0.88);
+  --pf-shadow: 0 24px 50px -24px rgba(34, 26, 21, 0.16);
   --pf-pattern: rgba(34, 26, 21, 0.055);
 }
 
@@ -116,7 +125,13 @@
   --pf-accent-ink: #F9FAF9;
   --pf-tag-bg: #E6E1D5;
   --pf-tag-ink: #21302A;
-  --pf-shadow: 0 22px 46px -22px rgba(25, 34, 30, 0.14);
+  --pf-inverted-bg: #162B22;
+  --pf-inverted-ink: #F5F2EB;
+  --pf-inverted-muted: #C5D4CC;
+  --pf-inverted-border: #264236;
+  --pf-spotlight: radial-gradient(58% 52% at 78% 16%, rgba(30, 86, 65, 0.13) 0%, transparent 72%);
+  --pf-glass: rgba(245, 242, 235, 0.88);
+  --pf-shadow: 0 24px 50px -24px rgba(25, 34, 30, 0.16);
   --pf-pattern: rgba(25, 34, 30, 0.055);
 }
 
@@ -137,43 +152,53 @@
   --pf-accent-ink: #FAF8F4;
   --pf-tag-bg: #ECE6DC;
   --pf-tag-ink: #2D2724;
-  --pf-shadow: 0 22px 46px -22px rgba(28, 25, 23, 0.13);
+  --pf-inverted-bg: #1E1716;
+  --pf-inverted-ink: #FAF8F4;
+  --pf-inverted-muted: #D6CBC7;
+  --pf-inverted-border: #382C2A;
+  --pf-spotlight: radial-gradient(58% 52% at 78% 16%, rgba(166, 27, 41, 0.11) 0%, transparent 72%);
+  --pf-glass: rgba(250, 248, 244, 0.88);
+  --pf-shadow: 0 24px 50px -24px rgba(28, 25, 23, 0.15);
   --pf-pattern: rgba(28, 25, 23, 0.05);
 }
 
 /* ==========================================================================
    TEMPLATE 2: STUDIO GRID
-   Precision Swiss Architectural Grid & Linear Spec-Sheet: razor-sharp 1px
-   hairline dividers, asymmetric bento showcase, crisp tabular metadata.
    ========================================================================== */
 .pf-canvas[data-pf-template="studio-grid"] {
   --pf-font-display: var(--font-sora), system-ui, sans-serif;
-  --pf-radius-card: 12px;
-  --pf-radius-media: 10px;
-  --pf-radius-pill: 8px;
+  --pf-radius-card: 16px;
+  --pf-radius-media: 12px;
+  --pf-radius-pill: 10px;
 }
 
 /* Default / Architectural Daylight & Cobalt */
 .pf-canvas[data-pf-template="studio-grid"],
 .pf-canvas[data-pf-template="studio-grid"][data-pf-accent="default"],
 .pf-canvas[data-pf-template="studio-grid"][data-pf-accent="cobalt"] {
-  --pf-bg: #F5F7FB;
+  --pf-bg: #F4F7FC;
   --pf-surface: #FFFFFF;
-  --pf-surface-alt: #EBF0F8;
+  --pf-surface-alt: #EAF0FA;
   --pf-surface-elevated: #FFFFFF;
   --pf-ink: #0E1B36;
   --pf-ink-muted: #465571;
   --pf-ink-soft: #5D6D89;
-  --pf-border: #D6E0EE;
-  --pf-border-strong: #B6C7DF;
+  --pf-border: #D5E0F0;
+  --pf-border-strong: #B4C6E0;
   --pf-accent: #1B55C8;
   --pf-accent-hover: #1443A3;
-  --pf-accent-soft: #E4EEFF;
+  --pf-accent-soft: #E3EDFF;
   --pf-accent-ink: #FFFFFF;
-  --pf-tag-bg: #EDF2FA;
-  --pf-tag-ink: #1B335E;
-  --pf-shadow: 0 12px 28px -18px rgba(14, 27, 54, 0.16);
-  --pf-pattern: rgba(14, 27, 54, 0.05);
+  --pf-tag-bg: #ECF2FB;
+  --pf-tag-ink: #18305B;
+  --pf-inverted-bg: #0E1B36;
+  --pf-inverted-ink: #F5F8FF;
+  --pf-inverted-muted: #B6C7E2;
+  --pf-inverted-border: #20345D;
+  --pf-spotlight: radial-gradient(56% 52% at 82% 14%, rgba(27, 85, 200, 0.13) 0%, transparent 72%);
+  --pf-glass: rgba(255, 255, 255, 0.88);
+  --pf-shadow: 0 18px 36px -22px rgba(14, 27, 54, 0.2);
+  --pf-pattern: rgba(14, 27, 54, 0.055);
 }
 
 /* Swiss Paper & Signal Vermilion */
@@ -193,15 +218,21 @@
   --pf-accent-ink: #FFFFFF;
   --pf-tag-bg: #EAE5D9;
   --pf-tag-ink: #222328;
-  --pf-shadow: 0 12px 28px -18px rgba(18, 19, 22, 0.15);
+  --pf-inverted-bg: #141519;
+  --pf-inverted-ink: #FAF8F3;
+  --pf-inverted-muted: #C2C0BA;
+  --pf-inverted-border: #2C2E35;
+  --pf-spotlight: radial-gradient(56% 52% at 82% 14%, rgba(200, 50, 25, 0.12) 0%, transparent 72%);
+  --pf-glass: rgba(250, 248, 243, 0.88);
+  --pf-shadow: 0 18px 36px -22px rgba(18, 19, 22, 0.18);
   --pf-pattern: rgba(18, 19, 22, 0.055);
 }
 
 /* Nordic Ice & Deep Petrol */
 .pf-canvas[data-pf-template="studio-grid"][data-pf-accent="teal"] {
-  --pf-bg: #F3F8F8;
+  --pf-bg: #F2F7F8;
   --pf-surface: #FFFFFF;
-  --pf-surface-alt: #E4EFF0;
+  --pf-surface-alt: #E3EFF0;
   --pf-surface-elevated: #FFFFFF;
   --pf-ink: #0F2326;
   --pf-ink-muted: #445F63;
@@ -214,73 +245,88 @@
   --pf-accent-ink: #FFFFFF;
   --pf-tag-bg: #E7F2F3;
   --pf-tag-ink: #13393E;
-  --pf-shadow: 0 12px 28px -18px rgba(15, 35, 38, 0.16);
-  --pf-pattern: rgba(15, 35, 38, 0.05);
+  --pf-inverted-bg: #0D2327;
+  --pf-inverted-ink: #F2F7F8;
+  --pf-inverted-muted: #B2CFD3;
+  --pf-inverted-border: #1F4046;
+  --pf-spotlight: radial-gradient(56% 52% at 82% 14%, rgba(15, 107, 115, 0.13) 0%, transparent 72%);
+  --pf-glass: rgba(255, 255, 255, 0.88);
+  --pf-shadow: 0 18px 36px -22px rgba(15, 35, 38, 0.2);
+  --pf-pattern: rgba(15, 35, 38, 0.055);
 }
 
 /* ==========================================================================
    TEMPLATE 3: MIDNIGHT CRAFT
-   Dramatic Dark Creative Showcase: matte obsidian / deep navy surfaces,
-   specular top-lip lighting, zero generic purple neon blobs, warm luminous
-   accents designed for creative developers, designers & multimedia talent.
    ========================================================================== */
 .pf-canvas[data-pf-template="midnight-craft"] {
   --pf-font-display: var(--font-sora), system-ui, sans-serif;
-  --pf-radius-card: 22px;
-  --pf-radius-media: 16px;
+  --pf-radius-card: 24px;
+  --pf-radius-media: 18px;
   --pf-radius-pill: 999px;
-  --pf-specular: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --pf-specular: inset 0 1px 0 rgba(255, 255, 255, 0.09);
 }
 
 /* Default / Matte Obsidian & Warm Champagne */
 .pf-canvas[data-pf-template="midnight-craft"],
 .pf-canvas[data-pf-template="midnight-craft"][data-pf-accent="default"],
 .pf-canvas[data-pf-template="midnight-craft"][data-pf-accent="champagne"] {
-  --pf-bg: #0D0E12;
-  --pf-surface: #15171E;
-  --pf-surface-alt: #1C1F29;
-  --pf-surface-elevated: #222633;
-  --pf-ink: #F5F2EA;
+  --pf-bg: #0C0D11;
+  --pf-surface: #14161D;
+  --pf-surface-alt: #1B1E28;
+  --pf-surface-elevated: #202431;
+  --pf-ink: #F6F3EB;
   --pf-ink-muted: #B4B8C4;
   --pf-ink-soft: #8F95A6;
-  --pf-border: #272B36;
-  --pf-border-strong: #393F50;
+  --pf-border: #262A36;
+  --pf-border-strong: #3A4052;
   --pf-accent: #E6BC72;
   --pf-accent-hover: #F0CB88;
   --pf-accent-soft: rgba(230, 188, 114, 0.16);
   --pf-accent-ink: #12100B;
   --pf-tag-bg: #202430;
   --pf-tag-ink: #EAE4D7;
-  --pf-shadow: 0 24px 52px -24px rgba(0, 0, 0, 0.65);
-  --pf-pattern: rgba(245, 242, 234, 0.045);
+  --pf-inverted-bg: #171A23;
+  --pf-inverted-ink: #F6F3EB;
+  --pf-inverted-muted: #B8BCC8;
+  --pf-inverted-border: #33394A;
+  --pf-spotlight: radial-gradient(54% 48% at 74% 16%, rgba(230, 188, 114, 0.18) 0%, transparent 72%);
+  --pf-glass: rgba(20, 22, 29, 0.8);
+  --pf-shadow: 0 26px 56px -24px rgba(0, 0, 0, 0.72);
+  --pf-pattern: rgba(246, 243, 235, 0.045);
 }
 
 /* Deep Navy Atelier & Luminous Sky */
 .pf-canvas[data-pf-template="midnight-craft"][data-pf-accent="sky"] {
-  --pf-bg: #0B1528;
-  --pf-surface: #12213D;
-  --pf-surface-alt: #182C50;
-  --pf-surface-elevated: #1E3661;
+  --pf-bg: #0A1426;
+  --pf-surface: #11203B;
+  --pf-surface-alt: #172B4F;
+  --pf-surface-elevated: #1D3560;
   --pf-ink: #F1F6FF;
   --pf-ink-muted: #B1C5E0;
   --pf-ink-soft: #8CA5C7;
-  --pf-border: #243A61;
-  --pf-border-strong: #365487;
+  --pf-border: #23385E;
+  --pf-border-strong: #355285;
   --pf-accent: #7CC5FA;
   --pf-accent-hover: #9AD4FC;
   --pf-accent-soft: rgba(124, 197, 250, 0.16);
   --pf-accent-ink: #091527;
   --pf-tag-bg: #1B3057;
   --pf-tag-ink: #E5F0FF;
-  --pf-shadow: 0 24px 52px -24px rgba(3, 10, 24, 0.72);
+  --pf-inverted-bg: #132545;
+  --pf-inverted-ink: #F1F6FF;
+  --pf-inverted-muted: #B4C9E5;
+  --pf-inverted-border: #2E4A7A;
+  --pf-spotlight: radial-gradient(54% 48% at 74% 16%, rgba(124, 197, 250, 0.19) 0%, transparent 72%);
+  --pf-glass: rgba(17, 32, 59, 0.82);
+  --pf-shadow: 0 26px 56px -24px rgba(3, 10, 24, 0.76);
   --pf-pattern: rgba(241, 246, 255, 0.045);
 }
 
 /* Carbon Graphite & Crisp Mint */
 .pf-canvas[data-pf-template="midnight-craft"][data-pf-accent="emerald"] {
-  --pf-bg: #0D1214;
-  --pf-surface: #141C1F;
-  --pf-surface-alt: #1B262A;
+  --pf-bg: #0C1113;
+  --pf-surface: #131B1E;
+  --pf-surface-alt: #1A2529;
   --pf-surface-elevated: #212F34;
   --pf-ink: #F0F6F5;
   --pf-ink-muted: #A9BEC0;
@@ -293,13 +339,36 @@
   --pf-accent-ink: #062118;
   --pf-tag-bg: #1C292E;
   --pf-tag-ink: #E2F2EE;
-  --pf-shadow: 0 24px 52px -24px rgba(0, 0, 0, 0.68);
+  --pf-inverted-bg: #152226;
+  --pf-inverted-ink: #F0F6F5;
+  --pf-inverted-muted: #A9C2C4;
+  --pf-inverted-border: #2B4248;
+  --pf-spotlight: radial-gradient(54% 48% at 74% 16%, rgba(69, 214, 164, 0.17) 0%, transparent 72%);
+  --pf-glass: rgba(19, 27, 30, 0.82);
+  --pf-shadow: 0 26px 56px -24px rgba(0, 0, 0, 0.72);
   --pf-pattern: rgba(240, 246, 245, 0.045);
 }
 
 /* ==========================================================================
-   SIGNATURE SHAPE & SURFACE UTILITIES (Reusable across G3.2 Preview & G3.3)
+   SIGNATURE SHAPE, SPOTLIGHT, GLASS & MARQUEE UTILITIES
    ========================================================================== */
+.pf-hero-spotlight {
+  background-image: var(--pf-spotlight);
+}
+
+.pf-glass-bar {
+  background-color: var(--pf-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .pf-glass-bar {
+    background-color: var(--pf-surface-elevated);
+    backdrop-filter: none;
+  }
+}
+
 .pf-surface-card {
   background-color: var(--pf-surface-elevated);
   border: 1px solid var(--pf-border);
@@ -344,7 +413,32 @@
   border-radius: 999px 999px var(--pf-radius-media) var(--pf-radius-media);
 }
 
-/* Swatch helper for template & accent pickers without raw hex in apps/web */
+@keyframes pf-marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.pf-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: pf-marquee-scroll 30s linear infinite;
+}
+
+.pf-marquee-track:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-marquee-track {
+    animation: none;
+  }
+}
+
+/* Swatch helpers for pickers without raw hex in apps/web */
 .pf-swatch-bg {
   background-color: var(--pf-bg);
   border-color: var(--pf-border-strong);
@@ -385,6 +479,10 @@
 
   .pf-surface-card {
     box-shadow: none !important;
+  }
+
+  .pf-marquee-track {
+    animation: none !important;
   }
 
   .pf-avoid-break {

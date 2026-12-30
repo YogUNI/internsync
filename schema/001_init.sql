@@ -318,6 +318,7 @@ create table public.portfolios (
   bio text not null default '',
   location text,
   availability_label text,
+  avatar_data_url text,
   education jsonb not null default '{}'::jsonb,
   skills text[] not null default '{}',
   experiences jsonb not null default '[]'::jsonb,
