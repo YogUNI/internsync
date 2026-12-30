@@ -13,8 +13,9 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient();
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
-      // Send brand-new users without an explicit destination straight to /mulai onboarding.
-      if (!rawNext && data.user) {
+      // Send brand-new users without an explicit non-beranda destination straight to /mulai onboarding.
+      const shouldCheckOnboarding = !rawNext || next === "/beranda";
+      if (shouldCheckOnboarding && data.user) {
         const { data: profile } = await supabase
           .from("profiles")
           .select("user_id")

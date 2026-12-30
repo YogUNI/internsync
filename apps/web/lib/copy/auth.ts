@@ -3,6 +3,8 @@ export const authCopy = {
   title: "Masuk",
   intro:
     "Pakai email dan kata sandi untuk masuk instan, atau kirim tautan sekali klik ke emailmu.",
+  nameLabel: "Nama panggilan atau nama lengkap",
+  namePlaceholder: "Contoh: Yoga Pratama",
   emailLabel: "Email",
   emailPlaceholder: "nama@email.com",
   passwordLabel: "Kata sandi",

@@ -10,6 +10,7 @@ import {
   Lock,
   Mail,
   MailCheck,
+  User,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -70,12 +71,18 @@ export function MasukForm() {
   const rawNext = searchParams.get("next");
   const nextPath = safeNextPath(rawNext, "/beranda");
   const initialReset = searchParams.get("mode") === "reset";
+  const initialTab: AuthTab =
+    searchParams.get("tab") === "signup"
+      ? "signup"
+      : searchParams.get("tab") === "magic"
+        ? "magic"
+        : "signin";
   const linkError =
     searchParams.get("error") === "link_tidak_valid"
       ? authCopy.errors.linkInvalid
       : null;
 
-  const [tab, setTab] = useState<AuthTab>("signin");
+  const [tab, setTab] = useState<AuthTab>(initialTab);
   const [subMode, setSubMode] = useState<SubMode>(
     initialReset ? "reset" : "tabs",
   );
@@ -98,7 +105,7 @@ export function MasukForm() {
 
   const signUpForm = useForm<SignUpPasswordForm>({
     resolver: zodResolver(signUpPasswordSchema),
-    defaultValues: { email: "", password: "", confirmPassword: "" },
+    defaultValues: { fullName: "", email: "", password: "", confirmPassword: "" },
   });
 
   const emailOnlyForm = useForm<EmailForm>({
@@ -121,9 +128,16 @@ export function MasukForm() {
     ? { duration: 0 }
     : { type: "spring" as const, stiffness: 420, damping: 34 };
 
+  function callbackUrlForAuth(): string {
+    if (rawNext && nextPath !== "/beranda") {
+      return `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`;
+    }
+    return `${window.location.origin}/auth/callback`;
+  }
+
   async function redirectAfterSession(userId: string | undefined) {
     let destination = nextPath;
-    if (!rawNext && userId) {
+    if ((!rawNext || nextPath === "/beranda") && userId) {
       const supabase = createClient();
       const { data: profile } = await supabase
         .from("profiles")
@@ -167,12 +181,14 @@ export function MasukForm() {
   async function handlePasswordSignUp(values: SignUpPasswordForm) {
     setSubmitting(true);
     setError(null);
+    const trimmedName = (values.fullName ?? "").trim();
     const supabase = createClient();
     const { data, error: signUpError } = await supabase.auth.signUp({
       email: values.email,
       password: values.password,
       options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
+        emailRedirectTo: callbackUrlForAuth(),
+        data: trimmedName ? { full_name: trimmedName } : undefined,
       },
     });
     setSubmitting(false);
@@ -200,7 +216,7 @@ export function MasukForm() {
     const { error: otpError } = await supabase.auth.signInWithOtp({
       email,
       options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
+        emailRedirectTo: callbackUrlForAuth(),
       },
     });
     setSubmitting(false);
@@ -734,6 +750,30 @@ export function MasukForm() {
               <p className="font-body text-sm text-ink-muted">
                 Simpan profil, hasil bedah lowongan, dan jadwal persiapanmu.
               </p>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label
+                className="font-body text-sm font-medium text-navy"
+                htmlFor="signup-name"
+              >
+                {authCopy.nameLabel}
+              </label>
+              <div className="relative">
+                <User
+                  className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted"
+                  aria-hidden="true"
+                />
+                <input
+                  id="signup-name"
+                  type="text"
+                  autoComplete="name"
+                  maxLength={80}
+                  placeholder={authCopy.namePlaceholder}
+                  className="min-h-11 w-full rounded-xl border border-line bg-cloud/35 pr-3.5 pl-10 font-body text-base text-navy transition-colors focus:border-action focus:bg-white"
+                  {...signUpForm.register("fullName")}
+                />
+              </div>
             </div>
 
             <div className="flex flex-col gap-1.5">

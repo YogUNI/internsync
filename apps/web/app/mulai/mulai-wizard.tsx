@@ -1,7 +1,7 @@
 "use client";
 
 import { QueryClientContext } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CheckCircle2 } from "lucide-react";
 import { Mascot } from "@/components/brand/mascot";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -32,6 +32,7 @@ const MAJOR_SUGGESTIONS = skillsData.majors.map((item) =>
 );
 
 export type StartingProfile = {
+  displayName?: string;
   programName: string;
   semester: string;
   finalYear?: boolean;
@@ -58,6 +59,7 @@ export function MulaiWizard({
   const router = useRouter();
   const queryClient = useContext(QueryClientContext);
   const [step, setStep] = useState(1);
+  const [displayName, setDisplayName] = useState(initial.displayName ?? "");
   const [programName, setProgramName] = useState(initial.programName);
   const [semester, setSemester] = useState(initial.semester);
   const [finalYear, setFinalYear] = useState(Boolean(initial.finalYear));
@@ -68,18 +70,30 @@ export function MulaiWizard({
   const [experiences, setExperiences] = useState<ProfileExperience[]>(
     initial.experiences ?? [],
   );
+  const [cvAppliedSummary, setCvAppliedSummary] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   function applyParsedCv(parsed: ParsedCvProfile) {
-    if (parsed.programName) setProgramName(parsed.programName);
-    if (parsed.semester) setSemester(parsed.semester);
+    const filled: string[] = [];
+    if (parsed.programName) {
+      setProgramName(parsed.programName);
+      filled.push("program studi");
+    }
+    if (parsed.semester) {
+      setSemester(parsed.semester);
+      filled.push(`semester ${parsed.semester}`);
+    }
     if (parsed.finalYear) setFinalYear(true);
-    if (parsed.gpa) setGpa(parsed.gpa);
+    if (parsed.gpa) {
+      setGpa(parsed.gpa);
+      filled.push(`IPK ${parsed.gpa}`);
+    }
     if (parsed.skills.length > 0) {
       setSkills((current) =>
         normalizeSkills([...current, ...parsed.skills], MAX_SKILLS),
       );
+      filled.push(`${parsed.skills.length} keterampilan`);
     }
     if (parsed.interests.length > 0) {
       setInterests((current) =>
@@ -90,10 +104,17 @@ export function MulaiWizard({
       setDocuments((current) =>
         Array.from(new Set([...current, ...parsed.documents])),
       );
+      filled.push(`${parsed.documents.length} dokumen`);
     }
     if (parsed.experiences.length > 0) {
       setExperiences((current) =>
         normalizeExperiences([...current, ...parsed.experiences]),
+      );
+      filled.push(`${parsed.experiences.length} pengalaman`);
+    }
+    if (filled.length > 0) {
+      setCvAppliedSummary(
+        `CV berhasil dibaca otomatis: ${filled.join(", ")} sudah terisi untuk Langkah 1 sampai 3. Periksa sekilas lalu klik Lanjut.`,
       );
     }
   }
@@ -122,6 +143,15 @@ export function MulaiWizard({
     setError(null);
 
     const supabase = createClient();
+    const trimmedName = displayName.trim();
+    const initialName = (initial.displayName ?? "").trim();
+
+    if (trimmedName && trimmedName !== initialName) {
+      await supabase.auth.updateUser({
+        data: { full_name: trimmedName },
+      });
+    }
+
     const { error: saveError } = await supabase.from("profiles").upsert(
       {
         user_id: userId,
@@ -217,7 +247,31 @@ export function MulaiWizard({
         </ol>
       </header>
 
-      <CvImportCard onApply={applyParsedCv} />
+      {step === 1 ? (
+        <>
+          <CvImportCard onApply={applyParsedCv} />
+          {cvAppliedSummary ? (
+            <div
+              role="status"
+              data-testid="mulai-cv-summary"
+              className="flex items-start gap-2.5 rounded-2xl border border-ok/35 bg-ok-bg/65 px-4 py-3 font-body text-xs leading-relaxed text-navy"
+            >
+              <CheckCircle2
+                className="mt-0.5 size-4 shrink-0 text-ok"
+                aria-hidden="true"
+              />
+              <span>{cvAppliedSummary}</span>
+            </div>
+          ) : null}
+          <div className="flex items-center gap-3 px-1">
+            <span className="h-px flex-1 bg-line" aria-hidden="true" />
+            <span className="font-mono text-xs text-ink-muted">
+              Atau isi manual di bawah
+            </span>
+            <span className="h-px flex-1 bg-line" aria-hidden="true" />
+          </div>
+        </>
+      ) : null}
 
       <form
         onSubmit={handleSubmit}
@@ -229,6 +283,26 @@ export function MulaiWizard({
             <h2 className="font-head text-xl text-navy">
               {copy.study.heading}
             </h2>
+
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="display-name"
+                className="font-body text-sm font-medium text-ink"
+              >
+                Nama panggilan atau nama lengkap (opsional)
+              </label>
+              <input
+                id="display-name"
+                name="display_name"
+                type="text"
+                autoComplete="name"
+                value={displayName}
+                onChange={(event) => setDisplayName(event.target.value)}
+                maxLength={80}
+                placeholder="Contoh: Yoga Pratama"
+                className="min-h-11 w-full rounded-sm border border-line bg-white px-3 font-body text-base text-ink"
+              />
+            </div>
 
             <div className="flex flex-col gap-1.5">
               <label

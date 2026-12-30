@@ -31,6 +31,9 @@ describe("MasukForm (Email + Kata Sandi & Tautan Email)", () => {
         screen.getByRole("heading", { level: 2, name: "Buat akun baru" }),
       ).toBeInTheDocument();
     });
+    expect(
+      screen.getByLabelText("Nama panggilan atau nama lengkap"),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText("Ulangi kata sandi")).toBeInTheDocument();
 
     // Switch to Tautan email (Magic Link)
