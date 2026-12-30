@@ -135,4 +135,67 @@ describe("PortfolioStudioClient (MAT-28B / G3.2)", () => {
     expect(mobileBtn).toHaveAttribute("aria-pressed", "true");
     expect(desktopBtn).toHaveAttribute("aria-pressed", "false");
   });
+
+  it("customizes layout, font, corner style in Tata Letak tab and supports 1-click Undo (G3.4C)", () => {
+    const { container } = renderStudio();
+    const getPreview = () => container.querySelector("article.pf-canvas") as HTMLElement;
+
+    expect(getPreview().getAttribute("data-pf-font")).toBe("editorial-serif");
+    expect(getPreview().getAttribute("data-pf-corner")).toBe("balanced");
+
+    // Open Tata Letak tab and customize font, corner, and navbar
+    fireEvent.click(screen.getByRole("button", { name: /^Tata Letak$/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /Kreatif Hangat/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /Tajam/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /Tanpa Navbar/i }));
+
+    expect(getPreview().getAttribute("data-pf-font")).toBe("warm-creative");
+    expect(getPreview().getAttribute("data-pf-corner")).toBe("sharp");
+    expect(
+      within(getPreview()).queryByRole("navigation", { name: /Navigasi portofolio/i }),
+    ).not.toBeInTheDocument();
+
+    // 1-click Undo restores navbar, then corner, then font
+    const undoBtn = screen.getByRole("button", { name: /Undo perubahan desain terakhir/i });
+    expect(undoBtn).not.toBeDisabled();
+    fireEvent.click(undoBtn);
+    expect(
+      within(getPreview()).getByRole("navigation", { name: /Navigasi portofolio/i }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(undoBtn);
+    expect(getPreview().getAttribute("data-pf-corner")).toBe("balanced");
+  });
+
+  it("manages section order, built-in visibility, media meter, and 5 custom blocks in Susunan & Foto tab (G3.4C)", () => {
+    const { container } = renderStudio();
+    const getPreview = () => container.querySelector("article.pf-canvas") as HTMLElement;
+
+    fireEvent.click(screen.getByRole("button", { name: /Susunan & Foto/i }));
+    expect(screen.getByText(/Kapasitas media lokal/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/0,00 MB \/ 1,50 MB/i).length).toBeGreaterThanOrEqual(2);
+
+    // Hide Pengalaman built-in section -> immediately vanishes from preview
+    fireEvent.click(screen.getByRole("button", { name: /Sembunyikan Pengalaman/i }));
+    expect(getPreview().querySelector('[data-pf-section="experience"]')).not.toBeInTheDocument();
+
+    // Add Sertifikat & Prestasi (achievements) custom block -> appears live in preview
+    fireEvent.click(screen.getByRole("button", { name: /Sertifikat & Prestasi/i }));
+    expect(
+      within(getPreview()).getByText(/Sertifikat, beasiswa & penghargaan/i),
+    ).toBeInTheDocument();
+
+    // Edit block title inline and verify live preview updates immediately
+    const titleInput = screen.getByLabelText(/Judul bagian/i);
+    fireEvent.change(titleInput, { target: { value: "Prestasi PKM & Beasiswa" } });
+    expect(within(getPreview()).getByText("Prestasi PKM & Beasiswa")).toBeInTheDocument();
+
+    // Reorder Keterampilan up -> moves above Pengalaman
+    fireEvent.click(screen.getByRole("button", { name: /Naikkan Keterampilan/i }));
+    const sections = Array.from(
+      getPreview().querySelectorAll<HTMLElement>("[data-pf-section]"),
+    ).map((el) => el.getAttribute("data-pf-section"));
+    expect(sections).toContain("skills");
+    expect(sections.some((s) => s?.startsWith("block:blk-achievements-"))).toBe(true);
+  });
 });

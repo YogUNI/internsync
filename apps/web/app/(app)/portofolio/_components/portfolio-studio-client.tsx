@@ -11,6 +11,7 @@ import {
   FileUp,
   FolderKanban,
   Globe,
+  Layers,
   Lock,
   Maximize2,
   Monitor,
@@ -19,13 +20,15 @@ import {
   RefreshCw,
   Save,
   ShieldCheck,
+  SlidersHorizontal,
   Smartphone,
   Trash2,
+  Undo2,
   User,
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { PortfolioRenderer } from "@/components/portfolio/portfolio-renderer";
 import { Button } from "@/components/ui/button";
@@ -34,22 +37,33 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import {
+  addCustomBlock,
   applyPortfolioDesignPatch,
   buildPortfolioFromProfile,
+  createStarterCustomBlock,
   estimatePortfolioMediaBytes,
   formatMediaSizeMb,
+  MAX_CUSTOM_BLOCKS,
   MAX_PORTFOLIO_EXPERIENCES,
   MAX_PORTFOLIO_SKILLS,
   PORTFOLIO_TEMPLATES,
+  removeCustomBlock,
+  reorderPortfolioSection,
   resolvePortfolioAccent,
   resolvePortfolioTemplate,
   sanitizePublicPortfolio,
   slugifyPortfolioHandle,
+  toggleBuiltinSectionVisibility,
   triggerPortfolioVectorPdfPrint,
   validatePortfolioSlug,
+  type BuiltinSectionId,
   type PortfolioAccentId,
+  type PortfolioBlockKind,
+  type PortfolioCustomBlock,
+  type PortfolioDesignPatch,
   type PortfolioDraft,
   type PortfolioProfileSource,
+  type PortfolioSectionRef,
   type PortfolioTemplateId,
 } from "@/lib/portfolio";
 import { compressAvatarLocally, CoverImageError } from "@/lib/portfolio/image-compress";
@@ -59,10 +73,21 @@ import { createClient } from "@/lib/supabase/client";
 import type { Json } from "@/lib/supabase/database.types";
 import { cn } from "@/lib/utils";
 
+import { PortfolioBlocksEditor } from "./portfolio-blocks-editor";
+import { PortfolioLayoutCustomizer } from "./portfolio-layout-customizer";
 import { PortfolioProjectsEditor } from "./portfolio-projects-editor";
 import { PortfolioThemePicker } from "./portfolio-theme-picker";
 
-type EditorTabId = "tema" | "identitas" | "proyek" | "pengalaman" | "privasi";
+type EditorTabId =
+  | "tema"
+  | "tata-letak"
+  | "susunan"
+  | "identitas"
+  | "proyek"
+  | "pengalaman"
+  | "privasi";
+
+const MAX_UNDO_STEPS = 20;
 
 type PortfolioStudioClientProps = {
   initialDraft: PortfolioDraft;
@@ -77,6 +102,8 @@ type PortfolioStudioClientProps = {
 
 const EDITOR_TABS: { id: EditorTabId; label: string; Icon: typeof Palette }[] = [
   { id: "tema", label: "Tema", Icon: Palette },
+  { id: "tata-letak", label: "Tata Letak", Icon: SlidersHorizontal },
+  { id: "susunan", label: "Susunan & Foto", Icon: Layers },
   { id: "identitas", label: "Identitas", Icon: User },
   { id: "proyek", label: "Proyek", Icon: FolderKanban },
   { id: "pengalaman", label: "Pengalaman", Icon: Briefcase },
@@ -91,8 +118,10 @@ export function PortfolioStudioClient({
 }: PortfolioStudioClientProps) {
   const { show } = useToast();
   const cvInputRef = useRef<HTMLInputElement>(null);
+  const previewScrollRef = useRef<HTMLDivElement>(null);
 
   const [draft, setDraft] = useState<PortfolioDraft>(initialDraft);
+  const [undoStack, setUndoStack] = useState<PortfolioDraft[]>([]);
   const [activeTab, setActiveTab] = useState<EditorTabId>("tema");
   const [mobilePane, setMobilePane] = useState<"editor" | "preview">("editor");
   const [previewViewport, setPreviewViewport] = useState<"desktop" | "mobile">("desktop");
@@ -135,10 +164,98 @@ export function PortfolioStudioClient({
     [activeTemplate, activeAccent],
   );
 
-  const patchDraft = (updater: (prev: PortfolioDraft) => PortfolioDraft) => {
+  const mediaBudget = useMemo(() => estimatePortfolioMediaBytes(draft), [draft]);
+
+  const scrollPreviewToSection = useCallback((sectionKey: string) => {
+    if (typeof window === "undefined") return;
+    window.requestAnimationFrame(() => {
+      const container = previewScrollRef.current;
+      if (!container) return;
+      const target = container.querySelector<HTMLElement>(
+        `[data-pf-section="${sectionKey}"]`,
+      );
+      if (!target || typeof target.scrollIntoView !== "function") return;
+      const reduced =
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      target.scrollIntoView({
+        behavior: reduced ? "auto" : "smooth",
+        block: "start",
+      });
+    });
+  }, []);
+
+  const patchDraft = (
+    updater: (prev: PortfolioDraft) => PortfolioDraft,
+    options?: { recordUndo?: boolean },
+  ) => {
+    if (options?.recordUndo) {
+      const snapshot = draft;
+      setUndoStack((stack) => [...stack.slice(-(MAX_UNDO_STEPS - 1)), snapshot]);
+    }
     setDraft((prev) => updater(prev));
     setDirty(true);
     setSaveError(null);
+  };
+
+  const handleUndo = () => {
+    if (undoStack.length === 0) return;
+    const previous = undoStack[undoStack.length - 1];
+    setUndoStack((stack) => stack.slice(0, -1));
+    setDraft(previous);
+    setDirty(true);
+    setSaveError(null);
+    show("Perubahan terakhir dibatalkan.");
+  };
+
+  const handleApplyDesignPatch = (patch: PortfolioDesignPatch, focusSection?: string) => {
+    patchDraft((prev) => applyPortfolioDesignPatch(prev, patch).draft, { recordUndo: true });
+    if (focusSection) {
+      scrollPreviewToSection(focusSection);
+    }
+  };
+
+  const handleAddCustomBlock = (kind: PortfolioBlockKind): string | null => {
+    if (draft.custom_blocks.length >= MAX_CUSTOM_BLOCKS) {
+      show(`Maksimal ${MAX_CUSTOM_BLOCKS} blok kustom per portofolio.`);
+      return null;
+    }
+    const starter = createStarterCustomBlock(
+      kind,
+      draft.custom_blocks.map((b) => b.id),
+    );
+    patchDraft((prev) => addCustomBlock(prev, starter, "bottom"), { recordUndo: true });
+    scrollPreviewToSection(`block:${starter.id}`);
+    show("Blok baru ditambahkan ke susunan portofolio.");
+    return starter.id;
+  };
+
+  const handleUpdateCustomBlock = (
+    blockId: string,
+    updater: (prev: PortfolioCustomBlock) => PortfolioCustomBlock,
+  ) => {
+    patchDraft((prev) => ({
+      ...prev,
+      custom_blocks: prev.custom_blocks.map((blk) =>
+        blk.id === blockId ? updater(blk) : blk,
+      ),
+    }));
+  };
+
+  const handleRemoveCustomBlock = (blockId: string) => {
+    patchDraft((prev) => removeCustomBlock(prev, blockId), { recordUndo: true });
+    show("Blok dihapus dari portofolio. Klik Undo bila ingin membatalkan.");
+  };
+
+  const handleReorderSection = (ref: PortfolioSectionRef, direction: "up" | "down") => {
+    patchDraft((prev) => reorderPortfolioSection(prev, ref, direction), { recordUndo: true });
+    scrollPreviewToSection(ref);
+  };
+
+  const handleToggleBuiltinVisibility = (sectionId: BuiltinSectionId) => {
+    patchDraft((prev) => toggleBuiltinSectionVisibility(prev, sectionId), {
+      recordUndo: true,
+    });
   };
 
   const handleAutoFillFromProfile = () => {
@@ -539,18 +656,51 @@ export function PortfolioStudioClient({
               templateId={activeTemplate.id}
               accentTheme={activeAccent}
               onSelectTemplate={(templateId: PortfolioTemplateId, defaultAccent: PortfolioAccentId) =>
-                patchDraft(
-                  (prev) =>
-                    applyPortfolioDesignPatch(prev, {
-                      template_id: templateId,
-                      accent_theme: defaultAccent,
-                      reset_layout_to_template: true,
-                    }).draft,
+                handleApplyDesignPatch(
+                  {
+                    template_id: templateId,
+                    accent_theme: defaultAccent,
+                    reset_layout_to_template: true,
+                  },
+                  "hero",
                 )
               }
               onSelectAccent={(accent: PortfolioAccentId) =>
-                patchDraft((prev) => ({ ...prev, accent_theme: accent }))
+                handleApplyDesignPatch({ accent_theme: accent }, "hero")
               }
+            />
+          ) : null}
+
+          {/* TAB 2: TATA LETAK & FONT */}
+          {activeTab === "tata-letak" ? (
+            <PortfolioLayoutCustomizer
+              layout={publicPreview.layout_config}
+              templateName={activeTemplate.name}
+              onApplyPatch={handleApplyDesignPatch}
+              onResetToTemplate={() => {
+                handleApplyDesignPatch(
+                  {
+                    template_id: activeTemplate.id,
+                    reset_layout_to_template: true,
+                  },
+                  "hero",
+                );
+                show(`Tata letak dikembalikan ke bawaan ${activeTemplate.name}.`);
+              }}
+            />
+          ) : null}
+
+          {/* TAB 3: SUSUNAN SECTION & BLOK FOTO / SERTIFIKAT */}
+          {activeTab === "susunan" ? (
+            <PortfolioBlocksEditor
+              draft={draft}
+              onReorderSection={handleReorderSection}
+              onToggleBuiltinVisibility={handleToggleBuiltinVisibility}
+              onAddBlock={handleAddCustomBlock}
+              onUpdateBlock={handleUpdateCustomBlock}
+              onRemoveBlock={handleRemoveCustomBlock}
+              onFocusSection={scrollPreviewToSection}
+              onNotify={show}
             />
           ) : null}
 
@@ -1231,7 +1381,27 @@ export function PortfolioStudioClient({
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleUndo}
+                disabled={undoStack.length === 0}
+                title="Batalkan perubahan desain terakhir"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-line bg-white px-3 font-body text-xs font-semibold text-navy transition-colors hover:bg-cloud disabled:opacity-45"
+              >
+                <Undo2 className="size-3.5 text-action" aria-hidden="true" />
+                <span>Undo</span>
+                <span className="sr-only"> perubahan desain terakhir</span>
+                {undoStack.length > 0 ? (
+                  <span
+                    aria-hidden="true"
+                    className="rounded-pill bg-cloud px-1.5 py-0.5 font-mono text-[10px] text-navy"
+                  >
+                    {undoStack.length}
+                  </span>
+                ) : null}
+              </button>
+
               <div className="flex items-center gap-1 rounded-[10px] border border-line bg-cloud/40 p-1">
                 <button
                   type="button"
@@ -1286,6 +1456,7 @@ export function PortfolioStudioClient({
               )}
             >
               <div
+                ref={previewScrollRef}
                 tabIndex={0}
                 aria-label="Pratinjau langsung portofolio"
                 className="max-h-[78vh] overflow-y-auto"
@@ -1298,17 +1469,28 @@ export function PortfolioStudioClient({
             </div>
           </div>
 
-          <p className="px-1 font-body text-[11px] text-ink-muted">
-            Pratinjau ini menampilkan versi yang sudah disaring sesuai saklar privasi UU PDP:{" "}
-            <strong className="text-navy">
-              {draft.privacy_flags.show_gpa ? "IPK tampil" : "IPK disembunyikan"}
-            </strong>{" "}
-            ·{" "}
-            <strong className="text-navy">
-              {draft.privacy_flags.show_email ? "Email tampil" : "Email disembunyikan"}
-            </strong>
-            .
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 font-body text-[11px] text-ink-muted">
+            <p>
+              Pratinjau ini mengikuti saklar privasi UU PDP:{" "}
+              <strong className="text-navy">
+                {draft.privacy_flags.show_gpa ? "IPK tampil" : "IPK disembunyikan"}
+              </strong>{" "}
+              ·{" "}
+              <strong className="text-navy">
+                {draft.privacy_flags.show_email ? "Email tampil" : "Email disembunyikan"}
+              </strong>
+              .
+            </p>
+            <span
+              className={cn(
+                "font-mono text-[11px]",
+                mediaBudget.exceeded ? "font-semibold text-danger" : "text-ink-muted",
+              )}
+            >
+              Media: {formatMediaSizeMb(mediaBudget.totalBytes)} /{" "}
+              {formatMediaSizeMb(mediaBudget.maxBytes)}
+            </span>
+          </div>
         </div>
       </div>
       {/* Fullscreen 100% Website Live Preview Overlay */}
