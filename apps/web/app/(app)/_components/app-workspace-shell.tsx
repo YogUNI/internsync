@@ -88,7 +88,6 @@ const NAV_GROUPS: readonly NavGroup[] = [
         label: "Portofolio",
         Icon: FolderKanban,
         prefixes: ["/portofolio"],
-        badge: "Segera",
       },
     ],
   },
