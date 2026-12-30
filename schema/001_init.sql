@@ -231,6 +231,65 @@ create policy posters_select on storage.objects for select to authenticated
 create policy posters_delete on storage.objects for delete to authenticated
   using (bucket_id = 'posters' and (storage.foldername(name))[1] = (select auth.uid())::text);
 
+-- ===== 15. Katalog Eksplor Magang & Cache Pencarian Legal (ADR 0016 / G2.1) =====
+create table public.opportunity_feed (
+  id uuid primary key default gen_random_uuid(),
+  slug text not null unique,
+  title text not null,
+  company text not null,
+  domain text not null check (
+    domain in (
+      'teknologi', 'data', 'desain', 'pemasaran', 'keuangan',
+      'sdm', 'bisnis', 'hukum', 'teknik', 'lainnya'
+    )
+  ),
+  location text not null default 'Indonesia',
+  work_mode text not null default 'tidak_disebutkan' check (
+    work_mode in ('remote', 'hybrid', 'onsite', 'tidak_disebutkan')
+  ),
+  program_type text not null default 'mandiri' check (
+    program_type in ('mandiri', 'wajib_kuliah', 'program_resmi', 'tidak_jelas')
+  ),
+  min_semester smallint check (min_semester is null or min_semester between 1 and 14),
+  min_gpa numeric(3,2) check (min_gpa is null or (min_gpa >= 0 and min_gpa <= 4)),
+  duration_months numeric(4,1) check (duration_months is null or duration_months > 0),
+  majors text[] not null default '{}',
+  skills text[] not null default '{}',
+  required_documents text[] not null default array['cv']::text[],
+  deadline date,
+  source_platform text not null,
+  source_url text,
+  source_type text not null check (
+    source_type in ('curated', 'community_optin', 'google_cse')
+  ),
+  description text not null,
+  is_active boolean not null default true,
+  expires_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index idx_opportunity_feed_active_domain
+  on public.opportunity_feed (is_active, domain, deadline);
+create index idx_opportunity_feed_source_type
+  on public.opportunity_feed (source_type, is_active);
+alter table public.opportunity_feed enable row level security;
+create policy opportunity_feed_select_active on public.opportunity_feed
+  for select to authenticated, anon
+  using (is_active = true and (expires_at is null or expires_at > now()));
+
+create table public.opportunity_search_cache (
+  id uuid primary key default gen_random_uuid(),
+  query_hash text not null unique,
+  query_text text not null,
+  provider text not null default 'google_cse',
+  items jsonb not null default '[]'::jsonb,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+create index idx_opportunity_search_cache_expires
+  on public.opportunity_search_cache (expires_at);
+alter table public.opportunity_search_cache enable row level security;
+
 -- ===== Penjadwalan (aktifkan ekstensi pg_cron dan pg_net di dashboard) =====
 -- select cron.schedule('reminders-daily', '0 1 * * *',
 --   $$ select net.http_post(url := 'https://API_HOST/internal/cron/reminders',

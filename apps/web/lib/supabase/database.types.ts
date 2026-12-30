@@ -153,6 +153,34 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"opportunity_feed": {
+                  Row: {
+                    "company": string,"created_at": string,"deadline": string | null,"description": string,"domain": string,"duration_months": number | null,"expires_at": string | null,"id": string,"is_active": boolean,"location": string,"majors": (string)[],"min_gpa": number | null,"min_semester": number | null,"program_type": string,"required_documents": (string)[],"skills": (string)[],"slug": string,"source_platform": string,"source_type": string,"source_url": string | null,"title": string,"updated_at": string,"work_mode": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company": string,"created_at"?: string,"deadline"?: string | null,"description": string,"domain": string,"duration_months"?: number | null,"expires_at"?: string | null,"id"?: string,"is_active"?: boolean,"location"?: string,"majors"?: (string)[],"min_gpa"?: number | null,"min_semester"?: number | null,"program_type"?: string,"required_documents"?: (string)[],"skills"?: (string)[],"slug": string,"source_platform": string,"source_type": string,"source_url"?: string | null,"title": string,"updated_at"?: string,"work_mode"?: string
+                  }
+                  Update: {
+                    "company"?: string,"created_at"?: string,"deadline"?: string | null,"description"?: string,"domain"?: string,"duration_months"?: number | null,"expires_at"?: string | null,"id"?: string,"is_active"?: boolean,"location"?: string,"majors"?: (string)[],"min_gpa"?: number | null,"min_semester"?: number | null,"program_type"?: string,"required_documents"?: (string)[],"skills"?: (string)[],"slug"?: string,"source_platform"?: string,"source_type"?: string,"source_url"?: string | null,"title"?: string,"updated_at"?: string,"work_mode"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"opportunity_search_cache": {
+                  Row: {
+                    "created_at": string,"expires_at": string,"id": string,"items": Json,"provider": string,"query_hash": string,"query_text": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"expires_at": string,"id"?: string,"items"?: Json,"provider"?: string,"query_hash": string,"query_text": string
+                  }
+                  Update: {
+                    "created_at"?: string,"expires_at"?: string,"id"?: string,"items"?: Json,"provider"?: string,"query_hash"?: string,"query_text"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"postings": {
                   Row: {
                     "archived": boolean,"company": string | null,"confirmed_at": string,"deadline": string | null,"extraction_id": string | null,"id": string,"job_type": string | null,"requirements": NonNullable<Json>,"source_text": string | null,"title": string,"user_id": string

@@ -1265,6 +1265,11 @@
               }
             ],
             "title": "Source Text"
+          },
+          "share_to_community": {
+            "type": "boolean",
+            "title": "Share To Community",
+            "default": false
           }
         },
         "type": "object",
@@ -1276,6 +1281,11 @@
             "type": "string",
             "format": "uuid",
             "title": "Posting Id"
+          },
+          "shared_to_community": {
+            "type": "boolean",
+            "title": "Shared To Community",
+            "default": false
           }
         },
         "type": "object",
@@ -1992,6 +2002,11 @@
               }
             ],
             "title": "Source Text"
+          },
+          "share_to_community": {
+            "type": "boolean",
+            "title": "Share To Community",
+            "default": false
           },
           "ticket": {
             "type": "string",

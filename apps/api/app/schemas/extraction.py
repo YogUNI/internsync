@@ -106,6 +106,9 @@ class ConfirmRequest(BaseModel):
     # Opsional: hanya disimpan ke postings.source_text bila consent
     # `store_posting_text` aktif dan hash-nya cocok dengan teks yang diekstrak.
     source_text: str | None = Field(default=None, max_length=MAX_TEXT_CHARS)
+    # Opsional (opt-in, default mati): bagikan ringkasan lowongan publik (0 PII)
+    # ke katalog `opportunity_feed` untuk Eksplor Magang (ADR 0016 / G2.1).
+    share_to_community: bool = False
 
 
 class GuestConfirmRequest(ConfirmRequest):
@@ -114,3 +117,4 @@ class GuestConfirmRequest(ConfirmRequest):
 
 class ConfirmResponse(BaseModel):
     posting_id: UUID
+    shared_to_community: bool = False

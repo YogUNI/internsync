@@ -209,14 +209,20 @@ def test_confirm_endpoint_enforces_rate_limit_per_user() -> None:
     app.add_middleware(RequestIdMiddleware)
     register_exception_handlers(app)
 
-    class _DummyConfirm:
-        async def confirm_user(self, *args: Any, **kwargs: Any) -> uuid.UUID:
-            del args, kwargs
-            return uuid.UUID("22222222-2222-2222-2222-222222222222")
+    from app.confirm_service import ConfirmOutcome
 
-        async def confirm_guest(self, uid: uuid.UUID, payload: Any) -> uuid.UUID:
+    class _DummyConfirm:
+        async def confirm_user(self, *args: Any, **kwargs: Any) -> ConfirmOutcome:
+            del args, kwargs
+            return ConfirmOutcome(
+                posting_id=uuid.UUID("22222222-2222-2222-2222-222222222222")
+            )
+
+        async def confirm_guest(self, uid: uuid.UUID, payload: Any) -> ConfirmOutcome:
             del uid, payload
-            return uuid.UUID("22222222-2222-2222-2222-222222222222")
+            return ConfirmOutcome(
+                posting_id=uuid.UUID("22222222-2222-2222-2222-222222222222")
+            )
 
     app.state.confirm_service = _DummyConfirm()
     principal = Principal(kind="user", user_id=user_id, email="uji@internsync.test")

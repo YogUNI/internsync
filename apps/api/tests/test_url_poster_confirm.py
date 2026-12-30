@@ -82,12 +82,12 @@ async def test_confirm_poster_with_consent_on_ignores_stray_source_text_and_succ
     service = ConfirmService(admin=admin, tickets=None)  # type: ignore[arg-type]
 
     # Previously sending "Poster: loker.png" failed with 422; now poster safely ignores source_text.
-    posting_id = await service.confirm_user(
+    outcome = await service.confirm_user(
         EXTRACTION_ID,
         USER_ID,
         ConfirmRequest(corrections=[], job_type="mandiri", source_text="Poster: loker.png"),
     )
-    assert posting_id == POSTING_ID
+    assert outcome.posting_id == POSTING_ID
     assert admin.rpc_calls[0][1]["p_source_text"] is None
     assert admin.rpc_calls[0][1]["p_source_type"] == "image"
 
@@ -106,7 +106,7 @@ async def test_confirm_guest_poster_with_consent_on_succeeds() -> None:
     admin = _StubAdmin(consent_granted=True)
     service = ConfirmService(admin=admin, tickets=tickets)  # type: ignore[arg-type]
 
-    posting_id = await service.confirm_guest(
+    outcome = await service.confirm_guest(
         USER_ID,
         GuestConfirmRequest(
             ticket=ticket,
@@ -115,7 +115,7 @@ async def test_confirm_guest_poster_with_consent_on_succeeds() -> None:
             source_text="Poster: loker.jpg",
         ),
     )
-    assert posting_id == POSTING_ID
+    assert outcome.posting_id == POSTING_ID
     assert admin.rpc_calls[0][1]["p_source_text"] is None
 
 
@@ -162,12 +162,12 @@ async def test_url_extraction_returns_extracted_text_that_passes_confirm_hash(
         consent_granted=True,
     )
     confirm_service = ConfirmService(admin=admin, tickets=None)  # type: ignore[arg-type]
-    posting_id = await confirm_service.confirm_user(
+    confirm_outcome = await confirm_service.confirm_user(
         EXTRACTION_ID,
         USER_ID,
         ConfirmRequest(corrections=[], job_type="mandiri", source_text=outcome.extracted_text),
     )
-    assert posting_id == POSTING_ID
+    assert confirm_outcome.posting_id == POSTING_ID
     assert admin.rpc_calls[0][1]["p_source_text"] == fetched_text
 
 

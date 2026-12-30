@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
-from datetime import date
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
+from urllib.parse import urlparse
 
 from internsync_ai.models import JOB_REQUIREMENT_FIELDS, Field, JobRequirements
 from internsync_ai.preprocess.hash import text_hash as compute_text_hash
+from internsync_ai.preprocess.pii import redact_pii
 from pydantic import ValidationError
 
 from app.db import SupabaseAdmin, SupabaseError
@@ -15,8 +19,160 @@ from app.errors import ProblemError
 from app.guest_ticket import GuestTickets
 from app.schemas.extraction import ConfirmRequest, Correction, GuestConfirmRequest
 
+logger = logging.getLogger("internsync.confirm")
+
 STORED_TEXT_CONSENT = "store_posting_text"
 DATE_FIELDS = ("deadline", "start_date")
+COMMUNITY_DEFAULT_TTL_DAYS = 45
+COMMUNITY_DEADLINE_GRACE_DAYS = 3
+
+_DOMAIN_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "data",
+        (
+            "data",
+            "analyst",
+            "analytics",
+            "machine learning",
+            "statistika",
+            "sains data",
+            "bi",
+            "tableau",
+            "power bi",
+        ),
+    ),
+    (
+        "desain",
+        (
+            "ui/ux",
+            "ui ux",
+            "desain",
+            "design",
+            "dkv",
+            "figma",
+            "grafis",
+            "video",
+            "motion",
+            "photoshop",
+            "illustrator",
+        ),
+    ),
+    (
+        "teknologi",
+        (
+            "software",
+            "frontend",
+            "backend",
+            "fullstack",
+            "developer",
+            "engineer",
+            "programmer",
+            "mobile",
+            "qa",
+            "devops",
+            "it ",
+            "cyber",
+            "informatika",
+            "react",
+            "python",
+            "golang",
+            "kotlin",
+        ),
+    ),
+    (
+        "pemasaran",
+        (
+            "marketing",
+            "pemasaran",
+            "social media",
+            "media sosial",
+            "copywriting",
+            "content",
+            "seo",
+            "pr ",
+            "public relations",
+            "humas",
+            "komunikasi",
+            "e-commerce",
+            "brand",
+        ),
+    ),
+    (
+        "keuangan",
+        (
+            "akuntansi",
+            "accounting",
+            "finance",
+            "keuangan",
+            "tax",
+            "pajak",
+            "perpajakan",
+            "audit",
+            "treasury",
+            "perbankan",
+        ),
+    ),
+    (
+        "sdm",
+        (
+            "human resource",
+            "hr ",
+            "hrd",
+            "people",
+            "talent",
+            "rekrutmen",
+            "psikologi",
+            "learning",
+            "manajemen sdm",
+        ),
+    ),
+    ("hukum", ("legal", "hukum", "compliance", "kepatuhan", "regulatory")),
+    (
+        "teknik",
+        (
+            "teknik industri",
+            "teknik mesin",
+            "teknik elektro",
+            "teknik sipil",
+            "teknik kimia",
+            "manufaktur",
+            "autocad",
+            "energy",
+        ),
+    ),
+    (
+        "bisnis",
+        (
+            "business",
+            "bisnis",
+            "product management",
+            "project management",
+            "operations",
+            "operasional",
+            "supply chain",
+            "sales",
+            "partnership",
+            "manajemen",
+        ),
+    ),
+)
+
+_PLATFORM_HOSTS: tuple[tuple[str, str], ...] = (
+    ("glints.com", "Glints"),
+    ("dealls.com", "Dealls"),
+    ("kalibrr.com", "Kalibrr"),
+    ("jobstreet", "JobStreet"),
+    ("linkedin.com", "LinkedIn"),
+    ("karirhub.kemnaker.go.id", "Karirhub Kemnaker"),
+    ("magenta.bumn.go.id", "Magenta BUMN"),
+    ("instagram.com", "Instagram"),
+)
+
+
+@dataclass(frozen=True)
+class ConfirmOutcome:
+    posting_id: uuid.UUID
+    shared_to_community: bool = False
 
 
 def apply_corrections(
@@ -104,6 +260,161 @@ def _posting_deadline(result: dict[str, Any]) -> date | None:
         return None
 
 
+def _as_str_list(value: Any) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    out: list[str] = []
+    for item in value:
+        if isinstance(item, str) and item.strip():
+            cleaned = item.strip().lower()
+            if cleaned not in out:
+                out.append(cleaned)
+    return out
+
+
+def _safe_http_url(raw: Any) -> str | None:
+    if not isinstance(raw, str):
+        return None
+    cleaned = raw.strip()
+    if not cleaned:
+        return None
+    parsed = urlparse(cleaned)
+    if parsed.scheme in ("http", "https") and parsed.netloc:
+        return cleaned
+    return None
+
+
+def _platform_from_url(url: str | None) -> str:
+    if not url:
+        return "Komunitas INTERNSYNC"
+    host = urlparse(url).netloc.lower()
+    for needle, label in _PLATFORM_HOSTS:
+        if needle in host:
+            return label
+    return "Komunitas INTERNSYNC"
+
+
+def _infer_domain(result: dict[str, Any]) -> str:
+    bag_parts: list[str] = []
+    for key in ("field_area", "position"):
+        txt = _as_text(_value(result, key))
+        if txt:
+            bag_parts.append(txt.lower())
+    for key in ("accepted_majors", "required_skills", "preferred_skills"):
+        bag_parts.extend(_as_str_list(_value(result, key)))
+    haystack = " ".join(bag_parts) + " "
+    for domain, keywords in _DOMAIN_KEYWORDS:
+        if any(kw in haystack for kw in keywords):
+            return domain
+    return "lainnya"
+
+
+def build_community_feed_row(
+    *,
+    result: dict[str, Any],
+    job_type: str,
+    text_hash: str,
+    source_ref: Any,
+) -> dict[str, Any] | None:
+    """Build a strictly anonymized, PII-redacted `opportunity_feed` row (0 user_id/PII)."""
+    title = _as_text(_value(result, "position"))
+    company = _as_text(_value(result, "company"))
+    if not title or not company:
+        return None
+
+    clean_title = redact_pii(title).strip()
+    clean_company = redact_pii(company).strip()
+    if not clean_title or not clean_company:
+        return None
+
+    location = _as_text(_value(result, "location")) or "Indonesia"
+    work_mode_raw = _as_text(_value(result, "work_mode")) or "tidak_disebutkan"
+    work_mode = (
+        work_mode_raw
+        if work_mode_raw in ("remote", "hybrid", "onsite", "tidak_disebutkan")
+        else "tidak_disebutkan"
+    )
+    program_type = (
+        job_type
+        if job_type in ("mandiri", "wajib_kuliah", "program_resmi", "tidak_jelas")
+        else "mandiri"
+    )
+
+    min_sem_raw = _value(result, "min_semester")
+    min_semester: int | None = None
+    if isinstance(min_sem_raw, int) and 1 <= min_sem_raw <= 14:
+        min_semester = min_sem_raw
+
+    min_gpa_raw = _value(result, "min_gpa")
+    min_gpa: float | None = None
+    if isinstance(min_gpa_raw, (int, float)) and 0.0 <= float(min_gpa_raw) <= 4.0:
+        min_gpa = round(float(min_gpa_raw), 2)
+
+    dur_raw = _value(result, "duration_months")
+    duration_months: float | None = None
+    if isinstance(dur_raw, (int, float)) and float(dur_raw) > 0:
+        duration_months = round(float(dur_raw), 1)
+
+    majors = _as_str_list(_value(result, "accepted_majors"))[:12]
+    skills = _as_str_list(_value(result, "required_skills"))[:16]
+    required_docs = _as_str_list(_value(result, "required_documents"))[:10] or ["cv"]
+    deadline = _posting_deadline(result)
+
+    now_utc = datetime.now(UTC)
+    if deadline is not None:
+        exp_dt = datetime.combine(
+            deadline + timedelta(days=COMMUNITY_DEADLINE_GRACE_DAYS),
+            time(23, 59, 59),
+            tzinfo=UTC,
+        )
+        if exp_dt <= now_utc:
+            exp_dt = now_utc + timedelta(days=COMMUNITY_DEFAULT_TTL_DAYS)
+    else:
+        exp_dt = now_utc + timedelta(days=COMMUNITY_DEFAULT_TTL_DAYS)
+
+    safe_url = _safe_http_url(source_ref)
+    summary_parts = [f"Lowongan {clean_title} di {clean_company} ({location})."]
+    if work_mode != "tidak_disebutkan":
+        summary_parts.append(f"Sistem kerja: {work_mode}.")
+    if min_semester is not None:
+        summary_parts.append(f"Minimal semester {min_semester}.")
+    if min_gpa is not None:
+        summary_parts.append(f"IPK minimal {min_gpa:.2f}.")
+    if majors:
+        summary_parts.append(f"Jurusan: {', '.join(majors[:6])}.")
+    if skills:
+        summary_parts.append(f"Keterampilan: {', '.join(skills[:8])}.")
+    if duration_months is not None:
+        summary_parts.append(f"Durasi sekitar {duration_months:g} bulan.")
+    if deadline is not None:
+        summary_parts.append(f"Tenggat pendaftaran: {deadline.isoformat()}.")
+    description = redact_pii(" ".join(summary_parts))
+
+    slug_key = (text_hash.strip() or uuid.uuid4().hex)[:16]
+    return {
+        "slug": f"community-{slug_key}",
+        "title": clean_title[:160],
+        "company": clean_company[:160],
+        "domain": _infer_domain(result),
+        "location": redact_pii(location).strip()[:120] or "Indonesia",
+        "work_mode": work_mode,
+        "program_type": program_type,
+        "min_semester": min_semester,
+        "min_gpa": min_gpa,
+        "duration_months": duration_months,
+        "majors": majors,
+        "skills": skills,
+        "required_documents": required_docs,
+        "deadline": deadline.isoformat() if deadline else None,
+        "source_platform": _platform_from_url(safe_url),
+        "source_url": safe_url,
+        "source_type": "community_optin",
+        "description": description[:1200],
+        "is_active": True,
+        "expires_at": exp_dt.isoformat(),
+    }
+
+
 class ConfirmService:
     """Writes extraction confirmation rows through the `confirm_extraction` RPC."""
 
@@ -122,7 +433,7 @@ class ConfirmService:
 
     async def confirm_user(
         self, extraction_id: uuid.UUID, user_id: uuid.UUID, request: ConfirmRequest
-    ) -> uuid.UUID:
+    ) -> ConfirmOutcome:
         admin = self._require_admin()
         stored = await admin.select_one(
             "extractions",
@@ -136,11 +447,13 @@ class ConfirmService:
         result, audit = apply_corrections(dict(stored.get("result") or {}), request.corrections)
         digest = str(stored.get("text_hash") or "")
         source_type = str(stored.get("source_type") or "text")
+        doc_kind = str(stored.get("doc_kind") or "lowongan")
+        source_ref = stored.get("source_ref")
         source_text = await self._source_text(
             user_id, request.source_text, digest, source_type=source_type
         )
 
-        return await self._persist(
+        posting_id = await self._persist(
             admin,
             user_id=user_id,
             extraction_id=extraction_id,
@@ -148,16 +461,25 @@ class ConfirmService:
             audit=audit,
             request=request,
             source_text=source_text,
-            doc_kind=str(stored.get("doc_kind") or "lowongan"),
+            doc_kind=doc_kind,
             source_type=source_type,
-            source_ref=stored.get("source_ref"),
+            source_ref=source_ref,
             text_hash=digest,
             pipeline_version=str(stored.get("pipeline_version") or "0.1.0"),
         )
+        shared = await self._maybe_share_community(
+            admin,
+            enabled=request.share_to_community and doc_kind == "lowongan",
+            result=result,
+            job_type=request.job_type,
+            text_hash=digest,
+            source_ref=source_ref,
+        )
+        return ConfirmOutcome(posting_id=posting_id, shared_to_community=shared)
 
     async def confirm_guest(
         self, user_id: uuid.UUID, request: GuestConfirmRequest
-    ) -> uuid.UUID:
+    ) -> ConfirmOutcome:
         if self._tickets is None:
             raise ProblemError(
                 503, "internal_error", "Service unavailable", "Tiket tamu belum siap."
@@ -179,11 +501,13 @@ class ConfirmService:
 
         result, audit = apply_corrections(raw_result, request.corrections)
         source_type = str(payload.get("source_type") or "text")
+        doc_kind = str(payload.get("doc_kind") or "lowongan")
+        source_ref = payload.get("source_ref")
         source_text = await self._source_text(
             user_id, request.source_text, digest, source_type=source_type
         )
 
-        return await self._persist(
+        posting_id = await self._persist(
             admin,
             user_id=user_id,
             extraction_id=None,
@@ -191,12 +515,52 @@ class ConfirmService:
             audit=audit,
             request=request,
             source_text=source_text,
-            doc_kind=str(payload.get("doc_kind") or "lowongan"),
+            doc_kind=doc_kind,
             source_type=source_type,
-            source_ref=payload.get("source_ref"),
+            source_ref=source_ref,
             text_hash=digest,
             pipeline_version=str(payload.get("pipeline_version") or "0.1.0"),
         )
+        shared = await self._maybe_share_community(
+            admin,
+            enabled=request.share_to_community and doc_kind == "lowongan",
+            result=result,
+            job_type=request.job_type,
+            text_hash=digest,
+            source_ref=source_ref,
+        )
+        return ConfirmOutcome(posting_id=posting_id, shared_to_community=shared)
+
+    async def _maybe_share_community(
+        self,
+        admin: SupabaseAdmin,
+        *,
+        enabled: bool,
+        result: dict[str, Any],
+        job_type: str,
+        text_hash: str,
+        source_ref: Any,
+    ) -> bool:
+        """Fail-safe opt-in upsert into `opportunity_feed` (0 PII, never fails confirmation)."""
+        if not enabled:
+            return False
+        row = build_community_feed_row(
+            result=result,
+            job_type=job_type,
+            text_hash=text_hash,
+            source_ref=source_ref,
+        )
+        if row is None:
+            return False
+        try:
+            await admin.upsert("opportunity_feed", [row], on_conflict="slug")
+            return True
+        except SupabaseError as exc:
+            logger.warning(
+                "community_feed_share_failed",
+                extra={"reason": type(exc).__name__},
+            )
+            return False
 
     async def _source_text(
         self,

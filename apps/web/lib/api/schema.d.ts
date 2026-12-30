@@ -382,6 +382,11 @@ export interface components {
             job_type: "mandiri" | "wajib_kuliah" | "program_resmi" | "tidak_jelas";
             /** Source Text */
             source_text?: string | null;
+            /**
+             * Share To Community
+             * @default false
+             */
+            share_to_community: boolean;
         };
         /** ConfirmResponse */
         ConfirmResponse: {
@@ -390,6 +395,11 @@ export interface components {
              * Format: uuid
              */
             posting_id: string;
+            /**
+             * Shared To Community
+             * @default false
+             */
+            shared_to_community: boolean;
         };
         /** Correction */
         Correction: {
@@ -694,6 +704,11 @@ export interface components {
             job_type: "mandiri" | "wajib_kuliah" | "program_resmi" | "tidak_jelas";
             /** Source Text */
             source_text?: string | null;
+            /**
+             * Share To Community
+             * @default false
+             */
+            share_to_community: boolean;
             /** Ticket */
             ticket: string;
         };

@@ -64,9 +64,11 @@ export default function HasilClient({ id }: { id: string }) {
     mutationFn: ({
       corrections,
       jobType,
+      shareToCommunity,
     }: {
       corrections: Correction[];
       jobType: ValidJobType;
+      shareToCommunity: boolean;
     }) =>
       confirmExtraction(
         id,
@@ -77,12 +79,17 @@ export default function HasilClient({ id }: { id: string }) {
             consents.store_posting_text,
             sourceMeta?.mode === "image" ? undefined : sourceMeta?.rawText,
           ),
+          share_to_community: shareToCommunity,
         },
         token as string,
       ),
     onSuccess: (data) => {
       clearSourceMeta(id);
-      show("Lowongan tersimpan. Lanjut cek kelayakanmu.");
+      show(
+        data.shared_to_community
+          ? "Lowongan tersimpan dan dibagikan ke Eksplor Magang. Lanjut cek kelayakanmu."
+          : "Lowongan tersimpan. Lanjut cek kelayakanmu.",
+      );
       triggerRouteTransition();
       router.push(`/kelayakan/${data.posting_id}`);
     },
@@ -183,8 +190,8 @@ export default function HasilClient({ id }: { id: string }) {
         confirmed={extraction.status === "confirmed"}
         justExtracted={justExtracted}
         notice={consentNotice}
-        onConfirm={async (corrections, jobType) => {
-          await confirm.mutateAsync({ corrections, jobType });
+        onConfirm={async (corrections, jobType, shareToCommunity) => {
+          await confirm.mutateAsync({ corrections, jobType, shareToCommunity });
         }}
       />
       {confirm.error ? (

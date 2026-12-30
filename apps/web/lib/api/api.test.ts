@@ -85,7 +85,12 @@ describe("api client", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await confirmGuestExtraction(
-      { ticket: "a.b.c", corrections: [], job_type: "tidak_jelas" },
+      {
+        ticket: "a.b.c",
+        corrections: [],
+        job_type: "tidak_jelas",
+        share_to_community: false,
+      },
       "jwt-token",
     );
 
