@@ -32,8 +32,9 @@ def export_checkpoint_to_onnx(
     out_dir: Path,
     model_id: str,
     opset: int = 17,
+    quantize_int8: bool = True,
 ) -> Path:
-    """Export PyTorch token-classification checkpoint to ONNX and verify CPU inference."""
+    """Export PyTorch token-classification checkpoint to CPU ONNX (INT8 dynamic by default)."""
     import torch  # type: ignore[import-not-found]
     from transformers import (  # type: ignore[import-not-found]
         AutoModelForTokenClassification,
@@ -49,6 +50,7 @@ def export_checkpoint_to_onnx(
         "Dicari Public Relations Intern minimal semester 5 IPK 3.00.",
         return_tensors="pt",
     )
+    fp32_path = out_dir / "model_fp32.onnx"
     onnx_path = out_dir / "model.onnx"
 
     input_names = ["input_ids", "attention_mask"]
@@ -67,13 +69,33 @@ def export_checkpoint_to_onnx(
         torch.onnx.export(
             model,
             inputs,
-            str(onnx_path),
+            str(fp32_path),
             input_names=input_names,
             output_names=["logits"],
             dynamic_axes=dynamic_axes,
             opset_version=opset,
             do_constant_folding=True,
         )
+
+    quantized = False
+    if quantize_int8:
+        try:
+            from onnxruntime.quantization import (  # type: ignore[import-not-found]
+                QuantType,
+                quantize_dynamic,
+            )
+
+            quantize_dynamic(
+                model_input=str(fp32_path),
+                model_output=str(onnx_path),
+                weight_type=QuantType.QInt8,
+            )
+            fp32_path.unlink(missing_ok=True)
+            quantized = True
+        except Exception:
+            fp32_path.replace(onnx_path)
+    else:
+        fp32_path.replace(onnx_path)
 
     tokenizer.save_pretrained(str(out_dir))
     labels_src = checkpoint_dir / "labels.json"
@@ -85,7 +107,12 @@ def export_checkpoint_to_onnx(
         )
 
     (out_dir / "metadata.json").write_text(
-        json.dumps({"model_id": model_id, "opset": opset}, indent=2, ensure_ascii=False) + "\n",
+        json.dumps(
+            {"model_id": model_id, "opset": opset, "quantized_int8": quantized},
+            indent=2,
+            ensure_ascii=False,
+        )
+        + "\n",
         encoding="utf-8",
     )
     return onnx_path
@@ -97,6 +124,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--out-dir", type=Path, required=True)
     parser.add_argument("--model-id", type=str, default="indobert-ner-v1")
     parser.add_argument("--opset", type=int, default=17)
+    parser.add_argument("--no-int8", action="store_true")
     args = parser.parse_args(argv)
 
     t0 = time.perf_counter()
@@ -105,6 +133,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         out_dir=args.out_dir,
         model_id=args.model_id,
         opset=args.opset,
+        quantize_int8=not args.no_int8,
     )
     size_mb = onnx_path.stat().st_size / (1024 * 1024)
     print(f"OK ONNX exported: {onnx_path} ({size_mb:.1f} MB) in {time.perf_counter() - t0:.1f}s")
