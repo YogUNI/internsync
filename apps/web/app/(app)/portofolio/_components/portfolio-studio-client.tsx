@@ -5,7 +5,9 @@ import {
   Camera,
   Check,
   Copy,
+  ExternalLink,
   Eye,
+  FileDown,
   FileUp,
   FolderKanban,
   Globe,
@@ -40,6 +42,7 @@ import {
   resolvePortfolioTemplate,
   sanitizePublicPortfolio,
   slugifyPortfolioHandle,
+  triggerPortfolioVectorPdfPrint,
   validatePortfolioSlug,
   type PortfolioAccentId,
   type PortfolioDraft,
@@ -312,10 +315,19 @@ export function PortfolioStudioClient({
     }
   };
 
+  const handleExportPdf = () => {
+    const ok = triggerPortfolioVectorPdfPrint(publicPreview);
+    if (!ok) {
+      show("Browser tidak mendukung cetak PDF otomatis. Gunakan Ctrl+P atau Cmd+P.");
+    }
+  };
+
+  const canOpenLivePublic = savedRecord && draft.is_published && slugCheck.valid && !dirty;
+
   return (
     <section className="flex flex-col gap-5 pb-10">
       {/* Compact Studio Command Bar */}
-      <header className="flex flex-col gap-4 rounded-[22px] bg-navy p-5 text-white sm:p-6">
+      <header className="pf-print-hide flex flex-col gap-4 rounded-[22px] bg-navy p-5 text-white sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -383,6 +395,27 @@ export function PortfolioStudioClient({
               }}
             />
 
+            <button
+              type="button"
+              onClick={handleExportPdf}
+              className="inline-flex min-h-11 items-center gap-2 rounded-pill border border-white/20 bg-navy-2 px-4 font-body text-xs font-semibold text-white transition-colors hover:bg-white/15"
+            >
+              <FileDown className="size-3.5 text-sky" aria-hidden="true" />
+              Unduh PDF
+            </button>
+
+            {canOpenLivePublic ? (
+              <Link
+                href={`/p/${slugCheck.slug}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-sky/45 bg-sky/15 px-4 font-body text-xs font-semibold text-sky transition-colors hover:bg-sky hover:text-navy"
+              >
+                <span>Buka /p/{slugCheck.slug}</span>
+                <ExternalLink className="size-3.5" aria-hidden="true" />
+              </Link>
+            ) : null}
+
             {isGuest ? (
               <Link
                 href="/masuk?next=/portofolio"
@@ -427,7 +460,7 @@ export function PortfolioStudioClient({
       </header>
 
       {/* Mobile View Switcher (Editor vs Live Preview) */}
-      <div className="flex rounded-[14px] border border-line bg-white p-1 xl:hidden">
+      <div className="pf-print-hide flex rounded-[14px] border border-line bg-white p-1 xl:hidden">
         <button
           type="button"
           onClick={() => setMobilePane("editor")}
@@ -453,7 +486,7 @@ export function PortfolioStudioClient({
       </div>
 
       {/* Main Split Studio Workbench */}
-      <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(400px,470px)_minmax(0,1fr)]">
+      <div className="pf-print-hide grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(400px,470px)_minmax(0,1fr)]">
         {/* LEFT PANE: Structured Editor */}
         <div
           className={cn(
@@ -977,26 +1010,45 @@ export function PortfolioStudioClient({
                   <span className="truncate font-mono text-xs text-navy">
                     /p/{slugCheck.valid ? slugCheck.slug : draft.slug}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyPlannedUrl()}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-pill border border-line px-3 font-body text-xs font-semibold text-navy hover:bg-cloud"
-                  >
-                    {copiedSlug ? (
-                      <>
-                        <Check className="size-3.5 text-ok" aria-hidden="true" />
-                        Tersalin
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="size-3.5 text-action" aria-hidden="true" />
-                        Salin alamat
-                      </>
-                    )}
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    {canOpenLivePublic ? (
+                      <Link
+                        href={`/p/${slugCheck.slug}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-9 items-center gap-1 rounded-pill bg-action px-3 font-body text-xs font-semibold text-white hover:bg-action-hover"
+                      >
+                        <span>Buka publik</span>
+                        <ExternalLink className="size-3" aria-hidden="true" />
+                      </Link>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyPlannedUrl()}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-pill border border-line px-3 font-body text-xs font-semibold text-navy hover:bg-cloud"
+                    >
+                      {copiedSlug ? (
+                        <>
+                          <Check className="size-3.5 text-ok" aria-hidden="true" />
+                          Tersalin
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="size-3.5 text-action" aria-hidden="true" />
+                          Salin alamat
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
                 <p className="mt-2 font-body text-[11px] text-ink-muted">
-                  Halaman publik <span className="font-mono">/p/{slugCheck.valid ? slugCheck.slug : draft.slug}</span> dan tombol ekspor PDF vektor 1-klik akan langsung aktif penuh pada tahap G3.3 berikutnya.
+                  {canOpenLivePublic
+                    ? `Portofoliomu sudah aktif dan dapat dibuka oleh HR di /p/${slugCheck.slug}.`
+                    : draft.is_published
+                      ? "Klik Simpan portofolio di atas agar alamat publik /p/" +
+                        (slugCheck.valid ? slugCheck.slug : draft.slug) +
+                        " langsung aktif."
+                      : "Selama Draft privat aktif, alamat publik akan menampilkan 404. Kamu tetap bisa mengunduh PDF kapan saja lewat tombol Unduh PDF."}
                 </p>
               </div>
 
@@ -1249,7 +1301,7 @@ export function PortfolioStudioClient({
           role="dialog"
           aria-modal="true"
           aria-label="Pratinjau layar penuh portofolio"
-          className="fixed inset-0 z-50 flex flex-col bg-navy/95"
+          className="pf-print-hide fixed inset-0 z-50 flex flex-col bg-navy/95"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 bg-navy px-4 py-3 text-white sm:px-6">
             <div className="flex flex-wrap items-center gap-2">
@@ -1303,14 +1355,24 @@ export function PortfolioStudioClient({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setFullscreenOpen(false)}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-pill border border-white/20 bg-navy-2 px-4 font-body text-xs font-semibold text-white hover:bg-white/15"
-            >
-              <X className="size-4" aria-hidden="true" />
-              Tutup pratinjau
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleExportPdf}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-pill bg-action px-4 font-body text-xs font-semibold text-white hover:bg-action-hover"
+              >
+                <FileDown className="size-4" aria-hidden="true" />
+                Unduh PDF
+              </button>
+              <button
+                type="button"
+                onClick={() => setFullscreenOpen(false)}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-pill border border-white/20 bg-navy-2 px-4 font-body text-xs font-semibold text-white hover:bg-white/15"
+              >
+                <X className="size-4" aria-hidden="true" />
+                Tutup pratinjau
+              </button>
+            </div>
           </div>
 
           <div
@@ -1322,6 +1384,11 @@ export function PortfolioStudioClient({
           </div>
         </div>
       ) : null}
+
+      {/* Print-Only Pure Vector Portfolio Document (prints cleanly even while draft) */}
+      <div className="pf-print-only" aria-hidden="true">
+        <PortfolioRenderer portfolio={publicPreview} showInternsyncBadge />
+      </div>
     </section>
   );
 }

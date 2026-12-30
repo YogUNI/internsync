@@ -160,7 +160,7 @@ export function SkillMarqueeRibbon({
   return (
     <div
       className={cn(
-        "w-full overflow-hidden border-y py-3 select-none",
+        "pf-print-hide w-full overflow-hidden border-y py-3 select-none",
         variant === "editorial" && "border-[var(--pf-border)] bg-[var(--pf-surface)]",
         variant === "swiss" && "border-[var(--pf-border)] bg-[var(--pf-inverted-bg)]",
         variant === "midnight" && "border-[var(--pf-border)] bg-[var(--pf-surface)]",
