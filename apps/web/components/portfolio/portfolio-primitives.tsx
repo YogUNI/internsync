@@ -97,7 +97,7 @@ export function InvertedCutoutFrame({
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-[24px] border border-[var(--pf-border-strong)] bg-[var(--pf-surface)]",
+        "relative overflow-hidden rounded-[var(--pf-radius-card)] border border-[var(--pf-border-strong)] bg-[var(--pf-surface)]",
         className,
       )}
     >
@@ -239,6 +239,8 @@ export function EditorialProjectArtwork({
           <img
             src={coverDataUrl}
             alt={`Tampilan karya ${title}`}
+            loading="lazy"
+            decoding="async"
             className="aspect-[16/10] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none"
           />
         ) : (
@@ -337,7 +339,7 @@ export function BrowserMockupStage({
   const num = String(index + 1).padStart(2, "0");
 
   return (
-    <div className="group flex h-full flex-col overflow-hidden rounded-[12px] border border-[var(--pf-border-strong)] bg-[var(--pf-surface)] shadow-[var(--pf-shadow)]">
+    <div className="group flex h-full flex-col overflow-hidden rounded-[var(--pf-radius-media)] border border-[var(--pf-border-strong)] bg-[var(--pf-surface)] shadow-[var(--pf-shadow)]">
       {/* Crisp Browser Window Chrome */}
       <div className="flex items-center justify-between gap-2 border-b border-[var(--pf-border)] bg-[var(--pf-surface-alt)] px-3 py-2">
         <div className="flex items-center gap-1.5" aria-hidden="true">
@@ -357,6 +359,8 @@ export function BrowserMockupStage({
           <img
             src={coverDataUrl}
             alt={`Mockup tampilan ${title}`}
+            loading="lazy"
+            decoding="async"
             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none"
           />
         ) : (

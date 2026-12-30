@@ -34,6 +34,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import {
+  applyPortfolioDesignPatch,
   buildPortfolioFromProfile,
   estimatePortfolioMediaBytes,
   formatMediaSizeMb,
@@ -538,11 +539,14 @@ export function PortfolioStudioClient({
               templateId={activeTemplate.id}
               accentTheme={activeAccent}
               onSelectTemplate={(templateId: PortfolioTemplateId, defaultAccent: PortfolioAccentId) =>
-                patchDraft((prev) => ({
-                  ...prev,
-                  template_id: templateId,
-                  accent_theme: defaultAccent,
-                }))
+                patchDraft(
+                  (prev) =>
+                    applyPortfolioDesignPatch(prev, {
+                      template_id: templateId,
+                      accent_theme: defaultAccent,
+                      reset_layout_to_template: true,
+                    }).draft,
+                )
               }
               onSelectAccent={(accent: PortfolioAccentId) =>
                 patchDraft((prev) => ({ ...prev, accent_theme: accent }))
@@ -1326,11 +1330,14 @@ export function PortfolioStudioClient({
                       key={tpl.id}
                       type="button"
                       onClick={() =>
-                        patchDraft((prev) => ({
-                          ...prev,
-                          template_id: tpl.id,
-                          accent_theme: tpl.defaultAccent,
-                        }))
+                        patchDraft(
+                          (prev) =>
+                            applyPortfolioDesignPatch(prev, {
+                              template_id: tpl.id,
+                              accent_theme: tpl.defaultAccent,
+                              reset_layout_to_template: true,
+                            }).draft,
+                        )
                       }
                       className={cn(
                         "min-h-8 rounded-pill px-3 font-body text-xs font-semibold transition-colors",
