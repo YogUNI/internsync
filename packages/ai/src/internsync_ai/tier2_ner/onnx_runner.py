@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from pathlib import Path
 from typing import Any
 
@@ -83,8 +84,13 @@ class OnnxNerRunner:
         self._np: Any = np
         self._tokenizer: Any = Tokenizer.from_file(str(tokenizer_path))
         self._tokenizer.enable_truncation(max_length=self.max_length, stride=self.stride)
+        sess_opts = ort.SessionOptions()
+        cpu_count = os.cpu_count() or 2
+        sess_opts.intra_op_num_threads = min(4, max(1, cpu_count))
+        sess_opts.inter_op_num_threads = 1
+        sess_opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
         self._session: Any = ort.InferenceSession(
-            str(model_path), providers=["CPUExecutionProvider"]
+            str(model_path), sess_options=sess_opts, providers=["CPUExecutionProvider"]
         )
         self._input_names: set[str] = {inp.name for inp in self._session.get_inputs()}
 
