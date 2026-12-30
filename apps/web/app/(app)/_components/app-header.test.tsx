@@ -64,8 +64,9 @@ describe("AppWorkspaceShell / AppHeader Deep Navy Sidebar & account popout (G1.2
 
     fireEvent.click(trigger);
     expect(trigger).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByTestId("account-menu-popout")).toBeInTheDocument();
-    expect(screen.getByText("yoga@kampus.ac.id")).toBeInTheDocument();
+    const popout = screen.getByTestId("account-menu-popout");
+    expect(popout).toBeInTheDocument();
+    expect(within(popout).getByText("yoga@kampus.ac.id")).toBeInTheDocument();
     expect(
       screen.getByRole("menuitem", { name: "Lihat profil" }),
     ).toHaveAttribute("href", "/akun#ringkasan-profil");
