@@ -1,0 +1,143 @@
+{
+  "editorial-atelier": {
+    "terracotta": {
+      "bg": "FAF6F0",
+      "surface": "F3ECE2",
+      "surfaceElevated": "FFFDF9",
+      "ink": "221A15",
+      "inkMuted": "5C4E43",
+      "inkSoft": "756559",
+      "border": "E2D6C8",
+      "accent": "B8421B",
+      "accentSoft": "F9E6DC",
+      "accentInk": "FFFDF9",
+      "invertedBg": "221A15",
+      "invertedInk": "FAF6F0",
+      "invertedMuted": "D5C8BA"
+    },
+    "sage": {
+      "bg": "F5F2EB",
+      "surface": "EBE6DC",
+      "surfaceElevated": "FCFBF8",
+      "ink": "19221E",
+      "inkMuted": "4A5952",
+      "inkSoft": "607068",
+      "border": "D7D1C3",
+      "accent": "1E5641",
+      "accentSoft": "DCECE4",
+      "accentInk": "F9FAF9",
+      "invertedBg": "162B22",
+      "invertedInk": "F5F2EB",
+      "invertedMuted": "C5D4CC"
+    },
+    "crimson": {
+      "bg": "FAF8F4",
+      "surface": "F1ECE3",
+      "surfaceElevated": "FFFFFF",
+      "ink": "1C1917",
+      "inkMuted": "57534E",
+      "inkSoft": "6E6963",
+      "border": "E3DBD0",
+      "accent": "A61B29",
+      "accentSoft": "FBE4E6",
+      "accentInk": "FAF8F4",
+      "invertedBg": "1E1716",
+      "invertedInk": "FAF8F4",
+      "invertedMuted": "D6CBC7"
+    }
+  },
+  "studio-grid": {
+    "cobalt": {
+      "bg": "F4F7FC",
+      "surface": "FFFFFF",
+      "surfaceElevated": "FFFFFF",
+      "ink": "0E1B36",
+      "inkMuted": "465571",
+      "inkSoft": "5D6D89",
+      "border": "D5E0F0",
+      "accent": "1B55C8",
+      "accentSoft": "E3EDFF",
+      "accentInk": "FFFFFF",
+      "invertedBg": "0E1B36",
+      "invertedInk": "F5F8FF",
+      "invertedMuted": "B6C7E2"
+    },
+    "vermilion": {
+      "bg": "F3F0E8",
+      "surface": "FAF8F3",
+      "surfaceElevated": "FFFFFF",
+      "ink": "121316",
+      "inkMuted": "4E5058",
+      "inkSoft": "636670",
+      "border": "D1CBC0",
+      "accent": "C83219",
+      "accentSoft": "FDE7E2",
+      "accentInk": "FFFFFF",
+      "invertedBg": "141519",
+      "invertedInk": "FAF8F3",
+      "invertedMuted": "C2C0BA"
+    },
+    "teal": {
+      "bg": "F2F7F8",
+      "surface": "FFFFFF",
+      "surfaceElevated": "FFFFFF",
+      "ink": "0F2326",
+      "inkMuted": "445F63",
+      "inkSoft": "58757A",
+      "border": "CFE0E2",
+      "accent": "0F6B73",
+      "accentSoft": "DFF2F4",
+      "accentInk": "FFFFFF",
+      "invertedBg": "0D2327",
+      "invertedInk": "F2F7F8",
+      "invertedMuted": "B2CFD3"
+    }
+  },
+  "midnight-craft": {
+    "champagne": {
+      "bg": "0C0D11",
+      "surface": "14161D",
+      "surfaceElevated": "202431",
+      "ink": "F6F3EB",
+      "inkMuted": "B4B8C4",
+      "inkSoft": "8F95A6",
+      "border": "262A36",
+      "accent": "E6BC72",
+      "accentSoft": "262016",
+      "accentInk": "12100B",
+      "invertedBg": "171A23",
+      "invertedInk": "F6F3EB",
+      "invertedMuted": "B8BCC8"
+    },
+    "sky": {
+      "bg": "0A1426",
+      "surface": "11203B",
+      "surfaceElevated": "1D3560",
+      "ink": "F1F6FF",
+      "inkMuted": "B1C5E0",
+      "inkSoft": "8CA5C7",
+      "border": "23385E",
+      "accent": "7CC5FA",
+      "accentSoft": "152B49",
+      "accentInk": "091527",
+      "invertedBg": "132545",
+      "invertedInk": "F1F6FF",
+      "invertedMuted": "B4C9E5"
+    },
+    "emerald": {
+      "bg": "0C1113",
+      "surface": "131B1E",
+      "surfaceElevated": "212F34",
+      "ink": "F0F6F5",
+      "inkMuted": "A9BEC0",
+      "inkSoft": "849DA0",
+      "border": "243338",
+      "accent": "45D6A4",
+      "accentSoft": "132A24",
+      "accentInk": "062118",
+      "invertedBg": "152226",
+      "invertedInk": "F0F6F5",
+      "invertedMuted": "A9C2C4"
+    }
+  }
+}
