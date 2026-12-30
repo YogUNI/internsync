@@ -76,7 +76,6 @@ const NAV_GROUPS: readonly NavGroup[] = [
         label: "Eksplor Magang",
         Icon: Compass,
         prefixes: ["/lowongan"],
-        badge: "Segera",
       },
       {
         href: "/bedah",

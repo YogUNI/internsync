@@ -3,6 +3,8 @@
 import {
   ArrowLeft,
   Clock,
+  ExternalLink,
+  FileSearch,
   History,
   Maximize2,
   MessageSquare,
@@ -21,6 +23,12 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 
 import { formatRelativeTimeId } from "@/lib/assistant/history-store";
 import { quickChipsForPath } from "@/lib/assistant/knowledge";
+import {
+  matchBadgeMeta,
+  safeOpportunityUrl,
+  saveBedahPrefill,
+  workModeLabel,
+} from "@/lib/opportunities/format";
 
 import { ActionLogCard } from "./action-log-card";
 import { useAssistant } from "./assistant-context";
@@ -539,6 +547,81 @@ export function AssistantShell() {
                                   }
                                   onFeedback={(helpful) => void sendFeedback(msg.id, helpful)}
                                 />
+                              ) : null}
+
+                              {msg.role === "assistant" &&
+                              msg.opportunities &&
+                              msg.opportunities.length > 0 ? (
+                                <div
+                                  className="mt-3 flex flex-col gap-2"
+                                  data-testid="assistant-opportunities-list"
+                                >
+                                  {msg.opportunities.map((opp) => {
+                                    const badge = opp.match
+                                      ? matchBadgeMeta(opp.match)
+                                      : null;
+                                    const safeUrl = safeOpportunityUrl(
+                                      opp.source_url,
+                                    );
+                                    return (
+                                      <div
+                                        key={opp.id}
+                                        data-testid="assistant-opportunity-card"
+                                        className="rounded-xl border border-line bg-cloud/35 p-3"
+                                      >
+                                        <div className="flex items-start justify-between gap-2">
+                                          <div className="min-w-0">
+                                            <p className="font-head text-xs font-bold text-navy">
+                                              {opp.title}
+                                            </p>
+                                            <p className="truncate font-body text-xs text-ink-muted">
+                                              {opp.company} · {opp.location} ·{" "}
+                                              {workModeLabel(opp.work_mode)}
+                                            </p>
+                                          </div>
+                                          {badge ? (
+                                            <span
+                                              className={`shrink-0 rounded-pill px-2 py-0.5 font-mono text-xs font-semibold ${badge.className}`}
+                                            >
+                                              {opp.match?.score}%
+                                            </span>
+                                          ) : null}
+                                        </div>
+                                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              saveBedahPrefill(opp);
+                                              if (mode === "fullscreen") close();
+                                              navigateTo("/bedah");
+                                            }}
+                                            className="inline-flex min-h-11 items-center gap-1 rounded-pill bg-action px-3 font-body text-xs font-semibold text-white transition-colors hover:bg-action-hover"
+                                          >
+                                            <FileSearch
+                                              className="size-3.5"
+                                              aria-hidden="true"
+                                            />
+                                            Bedah &amp; Cek Kelayakan
+                                          </button>
+                                          {safeUrl ? (
+                                            <a
+                                              href={safeUrl}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              className="inline-flex min-h-11 items-center gap-1 rounded-pill border border-line bg-white px-3 font-body text-xs font-semibold text-navy hover:bg-cloud"
+                                            >
+                                              Sumber
+                                              <ExternalLink
+                                                className="size-3"
+                                                aria-hidden="true"
+                                              />
+                                            </a>
+                                          ) : null}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
                               ) : null}
 
                               {msg.role === "assistant" ? (
