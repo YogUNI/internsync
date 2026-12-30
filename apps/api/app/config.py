@@ -32,6 +32,11 @@ class Settings(BaseSettings):
     ner_model_path: str = ""
     assistant_model_path: str = ""
 
+    # Optional Google Custom Search JSON API for Eksplor Magang live discovery (ADR 0016 / G2.2)
+    google_cse_api_key: str = ""
+    google_cse_cx: str = ""
+    google_cse_cache_ttl_hours: int = 8
+
     # Email
     email_api_key: str = ""
     email_from: str = ""

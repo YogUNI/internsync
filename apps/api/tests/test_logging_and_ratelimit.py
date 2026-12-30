@@ -174,6 +174,7 @@ def test_every_expensive_endpoint_has_a_rate_limit_configured() -> None:
         "app.routers.practice.create_practice_session": PRACTICE_SESSION_LIMIT,
         "app.routers.practice.create_practice_turn": PRACTICE_TURN_LIMIT,
         "app.routers.practice.finish_practice_session": PRACTICE_FINISH_LIMIT,
+        "app.routers.opportunities.list_opportunities": "60/hour",
     }
     registered = limiter._route_limits
     for route_key in expected:

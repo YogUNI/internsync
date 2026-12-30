@@ -760,6 +760,145 @@
         }
       }
     },
+    "/v1/opportunities": {
+      "get": {
+        "tags": [
+          "opportunities"
+        ],
+        "summary": "List Opportunities",
+        "description": "Return curated/community/live opportunities ranked deterministically against user profile.",
+        "operationId": "list_opportunities_v1_opportunities_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120,
+              "description": "Kata kunci pencarian",
+              "default": "",
+              "title": "Q"
+            },
+            "description": "Kata kunci pencarian"
+          },
+          {
+            "name": "domain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Domain"
+            }
+          },
+          {
+            "name": "work_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Work Mode"
+            }
+          },
+          {
+            "name": "source_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Type"
+            }
+          },
+          {
+            "name": "include_live",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Include Live"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 24,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar lowongan terurut deterministik + tautan Radar Sosmed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpportunitiesResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/practice/sessions": {
       "post": {
         "tags": [
@@ -2033,6 +2172,293 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "MatchBreakdownOut": {
+        "properties": {
+          "score": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Score"
+          },
+          "label": {
+            "type": "string",
+            "enum": [
+              "sangat_cocok",
+              "cocok",
+              "perlu_siapkan",
+              "jelajahi"
+            ],
+            "title": "Label"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "matched_skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Matched Skills"
+          },
+          "missing_skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Skills"
+          },
+          "major_fit": {
+            "type": "string",
+            "enum": [
+              "exact",
+              "group",
+              "open",
+              "mismatch",
+              "unknown"
+            ],
+            "title": "Major Fit",
+            "default": "unknown"
+          },
+          "semester_fit": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "below",
+              "open",
+              "unknown"
+            ],
+            "title": "Semester Fit",
+            "default": "unknown"
+          },
+          "gpa_fit": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "below",
+              "open",
+              "unknown"
+            ],
+            "title": "Gpa Fit",
+            "default": "unknown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "label"
+        ],
+        "title": "MatchBreakdownOut"
+      },
+      "OpportunitiesResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OpportunityItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 0
+          },
+          "radar_links": {
+            "items": {
+              "$ref": "#/components/schemas/RadarLinkOut"
+            },
+            "type": "array",
+            "title": "Radar Links"
+          },
+          "sources_used": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources Used"
+          },
+          "google_cse_active": {
+            "type": "boolean",
+            "title": "Google Cse Active",
+            "default": false
+          },
+          "profile_applied": {
+            "type": "boolean",
+            "title": "Profile Applied",
+            "default": false
+          },
+          "from_cache": {
+            "type": "boolean",
+            "title": "From Cache",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "OpportunitiesResponse"
+      },
+      "OpportunityItemOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "domain": {
+            "type": "string",
+            "title": "Domain"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "work_mode": {
+            "type": "string",
+            "title": "Work Mode"
+          },
+          "program_type": {
+            "type": "string",
+            "title": "Program Type"
+          },
+          "min_semester": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Semester"
+          },
+          "min_gpa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Gpa"
+          },
+          "duration_months": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Months"
+          },
+          "majors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Majors"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skills"
+          },
+          "required_documents": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Required Documents"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
+          "source_platform": {
+            "type": "string",
+            "title": "Source Platform"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "source_type": {
+            "type": "string",
+            "enum": [
+              "curated",
+              "community_optin",
+              "google_cse"
+            ],
+            "title": "Source Type"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchBreakdownOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "keyword_score": {
+            "type": "number",
+            "title": "Keyword Score",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "company",
+          "domain",
+          "location",
+          "work_mode",
+          "program_type",
+          "source_platform",
+          "source_type",
+          "description"
+        ],
+        "title": "OpportunityItemOut"
+      },
       "PersonaInfo": {
         "properties": {
           "name": {
@@ -2215,6 +2641,42 @@
         ],
         "title": "PracticeTurnRequest",
         "description": "Spoken/typed transcript + client metrics only; audio is never accepted."
+      },
+      "RadarLinkOut": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "instagram",
+              "tiktok",
+              "x",
+              "linkedin",
+              "glints",
+              "dealls"
+            ],
+            "title": "Platform"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "platform",
+          "label",
+          "query",
+          "url"
+        ],
+        "title": "RadarLinkOut"
       },
       "SkillBreakdownOut": {
         "properties": {
