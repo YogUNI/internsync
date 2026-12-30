@@ -105,10 +105,10 @@ const FEATURE_TILES = [
     title: "Auto-Portofolio",
     description:
       "Susun web portofolio INTERNSYNC dan berkas PDF rapi otomatis dari profil & CV-mu.",
-    cta: "Lihat pratinjau",
+    cta: "Buka studio",
     Icon: FolderKanban,
     featured: false,
-    badge: "Segera",
+    badge: null,
   },
 ] as const;
 
