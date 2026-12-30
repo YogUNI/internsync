@@ -78,6 +78,7 @@ export function AssistantShell() {
     runSuggestedAction,
     sendFeedback,
     triggerUndo,
+    applyPortfolioPreset,
     resolveConfirmation,
     navigateTo,
   } = useAssistant();
@@ -213,7 +214,7 @@ export function AssistantShell() {
             className={panelClass}
           >
             {/* Deep Navy Editorial Header */}
-            <header className="flex items-center justify-between gap-1.5 bg-navy px-3.5 py-3 text-white sm:px-4">
+            <div className="flex items-center justify-between gap-1.5 bg-navy px-3.5 py-3 text-white sm:px-4">
               <div className="flex min-w-0 items-center gap-2.5">
                 <div className="relative flex size-9 shrink-0 items-center justify-center rounded-2xl bg-white/10">
                   <Image
@@ -317,7 +318,7 @@ export function AssistantShell() {
                   <X className="size-4" aria-hidden="true" />
                 </button>
               </div>
-            </header>
+            </div>
 
             {/* Body: Chat History Drawer OR Live Conversation Feed */}
             {showHistory ? (
@@ -617,6 +618,69 @@ export function AssistantShell() {
                                               />
                                             </a>
                                           ) : null}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              ) : null}
+
+                              {msg.role === "assistant" &&
+                              msg.portfolioPresets &&
+                              msg.portfolioPresets.length > 0 ? (
+                                <div
+                                  className="mt-3 flex flex-col gap-2"
+                                  data-testid="assistant-portfolio-presets"
+                                >
+                                  {msg.portfolioPresets.map((preset) => {
+                                    const isApplied = msg.appliedPresetId === preset.id;
+                                    const isRecommended = msg.recommendedPresetId === preset.id;
+                                    return (
+                                      <div
+                                        key={preset.id}
+                                        data-testid="assistant-portfolio-preset-card"
+                                        className={`rounded-xl border p-3 transition-colors ${
+                                          isApplied
+                                            ? "border-action bg-tint/60"
+                                            : isRecommended
+                                              ? "border-action/50 bg-cloud/40"
+                                              : "border-line bg-cloud/35"
+                                        }`}
+                                      >
+                                        <div className="flex items-start justify-between gap-2">
+                                          <div className="min-w-0">
+                                            <p className="font-head text-xs font-bold text-navy">
+                                              {preset.label}
+                                            </p>
+                                            <p className="mt-0.5 font-body text-xs leading-snug text-ink-muted">
+                                              {preset.tagline}
+                                            </p>
+                                            <p className="mt-1 font-mono text-[10px] text-ink-muted">
+                                              Cocok: {preset.bestFor}
+                                            </p>
+                                          </div>
+                                          {isRecommended ? (
+                                            <span className="shrink-0 rounded-pill bg-tint px-2 py-0.5 font-mono text-[10px] font-semibold text-action">
+                                              Cocok
+                                            </span>
+                                          ) : null}
+                                        </div>
+                                        <div className="mt-2.5">
+                                          <button
+                                            type="button"
+                                            disabled={busy}
+                                            onClick={() => {
+                                              applyPortfolioPreset(msg.id, preset.id, pathname);
+                                              if (mode === "fullscreen") close();
+                                            }}
+                                            className={`inline-flex min-h-11 items-center rounded-pill px-3.5 font-body text-xs font-semibold transition-colors ${
+                                              isApplied
+                                                ? "border border-action bg-white text-action"
+                                                : "bg-action text-white hover:bg-action-hover"
+                                            }`}
+                                          >
+                                            {isApplied ? "Diterapkan di pratinjau" : "Terapkan gaya ini"}
+                                          </button>
                                         </div>
                                       </div>
                                     );

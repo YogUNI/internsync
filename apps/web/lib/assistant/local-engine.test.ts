@@ -34,8 +34,8 @@ describe("browser-local Indonesian Assistant NLP engine (MAT-16, MAT-18, MAT-23)
     expect(typo.tokens).toContain("profil");
   });
 
-  it("classifies all 15 intents with valid Zod output", () => {
-    expect(ASSISTANT_INTENTS).toHaveLength(15);
+  it("classifies all 16 intents with valid Zod output", () => {
+    expect(ASSISTANT_INTENTS).toHaveLength(16);
 
     const cases: [string, string, Record<string, unknown>][] = [
       [
@@ -68,6 +68,11 @@ describe("browser-local Indonesian Assistant NLP engine (MAT-16, MAT-18, MAT-23)
         "cariin magang marketing remote buat semester 5 dong",
         "search_opportunities",
         { domain: "pemasaran", work_mode: "remote" },
+      ],
+      [
+        "ubah porto jadi gelap elegan tapi fontnya tetap serif",
+        "customize_portfolio",
+        {},
       ],
       ["apakah profil dan IPK aku dikirim ke AI?", "explain_feature", { topic: "privasi" }],
       ["eh salah, batalin yg barusan dong", "undo_last_action", {}],

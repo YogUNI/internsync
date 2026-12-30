@@ -40,6 +40,8 @@ import {
   addCustomBlock,
   applyPortfolioDesignPatch,
   buildPortfolioFromProfile,
+  clearPortfolioDesignSnapshot,
+  consumePendingPortfolioDesignPatch,
   createStarterCustomBlock,
   estimatePortfolioMediaBytes,
   formatMediaSizeMb,
@@ -47,16 +49,19 @@ import {
   MAX_PORTFOLIO_EXPERIENCES,
   MAX_PORTFOLIO_SKILLS,
   PORTFOLIO_TEMPLATES,
+  publishPortfolioDesignSnapshot,
   removeCustomBlock,
   reorderPortfolioSection,
   resolvePortfolioAccent,
   resolvePortfolioTemplate,
   sanitizePublicPortfolio,
   slugifyPortfolioHandle,
+  subscribePortfolioDesignBridge,
   toggleBuiltinSectionVisibility,
   triggerPortfolioVectorPdfPrint,
   validatePortfolioSlug,
   type BuiltinSectionId,
+  type PendingPortfolioPatchEnvelope,
   type PortfolioAccentId,
   type PortfolioBlockKind,
   type PortfolioCustomBlock,
@@ -214,6 +219,91 @@ export function PortfolioStudioClient({
       scrollPreviewToSection(focusSection);
     }
   };
+
+  // Publish non-PII live design snapshot so Chatbot Co-Designer is context-aware (0 PII)
+  useEffect(() => {
+    publishPortfolioDesignSnapshot({
+      template_id: activeTemplate.id,
+      accent_theme: activeAccent,
+      layout_config: publicPreview.layout_config,
+      project_count: draft.projects.length,
+      block_count: draft.custom_blocks.length,
+      updated_at: Date.now(),
+    });
+  }, [
+    activeTemplate.id,
+    activeAccent,
+    publicPreview.layout_config,
+    draft.projects.length,
+    draft.custom_blocks.length,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      clearPortfolioDesignSnapshot();
+    };
+  }, []);
+
+  // Keep latest refs for Chatbot real-time design bridge (safe with React 19 Strict Mode)
+  const draftRef = useRef(draft);
+  const undoStackRef = useRef(undoStack);
+  useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
+  useEffect(() => {
+    undoStackRef.current = undoStack;
+  }, [undoStack]);
+
+  useEffect(() => {
+    const applyBridgePatch = (envelope: PendingPortfolioPatchEnvelope) => {
+      const current = draftRef.current;
+      const { draft: nextDraft, appliedSummary } = applyPortfolioDesignPatch(
+        current,
+        envelope.patch,
+      );
+      setUndoStack((stack) => [...stack.slice(-(MAX_UNDO_STEPS - 1)), current]);
+      setDraft(nextDraft);
+      setDirty(true);
+      setSaveError(null);
+      if (envelope.focusSection) {
+        scrollPreviewToSection(envelope.focusSection);
+      }
+      if (envelope.patch.add_block_kind) {
+        const added = nextDraft.custom_blocks[nextDraft.custom_blocks.length - 1];
+        if (added) {
+          scrollPreviewToSection(`block:${added.id}`);
+        }
+      }
+      show(
+        envelope.summary
+          ? `Asisten menerapkan: ${envelope.summary}.`
+          : appliedSummary.length > 0
+            ? `Asisten menerapkan: ${appliedSummary.slice(0, 2).join(", ")}.`
+            : "Gaya portofolio diperbarui oleh Asisten.",
+      );
+    };
+
+    const applyBridgeUndo = () => {
+      const stack = undoStackRef.current;
+      if (stack.length === 0) return;
+      const previous = stack[stack.length - 1];
+      setUndoStack((cur) => cur.slice(0, -1));
+      setDraft(previous);
+      setDirty(true);
+      setSaveError(null);
+      show("Perubahan gaya dari Asisten dibatalkan.");
+    };
+
+    const pending = consumePendingPortfolioDesignPatch();
+    if (pending) {
+      applyBridgePatch(pending);
+    }
+
+    return subscribePortfolioDesignBridge({
+      onPatch: applyBridgePatch,
+      onUndo: applyBridgeUndo,
+    });
+  }, [scrollPreviewToSection, show]);
 
   const handleAddCustomBlock = (kind: PortfolioBlockKind): string | null => {
     if (draft.custom_blocks.length >= MAX_CUSTOM_BLOCKS) {

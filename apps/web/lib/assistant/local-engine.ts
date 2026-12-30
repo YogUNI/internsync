@@ -68,7 +68,7 @@ export function isProfileReviewQuery(raw: string, normalized = ""): boolean {
 }
 
 const DOMAIN_CUES =
-  /\b(magang|lowongan|lamaran|kelayakan|layak|papan|peta|tugas|tenggat|profil|semester|ipk|prodi|skill|portofolio|dokumen|wawancara|sidang|presentasi|latihan|privasi|beranda|pengalaman|proyek|internsync|cv|transkrip|khs|dilamar|tersimpan|persiapan|ditarik|batal|urungkan|msib|bumn|magenta|hrd|rekruter|karir|karier|ats|star|linkedin|sks|kp|pkl)\b/i;
+  /\b(magang|lowongan|lamaran|kelayakan|layak|papan|peta|tugas|tenggat|profil|semester|ipk|prodi|skill|portofolio|porto|dokumen|wawancara|sidang|presentasi|latihan|privasi|beranda|pengalaman|proyek|internsync|cv|transkrip|khs|dilamar|tersimpan|persiapan|ditarik|batal|urungkan|msib|bumn|magenta|hrd|rekruter|karir|karier|ats|star|linkedin|sks|kp|pkl|navbar|footer|hero|font|tipografi|marquee|sertifikat|galeri|cutout|serif|swiss|midnight)\b/i;
 
 const POSTING_TEXT_CUES =
   /\b(kualifikasi|persyaratan|requirements|minimal\s+semester|ipk\s+min|open\s+recruitment|we\s+are\s+hiring|dibutuhkan|tanggung\s+jawab|kirim\s+cv|batas\s+pendaftaran|benefit|durasi\s+magang)\b/gi;
@@ -137,14 +137,44 @@ const INTENT_RULES: Record<Exclude<AssistantIntent, "out_of_scope">, [RegExp, nu
     ],
     [/\b(eksplor\s+magang|daftar\s+(?:lowongan|loker|peluang\s+magang)|info\s+magang|info\s+loker)\b/i, 2.0],
   ],
+  customize_portfolio: [
+    [
+      /\b(ubah|ganti|bikin|buat|atur|sesuaikan|edit|poles|rekomendasi|pilihkan|pilih)\b.*\b(porto|portofolio|portfolio)\b.*\b(desain|gaya|tema|template|tampilan|warna|palet|font|layout|tata\s+letak|gelap|elegan|minimalis|keren|bagus|swiss|editorial|midnight|serif|modern|rapi)\b/i,
+      2.6,
+    ],
+    [
+      /\b(porto|portofolio|portfolio|portoku|portofolioku)\b.*\b(gelap|elegan|terang|hangat|minimalis|keren|rapi|swiss|editorial|midnight|serif|font|navbar|hero|footer|sudut|timeline|galeri|sertifikat|desain|tampilan|gaya|tema)\b/i,
+      2.4,
+    ],
+    [
+      /\b(navbar|navbarnya|navigasi\s+porto|hero|heronya|footer|footernya|pasangan\s+font|fontnya|gaya\s+font|gaya\s+sudut|sudut\s+kartu|marquee|pita\s+berjalan)\b.*\b(melayang|floating|kapsul|tengah|simetris|minimalis|hapus|tanpa|sembunyikan|sembunyiin|serif|geometris|mono|kreatif|hangat|tajam|lembut|bulat|kotak|simpel|ringkas|kurva|kartu|matikan|nyalakan|cutout|swiss|arch)\b/i,
+      2.5,
+    ],
+    [
+      /\b(pengalaman|pengalamannya|proyek|proyeknya|keterampilan|skill|skills)\b.*\b(gaya\s+(?:timeline|linimasa|kartu|ledger|matriks|pil|ringkas|browser|cutout|galeri)|bikin\s+(?:timeline|linimasa|kartu|matriks|ringkas)|jadi\s+(?:timeline|linimasa|kartu|matriks|ringkas)|ke\s+(?:atas|paling\s+atas)|paling\s+atas)\b/i,
+      2.4,
+    ],
+    [
+      /\b(sembunyikan|sembunyiin|hilangkan|hilangin|tampilkan|munculkan|pindahkan|pindahin|naikkan|naikin)\b.*\b(section|bagian|pengalaman|proyek|keterampilan|skill)\b.*\b(porto|portofolio|ke\s+atas|paling\s+atas|sementara|dulu|aja)?\b/i,
+      2.1,
+    ],
+    [
+      /\b(tambah|tambahin|tambahkan|pasang|selipkan|sisipkan|buat|buatin|bikin)\b.*\b(blok|bagian|section)\b.*\b(galeri|foto|cerita|banner|sorotan|kutipan|quote|prinsip|sertifikat|prestasi|penghargaan|lomba)\b/i,
+      2.5,
+    ],
+    [
+      /\b(bingung\s+pilih\s+desain|pilih\s+desain\s+(?:porto|portofolio)|gaya\s+(?:porto|portofolio)|kasih\s+pilihan\s+gaya)\b/i,
+      2.4,
+    ],
+  ],
   explain_feature: [
     [/\b(bagaimana|apa\s+itu|jelaskan|kenapa|apakah|cara\s+kerja|rumus)\b.*\b(internsync|kelayakan|privasi|profil|ai|skor|ekstraksi|ruang\s+latihan|audio|suara|data)\b/i, 2.1],
     [/\b(aman\s+tidak|dikirim\s+ke\s+ai|disimpan\s+tidak|cara\s+pakai|fitur\s+apa)\b/i, 1.9],
     [/\b(bantuan|help|panduan\s+pakai)\b/i, 1.4],
   ],
   navigate: [
-    [/\b(buka|ke\s+halaman|pergi\s+ke|arahkan\s+ke|tampilkan\s+halaman|masuk\s+ke)\b.*\b(papan|beranda|profil|akun|privasi|latihan|onboarding|mulai)\b/i, 2.1],
-    [/^(?:buka|ke|lihat)\s+(?:halaman\s+)?(papan|beranda|profil|akun|privasi|latihan|mulai)\b/i, 2.2],
+    [/\b(buka|ke\s+halaman|pergi\s+ke|arahkan\s+ke|tampilkan\s+halaman|masuk\s+ke)\b.*\b(papan|beranda|profil|akun|privasi|latihan|onboarding|mulai|portofolio|porto|lowongan)\b/i, 2.1],
+    [/^(?:buka|ke|lihat)\s+(?:halaman\s+)?(papan|beranda|profil|akun|privasi|latihan|mulai|portofolio|porto|lowongan)\b/i, 2.2],
   ],
   career_consult: [
     [
@@ -178,6 +208,7 @@ const INTENT_SAFETY: Record<AssistantIntent, ActionSafety> = {
   navigate: "read_navigate",
   start_practice: "read_navigate",
   search_opportunities: "read_navigate",
+  customize_portfolio: "write_undoable",
   explain_feature: "read_navigate",
   undo_last_action: "write_undoable",
   career_consult: "read_navigate",
@@ -448,6 +479,8 @@ function extractLocalSlots(
     const routes: [string, string[]][] = [
       ["/akun#edit-profil", ["edit profil", "ubah profil"]],
       ["/akun", ["profil", "akun", "keamanan"]],
+      ["/portofolio", ["portofolio", "portfolio", "porto"]],
+      ["/lowongan", ["lowongan", "eksplor magang"]],
       ["/papan", ["papan", "papan lamaran", "kanban", "board"]],
       ["/latihan", ["latihan", "ruang latihan"]],
       ["/privasi", ["privasi", "kebijakan privasi"]],
@@ -523,6 +556,13 @@ function extractLocalSlots(
       slots.query = stripped.slice(0, 80);
     }
     return slots;
+  }
+
+  if (intent === "customize_portfolio") {
+    return {
+      raw_prompt: raw,
+      normalized_prompt: norm,
+    };
   }
 
   if (intent === "explain_feature") {
@@ -613,6 +653,11 @@ function buildActionPlan(
       return [
         { id: "search", label: "Mencari lowongan magang sesuai profil dan kata kunci" },
         { id: "present", label: "Menampilkan daftar peluang & tautan sumber asli", targetRoute: "/lowongan" },
+      ];
+    case "customize_portfolio":
+      return [
+        { id: "design_parse", label: "Membaca permintaan gaya desain portofolio secara lokal (0 PII)" },
+        { id: "design_apply", label: "Menerapkan perubahan ke Studio Portofolio", targetRoute: "/portofolio" },
       ];
     case "explain_feature":
       return [{ id: "answer", label: "Menjawab dari basis pengetahuan terverifikasi" }];
@@ -747,6 +792,21 @@ export function parseUtteranceLocally(
         }
         if (scores.check_eligibility > 0 && !/\b(layak|kelayakan|memenuhi\s+syarat)\b/i.test(norm)) {
           scores.check_eligibility *= 0.3;
+        }
+      }
+
+      if (
+        scores.customize_portfolio >= 2.0 &&
+        !/\b(tambah|catat|masukkan)\s+pengalaman\s+(?:magang|kerja|organisasi|kepanitiaan)\s+di\b/i.test(
+          norm,
+        ) &&
+        !/\b(ipk|semester|smt)\s+\d/i.test(norm)
+      ) {
+        scores.customize_portfolio += 0.6;
+        if (scores.update_profile > 0) scores.update_profile *= 0.25;
+        if (scores.add_experience > 0) scores.add_experience *= 0.25;
+        if (scores.career_consult > 0 && !/\b(tips|cara\s+bikin\s+isi|isi\s+portofolio)\b/i.test(norm)) {
+          scores.career_consult *= 0.3;
         }
       }
 

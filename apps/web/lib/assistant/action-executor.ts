@@ -33,6 +33,13 @@ import {
   saveSourceMeta,
 } from "@/lib/extraction/session-store";
 import {
+  dispatchPortfolioDesignPatch,
+  dispatchPortfolioDesignUndo,
+  parsePortfolioDesignIntent,
+  readPortfolioDesignSnapshot,
+  type PortfolioStylePreset,
+} from "@/lib/portfolio/design-bridge";
+import {
   normalizeExperiences,
   normalizeSkills,
   parseExperiences,
@@ -66,6 +73,10 @@ export type UndoPayload =
       taskId: string;
       beforeStatus: "todo" | "done";
       title: string;
+    }
+  | {
+      kind: "portfolio_design";
+      summary: string;
     };
 
 export type PendingConfirmation = {
@@ -87,6 +98,8 @@ export type ExecutionOutcome = {
   undo?: UndoPayload;
   confirmation?: PendingConfirmation;
   opportunities?: OpportunityItem[];
+  portfolioPresets?: PortfolioStylePreset[];
+  recommendedPresetId?: string;
   requiresAuth?: boolean;
 };
 
@@ -216,6 +229,14 @@ export async function executeUndoAction(
     ]);
     ctx.refresh();
     return { ok: true, reply: `Perubahan profil (${undo.summary}) berhasil dikembalikan seperti semula.` };
+  }
+
+  if (undo.kind === "portfolio_design") {
+    dispatchPortfolioDesignUndo();
+    return {
+      ok: true,
+      reply: `Perubahan desain portofolio (${undo.summary}) sudah dikembalikan ke tampilan sebelumnya.`,
+    };
   }
 
   const { error } = await ctx.supabase
@@ -365,6 +386,90 @@ export async function executeAssistantIntent(
       steps: finished,
       navigatedTo: route,
       targetLink: { label: `Buka ${route}`, href: route },
+    };
+  }
+
+  // 3b. Customize portfolio (100% browser-local Co-Designer, 0 PII to LLM, works for guests & signed-in)
+  if (parsed.intent === "customize_portfolio") {
+    const rawPrompt =
+      typeof parsed.slots.raw_prompt === "string"
+        ? parsed.slots.raw_prompt
+        : parsed.normalizedText;
+    const normPrompt =
+      typeof parsed.slots.normalized_prompt === "string"
+        ? parsed.slots.normalized_prompt
+        : parsed.normalizedText;
+
+    const steps: ExecutedStep[] = [
+      {
+        id: "design_parse",
+        label: "Membaca permintaan gaya desain secara lokal (0 PII)",
+        status: "done",
+      },
+      {
+        id: "design_apply",
+        label: "Menyiapkan perubahan di Studio Portofolio",
+        status: "running",
+      },
+    ];
+    emitSteps(steps, ctx.onStepUpdate);
+
+    const snapshot = readPortfolioDesignSnapshot();
+    const result = parsePortfolioDesignIntent(rawPrompt, normPrompt, snapshot);
+    const onPortfolioPage = ctx.pathname === "/portofolio" || ctx.pathname.startsWith("/portofolio/");
+
+    if (result.mode === "presets") {
+      steps[1] = {
+        ...steps[1],
+        label: "Menyiapkan 3 preset gaya studio 1-klik",
+        status: "done",
+      };
+      emitSteps(steps, ctx.onStepUpdate);
+      return {
+        ok: true,
+        reply: result.reply,
+        steps,
+        portfolioPresets: result.presets,
+        recommendedPresetId: result.recommendedPresetId,
+        targetLink: onPortfolioPage
+          ? undefined
+          : { label: "Buka Studio Portofolio", href: "/portofolio" },
+      };
+    }
+
+    const summary = result.changes.slice(0, 3).join(", ");
+    dispatchPortfolioDesignPatch(result.patch, {
+      focusSection: result.focusSection,
+      summary,
+      queueForNavigation: !onPortfolioPage,
+    });
+
+    if (!onPortfolioPage) {
+      ctx.navigate("/portofolio");
+    }
+
+    steps[1] = {
+      ...steps[1],
+      label: onPortfolioPage
+        ? "Pratinjau Studio Portofolio diperbarui langsung"
+        : "Membuka Studio Portofolio & menerapkan gaya",
+      status: "done",
+    };
+    emitSteps(steps, ctx.onStepUpdate);
+
+    return {
+      ok: true,
+      reply: result.reply,
+      chips: result.changes.slice(0, 4),
+      steps,
+      navigatedTo: onPortfolioPage ? undefined : "/portofolio",
+      targetLink: onPortfolioPage
+        ? undefined
+        : { label: "Lihat Studio Portofolio", href: "/portofolio" },
+      undo: {
+        kind: "portfolio_design",
+        summary: summary || "perubahan gaya portofolio",
+      },
     };
   }
 
