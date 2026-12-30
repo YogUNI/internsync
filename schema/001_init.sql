@@ -290,6 +290,55 @@ create index idx_opportunity_search_cache_expires
   on public.opportunity_search_cache (expires_at);
 alter table public.opportunity_search_cache enable row level security;
 
+-- ===== 16. Auto-Portfolio Builder (ADR 0017 / G3.1) =====
+create table public.portfolios (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null unique references auth.users(id) on delete cascade,
+  slug text not null unique check (
+    slug ~ '^[a-z0-9][a-z0-9-]{2,38}[a-z0-9]$'
+    and slug !~ '--'
+    and slug not in (
+      'admin','api','akun','beranda','bedah','hasil','kelayakan','latihan',
+      'lowongan','masuk','mulai','p','papan','peta','portofolio','privasi',
+      'profil','settings','support','tentang'
+    )
+  ),
+  template_id text not null default 'editorial-atelier' check (
+    template_id in ('editorial-atelier', 'studio-grid', 'midnight-craft')
+  ),
+  accent_theme text not null default 'default' check (
+    accent_theme in (
+      'default','terracotta','sage','crimson','cobalt','vermilion',
+      'teal','champagne','sky','emerald'
+    )
+  ),
+  is_published boolean not null default false,
+  display_name text not null default '',
+  headline text not null default '',
+  bio text not null default '',
+  location text,
+  availability_label text,
+  education jsonb not null default '{}'::jsonb,
+  skills text[] not null default '{}',
+  experiences jsonb not null default '[]'::jsonb,
+  projects jsonb not null default '[]'::jsonb,
+  public_contacts jsonb not null default '{}'::jsonb,
+  privacy_flags jsonb not null default '{"show_gpa":false,"show_email":false,"show_university":true,"show_semester":true}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index idx_portfolios_published_slug
+  on public.portfolios (slug)
+  where is_published = true;
+alter table public.portfolios enable row level security;
+create policy portfolios_own on public.portfolios
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+create policy portfolios_public_published_select on public.portfolios
+  for select to anon, authenticated
+  using (is_published = true);
+
 -- ===== Penjadwalan (aktifkan ekstensi pg_cron dan pg_net di dashboard) =====
 -- select cron.schedule('reminders-daily', '0 1 * * *',
 --   $$ select net.http_post(url := 'https://API_HOST/internal/cron/reminders',

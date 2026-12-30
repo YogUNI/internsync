@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "../../../design/tokens.css";
+@import "../../../design/portfolio-themes.css";
 
 /* Tailwind v4: petakan token INTERNSYNC (design/tokens.css) ke utilitas.
    Tidak ada warna di luar token; tidak ada mode gelap (docs/11 B7). */

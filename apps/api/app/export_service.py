@@ -58,6 +58,13 @@ TABLES: tuple[tuple[str, str, str], ...] = (
         "id,posting_id,scenario,style,started_at,ended_at,summary",
     ),
     ("practice_turns", "practice_turns", "session_id,turn_index,role,text,metrics,created_at"),
+    (
+        "portfolios",
+        "portfolios",
+        "id,slug,template_id,accent_theme,is_published,display_name,headline,bio,location,"
+        "availability_label,education,skills,experiences,projects,public_contacts,privacy_flags,"
+        "created_at,updated_at",
+    ),
 )
 
 ORDER_BY: dict[str, str] = {

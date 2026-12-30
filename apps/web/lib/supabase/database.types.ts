@@ -181,6 +181,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"portfolios": {
+                  Row: {
+                    "accent_theme": string,"availability_label": string | null,"bio": string,"created_at": string,"display_name": string,"education": Json,"experiences": Json,"headline": string,"id": string,"is_published": boolean,"location": string | null,"privacy_flags": Json,"projects": Json,"public_contacts": Json,"skills": (string)[],"slug": string,"template_id": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accent_theme"?: string,"availability_label"?: string | null,"bio"?: string,"created_at"?: string,"display_name"?: string,"education"?: Json,"experiences"?: Json,"headline"?: string,"id"?: string,"is_published"?: boolean,"location"?: string | null,"privacy_flags"?: Json,"projects"?: Json,"public_contacts"?: Json,"skills"?: (string)[],"slug": string,"template_id"?: string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "accent_theme"?: string,"availability_label"?: string | null,"bio"?: string,"created_at"?: string,"display_name"?: string,"education"?: Json,"experiences"?: Json,"headline"?: string,"id"?: string,"is_published"?: boolean,"location"?: string | null,"privacy_flags"?: Json,"projects"?: Json,"public_contacts"?: Json,"skills"?: (string)[],"slug"?: string,"template_id"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"postings": {
                   Row: {
                     "archived": boolean,"company": string | null,"confirmed_at": string,"deadline": string | null,"extraction_id": string | null,"id": string,"job_type": string | null,"requirements": NonNullable<Json>,"source_text": string | null,"title": string,"user_id": string
