@@ -13,7 +13,12 @@ from fastapi.testclient import TestClient
 from internsync_ai.models import Evidence, Field, JobRequirements
 from internsync_ai.preprocess.hash import text_hash
 
-from app.confirm_service import ConfirmService, apply_corrections
+from app.confirm_service import (
+    ConfirmOutcome,
+    ConfirmService,
+    apply_corrections,
+    build_community_feed_row,
+)
 from app.db import SupabaseAdmin, SupabaseError
 from app.deps import Principal, current_user
 from app.errors import ProblemError, register_exception_handlers
@@ -71,13 +76,16 @@ class FakeAdmin:
         extraction: dict[str, Any] | None = None,
         consent: dict[str, Any] | None = None,
         rpc_error: Exception | None = None,
+        upsert_error: Exception | None = None,
         posting_id: str = str(POSTING_ID),
     ) -> None:
         self.extraction = extraction
         self.consent = consent
         self.rpc_error = rpc_error
+        self.upsert_error = upsert_error
         self.posting_id = posting_id
         self.rpc_calls: list[tuple[str, dict[str, Any]]] = []
+        self.upsert_calls: list[tuple[str, list[dict[str, Any]], str]] = []
 
     async def select_one(self, table: str, *, params: dict[str, str]) -> dict[str, Any] | None:
         if table == "extractions":
@@ -91,6 +99,14 @@ class FakeAdmin:
         if self.rpc_error is not None:
             raise self.rpc_error
         return self.posting_id
+
+    async def upsert(
+        self, table: str, rows: list[dict[str, Any]], *, on_conflict: str
+    ) -> list[dict[str, Any]]:
+        self.upsert_calls.append((table, rows, on_conflict))
+        if self.upsert_error is not None:
+            raise self.upsert_error
+        return rows
 
 
 def service(admin: FakeAdmin, tickets: GuestTickets | None = None) -> ConfirmService:
@@ -167,7 +183,7 @@ def test_list_field_correction_is_accepted() -> None:
 
 async def test_confirm_user_calls_rpc_with_corrected_result() -> None:
     admin = FakeAdmin(extraction=stored_extraction())
-    posting_id = await service(admin).confirm_user(
+    outcome = await service(admin).confirm_user(
         EXTRACTION_ID,
         USER_ID,
         ConfirmRequest(
@@ -175,7 +191,9 @@ async def test_confirm_user_calls_rpc_with_corrected_result() -> None:
             job_type="mandiri",
         ),
     )
-    assert posting_id == POSTING_ID
+    assert outcome.posting_id == POSTING_ID
+    assert outcome.shared_to_community is False
+    assert admin.upsert_calls == []
     fn, params = admin.rpc_calls[0]
     assert fn == "confirm_extraction"
     assert params["p_user_id"] == str(USER_ID)
@@ -283,11 +301,12 @@ def guest_ticket(**encode_kwargs: Any) -> str:
 async def test_confirm_guest_creates_extraction_via_rpc() -> None:
     admin = FakeAdmin()
     tickets = guest_tickets()
-    posting_id = await service(admin, tickets).confirm_guest(
+    outcome = await service(admin, tickets).confirm_guest(
         USER_ID,
         GuestConfirmRequest(ticket=guest_ticket(), job_type="wajib_kuliah"),
     )
-    assert posting_id == POSTING_ID
+    assert outcome.posting_id == POSTING_ID
+    assert outcome.shared_to_community is False
     params = admin.rpc_calls[0][1]
     assert params["p_extraction_id"] is None
     assert params["p_text_hash"] == DIGEST
@@ -339,15 +358,21 @@ class FakeConfirmService:
 
     async def confirm_user(
         self, extraction_id: uuid.UUID, user_id: uuid.UUID, request: ConfirmRequest
-    ) -> uuid.UUID:
+    ) -> ConfirmOutcome:
         self.calls.append(("user", (extraction_id, user_id, request)))
-        return POSTING_ID
+        return ConfirmOutcome(
+            posting_id=POSTING_ID,
+            shared_to_community=request.share_to_community,
+        )
 
     async def confirm_guest(
         self, user_id: uuid.UUID, request: GuestConfirmRequest
-    ) -> uuid.UUID:
+    ) -> ConfirmOutcome:
         self.calls.append(("guest", (user_id, request)))
-        return POSTING_ID
+        return ConfirmOutcome(
+            posting_id=POSTING_ID,
+            shared_to_community=request.share_to_community,
+        )
 
 
 def _build_app(principal: Principal) -> tuple[FastAPI, FakeConfirmService]:
@@ -376,7 +401,10 @@ def test_confirm_endpoint_returns_posting_id() -> None:
             },
         )
     assert response.status_code == 200
-    assert response.json() == {"posting_id": str(POSTING_ID)}
+    assert response.json() == {
+        "posting_id": str(POSTING_ID),
+        "shared_to_community": False,
+    }
     assert fake.calls[0][0] == "user"
 
 
@@ -401,7 +429,10 @@ def test_guest_confirm_endpoint_returns_posting_id() -> None:
             json={"ticket": guest_ticket(), "corrections": [], "job_type": "mandiri"},
         )
     assert response.status_code == 200
-    assert response.json() == {"posting_id": str(POSTING_ID)}
+    assert response.json() == {
+        "posting_id": str(POSTING_ID),
+        "shared_to_community": False,
+    }
     assert fake.calls[0][0] == "guest"
 
 
@@ -413,3 +444,90 @@ def test_confirm_validation_rejects_bad_job_type() -> None:
         )
     assert response.status_code == 422
     assert response.json()["code"] == "validation_error"
+
+
+# ---------------------------------------------- opt-in community share (G2.1)
+
+
+async def test_confirm_user_optin_share_writes_sanitized_opportunity_feed_row() -> None:
+    admin = FakeAdmin(
+        extraction=stored_extraction(
+            source_type="url",
+            source_ref="https://glints.com/id/opportunities/jobs/pr-intern",
+        )
+    )
+    outcome = await service(admin).confirm_user(
+        EXTRACTION_ID,
+        USER_ID,
+        ConfirmRequest(
+            corrections=[
+                Correction(field="location", new_value="Jakarta 081234567890"),
+                Correction(field="required_skills", new_value=["Copywriting", "Canva"]),
+            ],
+            job_type="mandiri",
+            share_to_community=True,
+        ),
+    )
+    assert outcome.posting_id == POSTING_ID
+    assert outcome.shared_to_community is True
+    assert len(admin.upsert_calls) == 1
+    table, rows, on_conflict = admin.upsert_calls[0]
+    assert table == "opportunity_feed"
+    assert on_conflict == "slug"
+    row = rows[0]
+    assert "user_id" not in row
+    assert row["slug"] == f"community-{DIGEST[:16]}"
+    assert row["title"] == "PR Intern"
+    assert row["company"] == "PT Contoh"
+    assert row["domain"] == "pemasaran"
+    assert row["source_type"] == "community_optin"
+    assert row["source_platform"] == "Glints"
+    assert row["source_url"] == "https://glints.com/id/opportunities/jobs/pr-intern"
+    assert row["skills"] == ["copywriting", "canva"]
+    assert "081234567890" not in row["location"]
+    assert "081234567890" not in row["description"]
+
+
+async def test_confirm_user_optin_share_skips_when_company_missing() -> None:
+    no_company = extraction_result()
+    no_company["company"] = {
+        "value": None,
+        "status": "tidak_disebutkan",
+        "confidence": 0.0,
+        "evidence": [],
+    }
+    admin = FakeAdmin(extraction=stored_extraction(result=no_company))
+    outcome = await service(admin).confirm_user(
+        EXTRACTION_ID,
+        USER_ID,
+        ConfirmRequest(share_to_community=True),
+    )
+    assert outcome.posting_id == POSTING_ID
+    assert outcome.shared_to_community is False
+    assert admin.upsert_calls == []
+
+
+async def test_confirm_user_optin_share_is_failsafe_on_db_error() -> None:
+    admin = FakeAdmin(
+        extraction=stored_extraction(),
+        upsert_error=SupabaseError("temporary network failure"),
+    )
+    outcome = await service(admin).confirm_user(
+        EXTRACTION_ID,
+        USER_ID,
+        ConfirmRequest(share_to_community=True),
+    )
+    assert outcome.posting_id == POSTING_ID
+    assert outcome.shared_to_community is False
+
+
+def test_build_community_feed_row_blocks_non_http_urls() -> None:
+    row = build_community_feed_row(
+        result=extraction_result(),
+        job_type="mandiri",
+        text_hash="abcdef0123456789ffff",
+        source_ref="javascript:alert(1)",
+    )
+    assert row is not None
+    assert row["source_url"] is None
+    assert row["source_platform"] == "Komunitas INTERNSYNC"

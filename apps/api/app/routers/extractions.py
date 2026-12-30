@@ -262,8 +262,11 @@ async def confirm_guest_extraction(
 ) -> ConfirmResponse:
     """Tamu menyimpan hasil: verifikasi Bearer JWT Supabase + tiket (docs/05 §2)."""
     user_id = _require_user(principal)
-    posting_id = await _confirm_service(request).confirm_guest(user_id, payload)
-    return ConfirmResponse(posting_id=posting_id)
+    outcome = await _confirm_service(request).confirm_guest(user_id, payload)
+    return ConfirmResponse(
+        posting_id=outcome.posting_id,
+        shared_to_community=outcome.shared_to_community,
+    )
 
 
 @router.post(
@@ -280,7 +283,10 @@ async def confirm_extraction(
 ) -> ConfirmResponse:
     """Terapkan koreksi, catat `extraction_corrections`, buat `postings`."""
     user_id = _require_user(principal)
-    posting_id = await _confirm_service(request).confirm_user(
+    outcome = await _confirm_service(request).confirm_user(
         extraction_id, user_id, payload
     )
-    return ConfirmResponse(posting_id=posting_id)
+    return ConfirmResponse(
+        posting_id=outcome.posting_id,
+        shared_to_community=outcome.shared_to_community,
+    )

@@ -220,11 +220,12 @@ describe("HasilView (S2 Lembar Bedah)", () => {
     expect(within(gpaCard).getByText("3,25")).toBeInTheDocument();
     expect(screen.getByText("1 koreksi siap disimpan.")).toBeInTheDocument();
 
-    // Confirm sends exact Correction payload + effective job_type
+    // Confirm sends exact Correction payload + effective job_type + opt-in default false
     fireEvent.click(screen.getByRole("button", { name: "Konfirmasi hasil" }));
     expect(onConfirm).toHaveBeenCalledWith(
       [{ field: "min_gpa", new_value: 3.25 }],
       "tidak_jelas",
+      false,
     );
 
     // Per-field undo restores original value
@@ -360,5 +361,29 @@ describe("HasilView (S2 Lembar Bedah)", () => {
       "href",
       "/kelayakan/33333333-3333-3333-3333-333333333333",
     );
+  });
+
+  it("renders opt-in community share checkbox unchecked by default and forwards true when checked", () => {
+    const onConfirm = vi.fn(async () => {});
+    render(
+      <HasilView
+        result={SAMPLE_RESULT}
+        sourceText={SAMPLE_TEXT}
+        pipelineVersion="0.3.0"
+        signedIn
+        signInHref="/masuk"
+        onConfirm={onConfirm}
+        confirming={false}
+        confirmed={false}
+      />,
+    );
+
+    const checkbox = screen.getByTestId("share-community-checkbox");
+    expect(checkbox).not.toBeChecked();
+    fireEvent.click(checkbox);
+    expect(checkbox).toBeChecked();
+
+    fireEvent.click(screen.getByRole("button", { name: "Konfirmasi hasil" }));
+    expect(onConfirm).toHaveBeenCalledWith([], "tidak_jelas", true);
   });
 });

@@ -57,9 +57,11 @@ export default function GuestHasilPage() {
     mutationFn: ({
       corrections,
       jobType,
+      shareToCommunity,
     }: {
       corrections: Correction[];
       jobType: ValidJobType;
+      shareToCommunity: boolean;
     }) =>
       confirmGuestExtraction(
         {
@@ -70,12 +72,17 @@ export default function GuestHasilPage() {
             consents.store_posting_text,
             data?.sourceMode === "image" ? undefined : data?.text || undefined,
           ),
+          share_to_community: shareToCommunity,
         },
         token as string,
       ),
     onSuccess: (confirmed) => {
       clearGuestExtraction();
-      show("Tersimpan. Lanjut cek kelayakanmu.");
+      show(
+        confirmed.shared_to_community
+          ? "Tersimpan dan dibagikan ke Eksplor Magang. Lanjut cek kelayakanmu."
+          : "Tersimpan. Lanjut cek kelayakanmu.",
+      );
       triggerRouteTransition();
       router.push(`/kelayakan/${confirmed.posting_id}`);
     },
@@ -149,8 +156,8 @@ export default function GuestHasilPage() {
         notice={guestNotice}
         initialDraft={data.draft}
         onDraftChange={saveGuestDraft}
-        onConfirm={async (corrections, jobType) => {
-          await confirm.mutateAsync({ corrections, jobType });
+        onConfirm={async (corrections, jobType, shareToCommunity) => {
+          await confirm.mutateAsync({ corrections, jobType, shareToCommunity });
         }}
       />
       {confirm.error ? (

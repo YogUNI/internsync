@@ -475,3 +475,32 @@ async def test_guest_confirmation_requires_a_signed_in_user() -> None:
         )
     assert response.status_code == 401
     assert response.json()["code"] == "unauthorized"
+
+
+async def test_confirm_optin_community_share_inserts_into_opportunity_feed(
+    user_id: uuid.UUID, admin: SupabaseAdmin
+) -> None:
+    unique_text = POSTING_TEXT + f"\nKode lowongan uji: {uuid.uuid4().hex[:8]}"
+    app = _app(_settings())
+    with TestClient(app) as client:
+        extraction_id = _create(client, user_id, unique_text)
+        response = client.post(
+            f"/v1/extractions/{extraction_id}/confirm",
+            json={"corrections": [], "job_type": "mandiri", "share_to_community": True},
+            headers=_auth(user_id),
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["shared_to_community"] is True
+
+        ext = await admin.select_one("extractions", params={"id": f"eq.{extraction_id}"})
+        assert ext is not None
+        expected_slug = f"community-{str(ext['text_hash'])[:16]}"
+        feed_row = await admin.select_one(
+            "opportunity_feed", params={"slug": f"eq.{expected_slug}"}
+        )
+        assert feed_row is not None
+        assert feed_row["source_type"] == "community_optin"
+        assert feed_row["title"] == "PR Intern"
+        assert feed_row["company"] == "PT Contoh Komunikasi"
+        await admin.delete("opportunity_feed", params={"slug": f"eq.{expected_slug}"})

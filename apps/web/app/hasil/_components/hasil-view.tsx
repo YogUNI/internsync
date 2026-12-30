@@ -119,7 +119,11 @@ export function HasilView({
   latencyMs?: number | null;
   signedIn: boolean;
   signInHref: string;
-  onConfirm: (corrections: Correction[], jobType: ValidJobType) => Promise<void>;
+  onConfirm: (
+    corrections: Correction[],
+    jobType: ValidJobType,
+    shareToCommunity: boolean,
+  ) => Promise<void>;
   confirming: boolean;
   confirmed: boolean;
   justExtracted?: boolean;
@@ -139,6 +143,7 @@ export function HasilView({
   const [copiedField, setCopiedField] = useState<FieldName | null>(null);
   const [heroPointerActive, setHeroPointerActive] = useState(false);
   const [celebrationDismissed, setCelebrationDismissed] = useState(false);
+  const [shareToCommunity, setShareToCommunity] = useState(false);
 
   const showSuccessBanner = justExtracted && !celebrationDismissed && !confirmed;
 
@@ -1362,6 +1367,28 @@ export function HasilView({
         </div>
       </div>
 
+      {signedIn && !confirmed ? (
+        <div className="rounded-2xl border border-line bg-white px-4 py-3.5 shadow-card sm:px-5">
+          <label className="flex min-h-11 cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              checked={shareToCommunity}
+              onChange={(event) => setShareToCommunity(event.target.checked)}
+              data-testid="share-community-checkbox"
+              className="mt-1 size-5 shrink-0 cursor-pointer rounded border-line-strong text-action accent-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            />
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="font-body text-sm font-semibold text-navy">
+                Bagikan lowongan publik ini ke Eksplor Magang (tanpa data pribadimu)
+              </span>
+              <span className="font-body text-xs leading-relaxed text-ink-muted">
+                Opsional. Hanya ringkasan lowongan publik (posisi, perusahaan, syarat, dan tautan sumber) yang dibagikan agar mahasiswa lain terbantu. Profil dan akunmu tetap rahasia.
+              </span>
+            </span>
+          </label>
+        </div>
+      ) : null}
+
       <details className="rounded-2xl border border-line bg-white/90 px-5 py-3 text-xs text-ink-muted">
         <summary className="cursor-pointer font-medium text-navy">
           Detail teknis pembacaan
@@ -1395,8 +1422,9 @@ export function HasilView({
                   : "Tidak ada koreksi. Kamu bisa langsung konfirmasi."}
             </p>
             <p className="hidden font-body text-xs text-ink-muted sm:block">
-              Hasil ini alat bantu. Aturan resmi perusahaan dan kampusmu tetap
-              yang berlaku.
+              {shareToCommunity && !confirmed
+                ? "Lowongan publik ini akan ikut dibagikan ke Eksplor Magang (tanpa data pribadimu)."
+                : "Hasil ini alat bantu. Aturan resmi perusahaan dan kampusmu tetap yang berlaku."}
             </p>
           </div>
 
@@ -1432,7 +1460,11 @@ export function HasilView({
             <Button
               type="button"
               onClick={() =>
-                void onConfirm(corrections, effectiveJobType(result, draft))
+                void onConfirm(
+                  corrections,
+                  effectiveJobType(result, draft),
+                  shareToCommunity,
+                )
               }
               disabled={confirming || corrections.length > MAX_CORRECTIONS}
               aria-busy={confirming}

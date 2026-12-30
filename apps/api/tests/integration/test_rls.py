@@ -500,3 +500,123 @@ def test_all_remaining_tables_and_anon_are_isolated(
             res = anon.get(f"/{table}", params={"select": "*"})
             assert res.status_code in (401, 403) or res.json() == []
 
+
+def test_opportunity_feed_and_search_cache_rls_and_seed(
+    two_users: tuple[dict[str, str], dict[str, str]],
+) -> None:
+    """Batch G2.1 (MAT-27A / ADR 0016): curated seed >=30, active-only SELECT, server-only write."""
+    a, _ = two_users
+    suffix = secrets.token_hex(4)
+    inactive_slug = f"test-inactive-{suffix}"
+    expired_slug = f"test-expired-{suffix}"
+    cache_hash = f"test-cache-{suffix}"
+
+    with _service() as service:
+        # Insert inactive & expired feed rows + expired cache row
+        ins_inactive = service.post(
+            "/rest/v1/opportunity_feed",
+            headers={"Prefer": "return=representation"},
+            json={
+                "slug": inactive_slug,
+                "title": "Hidden Inactive Intern",
+                "company": "PT Uji",
+                "domain": "teknologi",
+                "source_platform": "Uji",
+                "source_type": "community_optin",
+                "description": "Tidak boleh tampil",
+                "is_active": False,
+            },
+        )
+        assert ins_inactive.status_code == 201, ins_inactive.text
+
+        ins_expired = service.post(
+            "/rest/v1/opportunity_feed",
+            headers={"Prefer": "return=representation"},
+            json={
+                "slug": expired_slug,
+                "title": "Hidden Expired Intern",
+                "company": "PT Uji",
+                "domain": "teknologi",
+                "source_platform": "Uji",
+                "source_type": "community_optin",
+                "description": "Sudah lewat masa aktif",
+                "is_active": True,
+                "expires_at": "2020-01-01T00:00:00Z",
+            },
+        )
+        assert ins_expired.status_code == 201, ins_expired.text
+
+        ins_cache = service.post(
+            "/rest/v1/opportunity_search_cache",
+            headers={"Prefer": "return=representation"},
+            json={
+                "query_hash": cache_hash,
+                "query_text": "magang ui ux",
+                "items": [],
+                "expires_at": "2020-01-01T00:00:00Z",
+            },
+        )
+        assert ins_cache.status_code == 201, ins_cache.text
+
+    # Authenticated user sees >= 30 curated active Indonesian internships, never inactive/expired,
+    # and cannot mutate opportunity_feed or touch opportunity_search_cache.
+    with _as(a["token"]) as client:
+        curated = client.get(
+            "/opportunity_feed",
+            params={"source_type": "eq.curated", "select": "slug,domain,source_url"},
+        )
+        assert curated.status_code == 200, curated.text
+        rows = curated.json()
+        assert len(rows) >= 30
+        assert all(str(r["source_url"]).startswith("https://") for r in rows)
+
+        hidden = client.get(
+            "/opportunity_feed",
+            params={"slug": f"in.({inactive_slug},{expired_slug})", "select": "slug"},
+        )
+        assert hidden.status_code == 200
+        assert hidden.json() == []
+
+        forged_insert = client.post(
+            "/opportunity_feed",
+            json={
+                "slug": f"forged-{suffix}",
+                "title": "Spam",
+                "company": "PT Spam",
+                "domain": "teknologi",
+                "source_platform": "Spam",
+                "source_type": "community_optin",
+                "description": "Tidak boleh masuk langsung dari klien",
+            },
+        )
+        assert forged_insert.status_code in (401, 403), forged_insert.text
+
+        cache_read = client.get("/opportunity_search_cache", params={"select": "id"})
+        assert cache_read.status_code in (401, 403) or cache_read.json() == []
+
+    # Anon user also reads curated active opportunities, cannot see hidden or cache, cannot write.
+    with httpx.Client(
+        base_url=f"{SUPABASE_URL}/rest/v1",
+        headers={"apikey": ANON_KEY, "Authorization": f"Bearer {ANON_KEY}"},
+        timeout=20,
+    ) as anon:
+        anon_curated = anon.get(
+            "/opportunity_feed",
+            params={"source_type": "eq.curated", "select": "slug"},
+        )
+        assert anon_curated.status_code == 200
+        assert len(anon_curated.json()) >= 30
+
+        anon_cache = anon.get("/opportunity_search_cache", params={"select": "id"})
+        assert anon_cache.status_code in (401, 403) or anon_cache.json() == []
+
+    # Verify purge_expired_data() cleans expired search cache and cleanup test rows.
+    with _service() as service:
+        purge = service.post("/rest/v1/rpc/purge_expired_data", json={})
+        assert purge.status_code == 200, purge.text
+        assert purge.json().get("search_cache_deleted", 0) >= 1
+        service.delete(
+            "/rest/v1/opportunity_feed",
+            params={"slug": f"in.({inactive_slug},{expired_slug})"},
+        )
+
