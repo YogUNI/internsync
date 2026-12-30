@@ -341,6 +341,7 @@ export function buildPortfolioFromProfile(input: AutoFillPortfolioInput): Portfo
     bio: mode === "merge" && existing?.bio ? existing.bio : generatedBio,
     location: existing?.location ?? null,
     availability_label: existing?.availability_label ?? "Terbuka untuk peluang magang",
+    avatar_data_url: existing?.avatar_data_url ?? null,
     education,
     skills: mergedSkills,
     experiences: mergedExperiences,
@@ -359,6 +360,7 @@ export type PublicPortfolioView = {
   bio: string;
   location: string | null;
   availability_label: string | null;
+  avatar_data_url: string | null;
   education: {
     university_name: string | null;
     program_name: string | null;
@@ -404,6 +406,7 @@ export function sanitizePublicPortfolio(draft: PortfolioDraft): PublicPortfolioV
     bio: draft.bio.trim(),
     location: draft.location?.trim() || null,
     availability_label: draft.availability_label?.trim() || null,
+    avatar_data_url: safeCoverDataUrl(draft.avatar_data_url),
     education: {
       university_name: flags.show_university
         ? draft.education.university_name?.trim() || null

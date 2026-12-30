@@ -134,6 +134,7 @@ export const PortfolioDraftSchema = z.object({
   bio: z.string().trim().max(480).default(""),
   location: z.string().trim().max(80).nullable().optional().default(null),
   availability_label: z.string().trim().max(80).nullable().optional().default(null),
+  avatar_data_url: z.string().max(MAX_COVER_DATA_URL_BYTES).nullable().optional().default(null),
   education: PortfolioEducationSchema.default({ final_year: false }),
   skills: z.array(z.string().trim().min(1).max(48)).max(MAX_PORTFOLIO_SKILLS).default([]),
   experiences: z.array(PortfolioExperienceItemSchema).max(MAX_PORTFOLIO_EXPERIENCES).default([]),
@@ -256,6 +257,7 @@ export type RawPortfolioRow = {
   bio?: unknown;
   location?: unknown;
   availability_label?: unknown;
+  avatar_data_url?: unknown;
   education?: unknown;
   skills?: unknown;
   experiences?: unknown;
@@ -326,6 +328,8 @@ export function parsePortfolioRow(row: RawPortfolioRow): PortfolioDraft {
       typeof row.availability_label === "string" && row.availability_label.trim()
         ? row.availability_label.trim().slice(0, 80)
         : null,
+    avatar_data_url:
+      typeof row.avatar_data_url === "string" ? safeCoverDataUrl(row.avatar_data_url) : null,
     education: educationParsed.success ? educationParsed.data : { final_year: false },
     skills,
     experiences,

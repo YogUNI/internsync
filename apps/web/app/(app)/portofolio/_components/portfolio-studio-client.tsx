@@ -2,6 +2,7 @@
 
 import {
   Briefcase,
+  Camera,
   Check,
   Copy,
   Eye,
@@ -9,6 +10,7 @@ import {
   FolderKanban,
   Globe,
   Lock,
+  Maximize2,
   Monitor,
   Palette,
   Plus,
@@ -21,7 +23,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { PortfolioRenderer } from "@/components/portfolio/portfolio-renderer";
 import { Button } from "@/components/ui/button";
@@ -33,6 +35,7 @@ import {
   buildPortfolioFromProfile,
   MAX_PORTFOLIO_EXPERIENCES,
   MAX_PORTFOLIO_SKILLS,
+  PORTFOLIO_TEMPLATES,
   resolvePortfolioAccent,
   resolvePortfolioTemplate,
   sanitizePublicPortfolio,
@@ -43,6 +46,7 @@ import {
   type PortfolioProfileSource,
   type PortfolioTemplateId,
 } from "@/lib/portfolio";
+import { compressAvatarLocally, CoverImageError } from "@/lib/portfolio/image-compress";
 import { parseCvText } from "@/lib/profile/cv-parser";
 import { CvPdfError, extractPdfTextLocally } from "@/lib/profile/extract-pdf";
 import { createClient } from "@/lib/supabase/client";
@@ -86,6 +90,7 @@ export function PortfolioStudioClient({
   const [activeTab, setActiveTab] = useState<EditorTabId>("tema");
   const [mobilePane, setMobilePane] = useState<"editor" | "preview">("editor");
   const [previewViewport, setPreviewViewport] = useState<"desktop" | "mobile">("desktop");
+  const [fullscreenOpen, setFullscreenOpen] = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [savedRecord, setSavedRecord] = useState(hasExistingRecord);
@@ -93,8 +98,19 @@ export function PortfolioStudioClient({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [cvBusy, setCvBusy] = useState(false);
   const [cvMessage, setCvMessage] = useState<string | null>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
   const [skillInput, setSkillInput] = useState("");
   const [copiedSlug, setCopiedSlug] = useState(false);
+
+  useEffect(() => {
+    if (!fullscreenOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setFullscreenOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [fullscreenOpen]);
 
   const isGuest = !userMeta.userId;
 
@@ -195,6 +211,23 @@ export function PortfolioStudioClient({
     setSkillInput("");
   };
 
+  const handleAvatarUpload = async (file: File | null) => {
+    if (!file) return;
+    setAvatarBusy(true);
+    setAvatarError(null);
+    try {
+      const dataUrl = await compressAvatarLocally(file);
+      patchDraft((prev) => ({ ...prev, avatar_data_url: dataUrl }));
+      show("Foto profil dipasang secara lokal di pratinjau.");
+    } catch (err) {
+      const message =
+        err instanceof CoverImageError ? err.message : "Foto profil gagal diproses di browser.";
+      setAvatarError(message);
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
   const handleSave = async () => {
     if (isGuest || !userMeta.userId) {
       show("Masuk dulu agar draf portofolio dan alamat /p/<namamu> tersimpan aman.");
@@ -222,6 +255,7 @@ export function PortfolioStudioClient({
         bio: draft.bio.trim(),
         location: draft.location?.trim() || null,
         availability_label: draft.availability_label?.trim() || null,
+        avatar_data_url: draft.avatar_data_url ?? null,
         education: draft.education as unknown as Json,
         skills: draft.skills,
         experiences: draft.experiences as unknown as Json,
@@ -536,6 +570,72 @@ export function PortfolioStudioClient({
                   maxLength={80}
                 />
               </label>
+
+              {/* Optional Local Portrait Upload */}
+              <div className="flex flex-col gap-2 rounded-[16px] border border-line bg-cloud/30 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    {draft.avatar_data_url ? (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={draft.avatar_data_url}
+                        alt="Pratinjau foto profil"
+                        className="size-11 rounded-full border border-line-strong object-cover object-top"
+                      />
+                    ) : (
+                      <span className="flex size-11 items-center justify-center rounded-full border border-line bg-white text-action">
+                        <Camera className="size-4" aria-hidden="true" />
+                      </span>
+                    )}
+                    <div>
+                      <p className="font-body text-xs font-semibold text-navy">
+                        Foto profil portofolio (opsional)
+                      </p>
+                      <p className="font-body text-[11px] text-ink-muted">
+                        Dikompresi lokal di browser. Kosongkan jika ingin memakai monogram studio.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <label className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-pill border border-line-strong bg-white px-3.5 font-body text-xs font-semibold text-navy hover:bg-cloud">
+                      <span>
+                        {avatarBusy
+                          ? "Memproses..."
+                          : draft.avatar_data_url
+                            ? "Ganti foto"
+                            : "Unggah foto"}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        aria-label="Unggah foto profil portofolio"
+                        className="sr-only"
+                        disabled={avatarBusy}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0] ?? null;
+                          void handleAvatarUpload(file);
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                    {draft.avatar_data_url ? (
+                      <button
+                        type="button"
+                        onClick={() => patchDraft((prev) => ({ ...prev, avatar_data_url: null }))}
+                        className="inline-flex min-h-10 items-center gap-1 rounded-pill border border-line bg-white px-3 font-body text-xs text-danger hover:bg-danger-bg"
+                      >
+                        <X className="size-3.5" aria-hidden="true" />
+                        Hapus
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+                {avatarError ? (
+                  <p className="font-body text-xs text-danger" role="alert">
+                    {avatarError}
+                  </p>
+                ) : null}
+              </div>
 
               <label className="flex flex-col gap-1">
                 <span className="font-body text-xs font-semibold text-navy">
@@ -1048,7 +1148,7 @@ export function PortfolioStudioClient({
         {/* RIGHT PANE: Sticky Live Split Preview Stage */}
         <div
           className={cn(
-            "flex flex-col gap-3 xl:sticky xl:top-4",
+            "flex min-w-0 flex-col gap-3 xl:sticky xl:top-4",
             mobilePane === "editor" ? "hidden xl:flex" : "flex",
           )}
         >
@@ -1063,36 +1163,48 @@ export function PortfolioStudioClient({
               </span>
             </div>
 
-            <div className="flex items-center gap-1 rounded-[10px] border border-line bg-cloud/40 p-1">
+            <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1 rounded-[10px] border border-line bg-cloud/40 p-1">
+                <button
+                  type="button"
+                  onClick={() => setPreviewViewport("desktop")}
+                  aria-pressed={previewViewport === "desktop"}
+                  aria-label="Pratinjau ukuran desktop"
+                  className={cn(
+                    "inline-flex min-h-9 items-center gap-1.5 rounded-[8px] px-2.5 font-body text-xs font-semibold transition-colors",
+                    previewViewport === "desktop"
+                      ? "bg-white text-navy shadow-card"
+                      : "text-ink-muted hover:text-navy",
+                  )}
+                >
+                  <Monitor className="size-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Desktop</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewViewport("mobile")}
+                  aria-pressed={previewViewport === "mobile"}
+                  aria-label="Pratinjau ukuran ponsel"
+                  className={cn(
+                    "inline-flex min-h-9 items-center gap-1.5 rounded-[8px] px-2.5 font-body text-xs font-semibold transition-colors",
+                    previewViewport === "mobile"
+                      ? "bg-white text-navy shadow-card"
+                      : "text-ink-muted hover:text-navy",
+                  )}
+                >
+                  <Smartphone className="size-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Ponsel</span>
+                </button>
+              </div>
+
               <button
                 type="button"
-                onClick={() => setPreviewViewport("desktop")}
-                aria-pressed={previewViewport === "desktop"}
-                aria-label="Pratinjau ukuran desktop"
-                className={cn(
-                  "inline-flex min-h-9 items-center gap-1.5 rounded-[8px] px-2.5 font-body text-xs font-semibold transition-colors",
-                  previewViewport === "desktop"
-                    ? "bg-white text-navy shadow-card"
-                    : "text-ink-muted hover:text-navy",
-                )}
+                onClick={() => setFullscreenOpen(true)}
+                aria-label="Buka pratinjau layar penuh"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-[10px] border border-line bg-white px-3 font-body text-xs font-semibold text-navy transition-colors hover:bg-cloud"
               >
-                <Monitor className="size-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Desktop</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setPreviewViewport("mobile")}
-                aria-pressed={previewViewport === "mobile"}
-                aria-label="Pratinjau ukuran ponsel"
-                className={cn(
-                  "inline-flex min-h-9 items-center gap-1.5 rounded-[8px] px-2.5 font-body text-xs font-semibold transition-colors",
-                  previewViewport === "mobile"
-                    ? "bg-white text-navy shadow-card"
-                    : "text-ink-muted hover:text-navy",
-                )}
-              >
-                <Smartphone className="size-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Ponsel</span>
+                <Maximize2 className="size-3.5 text-action" aria-hidden="true" />
+                <span className="hidden sm:inline">Layar penuh</span>
               </button>
             </div>
           </div>
@@ -1131,6 +1243,85 @@ export function PortfolioStudioClient({
           </p>
         </div>
       </div>
+      {/* Fullscreen 100% Website Live Preview Overlay */}
+      {fullscreenOpen ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pratinjau layar penuh portofolio"
+          className="fixed inset-0 z-50 flex flex-col bg-navy/95"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 bg-navy px-4 py-3 text-white sm:px-6">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-xs text-sky">/p/{publicPreview.slug}</span>
+              <div className="flex flex-wrap items-center gap-1 rounded-pill border border-white/15 bg-navy-2 p-1">
+                {PORTFOLIO_TEMPLATES.map((tpl) => {
+                  const selected = tpl.id === activeTemplate.id;
+                  return (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() =>
+                        patchDraft((prev) => ({
+                          ...prev,
+                          template_id: tpl.id,
+                          accent_theme: tpl.defaultAccent,
+                        }))
+                      }
+                      className={cn(
+                        "min-h-8 rounded-pill px-3 font-body text-xs font-semibold transition-colors",
+                        selected ? "bg-sky text-navy" : "text-cloud hover:text-white",
+                      )}
+                    >
+                      {tpl.name}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="hidden items-center gap-1.5 sm:flex">
+                {activeTemplate.accents.map((preset) => {
+                  const active = preset.id === activeAccent;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() =>
+                        patchDraft((prev) => ({ ...prev, accent_theme: preset.id }))
+                      }
+                      aria-label={`Pilih palet ${preset.label}`}
+                      className={cn(
+                        "pf-canvas flex size-8 items-center justify-center rounded-full border-2 bg-transparent p-0.5 transition-transform hover:scale-105",
+                        active ? "border-sky" : "border-white/25",
+                      )}
+                      data-pf-template={activeTemplate.id}
+                      data-pf-accent={preset.id}
+                    >
+                      <span className="pf-swatch-accent size-full rounded-full" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setFullscreenOpen(false)}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-pill border border-white/20 bg-navy-2 px-4 font-body text-xs font-semibold text-white hover:bg-white/15"
+            >
+              <X className="size-4" aria-hidden="true" />
+              Tutup pratinjau
+            </button>
+          </div>
+
+          <div
+            tabIndex={0}
+            aria-label="Kanvas pratinjau layar penuh"
+            className="flex-1 overflow-y-auto bg-white"
+          >
+            <PortfolioRenderer portfolio={publicPreview} />
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
