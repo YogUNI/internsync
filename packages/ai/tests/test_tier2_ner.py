@@ -124,3 +124,73 @@ async def test_pipeline_uses_tier2_ner_and_stamps_version() -> None:
 def test_load_ner_model_returns_none_when_unset() -> None:
     assert load_ner_model(None) is None
     assert load_ner_model("") is None
+
+
+def test_align_tokens_to_text_and_v1_sliding_windows() -> None:
+    from internsync_ai.tier2_ner.onnx_runner import _align_tokens_to_text, _encode_windows
+
+    text = "Lowongan Magang UI/UX Designer di PT Nusantara Digital (Jakarta)."
+    tokens = [
+        "[CLS]",
+        "lowongan",
+        "magang",
+        "ui",
+        "/",
+        "u",
+        "##x",
+        "designer",
+        "di",
+        "pt",
+        "nusantara",
+        "digital",
+        "(",
+        "jakarta",
+        ")",
+        ".",
+        "[SEP]",
+    ]
+    offsets = _align_tokens_to_text(text, tokens)
+    assert offsets[0] == (0, 0)
+    assert offsets[-1] == (0, 0)
+    assert text[offsets[3][0] : offsets[6][1]] == "UI/UX"
+    assert text[offsets[9][0] : offsets[11][1]] == "PT Nusantara Digital"
+    assert text[offsets[13][0] : offsets[13][1]] == "Jakarta"
+
+    class _FakeEnc:
+        def __init__(self, ids: list[int]) -> None:
+            self.ids = ids
+
+    class _FakeV1Tok:
+        _vocab = [
+            "lowongan",
+            "magang",
+            "ui",
+            "/",
+            "u",
+            "##x",
+            "designer",
+            "di",
+            "pt",
+            "nusantara",
+            "digital",
+            "(",
+            "jakarta",
+            ")",
+            ".",
+        ]
+
+        def encode(self, _text: str, add_special_tokens: bool = True) -> _FakeEnc:
+            assert add_special_tokens is False
+            return _FakeEnc(list(range(10, 10 + len(self._vocab))))
+
+        def id_to_token(self, idx: int) -> str:
+            return self._vocab[idx - 10]
+
+        def token_to_id(self, tok: str) -> int | None:
+            return {"[CLS]": 2, "[SEP]": 3}.get(tok)
+
+    windows = _encode_windows(_FakeV1Tok(), text, is_v0=False, max_length=10, stride=2)
+    assert len(windows) >= 2
+    assert windows[0].ids[0] == 2 and windows[0].ids[-1] == 3
+    assert windows[0].offsets[0] == (0, 0) and windows[0].offsets[-1] == (0, 0)
+    assert text[windows[-1].offsets[-4][0] : windows[-1].offsets[-4][1]] == "Jakarta"

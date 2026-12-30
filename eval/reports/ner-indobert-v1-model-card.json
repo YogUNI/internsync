@@ -1,0 +1,55 @@
+{
+  "model_name": "indobenchmark/indobert-base-p1",
+  "max_epochs": 25,
+  "early_stopping_patience": 4,
+  "dataloader_num_workers": 0,
+  "best_seed": 1337,
+  "best_f1": 0.6033834586466165,
+  "mean_f1": 0.5828,
+  "runs": [
+    {
+      "seed": 42,
+      "checkpoint": "ml/artifacts/ner_indobert/seed-42/best",
+      "eval_f1": 0.5584518167456556,
+      "eval_precision": 0.4531083101901303,
+      "eval_recall": 0.7276157804459691,
+      "stopped_epoch": 18.0
+    },
+    {
+      "seed": 1337,
+      "checkpoint": "ml/artifacts/ner_indobert/seed-1337/best",
+      "eval_f1": 0.6033834586466165,
+      "eval_precision": 0.4956982131039047,
+      "eval_recall": 0.7708404802744425,
+      "stopped_epoch": 25.0
+    },
+    {
+      "seed": 2026,
+      "checkpoint": "ml/artifacts/ner_indobert/seed-2026/best",
+      "eval_f1": 0.5866701791359326,
+      "eval_precision": 0.4761599315800727,
+      "eval_recall": 0.7639794168096055,
+      "stopped_epoch": 22.0
+    }
+  ],
+  "hardware_spec": {
+    "os": "Windows 11 (10.0.26300)",
+    "machine": "AMD64",
+    "python": "3.13.5",
+    "cpu_processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "cpu_logical_cores": 16,
+    "ram_total_gb": 15.73,
+    "ram_available_gb": 2.46,
+    "cpu_physical_cores": 10,
+    "disk_free_gb": 16.41,
+    "torch_version": "2.6.0+cu124",
+    "cuda_available": true,
+    "cuda_version": "12.4",
+    "gpu_name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "gpu_vram_total_gb": 8.0,
+    "gpu_vram_free_gb": 5.3,
+    "gpu_compute_capability": "8.9",
+    "bf16_supported": true,
+    "nvidia_smi": "NVIDIA GeForce RTX 4060 Laptop GPU, 8188 MiB, 6108 MiB, 573.22"
+  }
+}

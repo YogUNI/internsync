@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import math
 import os
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,137 @@ from internsync_ai.models import Field
 
 from .decoder import DEFAULT_MIN_CONFIDENCE, decode_bio_tags, spans_to_fields
 from .labels import ID2LABEL
+
+_SPECIAL_TOKENS = frozenset({"[CLS]", "[SEP]", "[PAD]", "<s>", "</s>", "<pad>"})
+_UNK_TOKENS = frozenset({"[UNK]", "<unk>"})
+
+
+@dataclass(frozen=True)
+class _TokenWindow:
+    ids: list[int]
+    attention_mask: list[int]
+    type_ids: list[int]
+    offsets: list[tuple[int, int]]
+
+
+def _align_tokens_to_text(text: str, tokens: list[str]) -> list[tuple[int, int]]:
+    """Reconstruct exact character `(start, end)` offsets for `tokenizers` 1.x outputs."""
+    lowered = text.lower()
+    text_len = len(lowered)
+    offsets: list[tuple[int, int]] = []
+    cursor = 0
+
+    for idx, tok in enumerate(tokens):
+        if tok in _SPECIAL_TOKENS:
+            offsets.append((0, 0))
+            continue
+
+        if tok in _UNK_TOKENS:
+            while cursor < text_len and lowered[cursor].isspace():
+                cursor += 1
+            start = cursor
+            # Stop before the next non-special token if it appears nearby
+            next_anchor = text_len
+            for nxt in tokens[idx + 1 :]:
+                if nxt in _SPECIAL_TOKENS or nxt in _UNK_TOKENS:
+                    continue
+                nxt_piece = nxt[2:] if nxt.startswith("##") else nxt
+                pos = lowered.find(nxt_piece.lower(), cursor + 1)
+                if pos != -1:
+                    next_anchor = pos
+                break
+            end = start
+            while end < next_anchor and not lowered[end].isspace():
+                end += 1
+            cursor = max(end, start + 1) if start < text_len else text_len
+            offsets.append((start, end) if end > start else (0, 0))
+            continue
+
+        piece = tok[2:] if tok.startswith("##") else tok
+        piece_lower = piece.lower()
+        pos = lowered.find(piece_lower, cursor)
+        if pos != -1:
+            end = pos + len(piece_lower)
+            offsets.append((pos, end))
+            cursor = end
+        else:
+            offsets.append((0, 0))
+
+    return offsets
+
+
+def _prepare_ner_tokenizer(raw_tokenizer: Any, max_length: int, stride: int) -> tuple[Any, bool]:
+    """Return `(tokenizer, is_v0)` supporting both `tokenizers` 0.x and 1.x."""
+    if hasattr(raw_tokenizer, "enable_truncation"):
+        raw_tokenizer.enable_truncation(max_length=max_length, stride=stride)
+        return raw_tokenizer, True
+    if hasattr(raw_tokenizer, "compile") and not hasattr(raw_tokenizer, "encode"):
+        return raw_tokenizer.compile(), False
+    return raw_tokenizer, False
+
+
+def _encode_windows(
+    tokenizer: Any,
+    text: str,
+    *,
+    is_v0: bool,
+    max_length: int,
+    stride: int,
+) -> list[_TokenWindow]:
+    """Encode text into sliding token windows with character offsets."""
+    if is_v0:
+        encoding = tokenizer.encode(text)
+        raw_windows = [encoding, *list(getattr(encoding, "overflowing", []) or [])]
+        return [
+            _TokenWindow(
+                ids=list(win.ids),
+                attention_mask=list(win.attention_mask),
+                type_ids=list(getattr(win, "type_ids", [0] * len(win.ids))),
+                offsets=[(int(s), int(e)) for s, e in win.offsets],
+            )
+            for win in raw_windows
+        ]
+
+    # tokenizers 1.x: encode full sequence without truncation, align tokens once,
+    # then build BERT-compatible [CLS] ... [SEP] sliding windows.
+    raw_enc = tokenizer.encode(text, add_special_tokens=False)
+    full_ids = list(raw_enc.ids)
+    full_tokens = [str(tokenizer.id_to_token(i) or "") for i in full_ids]
+    full_offsets = _align_tokens_to_text(text, full_tokens)
+
+    cls_id = tokenizer.token_to_id("[CLS]")
+    sep_id = tokenizer.token_to_id("[SEP]")
+    has_specials = cls_id is not None and sep_id is not None
+    content_cap = max(8, max_length - (2 if has_specials else 0))
+    step = max(1, content_cap - min(stride, content_cap - 1))
+
+    if not full_ids:
+        return []
+
+    windows: list[_TokenWindow] = []
+    start = 0
+    while start < len(full_ids):
+        end = min(len(full_ids), start + content_cap)
+        chunk_ids = full_ids[start:end]
+        chunk_offsets = full_offsets[start:end]
+        if has_specials:
+            ids = [int(cls_id), *chunk_ids, int(sep_id)]
+            offsets = [(0, 0), *chunk_offsets, (0, 0)]
+        else:
+            ids = chunk_ids
+            offsets = chunk_offsets
+        windows.append(
+            _TokenWindow(
+                ids=ids,
+                attention_mask=[1] * len(ids),
+                type_ids=[0] * len(ids),
+                offsets=offsets,
+            )
+        )
+        if end >= len(full_ids):
+            break
+        start += step
+    return windows
 
 
 def _softmax_max(logits_row: list[float]) -> tuple[int, float]:
@@ -82,8 +214,10 @@ class OnnxNerRunner:
             ) from exc
 
         self._np: Any = np
-        self._tokenizer: Any = Tokenizer.from_file(str(tokenizer_path))
-        self._tokenizer.enable_truncation(max_length=self.max_length, stride=self.stride)
+        raw_tokenizer: Any = Tokenizer.from_file(str(tokenizer_path))
+        self._tokenizer, self._is_v0_tokenizer = _prepare_ner_tokenizer(
+            raw_tokenizer, self.max_length, self.stride
+        )
         sess_opts = ort.SessionOptions()
         cpu_count = os.cpu_count() or 2
         sess_opts.intra_op_num_threads = min(4, max(1, cpu_count))
@@ -98,8 +232,13 @@ class OnnxNerRunner:
         if not text.strip():
             return {}
 
-        encoding = self._tokenizer.encode(text)
-        windows = [encoding, *list(getattr(encoding, "overflowing", []) or [])]
+        windows = _encode_windows(
+            self._tokenizer,
+            text,
+            is_v0=self._is_v0_tokenizer,
+            max_length=self.max_length,
+            stride=self.stride,
+        )
 
         all_spans = []
         seen_keys: set[tuple[str, int, int]] = set()
@@ -124,8 +263,7 @@ class OnnxNerRunner:
                 tags.append(self.id2label.get(idx, "O"))
                 scores.append(prob)
 
-            offsets = [(int(s), int(e)) for s, e in win.offsets]
-            for span in decode_bio_tags(text, offsets, tags, scores):
+            for span in decode_bio_tags(text, win.offsets, tags, scores):
                 key = (span.label, span.start, span.end)
                 if key not in seen_keys:
                     seen_keys.add(key)
