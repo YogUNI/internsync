@@ -27,7 +27,6 @@ for _p in (_AI_SRC, _ML_DIR):
         sys.path.insert(0, str(_p))
 
 from hardware_check import collect_hardware_spec  # noqa: E402
-
 from internsync_ai.tier2_ner.labels import BIO_LABELS, ID2LABEL, LABEL2ID  # noqa: E402
 
 
