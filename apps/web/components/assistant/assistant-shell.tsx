@@ -174,7 +174,7 @@ export function AssistantShell() {
       : `fixed right-3 sm:right-5 z-50 ${launcherOffsetClass} flex h-[min(590px,calc(100dvh-8.5rem))] w-[min(400px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[28px] border border-line-strong bg-white shadow-float`;
 
   return (
-    <>
+    <div className="pf-print-hide">
       {/* Full-screen dim backdrop */}
       <AnimatePresence>
         {isOpen && mode === "fullscreen" ? (
@@ -770,6 +770,6 @@ export function AssistantShell() {
           <span className="hidden sm:inline">Asisten</span>
         </motion.button>
       ) : null}
-    </>
+    </div>
   );
 }

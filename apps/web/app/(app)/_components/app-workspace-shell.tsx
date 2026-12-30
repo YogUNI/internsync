@@ -389,13 +389,13 @@ export function AppWorkspaceShell({
   }
 
   return (
-    <div className="flex min-h-dvh w-full bg-cloud/35 lg:h-dvh lg:overflow-hidden">
+    <div className="pf-print-unlock flex min-h-dvh w-full bg-cloud/35 lg:h-dvh lg:overflow-hidden">
       {/* Desktop Viewport-Locked Non-Scrolling Deep Navy Studio Sidebar */}
       <aside
         data-testid="workspace-sidebar"
         aria-label="Menu samping ruang kerja"
         className={cn(
-          "relative z-30 hidden h-full shrink-0 flex-col overflow-visible border-r border-white/10 bg-navy text-white transition-[width] duration-200 motion-reduce:transition-none lg:flex",
+          "pf-print-hide relative z-30 hidden h-full shrink-0 flex-col overflow-visible border-r border-white/10 bg-navy text-white transition-[width] duration-200 motion-reduce:transition-none lg:flex",
           collapsed ? "w-[78px]" : "w-[256px]",
         )}
       >
@@ -543,12 +543,12 @@ export function AppWorkspaceShell({
       <div
         data-testid="workspace-scroll-pane"
         className={cn(
-          "flex min-h-dvh min-w-0 flex-1 flex-col lg:h-full lg:min-h-0 lg:overflow-y-auto",
+          "pf-print-unlock flex min-h-dvh min-w-0 flex-1 flex-col lg:h-full lg:min-h-0 lg:overflow-y-auto",
           contentClassName,
         )}
       >
         {/* Mobile-Only Compact Top Header (< 1024px) */}
-        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-white/95 px-4 backdrop-blur-md sm:px-6 lg:hidden">
+        <header className="pf-print-hide sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-white/95 px-4 backdrop-blur-md sm:px-6 lg:hidden">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
@@ -640,7 +640,7 @@ export function AppWorkspaceShell({
         {children ? (
           <main
             className={cn(
-              "mx-auto w-full max-w-[1140px] flex-1 px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12",
+              "pf-print-main mx-auto w-full max-w-[1140px] flex-1 px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12",
               mainClassName,
             )}
           >
@@ -648,7 +648,9 @@ export function AppWorkspaceShell({
           </main>
         ) : null}
 
-        <AppTabBar />
+        <div className="pf-print-hide">
+          <AppTabBar />
+        </div>
       </div>
 
       {/* Mobile Left Deep Navy Navigation Drawer */}
