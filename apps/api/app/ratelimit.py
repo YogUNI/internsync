@@ -34,6 +34,8 @@ PRACTICE_FINISH_LIMIT = "30/hour"
 FEEDBACK_LIMIT = "30/hour"
 # Conversational Assistant SSE consultation endpoint (MAT-23).
 ASSISTANT_CHAT_LIMIT = "30/hour"
+# Eksplor Magang search & deterministic profile matching (ADR 0016 / G2.2).
+OPPORTUNITIES_LIMIT = "60/hour"
 
 
 def build_limiter(settings: Settings) -> Limiter:

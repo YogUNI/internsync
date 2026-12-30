@@ -202,6 +202,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/opportunities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Opportunities
+         * @description Return curated/community/live opportunities ranked deterministically against user profile.
+         */
+        get: operations["list_opportunities_v1_opportunities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/practice/sessions": {
         parameters: {
             query?: never;
@@ -717,6 +737,119 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** MatchBreakdownOut */
+        MatchBreakdownOut: {
+            /** Score */
+            score: number;
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "sangat_cocok" | "cocok" | "perlu_siapkan" | "jelajahi";
+            /** Reasons */
+            reasons?: string[];
+            /** Matched Skills */
+            matched_skills?: string[];
+            /** Missing Skills */
+            missing_skills?: string[];
+            /**
+             * Major Fit
+             * @default unknown
+             * @enum {string}
+             */
+            major_fit: "exact" | "group" | "open" | "mismatch" | "unknown";
+            /**
+             * Semester Fit
+             * @default unknown
+             * @enum {string}
+             */
+            semester_fit: "ok" | "below" | "open" | "unknown";
+            /**
+             * Gpa Fit
+             * @default unknown
+             * @enum {string}
+             */
+            gpa_fit: "ok" | "below" | "open" | "unknown";
+        };
+        /** OpportunitiesResponse */
+        OpportunitiesResponse: {
+            /** Items */
+            items?: components["schemas"]["OpportunityItemOut"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /** Radar Links */
+            radar_links?: components["schemas"]["RadarLinkOut"][];
+            /** Sources Used */
+            sources_used?: string[];
+            /**
+             * Google Cse Active
+             * @default false
+             */
+            google_cse_active: boolean;
+            /**
+             * Profile Applied
+             * @default false
+             */
+            profile_applied: boolean;
+            /**
+             * From Cache
+             * @default false
+             */
+            from_cache: boolean;
+        };
+        /** OpportunityItemOut */
+        OpportunityItemOut: {
+            /** Id */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /** Domain */
+            domain: string;
+            /** Location */
+            location: string;
+            /** Work Mode */
+            work_mode: string;
+            /** Program Type */
+            program_type: string;
+            /** Min Semester */
+            min_semester?: number | null;
+            /** Min Gpa */
+            min_gpa?: number | null;
+            /** Duration Months */
+            duration_months?: number | null;
+            /** Majors */
+            majors?: string[];
+            /** Skills */
+            skills?: string[];
+            /** Required Documents */
+            required_documents?: string[];
+            /** Deadline */
+            deadline?: string | null;
+            /** Source Platform */
+            source_platform: string;
+            /** Source Url */
+            source_url?: string | null;
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "curated" | "community_optin" | "google_cse";
+            /** Description */
+            description: string;
+            match?: components["schemas"]["MatchBreakdownOut"] | null;
+            /**
+             * Keyword Score
+             * @default 0
+             */
+            keyword_score: number;
+        };
         /**
          * PersonaInfo
          * @description Metadata returned to the client when starting a practice session.
@@ -797,6 +930,20 @@ export interface components {
             /** Transcript */
             transcript: string;
             metrics?: components["schemas"]["TurnMetrics"];
+        };
+        /** RadarLinkOut */
+        RadarLinkOut: {
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "instagram" | "tiktok" | "x" | "linkedin" | "glints" | "dealls";
+            /** Label */
+            label: string;
+            /** Query */
+            query: string;
+            /** Url */
+            url: string;
         };
         /** SkillBreakdownOut */
         SkillBreakdownOut: {
@@ -1523,6 +1670,52 @@ export interface operations {
             };
             /** @description internal_error */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_opportunities_v1_opportunities_get: {
+        parameters: {
+            query?: {
+                /** @description Kata kunci pencarian */
+                q?: string;
+                domain?: string | null;
+                work_mode?: string | null;
+                source_type?: string | null;
+                include_live?: boolean;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Daftar lowongan terurut deterministik + tautan Radar Sosmed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpportunitiesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description rate_limited */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

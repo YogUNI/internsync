@@ -30,6 +30,7 @@ from app.middleware import (
     RequestIdMiddleware,
     SecurityHeadersMiddleware,
 )
+from app.opportunities_service import OpportunitiesService
 from app.plan_service import PlanService
 from app.practice_service import PracticeService
 from app.providers import (
@@ -77,6 +78,8 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         usage=usage,
         router_model=assistant_router,
     )
+    opportunities_service = OpportunitiesService(settings=settings, admin=admin)
+    app.state.opportunities_service = opportunities_service
     app.state.admin = admin
     app.state.idempotency_store = IdempotencyStore()
     sender: EmailSender | None = None
@@ -100,6 +103,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        await _aclose(opportunities_service)
         await _aclose(client)
         await _aclose(usage)
         await _aclose(admin)
