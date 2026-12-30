@@ -631,8 +631,8 @@ Seluruh dataset eksternal di bawah ini hanya digunakan untuk **pengayaan kamus s
 - [ ] **Golden Set 100–150 lowongan publik nyata** (`docs/annotation-guide.md` + `eval/inter_annotator.py`, κ ≥ 0,70, 0 pra-label LLM, kunci ulang `GOLDEN.sha256` + ADR, pisahkan `smoke.jsonl` vs `golden.jsonl`).
 - [ ] **Validasi Mesin Kelayakan oleh 2 pakar** (`eval/eligibility_eval.py`, 50–100 pasangan).
 - [ ] **Benchmark 30–50 Poster Magang Nyata** (`eval/poster_eval.py`).
-- [ ] **Pelatihan IndoBERT NER di GPU Lokal RTX 4060** (`ml/01_train_ner_indobert_rtx4060.ipynb` pada 500–1.000+ lowongan latih bebas irisan organisasi → ONNX INT8 → ablasi `rules,ner,llm` vs `rules,llm`).
-- [ ] **Pelatihan & Ablasi Otak Asisten NLP di GPU Lokal RTX 4060** (`ml/02_train_assistant_nlp_rtx4060.ipynb`, Tier A vs Tier B vs Tier C IndoBERTweet, 3 seed, kalibrasi `τ`, lapor kurva loss & metrik held-out).
+- [x] **Pelatihan IndoBERT NER di GPU Lokal RTX 4060** (`ml/01_train_ner_indobert_rtx4060.ipynb` pada 2.200 lowongan hybrid bebas irisan organisasi → ONNX INT8 `124,63 MB` → ablasi jujur terarsip di `eval/reports/ner-indobert-ablation-rtx4060.md`: `rules+ner` v2 `company F1=0.8235` `P=1.00`, `location F1=0.7407` `P=0.91`, `overall_f1=0.7540` `+2,57%`, `halluc=0,00%`, `P50=46,73 ms / P95=89,52 ms`, biaya `$0,00`).
+- [x] **Pelatihan & Ablasi Otak Asisten NLP di GPU Lokal RTX 4060** (`ml/02_train_assistant_nlp_rtx4060.ipynb`, Tier A vs Tier B vs Tier C IndoBERTweet v2 14 kelas `n=1.538`, 3 seed `mean=0.9962 ± 0.0033`, ONNX INT8 `106,21 MB` → arsip `eval/reports/assistant-ablation-rtx4060-v2.md`).
 - [ ] **Korpus Bahasa Gaul Mahasiswa & Held-Out Test Set Asisten NLP (`MAT-17`)** (kumpulkan ≥ 300 ujaran asli dari mahasiswa berbeda yang tidak melihat data latih — termasuk singkatan, typo, campur ID-EN, & contoh `out_of_scope` — kunci `eval/golden/ASSISTANT.sha256` untuk benchmark bebas overfitting).
 - [ ] **Uji Pengguna 30–50 Mahasiswa + Pembanding Chatbot Umum** (`docs/11` A1: waktu, kesalahan, skor SUS) + **Survei ≥ 100 mahasiswa** → arsip `evidence/`.
 

@@ -27,6 +27,7 @@ for _p in (_AI_SRC, _ML_DIR):
         sys.path.insert(0, str(_p))
 
 from hardware_check import collect_hardware_spec  # noqa: E402
+
 from internsync_ai.tier2_ner.labels import BIO_LABELS, ID2LABEL, LABEL2ID  # noqa: E402
 
 
@@ -97,6 +98,9 @@ def train_single_seed(
     patience: int,
     num_workers: int,
     allow_bf16: bool,
+    label_smoothing: float = 0.05,
+    weight_decay: float = 0.03,
+    metric_for_best: str = "eval_loss",
 ) -> dict[str, Any]:
     """Run one seeded Hugging Face Trainer fine-tuning job and return validation metrics."""
     import numpy as np  # type: ignore[import-not-found]
@@ -199,6 +203,7 @@ def train_single_seed(
     seed_dir = out_dir / f"seed-{seed}"
     use_bf16 = bool(allow_bf16 and torch.cuda.is_available() and torch.cuda.is_bf16_supported())
     use_fp16 = bool(torch.cuda.is_available() and not use_bf16)
+    greater_is_better = metric_for_best != "eval_loss"
     training_args = TrainingArguments(
         output_dir=str(seed_dir),
         eval_strategy="epoch",
@@ -211,10 +216,11 @@ def train_single_seed(
         per_device_eval_batch_size=batch_size,
         gradient_accumulation_steps=grad_accum,
         num_train_epochs=epochs,
-        weight_decay=0.01,
+        weight_decay=weight_decay,
+        label_smoothing_factor=label_smoothing,
         load_best_model_at_end=True,
-        metric_for_best_model="f1",
-        greater_is_better=True,
+        metric_for_best_model=metric_for_best,
+        greater_is_better=greater_is_better,
         save_total_limit=1,
         save_only_model=True,
         seed=seed,
@@ -268,6 +274,7 @@ def train_single_seed(
     return {
         "seed": seed,
         "checkpoint": str(best_seed_dir),
+        "eval_loss": float(eval_res.get("eval_loss", 0.0)),
         "eval_f1": float(eval_res.get("eval_f1", 0.0)),
         "eval_precision": float(eval_res.get("eval_precision", 0.0)),
         "eval_recall": float(eval_res.get("eval_recall", 0.0)),
@@ -288,10 +295,18 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--epochs", type=int, default=25)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--grad-accum", type=int, default=2)
-    parser.add_argument("--lr", type=float, default=3e-5)
+    parser.add_argument("--lr", type=float, default=2.5e-5)
     parser.add_argument("--max-length", type=int, default=384)
     parser.add_argument("--stride", type=int, default=128)
-    parser.add_argument("--patience", type=int, default=4)
+    parser.add_argument("--patience", type=int, default=3)
+    parser.add_argument("--label-smoothing", type=float, default=0.05)
+    parser.add_argument("--weight-decay", type=float, default=0.03)
+    parser.add_argument(
+        "--metric-for-best",
+        type=str,
+        default="eval_loss",
+        choices=("eval_loss", "f1"),
+    )
     parser.add_argument("--num-workers", type=int, default=0)
     parser.add_argument("--no-bf16", action="store_true")
     return parser
@@ -319,12 +334,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             patience=args.patience,
             num_workers=args.num_workers,
             allow_bf16=not args.no_bf16,
+            label_smoothing=args.label_smoothing,
+            weight_decay=args.weight_decay,
+            metric_for_best=args.metric_for_best,
         )
         history_by_seed[str(seed)] = result.pop("log_history", [])
         runs.append(result)
         print(
-            f"seed={seed}: F1={result['eval_f1']:.4f} "
-            f"P={result['eval_precision']:.4f} R={result['eval_recall']:.4f}"
+            f"seed={seed}: ValLoss={result['eval_loss']:.4f} F1={result['eval_f1']:.4f} "
+            f"P={result['eval_precision']:.4f} R={result['eval_recall']:.4f} "
+            f"(stopped@{result['stopped_epoch']})"
         )
 
     _plot_ner_loss_curves(history_by_seed, args.out_dir / "loss_curves.png")
@@ -342,9 +361,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         "model_name": args.model_name,
         "max_epochs": args.epochs,
         "early_stopping_patience": args.patience,
+        "metric_for_best_model": args.metric_for_best,
+        "label_smoothing_factor": args.label_smoothing,
+        "weight_decay": args.weight_decay,
+        "learning_rate": args.lr,
         "dataloader_num_workers": args.num_workers,
         "best_seed": best_run["seed"],
         "best_f1": best_run["eval_f1"],
+        "best_val_loss": best_run["eval_loss"],
         "mean_f1": round(sum(float(r["eval_f1"]) for r in runs) / len(runs), 4),
         "runs": [{k: v for k, v in r.items() if k != "report"} for r in runs],
         "hardware_spec": collect_hardware_spec(),

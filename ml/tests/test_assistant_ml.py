@@ -220,7 +220,10 @@ def test_hardware_check_returns_reproducible_schema(tmp_path: Path) -> None:
 def test_train_ner_cli_defaults_follow_rtx4060_anti_overfit_rules() -> None:
     args = build_arg_parser().parse_args(["--data-dir", "d", "--out-dir", "o"])
     assert args.epochs == 25
-    assert args.patience == 4
+    assert 3 <= args.patience <= 4
+    assert args.metric_for_best == "eval_loss"
+    assert args.label_smoothing == pytest.approx(0.05)
+    assert args.weight_decay == pytest.approx(0.03)
     assert args.seeds == [42, 1337, 2026]
     assert args.num_workers == 0
     assert args.grad_accum == 2
@@ -265,9 +268,14 @@ def test_rtx4060_notebooks_are_valid_python_and_follow_3_rules(
     assert "print_hardware_report" in cell1_src
 
     if is_training:
-        # Rule 2: max_epochs=25, patience=4, num_workers=0, 3 seeds 42/1337/2026
+        # Rule 2: max_epochs=25, patience=3..4, num_workers=0, 3 seeds 42/1337/2026
         assert "MAX_EPOCHS = 25" in joined_code
-        assert "EARLY_STOPPING_PATIENCE = 4" in joined_code
+        assert (
+            "EARLY_STOPPING_PATIENCE = 3" in joined_code
+            or "EARLY_STOPPING_PATIENCE = 4" in joined_code
+        )
         assert "DATALOADER_NUM_WORKERS = 0" in joined_code
         for seed_str in ("42", "1337", "2026"):
             assert seed_str in joined_code
+        if nb_name == "01_train_ner_indobert_rtx4060.ipynb":
+            assert "train_ner_main(" in joined_code
