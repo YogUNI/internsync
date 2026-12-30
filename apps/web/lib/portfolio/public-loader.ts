@@ -17,7 +17,7 @@ import { sanitizePublicPortfolio, type PublicPortfolioView } from "./auto-fill";
 import { parsePortfolioRow, validatePortfolioSlug } from "./schema";
 
 const PUBLIC_PORTFOLIO_COLUMNS =
-  "slug, template_id, accent_theme, is_published, display_name, headline, bio, location, availability_label, avatar_data_url, education, skills, experiences, projects, public_contacts, privacy_flags";
+  "slug, template_id, accent_theme, is_published, display_name, headline, bio, location, availability_label, avatar_data_url, education, skills, experiences, projects, public_contacts, privacy_flags, layout_config, custom_blocks";
 
 export async function loadPublishedPortfolioBySlug(
   rawSlug: string,

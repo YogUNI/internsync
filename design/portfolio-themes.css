@@ -350,6 +350,58 @@
 }
 
 /* ==========================================================================
+   MODULAR FONT PAIRINGS & CORNER TOKENS (docs/17 / G3.4A)
+   Higher specificity than `[data-pf-template]` defaults so student overrides
+   from Studio Customizer or Chatbot Co-Designer always win cleanly.
+   ========================================================================== */
+.pf-canvas[data-pf-template][data-pf-font="editorial-serif"],
+.pf-canvas[data-pf-font="editorial-serif"] {
+  --pf-font-display: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
+  --pf-font-serif: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
+  --pf-font-body: var(--font-public-sans), system-ui, sans-serif;
+}
+
+.pf-canvas[data-pf-template][data-pf-font="modern-geometric"],
+.pf-canvas[data-pf-font="modern-geometric"] {
+  --pf-font-display: var(--font-sora), system-ui, sans-serif;
+  --pf-font-body: var(--font-public-sans), system-ui, sans-serif;
+}
+
+.pf-canvas[data-pf-template][data-pf-font="warm-creative"],
+.pf-canvas[data-pf-font="warm-creative"] {
+  --pf-font-display: var(--font-fraunces), Georgia, "Times New Roman", serif;
+  --pf-font-serif: var(--font-fraunces), Georgia, "Times New Roman", serif;
+  --pf-font-body: var(--font-plus-jakarta-sans), system-ui, sans-serif;
+}
+
+.pf-canvas[data-pf-template][data-pf-font="tech-mono"],
+.pf-canvas[data-pf-font="tech-mono"] {
+  --pf-font-display: var(--font-sora), system-ui, sans-serif;
+  --pf-font-body: var(--font-plex-mono), ui-monospace, monospace;
+}
+
+.pf-canvas[data-pf-template][data-pf-corner="sharp"],
+.pf-canvas[data-pf-corner="sharp"] {
+  --pf-radius-card: 6px;
+  --pf-radius-media: 4px;
+  --pf-radius-pill: 4px;
+}
+
+.pf-canvas[data-pf-template][data-pf-corner="balanced"],
+.pf-canvas[data-pf-corner="balanced"] {
+  --pf-radius-card: 18px;
+  --pf-radius-media: 14px;
+  --pf-radius-pill: 999px;
+}
+
+.pf-canvas[data-pf-template][data-pf-corner="soft"],
+.pf-canvas[data-pf-corner="soft"] {
+  --pf-radius-card: 26px;
+  --pf-radius-media: 22px;
+  --pf-radius-pill: 999px;
+}
+
+/* ==========================================================================
    SIGNATURE SHAPE, SPOTLIGHT, GLASS & MARQUEE UTILITIES
    ========================================================================== */
 .pf-hero-spotlight {

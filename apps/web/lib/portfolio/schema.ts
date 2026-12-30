@@ -6,6 +6,16 @@
 import { z } from "zod";
 
 import {
+  getDefaultLayoutConfig,
+  MAX_COVER_DATA_URL_BYTES,
+  parseCustomBlocks,
+  PortfolioCustomBlockSchema,
+  PortfolioLayoutConfigSchema,
+  resolveLayoutConfig,
+  safeCoverDataUrl,
+  safePortfolioUrl,
+} from "./layout";
+import {
   PORTFOLIO_ACCENT_IDS,
   PORTFOLIO_TEMPLATE_IDS,
   resolvePortfolioAccent,
@@ -14,11 +24,12 @@ import {
   type PortfolioTemplateId,
 } from "./themes";
 
+export { MAX_COVER_DATA_URL_BYTES, safeCoverDataUrl, safePortfolioUrl };
+
 export const MAX_PORTFOLIO_PROJECTS = 6;
 export const MAX_PORTFOLIO_EXPERIENCES = 8;
 export const MAX_PORTFOLIO_SKILLS = 24;
 export const MAX_PROJECT_LINKS = 3;
-export const MAX_COVER_DATA_URL_BYTES = 450_000;
 
 /**
  * Reserved route segments blocked from becoming `/p/[slug]` handles.
@@ -48,8 +59,6 @@ export const RESERVED_PORTFOLIO_SLUGS = new Set<string>([
 ]);
 
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{2,38}[a-z0-9]$/;
-const SAFE_DATA_IMAGE_RE = /^data:image\/(?:webp|jpeg|jpg|png);base64,[A-Za-z0-9+/=]+$/i;
-const BARE_HOST_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9-]+)+(?:\/[^\s]*)?$/i;
 
 export type PortfolioPrivacyFlags = {
   show_gpa: boolean;
@@ -148,6 +157,10 @@ export const PortfolioDraftSchema = z.object({
     instagram: "",
   }),
   privacy_flags: PortfolioPrivacyFlagsSchema.default(DEFAULT_PRIVACY_FLAGS),
+  layout_config: PortfolioLayoutConfigSchema.default(() =>
+    getDefaultLayoutConfig("editorial-atelier"),
+  ),
+  custom_blocks: z.array(PortfolioCustomBlockSchema).default([]),
 });
 
 export type PortfolioDraft = z.infer<typeof PortfolioDraftSchema>;
@@ -211,42 +224,6 @@ export function validatePortfolioSlug(raw: string): SlugValidationResult {
   return { valid: true, slug };
 }
 
-/**
- * Validates external URLs for public portfolio links.
- * Blocks `javascript:`, `data:`, `vbscript:`, and invalid hosts.
- */
-export function safePortfolioUrl(raw: string | null | undefined): string | null {
-  if (!raw) return null;
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-
-  const candidate =
-    !/^[a-z][a-z0-9+.-]*:/i.test(trimmed) && BARE_HOST_RE.test(trimmed)
-      ? `https://${trimmed}`
-      : trimmed;
-
-  try {
-    const parsed = new URL(candidate);
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-      return null;
-    }
-    if (!parsed.hostname || !parsed.hostname.includes(".")) {
-      return null;
-    }
-    return parsed.toString();
-  } catch {
-    return null;
-  }
-}
-
-export function safeCoverDataUrl(raw: string | null | undefined): string | null {
-  if (!raw) return null;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > MAX_COVER_DATA_URL_BYTES) return null;
-  if (!SAFE_DATA_IMAGE_RE.test(trimmed)) return null;
-  return trimmed;
-}
-
 export type RawPortfolioRow = {
   slug?: unknown;
   template_id?: unknown;
@@ -264,6 +241,8 @@ export type RawPortfolioRow = {
   projects?: unknown;
   public_contacts?: unknown;
   privacy_flags?: unknown;
+  layout_config?: unknown;
+  custom_blocks?: unknown;
 };
 
 /**
@@ -312,6 +291,13 @@ export function parsePortfolioRow(row: RawPortfolioRow): PortfolioDraft {
         .slice(0, MAX_PORTFOLIO_SKILLS)
     : [];
 
+  const customBlocks = parseCustomBlocks(row.custom_blocks);
+  const layoutConfig = resolveLayoutConfig(
+    template.id as PortfolioTemplateId,
+    row.layout_config,
+    customBlocks,
+  );
+
   return {
     slug: slugCandidate,
     template_id: template.id as PortfolioTemplateId,
@@ -338,5 +324,7 @@ export function parsePortfolioRow(row: RawPortfolioRow): PortfolioDraft {
       ? contactsParsed.data
       : { email: "", linkedin: "", github: "", behance: "", website: "", instagram: "" },
     privacy_flags: privacyParsed.success ? privacyParsed.data : { ...DEFAULT_PRIVACY_FLAGS },
+    layout_config: layoutConfig,
+    custom_blocks: customBlocks,
   };
 }
