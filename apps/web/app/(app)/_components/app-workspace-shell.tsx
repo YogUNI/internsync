@@ -2,19 +2,20 @@
 
 import {
   ChevronDown,
+  ChevronsUpDown,
   Compass,
   FileSearch,
   FolderKanban,
   HelpCircle,
   Home,
   LayoutGrid,
+  LogIn,
   LogOut,
   Menu,
   Mic,
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
-  Plus,
   ShieldCheck,
   User,
   X,
@@ -111,59 +112,6 @@ const NAV_GROUPS: readonly NavGroup[] = [
   },
 ];
 
-const ROUTE_TITLES: readonly { prefix: string; title: string; subtitle: string }[] = [
-  {
-    prefix: "/beranda",
-    title: "Beranda",
-    subtitle: "Ringkasan persiapan magang dan akses cepat fitur",
-  },
-  {
-    prefix: "/bedah",
-    title: "Bedah Lowongan",
-    subtitle: "Tempel teks, tautan publik, atau poster untuk membaca 17 syarat",
-  },
-  {
-    prefix: "/hasil",
-    title: "Lembar Bedah Lowongan",
-    subtitle: "Periksa syarat hasil bacaan dan kutipan bukti aslinya",
-  },
-  {
-    prefix: "/kelayakan",
-    title: "Cek Kelayakan",
-    subtitle: "Pencocokan syarat deterministik terhadap profilmu",
-  },
-  {
-    prefix: "/papan",
-    title: "Papan Lamaran",
-    subtitle: "Pantau seluruh lamaran, tenggat, dan bandingkan posisi",
-  },
-  {
-    prefix: "/peta",
-    title: "Peta Persiapan",
-    subtitle: "Daftar tugas mundur dari tenggat lamaranmu",
-  },
-  {
-    prefix: "/latihan",
-    title: "Ruang Latihan",
-    subtitle: "Simulasi wawancara magang dan presentasi studi kasus 3D",
-  },
-  {
-    prefix: "/lowongan",
-    title: "Eksplor Magang",
-    subtitle: "Info lowongan magang sesuai profil mahasiswa",
-  },
-  {
-    prefix: "/portofolio",
-    title: "Portofolio",
-    subtitle: "Susun halaman portofolio publik dan ekspor PDF dari profilmu",
-  },
-  {
-    prefix: "/akun",
-    title: "Profil & Akun",
-    subtitle: "Kelola data studi, keterampilan, CV lokal, dan privasi",
-  },
-];
-
 const EASE_MENU: [number, number, number, number] = [0.22, 1, 0.36, 1];
 const SIDEBAR_STORAGE_KEY = "internsync_sidebar_collapsed_v1";
 
@@ -173,17 +121,9 @@ function isRouteActive(pathname: string, prefixes: readonly string[]): boolean {
   );
 }
 
-function routeMetaFor(pathname: string): { title: string; subtitle: string } {
-  const matched = ROUTE_TITLES.find(
-    (entry) =>
-      pathname === entry.prefix || pathname.startsWith(`${entry.prefix}/`),
-  );
-  return (
-    matched ?? {
-      title: "INTERNSYNC",
-      subtitle: "Ruang kerja persiapan magang mahasiswa",
-    }
-  );
+function shortHandleFromEmail(email: string): string {
+  const local = email.split("@")[0] || email;
+  return local.charAt(0).toUpperCase() + local.slice(1);
 }
 
 export type AppWorkspaceShellProps = {
@@ -194,11 +134,10 @@ export type AppWorkspaceShellProps = {
 };
 
 /**
- * Fixed Non-Scrolling Deep Navy Studio Sidebar Workspace Shell (MAT-26B / G1.2).
- * - Desktop (>= 1024px): Fixed viewport-locked Deep Navy sidebar (zero sidebar scrolling,
- *   all nav items + Panduan alur + Profil & Akun visible simultaneously even on 1366x768 laptops);
- *   only the right workspace content scrolls naturally.
- * - Mobile (< 1024px): Top bar with Deep Navy left drawer + 4-item bottom tab bar.
+ * Viewport-Locked Deep Navy Studio Sidebar Workspace Shell (Zero Desktop Top Bar).
+ * - Desktop (>= 1024px): Non-scrolling Deep Navy left sidebar with an integrated
+ *   account popout card at the bottom and zero top bar over the right content pane.
+ * - Mobile (< 1024px): Compact top header with Deep Navy left drawer + 4-tab bottom bar.
  */
 export function AppWorkspaceShell({
   email,
@@ -213,12 +152,16 @@ export function AppWorkspaceShell({
 
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [sidebarMenuOpen, setSidebarMenuOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  const menuContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const sidebarMenuRef = useRef<HTMLDivElement | null>(null);
+  const mobileMenuRef = useRef<HTMLDivElement | null>(null);
 
   function handleReplayTour() {
     setDrawerOpen(false);
+    setSidebarMenuOpen(false);
     if (pathname === "/beranda") {
       dispatchTourStart();
       return;
@@ -228,24 +171,31 @@ export function AppWorkspaceShell({
     router.push("/beranda");
   }
 
-  const meta = routeMetaFor(pathname);
-  const hideBedahCta = pathname === "/bedah" || pathname.startsWith("/bedah/");
-
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!sidebarMenuOpen && !mobileMenuOpen) return;
 
     function handlePointerDown(event: MouseEvent) {
+      const target = event.target as Node;
       if (
-        menuContainerRef.current &&
-        !menuContainerRef.current.contains(event.target as Node)
+        sidebarMenuOpen &&
+        sidebarMenuRef.current &&
+        !sidebarMenuRef.current.contains(target)
       ) {
-        setMenuOpen(false);
+        setSidebarMenuOpen(false);
+      }
+      if (
+        mobileMenuOpen &&
+        mobileMenuRef.current &&
+        !mobileMenuRef.current.contains(target)
+      ) {
+        setMobileMenuOpen(false);
       }
     }
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        setMenuOpen(false);
+        setSidebarMenuOpen(false);
+        setMobileMenuOpen(false);
       }
     }
 
@@ -255,9 +205,10 @@ export function AppWorkspaceShell({
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [menuOpen]);
+  }, [sidebarMenuOpen, mobileMenuOpen]);
 
   function handleToggleCollapse() {
+    setSidebarMenuOpen(false);
     setCollapsed((prev) => {
       const next = !prev;
       try {
@@ -271,13 +222,81 @@ export function AppWorkspaceShell({
 
   async function handleSignOut() {
     setSigningOut(true);
-    setMenuOpen(false);
+    setSidebarMenuOpen(false);
+    setMobileMenuOpen(false);
     setDrawerOpen(false);
     await createClient().auth.signOut({ scope: "local" });
     show("Kamu sudah keluar.");
     triggerRouteTransition();
     router.replace("/");
     router.refresh();
+  }
+
+  function renderAccountMenuItems(closeMenu: () => void) {
+    if (!email) return null;
+    return (
+      <>
+        <div className="mb-1.5 flex items-center gap-3 rounded-xl bg-cloud/65 px-3 py-2.5">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-pill bg-navy font-head text-sm font-bold text-white">
+            {email.slice(0, 1).toUpperCase()}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-body text-xs font-semibold text-navy">
+              {email}
+            </p>
+            <p className="font-mono text-xs text-ink-muted">Akun mahasiswa</p>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-0.5">
+          <Link
+            role="menuitem"
+            href="/akun#ringkasan-profil"
+            onClick={closeMenu}
+            className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 font-body text-sm font-medium text-navy transition-colors hover:bg-cloud"
+          >
+            <User className="size-4 shrink-0 text-action" aria-hidden="true" />
+            Lihat profil
+          </Link>
+
+          <Link
+            role="menuitem"
+            href="/akun#edit-profil"
+            onClick={closeMenu}
+            className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 font-body text-sm font-medium text-navy transition-colors hover:bg-cloud"
+          >
+            <Pencil className="size-4 shrink-0 text-action" aria-hidden="true" />
+            Edit profil
+          </Link>
+
+          <Link
+            role="menuitem"
+            href="/akun#keamanan-privasi"
+            onClick={closeMenu}
+            className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 font-body text-sm font-medium text-navy transition-colors hover:bg-cloud"
+          >
+            <ShieldCheck
+              className="size-4 shrink-0 text-action"
+              aria-hidden="true"
+            />
+            Keamanan & privasi
+          </Link>
+        </div>
+
+        <div className="my-1.5 border-t border-line" />
+
+        <button
+          type="button"
+          role="menuitem"
+          disabled={signingOut}
+          onClick={() => void handleSignOut()}
+          className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 font-body text-sm font-semibold text-danger transition-colors hover:bg-danger-bg disabled:opacity-60"
+        >
+          <LogOut className="size-4 shrink-0" aria-hidden="true" />
+          {signingOut ? "Keluar…" : "Keluar"}
+        </button>
+      </>
+    );
   }
 
   function renderNavGroups(
@@ -376,7 +395,7 @@ export function AppWorkspaceShell({
         data-testid="workspace-sidebar"
         aria-label="Menu samping ruang kerja"
         className={cn(
-          "hidden h-full shrink-0 flex-col overflow-hidden border-r border-white/10 bg-navy text-white transition-[width] duration-200 motion-reduce:transition-none lg:flex",
+          "relative z-30 hidden h-full shrink-0 flex-col overflow-visible border-r border-white/10 bg-navy text-white transition-[width] duration-200 motion-reduce:transition-none lg:flex",
           collapsed ? "w-[78px]" : "w-[256px]",
         )}
       >
@@ -414,6 +433,7 @@ export function AppWorkspaceShell({
 
         {renderNavGroups(collapsed, false)}
 
+        {/* Bottom Utility + Integrated Account Popout Card */}
         <div className="shrink-0 border-t border-white/10 px-3 py-2.5">
           <button
             type="button"
@@ -430,27 +450,96 @@ export function AppWorkspaceShell({
           </button>
 
           {email ? (
+            <div ref={sidebarMenuRef} className="relative mt-1.5">
+              <button
+                type="button"
+                data-testid="account-menu-trigger"
+                aria-label="Menu akun"
+                aria-haspopup="menu"
+                aria-expanded={sidebarMenuOpen}
+                title={collapsed ? email : undefined}
+                onClick={() => setSidebarMenuOpen((open) => !open)}
+                className={cn(
+                  "flex min-h-12 w-full items-center gap-2.5 rounded-xl border p-1.5 text-left transition-colors duration-150",
+                  collapsed && "justify-center px-1.5",
+                  sidebarMenuOpen || pathname.startsWith("/akun")
+                    ? "border-sky/40 bg-navy-2 text-white"
+                    : "border-white/10 bg-white/5 text-cloud hover:border-white/20 hover:bg-white/10 hover:text-white",
+                )}
+              >
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-pill bg-sky font-head text-xs font-bold text-navy">
+                  {email.slice(0, 1).toUpperCase()}
+                </span>
+                {!collapsed ? (
+                  <>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-body text-xs font-semibold text-white">
+                        {shortHandleFromEmail(email)}
+                      </p>
+                      <p className="truncate font-mono text-[11px] text-cloud/70">
+                        {email}
+                      </p>
+                    </div>
+                    <ChevronsUpDown
+                      className="size-4 shrink-0 text-cloud/70"
+                      aria-hidden="true"
+                    />
+                  </>
+                ) : null}
+              </button>
+
+              <AnimatePresence>
+                {sidebarMenuOpen ? (
+                  <motion.div
+                    key="sidebar-account-popout"
+                    role="menu"
+                    aria-label="Pilihan akun"
+                    data-testid="account-menu-popout"
+                    initial={
+                      reduced
+                        ? { opacity: 1, y: 0, scale: 1 }
+                        : { opacity: 0, y: 6, scale: 0.96 }
+                    }
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={
+                      reduced
+                        ? { opacity: 0 }
+                        : { opacity: 0, y: 4, scale: 0.97 }
+                    }
+                    transition={
+                      reduced
+                        ? { duration: 0 }
+                        : { duration: 0.16, ease: EASE_MENU }
+                    }
+                    className={cn(
+                      "absolute z-50 w-64 overflow-hidden rounded-2xl border border-line-strong/85 bg-white p-2 text-navy shadow-float",
+                      collapsed
+                        ? "bottom-0 left-full ml-3 origin-bottom-left"
+                        : "right-0 bottom-full left-0 mb-2 w-auto origin-bottom",
+                    )}
+                  >
+                    {renderAccountMenuItems(() => setSidebarMenuOpen(false))}
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+            </div>
+          ) : (
             <Link
-              href="/akun"
-              title={collapsed ? "Profil & Akun" : undefined}
+              href="/masuk"
+              title={collapsed ? "Masuk akun" : undefined}
               className={cn(
-                "mt-0.5 flex h-10 items-center gap-3 rounded-xl px-3 font-body text-sm font-medium transition-colors",
-                collapsed && "justify-center px-2",
-                pathname.startsWith("/akun")
-                  ? "bg-navy-2 text-white ring-1 ring-sky/35"
-                  : "text-cloud/85 hover:bg-white/10 hover:text-white",
+                "mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-sky px-3 font-body text-xs font-bold text-navy transition-colors hover:bg-cloud",
+                collapsed && "px-2",
               )}
             >
-              <User className="size-4 shrink-0 text-sky" aria-hidden="true" />
-              {!collapsed ? (
-                <span className="truncate">Profil & Akun</span>
-              ) : null}
+              <LogIn className="size-4 shrink-0" aria-hidden="true" />
+              {!collapsed ? <span>Masuk akun</span> : null}
             </Link>
-          ) : null}
+          )}
         </div>
       </aside>
 
-      {/* Right Scrollable Workspace Column (physically beside sidebar, impossible to overlap) */}
+      {/* Right Scrollable Workspace Column (Zero Desktop Top Bar) */}
       <div
         data-testid="workspace-scroll-pane"
         className={cn(
@@ -458,14 +547,15 @@ export function AppWorkspaceShell({
           contentClassName,
         )}
       >
-        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-white/95 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+        {/* Mobile-Only Compact Top Header (< 1024px) */}
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line bg-white/95 px-4 backdrop-blur-md sm:px-6 lg:hidden">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               data-testid="mobile-menu-trigger"
               aria-label="Buka menu navigasi"
               onClick={() => setDrawerOpen(true)}
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-line bg-white text-navy transition-colors hover:bg-cloud lg:hidden"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-line bg-white text-navy transition-colors hover:bg-cloud"
             >
               <Menu className="size-5" aria-hidden="true" />
             </button>
@@ -473,45 +563,24 @@ export function AppWorkspaceShell({
             <Link
               href="/beranda"
               aria-label="INTERNSYNC Beranda"
-              className="flex min-h-11 shrink-0 items-center lg:hidden"
+              className="flex min-h-11 shrink-0 items-center"
             >
               <BrandLogo tone="light" size="sm" />
             </Link>
-
-            <div className="hidden min-w-0 flex-col lg:flex">
-              <p className="truncate font-head text-sm font-bold text-navy">
-                {meta.title}
-              </p>
-              <p className="truncate font-body text-xs text-ink-muted">
-                {meta.subtitle}
-              </p>
-            </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2.5">
-            {!hideBedahCta ? (
-              <Link
-                href="/bedah"
-                data-tour-target="bedah-cta"
-                className="hidden min-h-11 items-center gap-1.5 rounded-pill bg-action px-4 font-body text-xs font-semibold text-white transition-colors hover:bg-action-hover sm:inline-flex"
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                Bedah lowongan
-              </Link>
-            ) : null}
-
+          <div className="flex shrink-0 items-center gap-2">
             {email ? (
-              <div ref={menuContainerRef} className="relative shrink-0">
+              <div ref={mobileMenuRef} className="relative shrink-0">
                 <button
                   type="button"
-                  data-testid="account-menu-trigger"
                   aria-label="Menu akun"
                   aria-haspopup="menu"
-                  aria-expanded={menuOpen}
-                  onClick={() => setMenuOpen((open) => !open)}
+                  aria-expanded={mobileMenuOpen}
+                  onClick={() => setMobileMenuOpen((open) => !open)}
                   className={cn(
                     "inline-flex min-h-11 items-center gap-1.5 rounded-pill border p-1 pr-2.5 transition-colors duration-150",
-                    menuOpen
+                    mobileMenuOpen
                       ? "border-action/60 bg-cloud"
                       : "border-line bg-white hover:border-line-strong hover:bg-cloud/60",
                   )}
@@ -523,18 +592,17 @@ export function AppWorkspaceShell({
                     aria-hidden="true"
                     className={cn(
                       "size-4 text-ink-muted transition-transform duration-150 motion-reduce:transition-none",
-                      menuOpen && "rotate-180 text-navy",
+                      mobileMenuOpen && "rotate-180 text-navy",
                     )}
                   />
                 </button>
 
                 <AnimatePresence>
-                  {menuOpen ? (
+                  {mobileMenuOpen ? (
                     <motion.div
-                      key="account-popout"
+                      key="mobile-account-popout"
                       role="menu"
                       aria-label="Pilihan akun"
-                      data-testid="account-menu-popout"
                       initial={
                         reduced
                           ? { opacity: 1, y: 0, scale: 1 }
@@ -553,73 +621,7 @@ export function AppWorkspaceShell({
                       }
                       className="absolute right-0 mt-2.5 w-64 origin-top-right overflow-hidden rounded-2xl border border-line-strong/85 bg-white p-2 shadow-float"
                     >
-                      <div className="mb-1.5 flex items-center gap-3 rounded-xl bg-cloud/65 px-3 py-2.5">
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-pill bg-navy font-head text-sm font-bold text-white">
-                          {email.slice(0, 1).toUpperCase()}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-body text-xs font-semibold text-navy">
-                            {email}
-                          </p>
-                          <p className="font-mono text-xs text-ink-muted">
-                            Akun mahasiswa
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-col gap-0.5">
-                        <Link
-                          role="menuitem"
-                          href="/akun#ringkasan-profil"
-                          onClick={() => setMenuOpen(false)}
-                          className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 font-body text-sm font-medium text-navy transition-colors hover:bg-cloud"
-                        >
-                          <User
-                            className="size-4 shrink-0 text-action"
-                            aria-hidden="true"
-                          />
-                          Lihat profil
-                        </Link>
-
-                        <Link
-                          role="menuitem"
-                          href="/akun#edit-profil"
-                          onClick={() => setMenuOpen(false)}
-                          className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 font-body text-sm font-medium text-navy transition-colors hover:bg-cloud"
-                        >
-                          <Pencil
-                            className="size-4 shrink-0 text-action"
-                            aria-hidden="true"
-                          />
-                          Edit profil
-                        </Link>
-
-                        <Link
-                          role="menuitem"
-                          href="/akun#keamanan-privasi"
-                          onClick={() => setMenuOpen(false)}
-                          className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 font-body text-sm font-medium text-navy transition-colors hover:bg-cloud"
-                        >
-                          <ShieldCheck
-                            className="size-4 shrink-0 text-action"
-                            aria-hidden="true"
-                          />
-                          Keamanan & privasi
-                        </Link>
-                      </div>
-
-                      <div className="my-1.5 border-t border-line" />
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        disabled={signingOut}
-                        onClick={() => void handleSignOut()}
-                        className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 font-body text-sm font-semibold text-danger transition-colors hover:bg-danger-bg disabled:opacity-60"
-                      >
-                        <LogOut className="size-4 shrink-0" aria-hidden="true" />
-                        {signingOut ? "Keluar…" : "Keluar"}
-                      </button>
+                      {renderAccountMenuItems(() => setMobileMenuOpen(false))}
                     </motion.div>
                   ) : null}
                 </AnimatePresence>
@@ -638,7 +640,7 @@ export function AppWorkspaceShell({
         {children ? (
           <main
             className={cn(
-              "mx-auto w-full max-w-[1140px] flex-1 px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pb-12",
+              "mx-auto w-full max-w-[1140px] flex-1 px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12",
               mainClassName,
             )}
           >
