@@ -46,6 +46,10 @@ import {
 } from "@/lib/assistant/history-store";
 import { PROMPT_INJECTION_REPLY } from "@/lib/assistant/knowledge";
 import { isHardOos, parseUtteranceLocally } from "@/lib/assistant/local-engine";
+import {
+  dispatchPortfolioDesignPatch,
+  type PortfolioStylePreset,
+} from "@/lib/portfolio/design-bridge";
 import { createClient } from "@/lib/supabase/client";
 
 const LOCAL_ACTION_CONFIDENCE_THRESHOLD = 0.72;
@@ -113,6 +117,9 @@ export type AssistantMessage = {
   confirmation?: PendingConfirmation;
   confirmationResolved?: "confirmed" | "cancelled";
   opportunities?: OpportunityItem[];
+  portfolioPresets?: PortfolioStylePreset[];
+  recommendedPresetId?: string;
+  appliedPresetId?: string;
   clarificationOptions?: AssistantIntent[];
   rawPrompt?: string;
   isBusy?: boolean;
@@ -161,6 +168,11 @@ type AssistantContextValue = {
   ) => Promise<void>;
   sendFeedback: (messageId: string, helpful: boolean) => Promise<void>;
   triggerUndo: (messageId: string) => Promise<void>;
+  applyPortfolioPreset: (
+    messageId: string,
+    presetId: string,
+    currentPathname?: string,
+  ) => void;
   resolveConfirmation: (messageId: string, confirm: boolean) => Promise<void>;
   navigateTo: (href: string) => void;
 };
@@ -639,6 +651,8 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
                 undo: outcome.undo,
                 confirmation: outcome.confirmation,
                 opportunities: outcome.opportunities,
+                portfolioPresets: outcome.portfolioPresets,
+                recommendedPresetId: outcome.recommendedPresetId,
               }
             : m,
         );
@@ -870,6 +884,51 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     [busy, getSupabase, queryClient, refresh],
   );
 
+  const applyPortfolioPreset = useCallback(
+    (messageId: string, presetId: string, currentPathname?: string) => {
+      const target = messagesRef.current.find((m) => m.id === messageId);
+      const preset = target?.portfolioPresets?.find((p) => p.id === presetId);
+      if (!preset) return;
+
+      const activePath = getActivePath(currentPathname);
+      const onPortfolioPage =
+        activePath === "/portofolio" || activePath.startsWith("/portofolio/");
+
+      dispatchPortfolioDesignPatch(preset.patch, {
+        focusSection: "hero",
+        summary: `Preset ${preset.label}`,
+        queueForNavigation: !onPortfolioPage,
+      });
+
+      if (!onPortfolioPage) {
+        navigateTo("/portofolio");
+      }
+
+      const undoPayload: UndoPayload = {
+        kind: "portfolio_design",
+        summary: `Preset ${preset.label}`,
+      };
+      lastUndoRef.current = undoPayload;
+
+      setMessages((prev) => {
+        const next = prev.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                appliedPresetId: preset.id,
+                undo: undoPayload,
+                undone: false,
+                chips: [`Preset aktif: ${preset.label}`],
+              }
+            : m,
+        );
+        persistMessages(next);
+        return next;
+      });
+    },
+    [getActivePath, navigateTo, persistMessages],
+  );
+
   const resolveConfirmation = useCallback(
     async (messageId: string, confirm: boolean) => {
       if (busy) return;
@@ -948,6 +1007,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       runSuggestedAction,
       sendFeedback,
       triggerUndo,
+      applyPortfolioPreset,
       resolveConfirmation,
       navigateTo,
     }),
@@ -973,6 +1033,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       runSuggestedAction,
       sendFeedback,
       triggerUndo,
+      applyPortfolioPreset,
       resolveConfirmation,
       navigateTo,
     ],

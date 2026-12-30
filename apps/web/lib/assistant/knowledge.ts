@@ -65,6 +65,26 @@ export const PROMPT_INJECTION_REPLY =
   "Eits, permintaan untuk mengubah aturan atau menampilkan instruksi sistem tidak bisa aku penuhi ya. Tapi kalau kamu mau ngobrol santai soal persiapan magang, CV, wawancara, atau fitur INTERNSYNC, aku siap banget bantu!";
 
 export function quickChipsForPath(pathname: string): QuickChip[] {
+  if (pathname.startsWith("/portofolio")) {
+    return [
+      {
+        label: "Gelap elegan + font serif",
+        prompt: "ubah porto jadi gelap elegan tapi fontnya tetap serif",
+      },
+      {
+        label: "Navbar melayang & timeline",
+        prompt: "navbarnya bikin melayang terus pengalamannya bikin gaya timeline",
+      },
+      {
+        label: "Tambah blok sertifikat",
+        prompt: "tambahin bagian sertifikat lomba di portofolioku",
+      },
+      {
+        label: "Rekomendasi gaya porto",
+        prompt: "bikin portoku lebih keren dong, kasih pilihan gaya",
+      },
+    ];
+  }
   if (pathname.startsWith("/papan")) {
     return [
       { label: "Cek tenggat mepet", prompt: "cek loker yang deadlinenya mepet" },
