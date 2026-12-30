@@ -660,7 +660,49 @@ def test_portfolios_rls_draft_private_published_public(
         assert row["is_published"] is False
         assert row["privacy_flags"]["show_gpa"] is False
         assert row["privacy_flags"]["show_email"] is False
+        assert row["layout_config"] == {}
+        assert row["custom_blocks"] == []
         portfolio_id = row["id"]
+
+        # 2b. Malformed JSONB shapes for layout_config/custom_blocks must fail check constraint
+        bad_layout = client.patch(
+            "/portfolios",
+            params={"id": f"eq.{portfolio_id}"},
+            json={"layout_config": ["not-an-object"]},
+        )
+        assert bad_layout.status_code == 400, bad_layout.text
+
+        bad_blocks = client.patch(
+            "/portfolios",
+            params={"id": f"eq.{portfolio_id}"},
+            json={"custom_blocks": {"not": "an-array"}},
+        )
+        assert bad_blocks.status_code == 400, bad_blocks.text
+
+        # 2c. Owner can persist modular layout_config & custom_blocks
+        modular_patch = client.patch(
+            "/portfolios",
+            params={"id": f"eq.{portfolio_id}"},
+            json={
+                "layout_config": {
+                    "navbar_style": "floating-pill",
+                    "font_pair": "warm-creative",
+                    "corner_style": "soft",
+                },
+                "custom_blocks": [
+                    {
+                        "id": "blk-quote-1",
+                        "kind": "quote-manifesto",
+                        "eyebrow": "Prinsip",
+                        "title": "Desain yang jelas mengurangi kebingungan.",
+                        "body": "",
+                        "align": "left",
+                        "images": [],
+                    }
+                ],
+            },
+        )
+        assert modular_patch.status_code in (200, 204), modular_patch.text
 
     # 3. Draft must be invisible to User B and anon, and B cannot forge or mutate A's portfolio
     with _as(b["token"]) as client:
@@ -718,11 +760,16 @@ def test_portfolios_rls_draft_private_published_public(
     ) as anon:
         seen_pub_anon = anon.get(
             "/portfolios",
-            params={"slug": f"eq.{slug}", "select": "slug,template_id,is_published"},
+            params={
+                "slug": f"eq.{slug}",
+                "select": "slug,template_id,is_published,layout_config,custom_blocks",
+            },
         )
         assert seen_pub_anon.status_code == 200
         assert len(seen_pub_anon.json()) == 1
         assert seen_pub_anon.json()[0]["template_id"] == "editorial-atelier"
+        assert seen_pub_anon.json()[0]["layout_config"]["font_pair"] == "warm-creative"
+        assert len(seen_pub_anon.json()[0]["custom_blocks"]) == 1
 
     # 5. User A unpublishes -> immediately hidden from anon again, then cleans up
     with _as(a["token"]) as client:

@@ -35,6 +35,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import {
   buildPortfolioFromProfile,
+  estimatePortfolioMediaBytes,
+  formatMediaSizeMb,
   MAX_PORTFOLIO_EXPERIENCES,
   MAX_PORTFOLIO_SKILLS,
   PORTFOLIO_TEMPLATES,
@@ -243,6 +245,14 @@ export function PortfolioStudioClient({
       return;
     }
 
+    const mediaBudget = estimatePortfolioMediaBytes(draft);
+    if (mediaBudget.exceeded) {
+      setSaveError(
+        `Total ukuran foto (${formatMediaSizeMb(mediaBudget.totalBytes)}) melebihi batas ${formatMediaSizeMb(mediaBudget.maxBytes)}. Hapus atau ganti sebagian foto agar halaman tetap ringan.`,
+      );
+      return;
+    }
+
     setSaving(true);
     setSaveError(null);
     try {
@@ -265,6 +275,8 @@ export function PortfolioStudioClient({
         projects: draft.projects as unknown as Json,
         public_contacts: draft.public_contacts as unknown as Json,
         privacy_flags: draft.privacy_flags as unknown as Json,
+        layout_config: draft.layout_config as unknown as Json,
+        custom_blocks: draft.custom_blocks as unknown as Json,
       };
 
       const { error } = await supabase

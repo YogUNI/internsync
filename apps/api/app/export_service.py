@@ -63,7 +63,7 @@ TABLES: tuple[tuple[str, str, str], ...] = (
         "portfolios",
         "id,slug,template_id,accent_theme,is_published,display_name,headline,bio,location,"
         "availability_label,avatar_data_url,education,skills,experiences,projects,public_contacts,"
-        "privacy_flags,created_at,updated_at",
+        "privacy_flags,layout_config,custom_blocks,created_at,updated_at",
     ),
 )
 

@@ -1,6 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { IBM_Plex_Mono, Instrument_Serif, Public_Sans, Sora } from "next/font/google";
+import {
+  Fraunces,
+  IBM_Plex_Mono,
+  Instrument_Serif,
+  Plus_Jakarta_Sans,
+  Public_Sans,
+  Sora,
+} from "next/font/google";
 
 import tokens from "../../../design/tokens.json";
 
@@ -37,6 +44,21 @@ const instrumentSerif = Instrument_Serif({
   display: "swap",
 });
 
+const fraunces = Fraunces({
+  variable: "--font-fraunces",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  style: ["normal", "italic"],
+  display: "swap",
+});
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  variable: "--font-plus-jakarta-sans",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "INTERNSYNC",
   description:
@@ -57,7 +79,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="id"
-      className={`${sora.variable} ${publicSans.variable} ${plexMono.variable} ${instrumentSerif.variable} h-full antialiased`}
+      className={`${sora.variable} ${publicSans.variable} ${plexMono.variable} ${instrumentSerif.variable} ${fraunces.variable} ${plusJakartaSans.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <Providers>{children}</Providers>

@@ -11,6 +11,12 @@ import type { ParsedCvProfile } from "@/lib/profile/cv-parser";
 import { normalizeExperiences, normalizeSkills, type ProfileExperience } from "@/lib/profile/schema";
 
 import {
+  parseCustomBlocks,
+  resolveLayoutConfig,
+  type PortfolioCustomBlock,
+  type PortfolioLayoutConfig,
+} from "./layout";
+import {
   DEFAULT_PRIVACY_FLAGS,
   MAX_PORTFOLIO_EXPERIENCES,
   MAX_PORTFOLIO_PROJECTS,
@@ -329,6 +335,13 @@ export function buildPortfolioFromProfile(input: AutoFillPortfolioInput): Portfo
     ? { ...DEFAULT_PRIVACY_FLAGS, ...existing.privacy_flags }
     : { ...DEFAULT_PRIVACY_FLAGS };
 
+  const customBlocks = parseCustomBlocks(existing?.custom_blocks ?? []);
+  const layoutConfig = resolveLayoutConfig(
+    template.id,
+    existing?.layout_config,
+    customBlocks,
+  );
+
   return {
     slug,
     template_id: template.id,
@@ -348,6 +361,8 @@ export function buildPortfolioFromProfile(input: AutoFillPortfolioInput): Portfo
     projects,
     public_contacts: contacts,
     privacy_flags: privacyFlags,
+    layout_config: layoutConfig,
+    custom_blocks: customBlocks,
   };
 }
 
@@ -379,6 +394,8 @@ export type PublicPortfolioView = {
     website: string | null;
     instagram: string | null;
   };
+  layout_config: PortfolioLayoutConfig;
+  custom_blocks: PortfolioCustomBlock[];
 };
 
 /**
@@ -396,6 +413,9 @@ export function sanitizePublicPortfolio(draft: PortfolioDraft): PublicPortfolioV
         ? draft.public_contacts.email.trim()
         : null
       : null;
+
+  const customBlocks = parseCustomBlocks(draft.custom_blocks);
+  const layoutConfig = resolveLayoutConfig(template.id, draft.layout_config, customBlocks);
 
   return {
     slug: draft.slug,
@@ -436,5 +456,7 @@ export function sanitizePublicPortfolio(draft: PortfolioDraft): PublicPortfolioV
       website: safePortfolioUrl(draft.public_contacts.website),
       instagram: safePortfolioUrl(draft.public_contacts.instagram),
     },
+    layout_config: layoutConfig,
+    custom_blocks: customBlocks,
   };
 }

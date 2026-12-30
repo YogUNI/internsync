@@ -325,6 +325,8 @@ create table public.portfolios (
   projects jsonb not null default '[]'::jsonb,
   public_contacts jsonb not null default '{}'::jsonb,
   privacy_flags jsonb not null default '{"show_gpa":false,"show_email":false,"show_university":true,"show_semester":true}'::jsonb,
+  layout_config jsonb not null default '{}'::jsonb check (jsonb_typeof(layout_config) = 'object'),
+  custom_blocks jsonb not null default '[]'::jsonb check (jsonb_typeof(custom_blocks) = 'array'),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
