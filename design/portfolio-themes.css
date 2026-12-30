@@ -1,0 +1,394 @@
+/* ==========================================================================
+   INTERNSYNC Auto-Portfolio Builder — 3 Studio-Grade Design Themes (ADR 0017)
+   Isolated outside apps/web so core INTERNSYNC tokens (design/tokens.css)
+   and check:tokens stay 100% pure.
+
+   Templates:
+   1. editorial-atelier — Warm Editorial Luxury (Kinfolk / Awwwards serif)
+   2. studio-grid       — Precision Swiss Architectural Grid (Linear / Swiss)
+   3. midnight-craft    — Dramatic Dark Creative Showcase (Matte Obsidian)
+
+   Every foreground/background pair is calibrated for WCAG AA >= 4.5:1 contrast.
+   ========================================================================== */
+
+/* Base canvas mechanics & browser surface polish */
+.pf-canvas {
+  --pf-font-display: var(--font-sora), system-ui, sans-serif;
+  --pf-font-serif: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
+  --pf-font-body: var(--font-public-sans), system-ui, sans-serif;
+  --pf-font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  --pf-bg: #FAF6F0;
+  --pf-surface: #F3ECE2;
+  --pf-surface-alt: #EAE0D3;
+  --pf-surface-elevated: #FFFDF9;
+  --pf-ink: #221A15;
+  --pf-ink-muted: #5C4E43;
+  --pf-ink-soft: #77685C;
+  --pf-border: #E2D6C8;
+  --pf-border-strong: #CBBBA7;
+  --pf-accent: #B8421B;
+  --pf-accent-hover: #9C3513;
+  --pf-accent-soft: #F9E6DC;
+  --pf-accent-ink: #FFFDF9;
+  --pf-tag-bg: #EFE6DA;
+  --pf-tag-ink: #3D2F26;
+  --pf-shadow: 0 20px 44px -20px rgba(34, 26, 21, 0.14);
+  --pf-specular: none;
+  --pf-pattern: rgba(34, 26, 21, 0.055);
+
+  --pf-radius-card: 18px;
+  --pf-radius-media: 14px;
+  --pf-radius-pill: 999px;
+
+  background-color: var(--pf-bg);
+  color: var(--pf-ink);
+  font-family: var(--pf-font-body);
+  font-variant-numeric: tabular-nums;
+  caret-color: var(--pf-accent);
+  -webkit-font-smoothing: antialiased;
+}
+
+.pf-canvas ::selection {
+  background-color: var(--pf-accent);
+  color: var(--pf-accent-ink);
+}
+
+.pf-canvas h1,
+.pf-canvas h2,
+.pf-canvas h3 {
+  text-wrap: balance;
+}
+
+.pf-canvas p {
+  text-wrap: pretty;
+}
+
+/* ==========================================================================
+   TEMPLATE 1: EDITORIAL ATELIER
+   Warm ivory/paper editorial magazine aesthetic with Instrument Serif display,
+   asymmetric index numbering, hairline rules, and organic arch accents.
+   ========================================================================== */
+.pf-canvas[data-pf-template="editorial-atelier"] {
+  --pf-font-display: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
+  --pf-radius-card: 20px;
+  --pf-radius-media: 16px;
+  --pf-radius-pill: 999px;
+}
+
+/* Default / Terracotta Clay (Ivory + Espresso + Terracotta) */
+.pf-canvas[data-pf-template="editorial-atelier"],
+.pf-canvas[data-pf-template="editorial-atelier"][data-pf-accent="default"],
+.pf-canvas[data-pf-template="editorial-atelier"][data-pf-accent="terracotta"] {
+  --pf-bg: #FAF6F0;
+  --pf-surface: #F3ECE2;
+  --pf-surface-alt: #EAE0D3;
+  --pf-surface-elevated: #FFFDF9;
+  --pf-ink: #221A15;
+  --pf-ink-muted: #5C4E43;
+  --pf-ink-soft: #756559;
+  --pf-border: #E2D6C8;
+  --pf-border-strong: #CBBBA7;
+  --pf-accent: #B8421B;
+  --pf-accent-hover: #993413;
+  --pf-accent-soft: #F9E6DC;
+  --pf-accent-ink: #FFFDF9;
+  --pf-tag-bg: #EFE6DA;
+  --pf-tag-ink: #3D2F26;
+  --pf-shadow: 0 22px 46px -22px rgba(34, 26, 21, 0.14);
+  --pf-pattern: rgba(34, 26, 21, 0.055);
+}
+
+/* Kinfolk Stone & Forest Sage */
+.pf-canvas[data-pf-template="editorial-atelier"][data-pf-accent="sage"] {
+  --pf-bg: #F5F2EB;
+  --pf-surface: #EBE6DC;
+  --pf-surface-alt: #E1DACD;
+  --pf-surface-elevated: #FCFBF8;
+  --pf-ink: #19221E;
+  --pf-ink-muted: #4A5952;
+  --pf-ink-soft: #607068;
+  --pf-border: #D7D1C3;
+  --pf-border-strong: #BEB6A5;
+  --pf-accent: #1E5641;
+  --pf-accent-hover: #154231;
+  --pf-accent-soft: #DCECE4;
+  --pf-accent-ink: #F9FAF9;
+  --pf-tag-bg: #E6E1D5;
+  --pf-tag-ink: #21302A;
+  --pf-shadow: 0 22px 46px -22px rgba(25, 34, 30, 0.14);
+  --pf-pattern: rgba(25, 34, 30, 0.055);
+}
+
+/* Warm Parchment & Editorial Crimson */
+.pf-canvas[data-pf-template="editorial-atelier"][data-pf-accent="crimson"] {
+  --pf-bg: #FAF8F4;
+  --pf-surface: #F1ECE3;
+  --pf-surface-alt: #E7E0D5;
+  --pf-surface-elevated: #FFFFFF;
+  --pf-ink: #1C1917;
+  --pf-ink-muted: #57534E;
+  --pf-ink-soft: #6E6963;
+  --pf-border: #E3DBD0;
+  --pf-border-strong: #CCC1B2;
+  --pf-accent: #A61B29;
+  --pf-accent-hover: #881420;
+  --pf-accent-soft: #FBE4E6;
+  --pf-accent-ink: #FAF8F4;
+  --pf-tag-bg: #ECE6DC;
+  --pf-tag-ink: #2D2724;
+  --pf-shadow: 0 22px 46px -22px rgba(28, 25, 23, 0.13);
+  --pf-pattern: rgba(28, 25, 23, 0.05);
+}
+
+/* ==========================================================================
+   TEMPLATE 2: STUDIO GRID
+   Precision Swiss Architectural Grid & Linear Spec-Sheet: razor-sharp 1px
+   hairline dividers, asymmetric bento showcase, crisp tabular metadata.
+   ========================================================================== */
+.pf-canvas[data-pf-template="studio-grid"] {
+  --pf-font-display: var(--font-sora), system-ui, sans-serif;
+  --pf-radius-card: 12px;
+  --pf-radius-media: 10px;
+  --pf-radius-pill: 8px;
+}
+
+/* Default / Architectural Daylight & Cobalt */
+.pf-canvas[data-pf-template="studio-grid"],
+.pf-canvas[data-pf-template="studio-grid"][data-pf-accent="default"],
+.pf-canvas[data-pf-template="studio-grid"][data-pf-accent="cobalt"] {
+  --pf-bg: #F5F7FB;
+  --pf-surface: #FFFFFF;
+  --pf-surface-alt: #EBF0F8;
+  --pf-surface-elevated: #FFFFFF;
+  --pf-ink: #0E1B36;
+  --pf-ink-muted: #465571;
+  --pf-ink-soft: #5D6D89;
+  --pf-border: #D6E0EE;
+  --pf-border-strong: #B6C7DF;
+  --pf-accent: #1B55C8;
+  --pf-accent-hover: #1443A3;
+  --pf-accent-soft: #E4EEFF;
+  --pf-accent-ink: #FFFFFF;
+  --pf-tag-bg: #EDF2FA;
+  --pf-tag-ink: #1B335E;
+  --pf-shadow: 0 12px 28px -18px rgba(14, 27, 54, 0.16);
+  --pf-pattern: rgba(14, 27, 54, 0.05);
+}
+
+/* Swiss Paper & Signal Vermilion */
+.pf-canvas[data-pf-template="studio-grid"][data-pf-accent="vermilion"] {
+  --pf-bg: #F3F0E8;
+  --pf-surface: #FAF8F3;
+  --pf-surface-alt: #E8E3D7;
+  --pf-surface-elevated: #FFFFFF;
+  --pf-ink: #121316;
+  --pf-ink-muted: #4E5058;
+  --pf-ink-soft: #636670;
+  --pf-border: #D1CBC0;
+  --pf-border-strong: #B5AEA1;
+  --pf-accent: #C83219;
+  --pf-accent-hover: #A62611;
+  --pf-accent-soft: #FDE7E2;
+  --pf-accent-ink: #FFFFFF;
+  --pf-tag-bg: #EAE5D9;
+  --pf-tag-ink: #222328;
+  --pf-shadow: 0 12px 28px -18px rgba(18, 19, 22, 0.15);
+  --pf-pattern: rgba(18, 19, 22, 0.055);
+}
+
+/* Nordic Ice & Deep Petrol */
+.pf-canvas[data-pf-template="studio-grid"][data-pf-accent="teal"] {
+  --pf-bg: #F3F8F8;
+  --pf-surface: #FFFFFF;
+  --pf-surface-alt: #E4EFF0;
+  --pf-surface-elevated: #FFFFFF;
+  --pf-ink: #0F2326;
+  --pf-ink-muted: #445F63;
+  --pf-ink-soft: #58757A;
+  --pf-border: #CFE0E2;
+  --pf-border-strong: #AEC8CC;
+  --pf-accent: #0F6B73;
+  --pf-accent-hover: #0B555C;
+  --pf-accent-soft: #DFF2F4;
+  --pf-accent-ink: #FFFFFF;
+  --pf-tag-bg: #E7F2F3;
+  --pf-tag-ink: #13393E;
+  --pf-shadow: 0 12px 28px -18px rgba(15, 35, 38, 0.16);
+  --pf-pattern: rgba(15, 35, 38, 0.05);
+}
+
+/* ==========================================================================
+   TEMPLATE 3: MIDNIGHT CRAFT
+   Dramatic Dark Creative Showcase: matte obsidian / deep navy surfaces,
+   specular top-lip lighting, zero generic purple neon blobs, warm luminous
+   accents designed for creative developers, designers & multimedia talent.
+   ========================================================================== */
+.pf-canvas[data-pf-template="midnight-craft"] {
+  --pf-font-display: var(--font-sora), system-ui, sans-serif;
+  --pf-radius-card: 22px;
+  --pf-radius-media: 16px;
+  --pf-radius-pill: 999px;
+  --pf-specular: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Default / Matte Obsidian & Warm Champagne */
+.pf-canvas[data-pf-template="midnight-craft"],
+.pf-canvas[data-pf-template="midnight-craft"][data-pf-accent="default"],
+.pf-canvas[data-pf-template="midnight-craft"][data-pf-accent="champagne"] {
+  --pf-bg: #0D0E12;
+  --pf-surface: #15171E;
+  --pf-surface-alt: #1C1F29;
+  --pf-surface-elevated: #222633;
+  --pf-ink: #F5F2EA;
+  --pf-ink-muted: #B4B8C4;
+  --pf-ink-soft: #8F95A6;
+  --pf-border: #272B36;
+  --pf-border-strong: #393F50;
+  --pf-accent: #E6BC72;
+  --pf-accent-hover: #F0CB88;
+  --pf-accent-soft: rgba(230, 188, 114, 0.16);
+  --pf-accent-ink: #12100B;
+  --pf-tag-bg: #202430;
+  --pf-tag-ink: #EAE4D7;
+  --pf-shadow: 0 24px 52px -24px rgba(0, 0, 0, 0.65);
+  --pf-pattern: rgba(245, 242, 234, 0.045);
+}
+
+/* Deep Navy Atelier & Luminous Sky */
+.pf-canvas[data-pf-template="midnight-craft"][data-pf-accent="sky"] {
+  --pf-bg: #0B1528;
+  --pf-surface: #12213D;
+  --pf-surface-alt: #182C50;
+  --pf-surface-elevated: #1E3661;
+  --pf-ink: #F1F6FF;
+  --pf-ink-muted: #B1C5E0;
+  --pf-ink-soft: #8CA5C7;
+  --pf-border: #243A61;
+  --pf-border-strong: #365487;
+  --pf-accent: #7CC5FA;
+  --pf-accent-hover: #9AD4FC;
+  --pf-accent-soft: rgba(124, 197, 250, 0.16);
+  --pf-accent-ink: #091527;
+  --pf-tag-bg: #1B3057;
+  --pf-tag-ink: #E5F0FF;
+  --pf-shadow: 0 24px 52px -24px rgba(3, 10, 24, 0.72);
+  --pf-pattern: rgba(241, 246, 255, 0.045);
+}
+
+/* Carbon Graphite & Crisp Mint */
+.pf-canvas[data-pf-template="midnight-craft"][data-pf-accent="emerald"] {
+  --pf-bg: #0D1214;
+  --pf-surface: #141C1F;
+  --pf-surface-alt: #1B262A;
+  --pf-surface-elevated: #212F34;
+  --pf-ink: #F0F6F5;
+  --pf-ink-muted: #A9BEC0;
+  --pf-ink-soft: #849DA0;
+  --pf-border: #243338;
+  --pf-border-strong: #364B52;
+  --pf-accent: #45D6A4;
+  --pf-accent-hover: #64E2B6;
+  --pf-accent-soft: rgba(69, 214, 164, 0.16);
+  --pf-accent-ink: #062118;
+  --pf-tag-bg: #1C292E;
+  --pf-tag-ink: #E2F2EE;
+  --pf-shadow: 0 24px 52px -24px rgba(0, 0, 0, 0.68);
+  --pf-pattern: rgba(240, 246, 245, 0.045);
+}
+
+/* ==========================================================================
+   SIGNATURE SHAPE & SURFACE UTILITIES (Reusable across G3.2 Preview & G3.3)
+   ========================================================================== */
+.pf-surface-card {
+  background-color: var(--pf-surface-elevated);
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius-card);
+  box-shadow: var(--pf-specular), var(--pf-shadow);
+}
+
+.pf-swiss-grid {
+  background-color: var(--pf-border);
+  border: 1px solid var(--pf-border);
+  gap: 1px;
+}
+
+.pf-swiss-cell {
+  background-color: var(--pf-surface);
+}
+
+.pf-editorial-dots {
+  background-image: radial-gradient(var(--pf-pattern) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.pf-architect-grid {
+  background-image:
+    linear-gradient(to right, var(--pf-pattern) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--pf-pattern) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.pf-chamfer-badge {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 8px) 0,
+    100% 8px,
+    100% 100%,
+    8px 100%,
+    0 calc(100% - 8px)
+  );
+}
+
+.pf-arch-frame {
+  border-radius: 999px 999px var(--pf-radius-media) var(--pf-radius-media);
+}
+
+/* Swatch helper for template & accent pickers without raw hex in apps/web */
+.pf-swatch-bg {
+  background-color: var(--pf-bg);
+  border-color: var(--pf-border-strong);
+}
+
+.pf-swatch-surface {
+  background-color: var(--pf-surface);
+  border-color: var(--pf-border);
+}
+
+.pf-swatch-accent {
+  background-color: var(--pf-accent);
+  color: var(--pf-accent-ink);
+}
+
+.pf-swatch-ink {
+  background-color: var(--pf-ink);
+}
+
+/* ==========================================================================
+   PRINT-FIRST VECTOR PDF FOUNDATION (Prepared for G3.3 1-Click PDF Export)
+   ========================================================================== */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  .pf-print-hide {
+    display: none !important;
+  }
+
+  .pf-canvas {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    box-shadow: none !important;
+  }
+
+  .pf-surface-card {
+    box-shadow: none !important;
+  }
+
+  .pf-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

@@ -620,3 +620,129 @@ def test_opportunity_feed_and_search_cache_rls_and_seed(
             params={"slug": f"in.({inactive_slug},{expired_slug})"},
         )
 
+
+def test_portfolios_rls_draft_private_published_public(
+    two_users: tuple[dict[str, str], dict[str, str]],
+) -> None:
+    """Batch G3.1 (ADR 0017): portfolios draft stays private, published is public SELECT-only."""
+    a, b = two_users
+    suffix = secrets.token_hex(4)
+    slug = f"mahasiswa-uji-{suffix}"
+
+    # 1. Reserved or malformed slug must fail SQL check constraint
+    with _as(a["token"]) as client:
+        reserved = client.post(
+            "/portfolios",
+            json={"user_id": a["id"], "slug": "beranda", "display_name": "Uji"},
+        )
+        assert reserved.status_code == 400, reserved.text
+
+        bad_slug = client.post(
+            "/portfolios",
+            json={"user_id": a["id"], "slug": "AB", "display_name": "Uji"},
+        )
+        assert bad_slug.status_code == 400, bad_slug.text
+
+        # 2. Create draft portfolio (is_published defaults to false)
+        created = client.post(
+            "/portfolios",
+            json={
+                "user_id": a["id"],
+                "slug": slug,
+                "template_id": "editorial-atelier",
+                "accent_theme": "terracotta",
+                "display_name": "Nadia Putri",
+                "headline": "Mahasiswa Desain Komunikasi Visual",
+            },
+        )
+        assert created.status_code == 201, created.text
+        row = created.json()[0]
+        assert row["is_published"] is False
+        assert row["privacy_flags"]["show_gpa"] is False
+        assert row["privacy_flags"]["show_email"] is False
+        portfolio_id = row["id"]
+
+    # 3. Draft must be invisible to User B and anon, and B cannot forge or mutate A's portfolio
+    with _as(b["token"]) as client:
+        seen_by_b = client.get("/portfolios", params={"slug": f"eq.{slug}", "select": "id,slug"})
+        assert seen_by_b.status_code == 200
+        assert seen_by_b.json() == []
+
+        forged = client.post(
+            "/portfolios",
+            json={"user_id": a["id"], "slug": f"forged-{suffix}", "display_name": "Palsu"},
+        )
+        assert forged.status_code == 403, forged.text
+
+        tamper = client.patch(
+            "/portfolios",
+            params={"id": f"eq.{portfolio_id}"},
+            json={"headline": "Diubah B"},
+        )
+        assert tamper.text in ("", "[]")
+
+    with httpx.Client(
+        base_url=f"{SUPABASE_URL}/rest/v1",
+        headers={"apikey": ANON_KEY, "Authorization": f"Bearer {ANON_KEY}"},
+        timeout=20,
+    ) as anon:
+        seen_by_anon = anon.get("/portfolios", params={"slug": f"eq.{slug}", "select": "id,slug"})
+        assert seen_by_anon.status_code == 200
+        assert seen_by_anon.json() == []
+
+    # 4. User A publishes portfolio -> B and anon can read by slug, still cannot modify/delete
+    with _as(a["token"]) as client:
+        pub = client.patch(
+            "/portfolios",
+            params={"id": f"eq.{portfolio_id}"},
+            json={"is_published": True},
+        )
+        assert pub.status_code in (200, 204), pub.text
+
+    with _as(b["token"]) as client:
+        seen_pub_b = client.get(
+            "/portfolios",
+            params={"slug": f"eq.{slug}", "select": "slug,display_name,is_published"},
+        )
+        assert seen_pub_b.status_code == 200
+        assert len(seen_pub_b.json()) == 1
+        assert seen_pub_b.json()[0]["display_name"] == "Nadia Putri"
+
+        del_attempt = client.delete("/portfolios", params={"id": f"eq.{portfolio_id}"})
+        assert del_attempt.text in ("", "[]")
+
+    with httpx.Client(
+        base_url=f"{SUPABASE_URL}/rest/v1",
+        headers={"apikey": ANON_KEY, "Authorization": f"Bearer {ANON_KEY}"},
+        timeout=20,
+    ) as anon:
+        seen_pub_anon = anon.get(
+            "/portfolios",
+            params={"slug": f"eq.{slug}", "select": "slug,template_id,is_published"},
+        )
+        assert seen_pub_anon.status_code == 200
+        assert len(seen_pub_anon.json()) == 1
+        assert seen_pub_anon.json()[0]["template_id"] == "editorial-atelier"
+
+    # 5. User A unpublishes -> immediately hidden from anon again, then cleans up
+    with _as(a["token"]) as client:
+        unpub = client.patch(
+            "/portfolios",
+            params={"id": f"eq.{portfolio_id}"},
+            json={"is_published": False},
+        )
+        assert unpub.status_code in (200, 204), unpub.text
+
+    with httpx.Client(
+        base_url=f"{SUPABASE_URL}/rest/v1",
+        headers={"apikey": ANON_KEY, "Authorization": f"Bearer {ANON_KEY}"},
+        timeout=20,
+    ) as anon:
+        hidden_again = anon.get("/portfolios", params={"slug": f"eq.{slug}", "select": "id"})
+        assert hidden_again.status_code == 200
+        assert hidden_again.json() == []
+
+    with _as(a["token"]) as client:
+        cleanup = client.delete("/portfolios", params={"id": f"eq.{portfolio_id}"})
+        assert cleanup.status_code in (200, 204), cleanup.text
+

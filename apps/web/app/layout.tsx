@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { IBM_Plex_Mono, Public_Sans, Sora } from "next/font/google";
+import { IBM_Plex_Mono, Instrument_Serif, Public_Sans, Sora } from "next/font/google";
 
 import tokens from "../../../design/tokens.json";
 
@@ -25,7 +25,15 @@ const publicSans = Public_Sans({
 const plexMono = IBM_Plex_Mono({
   variable: "--font-plex-mono",
   subsets: ["latin"],
+  weight: ["400", "500"],
+  display: "swap",
+});
+
+const instrumentSerif = Instrument_Serif({
+  variable: "--font-instrument-serif",
+  subsets: ["latin"],
   weight: ["400"],
+  style: ["normal", "italic"],
   display: "swap",
 });
 
@@ -49,7 +57,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="id"
-      className={`${sora.variable} ${publicSans.variable} ${plexMono.variable} h-full antialiased`}
+      className={`${sora.variable} ${publicSans.variable} ${plexMono.variable} ${instrumentSerif.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <Providers>{children}</Providers>
