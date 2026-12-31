@@ -165,6 +165,8 @@ export type AdminOpportunityDraftResponse = {
 export type AdminAiTelemetry = {
   days: number;
   generated_at: string;
+  llm_budget_daily_usd?: number;
+  llm_key_count?: number;
   daily_usage: {
     date: string;
     cost_usd: number;

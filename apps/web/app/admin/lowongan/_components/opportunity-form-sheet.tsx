@@ -371,6 +371,8 @@ function OpportunityFormBody({
                 <label className="block font-body text-xs font-semibold text-navy">
                   Tautan lowongan publik (opsional)
                   <Input
+                    id="draft-source-url"
+                    name="draft_source_url"
                     type="url"
                     value={rawUrl}
                     onChange={(e) => setRawUrl(e.target.value)}
@@ -381,6 +383,8 @@ function OpportunityFormBody({
                 <label className="block font-body text-xs font-semibold text-navy">
                   Atau tempel teks lowongan
                   <Textarea
+                    id="draft-raw-text"
+                    name="draft_raw_text"
                     value={rawText}
                     onChange={(e) => setRawText(e.target.value)}
                     placeholder="Tempel kualifikasi, tenggat, lokasi, dan deskripsi magang di sini..."
@@ -444,6 +448,8 @@ function OpportunityFormBody({
             <label className="block space-y-1 font-body text-xs font-semibold text-navy">
               Judul posisi *
               <Input
+                id="opp-title"
+                name="title"
                 required
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
@@ -454,6 +460,8 @@ function OpportunityFormBody({
             <label className="block space-y-1 font-body text-xs font-semibold text-navy">
               Nama perusahaan *
               <Input
+                id="opp-company"
+                name="company"
                 required
                 value={form.company}
                 onChange={(e) => setForm({ ...form, company: e.target.value })}
@@ -464,6 +472,8 @@ function OpportunityFormBody({
             <label className="block space-y-1 font-body text-xs font-semibold text-navy">
               Bidang *
               <select
+                id="opp-domain"
+                name="domain"
                 value={form.domain}
                 onChange={(e) =>
                   setForm({ ...form, domain: e.target.value as OpportunityDomain })
@@ -481,6 +491,8 @@ function OpportunityFormBody({
             <label className="block space-y-1 font-body text-xs font-semibold text-navy">
               Mode kerja *
               <select
+                id="opp-work-mode"
+                name="work_mode"
                 value={form.work_mode}
                 onChange={(e) =>
                   setForm({
@@ -501,6 +513,8 @@ function OpportunityFormBody({
             <label className="block space-y-1 font-body text-xs font-semibold text-navy">
               Jenis program *
               <select
+                id="opp-program-type"
+                name="program_type"
                 value={form.program_type}
                 onChange={(e) =>
                   setForm({
@@ -521,6 +535,8 @@ function OpportunityFormBody({
             <label className="block space-y-1 font-body text-xs font-semibold text-navy">
               Lokasi *
               <Input
+                id="opp-location"
+                name="location"
                 required
                 value={form.location}
                 onChange={(e) => setForm({ ...form, location: e.target.value })}
@@ -531,6 +547,8 @@ function OpportunityFormBody({
             <label className="block space-y-1 font-body text-xs font-semibold text-navy">
               Tenggat lamaran
               <Input
+                id="opp-deadline"
+                name="deadline"
                 type="date"
                 value={form.deadline}
                 onChange={(e) => setForm({ ...form, deadline: e.target.value })}
@@ -540,6 +558,8 @@ function OpportunityFormBody({
             <label className="block space-y-1 font-body text-xs font-semibold text-navy">
               Durasi (bulan)
               <Input
+                id="opp-duration"
+                name="duration_months"
                 type="number"
                 min={1}
                 max={24}
@@ -555,6 +575,8 @@ function OpportunityFormBody({
             <label className="block space-y-1 font-body text-xs font-semibold text-navy">
               Minimal semester (1 sampai 14)
               <Input
+                id="opp-min-semester"
+                name="min_semester"
                 type="number"
                 min={1}
                 max={14}
@@ -567,6 +589,8 @@ function OpportunityFormBody({
             <label className="block space-y-1 font-body text-xs font-semibold text-navy">
               Minimal IPK (0,00 sampai 4,00)
               <Input
+                id="opp-min-gpa"
+                name="min_gpa"
                 type="number"
                 min={0}
                 max={4}
@@ -580,6 +604,8 @@ function OpportunityFormBody({
             <label className="block space-y-1 font-body text-xs font-semibold text-navy">
               Platform sumber *
               <Input
+                id="opp-source-platform"
+                name="source_platform"
                 required
                 value={form.source_platform}
                 onChange={(e) =>
@@ -592,6 +618,8 @@ function OpportunityFormBody({
             <label className="block space-y-1 font-body text-xs font-semibold text-navy">
               Tautan sumber resmi
               <Input
+                id="opp-source-url"
+                name="source_url"
                 type="url"
                 value={form.source_url}
                 onChange={(e) => setForm({ ...form, source_url: e.target.value })}
@@ -604,6 +632,8 @@ function OpportunityFormBody({
             <label className="block space-y-1 font-body text-xs font-semibold text-navy">
               Jurusan yang diterima (pisahkan dengan koma)
               <Input
+                id="opp-majors"
+                name="majors"
                 value={form.majorsText}
                 onChange={(e) => setForm({ ...form, majorsText: e.target.value })}
                 placeholder="Informatika, Sistem Informasi, Statistika"
@@ -613,6 +643,8 @@ function OpportunityFormBody({
             <label className="block space-y-1 font-body text-xs font-semibold text-navy">
               Keterampilan utama (pisahkan dengan koma)
               <Input
+                id="opp-skills"
+                name="skills"
                 value={form.skillsText}
                 onChange={(e) => setForm({ ...form, skillsText: e.target.value })}
                 placeholder="SQL, Python, Excel, Tableau"
@@ -637,6 +669,8 @@ function OpportunityFormBody({
                     }`}
                   >
                     <input
+                      id={`opp-doc-${doc.id}`}
+                      name={`doc_${doc.id}`}
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggleDocument(doc.id)}
@@ -652,6 +686,8 @@ function OpportunityFormBody({
           <label className="block space-y-1 font-body text-xs font-semibold text-navy">
             Deskripsi ringkas lowongan *
             <Textarea
+              id="opp-description"
+              name="description"
               required
               rows={4}
               value={form.description}

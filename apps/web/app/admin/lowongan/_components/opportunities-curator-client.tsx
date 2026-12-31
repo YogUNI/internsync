@@ -11,7 +11,7 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -62,6 +62,19 @@ const WORK_MODE_LABEL: Record<string, string> = {
   tidak_disebutkan: "Fleksibel",
 };
 
+const DOMAIN_SHORT_LABEL: Record<string, string> = {
+  teknologi: "Teknologi",
+  data: "Data & Analitik",
+  desain: "Desain & UI/UX",
+  pemasaran: "Pemasaran",
+  keuangan: "Keuangan",
+  sdm: "SDM",
+  bisnis: "Bisnis & Produk",
+  hukum: "Hukum",
+  teknik: "Teknik",
+  lainnya: "Lainnya",
+};
+
 function statusBadge(row: AdminOpportunityRow): {
   label: string;
   className: string;
@@ -93,6 +106,14 @@ export function OpportunitiesCuratorClient() {
   const [domain, setDomain] = useState<string>("all");
   const [workMode, setWorkMode] = useState<string>("all");
   const [searchText, setSearchText] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchText);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchText]);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingRow, setEditingRow] = useState<AdminOpportunityRow | null>(null);
@@ -100,7 +121,7 @@ export function OpportunitiesCuratorClient() {
   const [confirmArchiveExpired, setConfirmArchiveExpired] = useState(false);
 
   const listQuery = useQuery({
-    queryKey: ["admin", "opportunities", status, domain, workMode, searchText],
+    queryKey: ["admin", "opportunities", status, domain, workMode, debouncedSearch],
     enabled: ready && Boolean(token),
     queryFn: ({ signal }) =>
       fetchAdminOpportunities(
@@ -109,7 +130,7 @@ export function OpportunitiesCuratorClient() {
           status,
           domain,
           work_mode: workMode,
-          q: searchText,
+          q: debouncedSearch,
           limit: 60,
         },
         signal,
@@ -245,6 +266,8 @@ export function OpportunitiesCuratorClient() {
             aria-hidden="true"
           />
           <Input
+            id="admin-opp-search"
+            name="q"
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
             placeholder="Cari posisi, perusahaan, kota, atau skill..."
@@ -255,6 +278,8 @@ export function OpportunitiesCuratorClient() {
 
         <div className="md:col-span-3">
           <select
+            id="admin-opp-domain"
+            name="domain"
             aria-label="Filter bidang"
             value={domain}
             onChange={(e) => setDomain(e.target.value)}
@@ -271,6 +296,8 @@ export function OpportunitiesCuratorClient() {
 
         <div className="md:col-span-3">
           <select
+            id="admin-opp-work-mode"
+            name="work_mode"
             aria-label="Filter mode kerja"
             value={workMode}
             onChange={(e) => setWorkMode(e.target.value)}
@@ -348,8 +375,8 @@ export function OpportunitiesCuratorClient() {
                       </td>
                       <td className="px-4 py-3.5 align-top">
                         <div className="flex flex-wrap gap-1.5">
-                          <span className="rounded-md bg-cloud px-2 py-0.5 font-mono text-xs text-navy">
-                            {row.domain}
+                          <span className="rounded-md bg-cloud px-2 py-0.5 font-mono text-xs font-medium text-navy">
+                            {DOMAIN_SHORT_LABEL[row.domain] ?? row.domain}
                           </span>
                           <span className="rounded-md border border-line bg-white px-2 py-0.5 font-mono text-xs text-ink-muted">
                             {WORK_MODE_LABEL[row.work_mode] ?? row.work_mode}
@@ -479,8 +506,8 @@ export function OpportunitiesCuratorClient() {
                   </div>
 
                   <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-xs text-ink-muted">
-                    <span className="rounded-md bg-cloud px-2 py-0.5 text-navy">
-                      {row.domain}
+                    <span className="rounded-md bg-cloud px-2 py-0.5 font-medium text-navy">
+                      {DOMAIN_SHORT_LABEL[row.domain] ?? row.domain}
                     </span>
                     <span className="rounded-md border border-line px-2 py-0.5">
                       {WORK_MODE_LABEL[row.work_mode] ?? row.work_mode}

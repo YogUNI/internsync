@@ -224,21 +224,27 @@ export function OperationsClient() {
                   <Database className="size-4 text-action" aria-hidden="true" />
                 </div>
 
-                <dl className="grid grid-cols-3 gap-2.5 text-center">
-                  <div className="rounded-xl border border-line bg-cloud/35 p-3">
-                    <dt className="font-body text-xs text-ink-muted">Total</dt>
+                <dl className="grid grid-cols-3 gap-2.5 text-left">
+                  <div className="rounded-xl border border-line bg-cloud/35 p-2.5 sm:p-3">
+                    <dt className="truncate font-body text-[11px] text-ink-muted sm:text-xs">
+                      Total
+                    </dt>
                     <dd className="mt-1 font-head text-2xl font-bold text-navy tabular-nums">
                       {formatIdInt(data.search_cache.total_entries)}
                     </dd>
                   </div>
-                  <div className="rounded-xl border border-ok/30 bg-ok-bg/50 p-3">
-                    <dt className="font-body text-xs text-ok">Aktif</dt>
+                  <div className="rounded-xl border border-ok/30 bg-ok-bg/50 p-2.5 sm:p-3">
+                    <dt className="truncate font-body text-[11px] text-ok sm:text-xs">
+                      Aktif
+                    </dt>
                     <dd className="mt-1 font-head text-2xl font-bold text-ok tabular-nums">
                       {formatIdInt(data.search_cache.active_entries)}
                     </dd>
                   </div>
-                  <div className="rounded-xl border border-warn/30 bg-warn-bg/60 p-3">
-                    <dt className="font-body text-xs text-warn">Kedaluwarsa</dt>
+                  <div className="rounded-xl border border-warn/30 bg-warn-bg/60 p-2.5 sm:p-3">
+                    <dt className="truncate font-body text-[11px] text-warn sm:text-xs">
+                      Kedaluwarsa
+                    </dt>
                     <dd className="mt-1 font-head text-2xl font-bold text-warn tabular-nums">
                       {formatIdInt(data.search_cache.expired_entries)}
                     </dd>

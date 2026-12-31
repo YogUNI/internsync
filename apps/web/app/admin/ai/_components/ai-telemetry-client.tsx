@@ -22,7 +22,11 @@ import {
 import { problemMessage } from "@/lib/api/problem";
 import { cn } from "@/lib/utils";
 
-import { DailyUsageSvgChart, HorizontalBarList } from "../../_components/admin-charts";
+import {
+  BudgetBurnBar,
+  DailyUsageSvgChart,
+  HorizontalBarList,
+} from "../../_components/admin-charts";
 import { AdminPageHeader } from "../../_components/admin-shell";
 import { useAdminToken } from "../../_components/use-admin-token";
 
@@ -48,7 +52,8 @@ const FIELD_LABELS: Record<string, string> = {
 
 const KIND_LABELS: Record<string, string> = {
   extract: "Bedah lowongan",
-  dialog: "Asisten & Latihan",
+  assistant: "Asisten Percakapan",
+  dialog: "Ruang Latihan (Dialog)",
   guide: "Panduan kampus",
   rubric: "Rangkuman latihan",
 };
@@ -75,6 +80,10 @@ export function AiTelemetryClient() {
     (acc, item) => acc + item.requests,
     0,
   );
+  const todayUsage =
+    data && data.daily_usage.length > 0
+      ? data.daily_usage[data.daily_usage.length - 1]
+      : null;
 
   return (
     <div className="space-y-6">
@@ -150,6 +159,15 @@ export function AiTelemetryClient() {
         </div>
       ) : data ? (
         <>
+          {typeof data.llm_budget_daily_usd === "number" &&
+          data.llm_budget_daily_usd > 0 ? (
+            <BudgetBurnBar
+              spentUsd={todayUsage?.cost_usd ?? 0}
+              budgetUsd={data.llm_budget_daily_usd}
+              keyCount={data.llm_key_count}
+            />
+          ) : null}
+
           {/* Row 1: Daily SVG Bar Chart + Feature Breakdown */}
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
             <section className="rounded-2xl border border-line bg-white p-5 shadow-1 lg:col-span-8">
@@ -260,7 +278,7 @@ export function AiTelemetryClient() {
           </div>
 
           {/* Row 2: 17-Field Correction Map + Extraction & Practice Performance */}
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
             <section className="rounded-2xl border border-line bg-white p-5 shadow-1 lg:col-span-6">
               <div className="mb-4 flex items-baseline justify-between gap-2">
                 <div>

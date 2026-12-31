@@ -153,6 +153,60 @@ _ALLOWED_WORK_MODES = {"remote", "hybrid", "onsite", "tidak_disebutkan"}
 _ALLOWED_PROGRAM_TYPES = {"mandiri", "wajib_kuliah", "program_resmi", "tidak_jelas"}
 _FEEDBACK_TARGETS = ("assistant", "extraction", "eligibility", "practice")
 
+_LOCATION_EDGE_PUNCT_RE = re.compile(
+    r"^[\s\(\)\[\]\{\}:;,\.\-\/\"']+|[\s\(\)\[\]\{\}:;,\.\-\/\"']+$"
+)
+_ALPHA_RE = re.compile(r"[A-Za-z]")
+_KNOWN_ID_LOCATIONS: tuple[str, ...] = (
+    "Jakarta Selatan",
+    "Jakarta Pusat",
+    "Jakarta Barat",
+    "Jakarta Timur",
+    "Jakarta Utara",
+    "Tangerang Selatan",
+    "Jakarta",
+    "Bandung",
+    "Surabaya",
+    "Yogyakarta",
+    "Semarang",
+    "Tangerang",
+    "Depok",
+    "Bekasi",
+    "Bogor",
+    "Medan",
+    "Makassar",
+    "Malang",
+    "Denpasar",
+    "Bali",
+    "Balikpapan",
+    "Palembang",
+    "Batam",
+    "Surakarta",
+    "Solo",
+    "Remote",
+)
+
+
+def _sanitize_location(raw: Any, source_text: str) -> str:
+    """Clean extracted location, rejecting stray punctuation like '(' and falling back cleanly."""
+    cleaned = str(raw or "").strip()
+    # Strip trailing parenthetical mode tags like "Jakarta Selatan (Hybrid)" before edge trim
+    cleaned = re.sub(
+        r"\s*\((?:hybrid|remote|onsite|wfh|wfo)\)\s*$",
+        "",
+        cleaned,
+        flags=re.I,
+    )
+    cleaned = _LOCATION_EDGE_PUNCT_RE.sub("", cleaned)
+    if len(_ALPHA_RE.findall(cleaned)) >= 2:
+        return cleaned[:120]
+
+    haystack = (source_text or "").lower()
+    for city in _KNOWN_ID_LOCATIONS:
+        if re.search(rf"\b{re.escape(city.lower())}\b", haystack):
+            return city
+    return "Indonesia"
+
 
 def _safe_model_folder_name(raw_path: str) -> str | None:
     """Return only a clean model identifier without exposing host disk paths."""
@@ -756,7 +810,8 @@ class AdminService:
 
         title = str(_field_value(res, "position") or "").strip()
         company = str(_field_value(res, "company") or "").strip()
-        location = str(_field_value(res, "location") or "Indonesia").strip() or "Indonesia"
+        raw_source_for_loc = outcome.extracted_text or payload.text.strip() or ""
+        location = _sanitize_location(_field_value(res, "location"), raw_source_for_loc)
 
         raw_mode = str(_field_value(res, "work_mode") or "tidak_disebutkan").strip().lower()
         work_mode = raw_mode if raw_mode in _ALLOWED_WORK_MODES else "tidak_disebutkan"
@@ -878,6 +933,8 @@ class AdminService:
         data = dict(raw) if isinstance(raw, dict) else {}
         data["days"] = int(data.get("days") or clamped_days)
         data["generated_at"] = datetime.now(UTC).isoformat()
+        data["llm_budget_daily_usd"] = max(0.0, float(self._settings.llm_daily_budget_usd))
+        data["llm_key_count"] = len(self._settings.llm_api_keys_list)
         data["golden_benchmarks"] = _load_golden_benchmarks(self._reports_dir)
         return data
 

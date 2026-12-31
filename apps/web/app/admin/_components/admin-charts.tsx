@@ -1,8 +1,9 @@
 "use client";
 
+import { AlertTriangle, CheckCircle2, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 
-import { formatIdDate, formatIdInt, formatUsd } from "@/lib/api/admin";
+import { formatIdDate, formatIdInt, formatIdPercent, formatUsd } from "@/lib/api/admin";
 import { cn } from "@/lib/utils";
 
 export type HorizontalBarItem = {
@@ -109,20 +110,20 @@ export function SegmentedBar({
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <ul className="space-y-2" role="list">
         {items.map((item) => {
           const pct = total > 0 ? Math.round((item.value / total) * 100) : 0;
           return (
-            <div
+            <li
               key={item.id}
-              className="flex items-center justify-between gap-2 rounded-xl border border-line bg-cloud/30 px-3 py-2"
+              className="flex items-center justify-between gap-3 rounded-xl border border-line bg-cloud/30 px-3.5 py-2.5"
             >
-              <div className="flex min-w-0 items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2.5">
                 <span
                   aria-hidden="true"
                   className={cn("size-2.5 shrink-0 rounded-pill", item.dotClass)}
                 />
-                <span className="truncate font-body text-xs font-medium text-navy">
+                <span className="font-body text-xs font-semibold text-navy">
                   {item.label}
                 </span>
               </div>
@@ -130,11 +131,147 @@ export function SegmentedBar({
                 {formatIdInt(item.value)}{" "}
                 <span className="font-normal text-ink-muted">({pct}%)</span>
               </span>
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
     </div>
+  );
+}
+
+export function BudgetBurnBar({
+  spentUsd,
+  budgetUsd,
+  keyCount,
+  compact = false,
+}: {
+  spentUsd: number;
+  budgetUsd: number;
+  keyCount?: number;
+  compact?: boolean;
+}) {
+  const pct = budgetUsd > 0 ? Math.min(999.9, (spentUsd / budgetUsd) * 100) : 0;
+  const barWidth = Math.max(pct > 0 ? 3 : 0, Math.min(100, pct));
+
+  const tier =
+    pct >= 90
+      ? {
+          label: "Kritis, segera mode hemat",
+          shortLabel: "Kritis",
+          barClass: "bg-danger",
+          pillClass: "border-danger/30 bg-danger-bg text-danger",
+          Icon: ShieldAlert,
+        }
+      : pct >= 75
+        ? {
+            label: "Mendekati batas harian",
+            shortLabel: "Waspada",
+            barClass: "bg-warn",
+            pillClass: "border-warn/30 bg-warn-bg text-warn",
+            Icon: AlertTriangle,
+          }
+        : {
+            label: "Kuota harian aman",
+            shortLabel: "Aman",
+            barClass: "bg-ok",
+            pillClass: "border-ok/30 bg-ok-bg text-ok",
+            Icon: CheckCircle2,
+          };
+
+  const StatusIcon = tier.Icon;
+
+  if (compact) {
+    return (
+      <div className="mt-2.5 space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 rounded-pill border px-2 py-0.5 font-mono text-[11px] font-medium",
+              tier.pillClass,
+            )}
+          >
+            <StatusIcon className="size-3 shrink-0" aria-hidden="true" />
+            {tier.shortLabel}
+          </span>
+          <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+            {formatIdPercent(pct)} / {formatUsd(budgetUsd)}
+          </span>
+        </div>
+        <div
+          className="h-2 w-full overflow-hidden rounded-pill bg-cloud"
+          role="progressbar"
+          aria-label="Pemakaian kuota LLM harian"
+          aria-valuenow={Math.round(Math.min(100, pct))}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <div
+            className={cn(
+              "h-full rounded-pill transition-[width] duration-300 motion-reduce:transition-none",
+              tier.barClass,
+            )}
+            style={{ width: `${barWidth}%` }}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <section
+      aria-label="Monitor kuota AI harian"
+      className="rounded-2xl border border-line bg-white p-4 shadow-1 sm:p-5"
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-pill border px-3 py-1 font-mono text-xs font-medium",
+              tier.pillClass,
+            )}
+          >
+            <StatusIcon className="size-3.5 shrink-0" aria-hidden="true" />
+            {tier.label}
+          </span>
+          <span className="font-body text-xs text-ink-muted">
+            Pemakaian hari ini{" "}
+            <strong className="font-mono font-semibold text-navy tabular-nums">
+              {formatUsd(spentUsd)}
+            </strong>{" "}
+            dari batas{" "}
+            <strong className="font-mono font-semibold text-navy tabular-nums">
+              {formatUsd(budgetUsd)}
+            </strong>
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-ink-muted tabular-nums">
+          <span className="font-semibold text-navy">{formatIdPercent(pct)}</span>
+          {typeof keyCount === "number" ? (
+            <span className="rounded-md border border-line bg-cloud/50 px-2 py-0.5 text-navy">
+              {formatIdInt(keyCount)} kunci API aktif
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      <div
+        className="mt-3 h-2.5 w-full overflow-hidden rounded-pill bg-cloud"
+        role="progressbar"
+        aria-label="Pemakaian kuota LLM harian"
+        aria-valuenow={Math.round(Math.min(100, pct))}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <div
+          className={cn(
+            "h-full rounded-pill transition-[width] duration-300 motion-reduce:transition-none",
+            tier.barClass,
+          )}
+          style={{ width: `${barWidth}%` }}
+        />
+      </div>
+    </section>
   );
 }
 

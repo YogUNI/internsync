@@ -40,6 +40,40 @@ const TARGET_ORDER: readonly FeedbackTargetType[] = [
   "practice",
 ];
 
+type ParsedFeedbackNote = {
+  chips: { label: string; value: string }[];
+  prose: string | null;
+};
+
+const META_KEY_LABELS: Record<string, string> = {
+  intent: "Intent",
+  doc: "Dok KB",
+  route: "Halaman",
+  source: "Sumber",
+};
+
+function parseFeedbackNote(raw: string | null): ParsedFeedbackNote {
+  if (!raw || !raw.trim()) {
+    return { chips: [], prose: null };
+  }
+  const trimmed = raw.trim();
+  const segments = trimmed.split("|").map((s) => s.trim()).filter(Boolean);
+  const kvPairs = segments.filter((seg) => /^[a-z_]+:[^\s]+$/i.test(seg));
+  if (kvPairs.length > 0 && kvPairs.length === segments.length) {
+    const chips = kvPairs.map((pair) => {
+      const idx = pair.indexOf(":");
+      const key = pair.slice(0, idx).toLowerCase();
+      const val = pair.slice(idx + 1);
+      return {
+        label: META_KEY_LABELS[key] ?? key,
+        value: val === "none" ? "Umum" : val,
+      };
+    });
+    return { chips, prose: null };
+  }
+  return { chips: [], prose: trimmed };
+}
+
 export function FeedbackClient() {
   const { token, ready } = useAdminToken();
   const { show } = useToast();
@@ -157,8 +191,17 @@ export function FeedbackClient() {
                   <p className="font-body text-xs font-semibold text-ink-muted">
                     {TARGET_LABELS[tKey]}
                   </p>
-                  <p className="mt-2.5 font-head text-2xl font-bold text-navy tabular-nums">
-                    {formatIdPercent(stats.helpful_pct)}
+                  <p
+                    className={cn(
+                      "mt-2.5 font-head font-bold tabular-nums",
+                      stats.total > 0
+                        ? "text-2xl text-navy"
+                        : "text-lg text-ink-muted",
+                    )}
+                  >
+                    {stats.total > 0
+                      ? formatIdPercent(stats.helpful_pct)
+                      : "Belum ada"}
                   </p>
                   <p className="mt-1.5 font-mono text-xs text-ink-muted tabular-nums">
                     {formatIdInt(stats.helpful)} membantu · {formatIdInt(stats.unhelpful)} kurang
@@ -204,6 +247,8 @@ export function FeedbackClient() {
             </div>
 
             <select
+              id="admin-feedback-target"
+              name="target_type"
               aria-label="Filter fitur umpan balik"
               value={targetType}
               onChange={(e) =>
@@ -232,48 +277,65 @@ export function FeedbackClient() {
             </div>
           ) : (
             <ul className="space-y-3" role="list">
-              {data.items.map((item) => (
-                <li
-                  key={item.id}
-                  className="rounded-2xl border border-line bg-white p-4 shadow-1"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-md bg-cloud px-2.5 py-1 font-mono text-xs font-medium text-navy">
-                        {TARGET_LABELS[item.target_type] ?? item.target_type}
-                      </span>
-                      <span
-                        className={cn(
-                          "inline-flex items-center gap-1.5 rounded-pill border px-2.5 py-0.5 font-mono text-xs font-medium",
-                          item.helpful
-                            ? "border-ok/30 bg-ok-bg text-ok"
-                            : "border-danger/30 bg-danger-bg text-danger",
-                        )}
-                      >
-                        {item.helpful ? (
-                          <ThumbsUp className="size-3.5" aria-hidden="true" />
-                        ) : (
-                          <ThumbsDown className="size-3.5" aria-hidden="true" />
-                        )}
-                        {item.helpful ? "Membantu" : "Perlu tindak lanjut"}
-                      </span>
+              {data.items.map((item) => {
+                const parsed = parseFeedbackNote(item.note);
+                return (
+                  <li
+                    key={item.id}
+                    className="rounded-2xl border border-line bg-white p-4 shadow-1"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-md bg-cloud px-2.5 py-1 font-mono text-xs font-medium text-navy">
+                          {TARGET_LABELS[item.target_type] ?? item.target_type}
+                        </span>
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1.5 rounded-pill border px-2.5 py-0.5 font-mono text-xs font-medium",
+                            item.helpful
+                              ? "border-ok/30 bg-ok-bg text-ok"
+                              : "border-danger/30 bg-danger-bg text-danger",
+                          )}
+                        >
+                          {item.helpful ? (
+                            <ThumbsUp className="size-3.5" aria-hidden="true" />
+                          ) : (
+                            <ThumbsDown className="size-3.5" aria-hidden="true" />
+                          )}
+                          {item.helpful ? "Membantu" : "Perlu tindak lanjut"}
+                        </span>
+                      </div>
+                      <time className="font-mono text-xs text-ink-muted">
+                        {formatIdDateTime(item.created_at)}
+                      </time>
                     </div>
-                    <time className="font-mono text-xs text-ink-muted">
-                      {formatIdDateTime(item.created_at)}
-                    </time>
-                  </div>
 
-                  <p className="mt-3 font-body text-sm leading-relaxed text-navy">
-                    {item.note ? (
-                      item.note
+                    {parsed.chips.length > 0 ? (
+                      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                        {parsed.chips.map((chip) => (
+                          <span
+                            key={`${chip.label}-${chip.value}`}
+                            className="inline-flex items-center gap-1 rounded-md border border-line bg-cloud/45 px-2.5 py-1 font-mono text-xs text-navy"
+                          >
+                            <span className="text-ink-muted">{chip.label}:</span>
+                            <span className="font-medium">{chip.value}</span>
+                          </span>
+                        ))}
+                      </div>
                     ) : (
-                      <span className="italic text-ink-muted">
-                        Tanpa catatan tertulis tambahan.
-                      </span>
+                      <p className="mt-3 font-body text-sm leading-relaxed text-navy">
+                        {parsed.prose ? (
+                          parsed.prose
+                        ) : (
+                          <span className="italic text-ink-muted">
+                            Tanpa catatan tertulis tambahan.
+                          </span>
+                        )}
+                      </p>
                     )}
-                  </p>
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </>

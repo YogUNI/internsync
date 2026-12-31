@@ -369,25 +369,32 @@ export function AdminPageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 border-b border-line pb-5 lg:flex-row lg:items-end lg:justify-between">
-      <div className="min-w-0 space-y-1">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="font-head text-2xl font-bold tracking-tight text-navy">
-            {title}
-          </h1>
+    <div className="mb-6 flex flex-col gap-4 border-b border-line pb-5 lg:flex-row lg:items-center lg:justify-between">
+      <div className="min-w-0 max-w-2xl space-y-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-[11px] font-semibold tracking-wider text-action uppercase">
+            Pusat Tim · Operasional
+          </span>
           <span
             data-testid="admin-zero-pii-badge"
-            className="inline-flex items-center gap-1.5 rounded-pill border border-ok/30 bg-ok-bg px-3 py-1 font-mono text-xs font-medium text-ok"
+            className="inline-flex items-center gap-1.5 rounded-pill border border-ok/30 bg-ok-bg px-2.5 py-0.5 font-mono text-[11px] font-medium text-ok"
           >
             <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
             Mode Zero-PII Aktif
           </span>
         </div>
-        <p className="font-body text-sm text-ink-muted">{description}</p>
+        <h1 className="font-head text-2xl font-bold tracking-tight text-navy">
+          {title}
+        </h1>
+        <p className="font-body text-sm leading-relaxed text-ink-muted">
+          {description}
+        </p>
       </div>
 
       {actions ? (
-        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
+          {actions}
+        </div>
       ) : null}
     </div>
   );

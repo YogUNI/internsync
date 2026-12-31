@@ -120,10 +120,10 @@ Audit live dilakukan di Chrome (`1440x900` & `390x844`) dengan akun mahasiswa bi
 > **Aturan Eksekusi:** Kerjakan **1 Step pada satu giliran**, verifikasi penuh (`ruff`, `mypy`, `pytest`, `check:tokens`, `eslint`, `tsc`, `vitest`, `next build`, dan uji live Chrome bila menyentuh UI), perbarui checklist `[x]` + tabel Log Eksekusi di bawah, lalu **langsung commit & push ke `origin/main`**.
 
 ### Step 1 — Sapu Bersih 8 Bug & Polesan UI v1 + Budget Burn-Rate Bar + Penutupan `docs/21`
-- [ ] **Substep 1A — Perbaikan Backend & Tes Regresi:**
+- [x] **Substep 1A — Perbaikan Backend & Tes Regresi:**
   - File target: `apps/api/app/admin_service.py`, `apps/api/tests/test_admin_api.py`, `apps/web/app/auth/callback/route.test.ts`, `apps/web/app/masuk/masuk-form.test.tsx`.
   - Isi: `_sanitize_location()` pada `draft-from-text` (tidak pernah mengembalikan `"("`), unit test regresi lokasi & redirect login admin → `/admin`.
-- [ ] **Substep 1B — 7 Polesan UI + Budget Burn-Rate Alert Bar + Penutupan Step 4 `docs/21`:**
+- [x] **Substep 1B — 7 Polesan UI + Budget Burn-Rate Alert Bar + Penutupan Step 4 `docs/21`:**
   - File target: `apps/web/app/admin/_components/admin-charts.tsx`, `admin-shell.tsx`, `admin-overview-client.tsx`, `apps/web/app/admin/lowongan/_components/opportunities-curator-client.tsx`, `opportunity-form-sheet.tsx`, `apps/web/app/admin/ai/_components/ai-telemetry-client.tsx`, `apps/web/app/admin/umpan-balik/_components/feedback-client.tsx`, `apps/web/app/admin/operasi/_components/operations-client.tsx`, `docs/21-admin-internal-tim.md`, `docs/adr/0019-panel-admin-internal-tim-zero-pii.md`, `CHANGELOG.md`.
   - Isi:
     1. Legend `Distribusi Cek Kelayakan` vertikal utuh (tidak terpotong).
@@ -174,7 +174,7 @@ Audit live dilakukan di Chrome (`1440x900` & `390x844`) dengan akun mahasiswa bi
 | Step / Substep | Status | Tanggal | Commit | Ringkasan Bukti & Verifikasi |
 | :--- | :--- | :--- | :--- | :--- |
 | Audit Live v1 & Penyusunan `docs/23` | Selesai | 2026-12-31 | — | Audit live Chrome `1440x900` & `390x844` seluruh 5 halaman `/admin/*` (100% HTTP 200, 0 console error, 0 PII), mendokumentasikan 8 temuan perbaikan + peta fitur production Gelombang 1 & 2 |
-| Step 1A & 1B — 8 Perbaikan + Budget Bar + Tutup `docs/21` | Belum | — | — | — |
+| Step 1A & 1B — 8 Perbaikan + Budget Bar + Tutup `docs/21` | Selesai | 2026-12-31 | Pending commit | `_sanitize_location()` + budget fields di `admin_service.py`, 7 polesan UI (legend kelayakan vertikal, header 1 baris, label Indonesia domain & fitur AI, chip metadata feedback, `Belum ada` 0 sampel, alignment & mobile `390px`, debounce `300ms`, `id`/`name` form), `BudgetBurnBar` di `/admin` & `/admin/ai`, tutup `docs/21`, `ADR 0019`, & `CHANGELOG.md`; terverifikasi `ruff=0`, `mypy=0`, `test_admin_api` 10/10, `check:tokens=OK`, `eslint=0`, `tsc=0`, `next build` 28/28, & 100% PASS live Chrome `1440×900` & `390×844` |
 | Step 2A & 2B — Broken Link Checker (`/admin/lowongan`) | Belum | — | — | — |
 | Step 3A & 3B — Impor Massal CSV/JSON + Deteksi Duplikat | Belum | — | — | — |
 | Step 4A & 4B — Pengumuman Global + Retry Pengingat Gagal | Belum | — | — | — |

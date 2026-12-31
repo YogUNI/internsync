@@ -28,7 +28,11 @@ import {
 import { problemMessage } from "@/lib/api/problem";
 import { cn } from "@/lib/utils";
 
-import { HorizontalBarList, SegmentedBar } from "./admin-charts";
+import {
+  BudgetBurnBar,
+  HorizontalBarList,
+  SegmentedBar,
+} from "./admin-charts";
 import { AdminPageHeader } from "./admin-shell";
 import { useAdminToken } from "./use-admin-token";
 
@@ -159,69 +163,88 @@ export function AdminOverviewClient() {
             aria-label="Indikator kinerja utama"
             className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
           >
-            <article className="rounded-2xl border border-line bg-white p-5 shadow-1">
+            <article className="flex flex-col justify-between rounded-2xl border border-line bg-white p-5 shadow-1 transition-colors hover:border-line-strong">
               <div className="flex items-center justify-between gap-2">
                 <p className="font-body text-xs font-semibold text-ink-muted">
                   Bedah lowongan (7 hari)
                 </p>
-                <FileSearch className="size-4 text-action" aria-hidden="true" />
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-cloud text-action">
+                  <FileSearch className="size-4" aria-hidden="true" />
+                </span>
               </div>
-              <p className="mt-3 font-head text-3xl font-bold text-navy tabular-nums">
+              <p className="mt-3 font-head text-3xl font-bold tracking-tight text-navy tabular-nums">
                 {formatIdInt(data.kpis.extractions_7d)}
               </p>
               <p className="mt-2 font-mono text-xs text-ink-muted tabular-nums">
                 Total {formatIdInt(data.kpis.extractions_total)} · Konfirmasi{" "}
-                {formatIdPercent(data.kpis.confirm_rate_pct)}
+                <strong className="font-semibold text-navy">
+                  {formatIdPercent(data.kpis.confirm_rate_pct)}
+                </strong>
               </p>
             </article>
 
-            <article className="rounded-2xl border border-line bg-white p-5 shadow-1">
+            <article className="flex flex-col justify-between rounded-2xl border border-line bg-white p-5 shadow-1 transition-colors hover:border-line-strong">
               <div className="flex items-center justify-between gap-2">
                 <p className="font-body text-xs font-semibold text-ink-muted">
                   Lowongan aktif
                 </p>
-                <BriefcaseBusiness className="size-4 text-action" aria-hidden="true" />
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-cloud text-action">
+                  <BriefcaseBusiness className="size-4" aria-hidden="true" />
+                </span>
               </div>
-              <p className="mt-3 font-head text-3xl font-bold text-navy tabular-nums">
+              <p className="mt-3 font-head text-3xl font-bold tracking-tight text-navy tabular-nums">
                 {formatIdInt(data.kpis.opportunities_active)}
               </p>
               <p className="mt-2 font-mono text-xs text-ink-muted tabular-nums">
-                Lewat tenggat {formatIdInt(data.kpis.opportunities_expired)} · Arsip{" "}
-                {formatIdInt(data.kpis.opportunities_archived)}
+                Lewat tenggat{" "}
+                <strong className="font-semibold text-navy">
+                  {formatIdInt(data.kpis.opportunities_expired)}
+                </strong>{" "}
+                · Arsip {formatIdInt(data.kpis.opportunities_archived)}
               </p>
             </article>
 
-            <article className="rounded-2xl border border-line bg-white p-5 shadow-1">
+            <article className="flex flex-col justify-between rounded-2xl border border-line bg-white p-5 shadow-1 transition-colors hover:border-line-strong">
               <div className="flex items-center justify-between gap-2">
                 <p className="font-body text-xs font-semibold text-ink-muted">
                   Biaya AI hari ini
                 </p>
-                <DollarSign
+                <span
                   className={cn(
-                    "size-4",
-                    data.kpis.llm_budget_pct >= 85 ? "text-danger" : "text-action",
+                    "flex size-9 shrink-0 items-center justify-center rounded-xl",
+                    data.kpis.llm_budget_pct >= 90
+                      ? "bg-danger-bg text-danger"
+                      : data.kpis.llm_budget_pct >= 75
+                        ? "bg-warn-bg text-warn"
+                        : "bg-cloud text-action",
                   )}
-                  aria-hidden="true"
-                />
+                >
+                  <DollarSign className="size-4" aria-hidden="true" />
+                </span>
               </div>
-              <p className="mt-3 font-head text-2xl font-bold text-navy tabular-nums">
+              <p className="mt-3 font-head text-2xl font-bold tracking-tight text-navy tabular-nums">
                 {formatUsd(data.kpis.llm_spent_today_usd)}
               </p>
-              <p className="mt-2 font-mono text-xs text-ink-muted tabular-nums">
-                {formatIdPercent(data.kpis.llm_budget_pct)} dari batas{" "}
-                {formatUsd(data.kpis.llm_budget_daily_usd)}
-              </p>
+              <BudgetBurnBar
+                spentUsd={data.kpis.llm_spent_today_usd}
+                budgetUsd={data.kpis.llm_budget_daily_usd}
+                compact
+              />
             </article>
 
-            <article className="rounded-2xl border border-line bg-white p-5 shadow-1">
+            <article className="flex flex-col justify-between rounded-2xl border border-line bg-white p-5 shadow-1 transition-colors hover:border-line-strong">
               <div className="flex items-center justify-between gap-2">
                 <p className="font-body text-xs font-semibold text-ink-muted">
                   Umpan balik membantu
                 </p>
-                <MessageSquareHeart className="size-4 text-ok" aria-hidden="true" />
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-ok-bg text-ok">
+                  <MessageSquareHeart className="size-4" aria-hidden="true" />
+                </span>
               </div>
-              <p className="mt-3 font-head text-3xl font-bold text-navy tabular-nums">
-                {formatIdPercent(data.kpis.feedback_helpful_pct)}
+              <p className="mt-3 font-head text-3xl font-bold tracking-tight text-navy tabular-nums">
+                {data.kpis.feedback_total > 0
+                  ? formatIdPercent(data.kpis.feedback_helpful_pct)
+                  : "Belum ada"}
               </p>
               <p className="mt-2 font-mono text-xs text-ink-muted tabular-nums">
                 Dari {formatIdInt(data.kpis.feedback_total)} masukan anonim

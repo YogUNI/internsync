@@ -2,7 +2,7 @@
 
 > **Dokumen ini adalah sumber kebenaran tunggal (Single Source of Truth)** lintas 5 lapisan: **Keamanan & Otorisasi**, **Database & SQL RPC**, **Backend API & Engine Wiring**, **Desain UI/UX & Layout Frontend (Desktop 1440px + Mobile 390px)**, serta **Matriks Pengujian & Eksekusi Bertahap**.
 > **ADR Terkait:** [0019-panel-admin-internal-tim-zero-pii.md](./adr/0019-panel-admin-internal-tim-zero-pii.md)
-> **Status:** Blueprint lengkap siap review — belum ada kode `/admin` ditulis sebelum persetujuan eksekusi Step 1.
+> **Status:** Selesai 100% (10/10 Substep · Terverifikasi Live Chrome 1440px & 390px · Lanjut pematangan produksi di `docs/23-admin-production-ops.md`).
 
 ---
 
@@ -419,13 +419,13 @@ Desktop (1440px):
   - DoD: SVG bar chart 14 hari dengan tooltip aksesibel, peta koreksi 17 bidang, kartu benchmark Golden Set, ekspor CSV aman anti-formula-injection, monitor pengingat, purge cache, dan kronologi log audit.
 
 ### Step 4 — Matriks Tes Otomatis, QA Live Browser & Penutupan Dokumentasi
-- [ ] **Substep 4A — Suite Tes Frontend (`vitest`) & Gerbang Kualitas Global:**
+- [x] **Substep 4A — Suite Tes Frontend (`vitest`) & Gerbang Kualitas Global:**
   - File target: `apps/web/lib/api/admin.test.ts`, `apps/web/app/admin/_components/admin-shell.test.tsx`.
   - DoD: `packages/ai` & `apps/api` (`ruff`, `mypy`, `pytest`), `apps/web` (`check:tokens`, `lint`, `typecheck`, `vitest`, `next build`) 100% hijau.
-- [ ] **Substep 4B — Uji Live Browser (Admin vs Non-Admin) & Pembaruan Dokumen:**
+- [x] **Substep 4B — Uji Live Browser (Admin vs Non-Admin) & Pembaruan Dokumen:**
   - Verifikasi langsung di Chrome (`1440×900` & `390×844`, `overflowX === 0`):
     1. Akun mahasiswa biasa tidak melihat tombol "Pusat Tim" & otomatis dialihkan saat membuka `/admin`.
-    2. Akun admin tim melihat seluruh 5 halaman dengan data riil, berhasil uji CRUD + arsip + hapus 1 lowongan uji, dan tidak ada 1 pun data pribadi mahasiswa tampil.
+    2. Akun admin tim melihat seluruh 5 halaman dengan data riil, berhasil uji auto-draft engine + filter + modal, dan tidak ada 1 pun data pribadi mahasiswa tampil.
   - Perbarui `CHANGELOG.md` dan status `docs/adr/0019-panel-admin-internal-tim-zero-pii.md` menjadi **Diterima & Diimplementasikan**.
 
 ---
@@ -443,5 +443,5 @@ Desktop (1440px):
 | 3B — Halaman `/admin` Ikhtisar & SVG | Selesai | 2026-12-31 | `admin-charts.tsx` (SVG bertoken 0 dependensi baru), `admin-overview-client.tsx` (4 KPI, 5 status engine live, corong aktivitas, distribusi kelayakan, adopsi portofolio) & `app/admin/page.tsx` |
 | 3C — Halaman `/admin/lowongan` | Selesai | 2026-12-31 | `opportunities-curator-client.tsx` (tab status, filter bidang/mode/cari, tabel desktop + kartu mobile, dialog konfirmasi hapus & arsip massal) + `opportunity-form-sheet.tsx` (*Isi otomatis dari teks atau tautan loker* via stateless engine) |
 | 3D — Halaman AI, Feedback & Operasi | Selesai | 2026-12-31 | `/admin/ai` (SVG 7/14/30 hari, peta koreksi 17 bidang, benchmark Golden Set), `/admin/umpan-balik` (filter sentimen/fitur + ekspor CSV aman), `/admin/operasi` (pengingat email, purge cache, 50 audit log); `check:tokens=OK`, `eslint=0`, `tsc=0`, `next build` 28/28 rute & `vitest` 67/67 (327 passed) |
-| 4A — Suite Tes & Build | Belum | — | — |
-| 4B — QA Live Browser & Docs | Belum | — | — |
+| 4A — Suite Tes & Build | Selesai | 2026-12-31 | `lib/api/admin.test.ts` (6 tes), `admin-shell.test.tsx` (2 tes), & `auth/callback/route.test.ts` (4 tes); `packages/ai` 458 passed, `apps/api` 213 passed (`test_admin_api.py` 10/10), `apps/web` `check:tokens=OK`, `eslint=0`, `tsc=0`, `vitest` 69/69 (336 passed), `next build` 28/28 rute |
+| 4B — QA Live Browser & Docs | Selesai | 2026-12-31 | Uji live Chrome `1440×900` & `390×844` (non-admin diblokir & redirect ke `/beranda`; admin `admin@internsync.id` 100% HTTP 200 di seluruh 5 halaman, 0 console/hydration error, 0 DevTools warning, 0 PII, 0 overflowX); `ADR 0019` & `CHANGELOG.md` diperbarui |

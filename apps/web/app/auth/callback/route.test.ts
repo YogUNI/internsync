@@ -71,4 +71,20 @@ describe("GET /auth/callback new-user onboarding routing", () => {
     const res = await GET(req);
     expect(res.headers.get("location")).toBe("http://localhost:3000/beranda");
   });
+
+  it("routes internal team admins straight to /admin without student /mulai onboarding", async () => {
+    exchangeCodeForSessionMock.mockResolvedValue({
+      data: {
+        user: { id: "admin-1", app_metadata: { role: "admin" } },
+      },
+      error: null,
+    });
+
+    const req = new NextRequest(
+      "http://localhost:3000/auth/callback?code=abc",
+    );
+    const res = await GET(req);
+    expect(res.headers.get("location")).toBe("http://localhost:3000/admin");
+    expect(maybeSingleMock).not.toHaveBeenCalled();
+  });
 });

@@ -12,7 +12,12 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from internsync_ai.models import Field, JobRequirements
 
-from app.admin_service import AdminService, _infer_domain, _safe_model_folder_name
+from app.admin_service import (
+    AdminService,
+    _infer_domain,
+    _safe_model_folder_name,
+    _sanitize_location,
+)
 from app.config import Settings, get_settings
 from app.errors import register_exception_handlers
 from app.extraction_service import ExtractionOutcome
@@ -675,3 +680,10 @@ def test_helper_functions_for_model_names_and_domain_inference() -> None:
     assert _infer_domain("Software Engineer Intern", ["Informatika"], ["React"]) == "teknologi"
     assert _infer_domain("Finance Intern", ["Akuntansi"], ["Excel"]) == "keuangan"
     assert _infer_domain("General Intern", [], []) == "lainnya"
+    assert (
+        _sanitize_location("(", "Dibuka UI/UX Intern di Jakarta Selatan (Hybrid) 6 bulan")
+        == "Jakarta Selatan"
+    )
+    assert _sanitize_location("Jakarta Selatan (Hybrid)", "") == "Jakarta Selatan"
+    assert _sanitize_location("(", "Lowongan magang full remote dari rumah") == "Remote"
+    assert _sanitize_location(")", "Lowongan magang nasional") == "Indonesia"
