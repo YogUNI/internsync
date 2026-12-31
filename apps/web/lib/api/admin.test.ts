@@ -1,0 +1,157 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { isAdminUser } from "@/lib/auth/admin";
+
+import {
+  archiveExpiredAdminOpportunities,
+  buildSafeFeedbackCsv,
+  createAdminOpportunity,
+  deleteAdminOpportunity,
+  draftAdminOpportunityFromText,
+  escapeCsvCell,
+  fetchAdminAiTelemetry,
+  fetchAdminFeedback,
+  fetchAdminOpportunities,
+  fetchAdminOperations,
+  fetchAdminOverview,
+  formatIdInt,
+  formatIdPercent,
+  formatUsd,
+  purgeAdminExpiredCache,
+  updateAdminOpportunity,
+} from "./admin";
+
+describe("isAdminUser (ADR 0019 strict app_metadata guard)", () => {
+  it("returns true only when app_metadata.role is admin", () => {
+    expect(isAdminUser({ app_metadata: { role: "admin" } })).toBe(true);
+    expect(isAdminUser({ app_metadata: { role: " ADMIN " } })).toBe(true);
+  });
+
+  it("rejects null, missing role, student role, and spoofed user_metadata", () => {
+    expect(isAdminUser(null)).toBe(false);
+    expect(isAdminUser(undefined)).toBe(false);
+    expect(isAdminUser({ app_metadata: {} })).toBe(false);
+    expect(isAdminUser({ app_metadata: { role: "student" } })).toBe(false);
+    expect(
+      isAdminUser({
+        app_metadata: {},
+        // @ts-expect-error verifying user_metadata is never trusted
+        user_metadata: { role: "admin" },
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("Safe CSV export anti-formula-injection", () => {
+  it("neutralizes spreadsheet formula prefixes and escapes quotes/commas", () => {
+    expect(escapeCsvCell("=CMD|' /C calc'!A0")).toBe("'=CMD|' /C calc'!A0");
+    expect(escapeCsvCell("+1+2")).toBe("'+1+2");
+    expect(escapeCsvCell("-SUM(A1:A2)")).toBe("'-SUM(A1:A2)");
+    expect(escapeCsvCell("@HYPERLINK")).toBe("'@HYPERLINK");
+    expect(escapeCsvCell("\t123")).toBe("'\t123");
+    expect(escapeCsvCell('Catatan, "penting"')).toBe('"Catatan, ""penting"""');
+    expect(escapeCsvCell(null)).toBe("");
+  });
+
+  it("prepends UTF-8 BOM and produces safe anonymized CSV rows", () => {
+    const csv = buildSafeFeedbackCsv([
+      {
+        id: "fb-1",
+        target_type: "assistant",
+        helpful: false,
+        note: "=1+1, butuh contoh CV",
+        created_at: "2026-12-31T08:00:00Z",
+      },
+    ]);
+    expect(csv.startsWith("\uFEFFid,fitur,status,catatan_anonim,waktu_utc\n")).toBe(
+      true,
+    );
+    expect(csv).toContain('fb-1,assistant,perlu_tindak_lanjut,"\'=1+1, butuh contoh CV",2026-12-31T08:00:00Z');
+  });
+});
+
+describe("Indonesian formatters", () => {
+  it("formats integers, percentages with comma decimals, and USD cleanly", () => {
+    expect(formatIdInt(1250)).toBe("1.250");
+    expect(formatIdPercent(87.5)).toBe("87,5%");
+    expect(formatUsd(0.0045)).toBe("USD 0,0045");
+    expect(formatUsd(1.25)).toBe("USD 1,25");
+  });
+});
+
+describe("Admin API client wrappers", () => {
+  const originalFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    vi.restoreAllMocks();
+  });
+
+  function mockJsonFetch(payload: unknown, status = 200) {
+    const spy = vi.fn(async () =>
+      new Response(JSON.stringify(payload), {
+        status,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    globalThis.fetch = spy as unknown as typeof fetch;
+    return spy;
+  }
+
+  it("sends Authorization Bearer token across all admin endpoints", async () => {
+    const spy = mockJsonFetch({ ok: true });
+
+    await fetchAdminOverview("tok-admin");
+    await fetchAdminOpportunities("tok-admin", {
+      status: "active",
+      domain: "teknologi",
+      q: "backend",
+    });
+    await createAdminOpportunity("tok-admin", {
+      title: "Backend Intern",
+      company: "PT Contoh",
+      domain: "teknologi",
+      location: "Jakarta",
+      work_mode: "hybrid",
+      program_type: "mandiri",
+      min_semester: 5,
+      min_gpa: 3.2,
+      duration_months: 6,
+      majors: ["Informatika"],
+      skills: ["Python"],
+      required_documents: ["cv"],
+      deadline: "2027-02-01",
+      source_platform: "Portal Resmi",
+      source_url: "https://example.com/intern",
+      source_type: "curated",
+      description: "Program magang backend selama 6 bulan.",
+      is_active: true,
+    });
+    await updateAdminOpportunity("tok-admin", "opp-1", { is_active: false });
+    await deleteAdminOpportunity("tok-admin", "opp-1");
+    await archiveExpiredAdminOpportunities("tok-admin");
+    await draftAdminOpportunityFromText("tok-admin", {
+      text: "Dibuka lowongan magang backend developer Jakarta.",
+    });
+    await fetchAdminAiTelemetry("tok-admin", 30);
+    await fetchAdminFeedback("tok-admin", { target_type: "assistant", helpful: "false" });
+    await fetchAdminOperations("tok-admin");
+    await purgeAdminExpiredCache("tok-admin");
+
+    expect(spy).toHaveBeenCalledTimes(11);
+    for (const call of spy.mock.calls) {
+      const init = (call as unknown as [string, RequestInit])[1];
+      const headers = new Headers(init.headers);
+      expect(headers.get("Authorization")).toBe("Bearer tok-admin");
+    }
+
+    const urls = spy.mock.calls.map((c) => String((c as unknown as [string])[0]));
+    expect(urls[0]).toMatch(/\/v1\/admin\/overview$/);
+    expect(urls[1]).toContain("/v1/admin/opportunities?status=active&domain=teknologi&q=backend");
+    expect(urls[6]).toMatch(/\/v1\/admin\/opportunities\/draft-from-text$/);
+    expect(urls[7]).toMatch(/\/v1\/admin\/ai-telemetry\?days=30$/);
+    expect(urls[8]).toContain("/v1/admin/feedback?target_type=assistant&helpful=false");
+    expect(urls[9]).toMatch(/\/v1\/admin\/operations$/);
+    expect(urls[10]).toMatch(/\/v1\/admin\/operations\/purge-cache$/);
+  });
+});

@@ -18,6 +18,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { triggerRouteTransition } from "@/components/layout/route-transition-loader";
+import { isAdminUser } from "@/lib/auth/admin";
 import {
   emailSchema,
   resetPasswordSchema,
@@ -135,14 +136,19 @@ export function MasukForm() {
     return `${window.location.origin}/auth/callback`;
   }
 
-  async function redirectAfterSession(userId: string | undefined) {
+  async function redirectAfterSession(
+    user: { id?: string; app_metadata?: Record<string, unknown> } | null | undefined,
+  ) {
     let destination = nextPath;
-    if ((!rawNext || nextPath === "/beranda") && userId) {
+    const isDefaultHome = !rawNext || nextPath === "/beranda";
+    if (isAdminUser(user)) {
+      destination = isDefaultHome ? "/admin" : nextPath;
+    } else if (isDefaultHome && user?.id) {
       const supabase = createClient();
       const { data: profile } = await supabase
         .from("profiles")
         .select("user_id")
-        .eq("user_id", userId)
+        .eq("user_id", user.id)
         .maybeSingle();
       if (!profile) {
         destination = "/mulai";
@@ -175,7 +181,7 @@ export function MasukForm() {
       return;
     }
 
-    await redirectAfterSession(data.user?.id);
+    await redirectAfterSession(data.user);
   }
 
   async function handlePasswordSignUp(values: SignUpPasswordForm) {
@@ -201,7 +207,7 @@ export function MasukForm() {
     }
 
     if (data.session) {
-      await redirectAfterSession(data.user?.id);
+      await redirectAfterSession(data.user);
       return;
     }
 

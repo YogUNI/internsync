@@ -10,12 +10,17 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import pathlib
 import sys
 import uuid
 from typing import Any
 
-from app.config import get_settings
-from app.db import SupabaseAdmin
+_API_ROOT = str(pathlib.Path(__file__).resolve().parents[1])
+if _API_ROOT not in sys.path:
+    sys.path.insert(0, _API_ROOT)
+
+from app.config import get_settings  # noqa: E402
+from app.db import SupabaseAdmin  # noqa: E402
 
 
 async def _find_user_by_email(admin: SupabaseAdmin, target_email: str) -> dict[str, Any] | None:
@@ -97,7 +102,9 @@ async def _run(args: argparse.Namespace) -> int:
             return 0
 
         if args.revoke:
-            existing_meta.pop("role", None)
+            # GoTrue PUT /admin/users merges app_metadata via JSONB concat;
+            # setting role=None explicitly overwrites an existing "admin" value.
+            existing_meta["role"] = None
             await admin.update_auth_user_app_metadata(user_id, existing_meta)
             await admin.record_audit(
                 user_id=None,
