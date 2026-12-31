@@ -5,6 +5,7 @@ import { isAdminUser } from "@/lib/auth/admin";
 import {
   archiveExpiredAdminOpportunities,
   buildSafeFeedbackCsv,
+  checkAdminOpportunityLinks,
   createAdminOpportunity,
   deleteAdminOpportunity,
   draftAdminOpportunityFromText,
@@ -130,6 +131,7 @@ describe("Admin API client wrappers", () => {
     await updateAdminOpportunity("tok-admin", "opp-1", { is_active: false });
     await deleteAdminOpportunity("tok-admin", "opp-1");
     await archiveExpiredAdminOpportunities("tok-admin");
+    await checkAdminOpportunityLinks("tok-admin", { limit: 20 });
     await draftAdminOpportunityFromText("tok-admin", {
       text: "Dibuka lowongan magang backend developer Jakarta.",
     });
@@ -138,7 +140,7 @@ describe("Admin API client wrappers", () => {
     await fetchAdminOperations("tok-admin");
     await purgeAdminExpiredCache("tok-admin");
 
-    expect(spy).toHaveBeenCalledTimes(11);
+    expect(spy).toHaveBeenCalledTimes(12);
     for (const call of spy.mock.calls) {
       const init = (call as unknown as [string, RequestInit])[1];
       const headers = new Headers(init.headers);
@@ -148,10 +150,11 @@ describe("Admin API client wrappers", () => {
     const urls = spy.mock.calls.map((c) => String((c as unknown as [string])[0]));
     expect(urls[0]).toMatch(/\/v1\/admin\/overview$/);
     expect(urls[1]).toContain("/v1/admin/opportunities?status=active&domain=teknologi&q=backend");
-    expect(urls[6]).toMatch(/\/v1\/admin\/opportunities\/draft-from-text$/);
-    expect(urls[7]).toMatch(/\/v1\/admin\/ai-telemetry\?days=30$/);
-    expect(urls[8]).toContain("/v1/admin/feedback?target_type=assistant&helpful=false");
-    expect(urls[9]).toMatch(/\/v1\/admin\/operations$/);
-    expect(urls[10]).toMatch(/\/v1\/admin\/operations\/purge-cache$/);
+    expect(urls[6]).toMatch(/\/v1\/admin\/opportunities\/check-links$/);
+    expect(urls[7]).toMatch(/\/v1\/admin\/opportunities\/draft-from-text$/);
+    expect(urls[8]).toMatch(/\/v1\/admin\/ai-telemetry\?days=30$/);
+    expect(urls[9]).toContain("/v1/admin/feedback?target_type=assistant&helpful=false");
+    expect(urls[10]).toMatch(/\/v1\/admin\/operations$/);
+    expect(urls[11]).toMatch(/\/v1\/admin\/operations\/purge-cache$/);
   });
 });

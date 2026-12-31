@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import ipaddress
 import json
 import pathlib
 import re
@@ -9,8 +11,15 @@ import time
 import uuid
 from datetime import UTC, date, datetime
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
+import httpx
+from internsync_ai.preprocess.fetch_url import (
+    MAX_REDIRECTS,
+    USER_AGENT,
+    FetchError,
+    _validate_url,
+)
 from internsync_ai.preprocess.pii import redact_pii
 
 from app.config import Settings
@@ -21,6 +30,7 @@ from app.schemas.admin import (
     OpportunityCreateRequest,
     OpportunityDomain,
     OpportunityDraftRequest,
+    OpportunityLinkCheckRequest,
     OpportunityUpdateRequest,
 )
 from app.schemas.extraction import ExtractionRequest
@@ -345,6 +355,124 @@ def _platform_from_url(url: str | None) -> str:
     return host[:60] if host else "Portal Resmi"
 
 
+async def _validate_probe_url(url: str, *, skip_dns_for_mock: bool = False) -> None:
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise FetchError("invalid_url", "URL harus diawali http:// atau https://")
+    if parsed.username or parsed.password:
+        raise FetchError("invalid_url", "Kredensial di URL tidak diizinkan")
+
+    host = parsed.hostname.strip().lower()
+    if host in {"localhost", "localhost.localdomain"} or host.endswith(".local"):
+        raise FetchError("blocked_address", host)
+
+    try:
+        literal = ipaddress.ip_address(host)
+    except ValueError:
+        literal = None
+
+    if literal is not None:
+        if not literal.is_global:
+            raise FetchError("blocked_address", str(literal))
+        return
+
+    if not skip_dns_for_mock:
+        await asyncio.to_thread(_validate_url, url)
+
+
+def _classify_http_status(code: int) -> tuple[str, str]:
+    if 200 <= code < 400:
+        return "ok", f"Tautan aktif (HTTP {code})"
+    if code in (404, 410):
+        return "broken", f"Tautan mati atau lowongan ditutup (HTTP {code})"
+    if code in (401, 403, 429, 999):
+        return "restricted", f"Dilindungi anti-bot, cek manual di browser (HTTP {code})"
+    return "unreachable", f"Server sumber bermasalah (HTTP {code})"
+
+
+async def _probe_url_safe(
+    client: httpx.AsyncClient,
+    url: str,
+    *,
+    skip_dns_for_mock: bool = False,
+) -> dict[str, Any]:
+    """Probe one URL safely: SSRF check per hop, HEAD -> lightweight GET fallback."""
+    started = time.perf_counter()
+    current = url
+    try:
+        for _hop in range(MAX_REDIRECTS + 1):
+            await _validate_probe_url(current, skip_dns_for_mock=skip_dns_for_mock)
+            resp = await client.head(current)
+            if resp.is_redirect:
+                loc = resp.headers.get("location")
+                if not loc:
+                    raise FetchError("invalid_url", "Redirect tanpa tujuan")
+                current = urljoin(current, loc)
+                continue
+
+            status_code = resp.status_code
+            # Many job boards reject HEAD (405/501/403); retry lightweight GET stream
+            if status_code in (403, 405, 501):
+                async with client.stream(
+                    "GET", current, headers={"Range": "bytes=0-1023"}
+                ) as get_resp:
+                    if get_resp.is_redirect:
+                        loc = get_resp.headers.get("location")
+                        if not loc:
+                            raise FetchError("invalid_url", "Redirect tanpa tujuan")
+                        current = urljoin(current, loc)
+                        continue
+                    status_code = get_resp.status_code
+
+            latency_ms = max(1, round((time.perf_counter() - started) * 1000))
+            status, detail = _classify_http_status(status_code)
+            return {
+                "status": status,
+                "http_status": status_code,
+                "latency_ms": latency_ms,
+                "detail": detail,
+            }
+
+        latency_ms = max(1, round((time.perf_counter() - started) * 1000))
+        return {
+            "status": "unreachable",
+            "http_status": None,
+            "latency_ms": latency_ms,
+            "detail": "Terlalu banyak pengalihan (redirect)",
+        }
+    except FetchError as exc:
+        latency_ms = max(1, round((time.perf_counter() - started) * 1000))
+        if exc.reason in {"blocked_address", "invalid_url"}:
+            return {
+                "status": "blocked",
+                "http_status": None,
+                "latency_ms": latency_ms,
+                "detail": "Tautan diblokir karena non-publik atau tidak valid",
+            }
+        return {
+            "status": "unreachable",
+            "http_status": None,
+            "latency_ms": latency_ms,
+            "detail": "Host tautan tidak dapat diselesaikan (DNS)",
+        }
+    except httpx.TimeoutException:
+        latency_ms = max(1, round((time.perf_counter() - started) * 1000))
+        return {
+            "status": "unreachable",
+            "http_status": None,
+            "latency_ms": latency_ms,
+            "detail": "Waktu tunggu habis (> 4,5 detik)",
+        }
+    except httpx.HTTPError:
+        latency_ms = max(1, round((time.perf_counter() - started) * 1000))
+        return {
+            "status": "unreachable",
+            "http_status": None,
+            "latency_ms": latency_ms,
+            "detail": "Gagal menghubungi server tautan",
+        }
+
+
 class AdminService:
     """Aggregated Zero-PII telemetry & catalog curation service for internal team admins."""
 
@@ -358,6 +486,7 @@ class AdminService:
         llm_client: object | None = None,
         extraction_service: ExtractionService | None = None,
         reports_dir: pathlib.Path | None = None,
+        link_check_transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._settings = settings
         self._admin = admin
@@ -366,6 +495,7 @@ class AdminService:
         self._llm_client = llm_client
         self._extraction_service = extraction_service
         self._reports_dir = reports_dir
+        self._link_check_transport = link_check_transport
 
     def _require_admin_db(self) -> SupabaseAdmin:
         if self._admin is None:
@@ -784,6 +914,106 @@ class AdminService:
             meta={"archived_count": archived_count},
         )
         return {"archived_count": archived_count}
+
+    async def check_opportunity_links(
+        self,
+        payload: OpportunityLinkCheckRequest,
+        *,
+        actor_id: uuid.UUID | None,
+    ) -> dict[str, Any]:
+        """Probe active opportunity `source_url`s concurrently with strict SSRF protection."""
+        db = self._require_admin_db()
+        try:
+            rows = await db.select(
+                "opportunity_feed",
+                params={"is_active": "eq.true", "order": "updated_at.desc"},
+                limit=200,
+            )
+        except SupabaseError as exc:
+            raise ProblemError(
+                503,
+                "internal_error",
+                "Service unavailable",
+                "Gagal memuat daftar lowongan untuk pemeriksaan tautan.",
+            ) from exc
+
+        wanted_ids = (
+            {str(oid) for oid in payload.opportunity_ids}
+            if payload.opportunity_ids
+            else None
+        )
+        candidates: list[dict[str, Any]] = []
+        for row in rows:
+            url = str(row.get("source_url") or "").strip()
+            if not url:
+                continue
+            if wanted_ids is not None and str(row.get("id") or "") not in wanted_ids:
+                continue
+            candidates.append(row)
+            if len(candidates) >= payload.limit:
+                break
+
+        sem = asyncio.Semaphore(5)
+
+        async def _check_one(
+            client: httpx.AsyncClient, row: dict[str, Any]
+        ) -> dict[str, Any]:
+            url = str(row.get("source_url") or "").strip()
+            async with sem:
+                probe = await _probe_url_safe(
+                    client,
+                    url,
+                    skip_dns_for_mock=self._link_check_transport is not None,
+                )
+            return {
+                "id": str(row.get("id") or ""),
+                "title": str(row.get("title") or ""),
+                "company": str(row.get("company") or ""),
+                "source_url": url,
+                **probe,
+            }
+
+        async with httpx.AsyncClient(
+            transport=self._link_check_transport,
+            follow_redirects=False,
+            timeout=httpx.Timeout(4.5),
+            headers={"User-Agent": USER_AGENT},
+        ) as client:
+            results = list(
+                await asyncio.gather(*(_check_one(client, r) for r in candidates))
+            )
+
+        summary = {
+            "ok": 0,
+            "broken": 0,
+            "restricted": 0,
+            "unreachable": 0,
+            "blocked": 0,
+        }
+        for item in results:
+            st = str(item.get("status") or "unreachable")
+            if st in summary:
+                summary[st] += 1
+
+        await db.record_audit(
+            user_id=actor_id,
+            action="admin.opportunity.check_links",
+            meta={
+                "checked": len(results),
+                "ok": summary["ok"],
+                "broken": summary["broken"],
+                "restricted": summary["restricted"],
+                "unreachable": summary["unreachable"],
+                "blocked": summary["blocked"],
+            },
+        )
+
+        return {
+            "checked": len(results),
+            "checked_at": datetime.now(UTC).isoformat(),
+            "summary": summary,
+            "results": results,
+        }
 
     async def draft_opportunity_from_text(
         self, payload: OpportunityDraftRequest

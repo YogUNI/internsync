@@ -162,6 +162,37 @@ export type AdminOpportunityDraftResponse = {
   warnings: string[];
 };
 
+export type OpportunityLinkStatus =
+  | "ok"
+  | "broken"
+  | "restricted"
+  | "unreachable"
+  | "blocked";
+
+export type OpportunityLinkCheckItem = {
+  id: string;
+  title: string;
+  company: string;
+  source_url: string;
+  status: OpportunityLinkStatus;
+  http_status: number | null;
+  latency_ms: number;
+  detail: string;
+};
+
+export type AdminLinkCheckResponse = {
+  checked: number;
+  checked_at: string;
+  summary: {
+    ok: number;
+    broken: number;
+    restricted: number;
+    unreachable: number;
+    blocked: number;
+  };
+  results: OpportunityLinkCheckItem[];
+};
+
 export type AdminAiTelemetry = {
   days: number;
   generated_at: string;
@@ -424,6 +455,23 @@ export function archiveExpiredAdminOpportunities(
     "/v1/admin/opportunities/archive-expired",
     token,
     { method: "POST" },
+  );
+}
+
+export function checkAdminOpportunityLinks(
+  token: string,
+  payload: { opportunity_ids?: string[] | null; limit?: number } = {},
+): Promise<AdminLinkCheckResponse> {
+  return adminRequest<AdminLinkCheckResponse>(
+    "/v1/admin/opportunities/check-links",
+    token,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        opportunity_ids: payload.opportunity_ids ?? null,
+        limit: payload.limit ?? 20,
+      }),
+    },
   );
 }
 

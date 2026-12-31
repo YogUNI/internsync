@@ -5,11 +5,17 @@ import {
   AlertTriangle,
   Archive,
   ArchiveRestore,
+  CheckCircle2,
   ExternalLink,
+  Link2,
+  Loader2,
   Pencil,
   Plus,
   Search,
+  ShieldAlert,
   Trash2,
+  X,
+  XCircle,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -25,11 +31,16 @@ import {
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import {
+  type AdminLinkCheckResponse,
   type AdminOpportunityRow,
+  type OpportunityLinkCheckItem,
+  type OpportunityLinkStatus,
   archiveExpiredAdminOpportunities,
+  checkAdminOpportunityLinks,
   deleteAdminOpportunity,
   fetchAdminOpportunities,
   formatIdDate,
+  formatIdDateTime,
   formatIdInt,
   updateAdminOpportunity,
 } from "@/lib/api/admin";
@@ -75,6 +86,45 @@ const DOMAIN_SHORT_LABEL: Record<string, string> = {
   lainnya: "Lainnya",
 };
 
+function linkStatusMeta(status: OpportunityLinkStatus, httpStatus: number | null): {
+  label: string;
+  className: string;
+  Icon: typeof CheckCircle2;
+} {
+  switch (status) {
+    case "ok":
+      return {
+        label: httpStatus ? `Tautan aktif (${httpStatus})` : "Tautan aktif",
+        className: "border-ok/30 bg-ok-bg text-ok",
+        Icon: CheckCircle2,
+      };
+    case "broken":
+      return {
+        label: httpStatus ? `Tautan mati (${httpStatus})` : "Tautan mati",
+        className: "border-danger/30 bg-danger-bg text-danger",
+        Icon: XCircle,
+      };
+    case "restricted":
+      return {
+        label: httpStatus ? `Anti-bot (${httpStatus})` : "Cek manual",
+        className: "border-warn/30 bg-warn-bg text-warn",
+        Icon: ShieldAlert,
+      };
+    case "blocked":
+      return {
+        label: "URL diblokir",
+        className: "border-danger/30 bg-danger-bg text-danger",
+        Icon: ShieldAlert,
+      };
+    default:
+      return {
+        label: "Tidak terjangkau",
+        className: "border-warn/30 bg-warn-bg text-warn",
+        Icon: AlertTriangle,
+      };
+  }
+}
+
 function statusBadge(row: AdminOpportunityRow): {
   label: string;
   className: string;
@@ -119,6 +169,7 @@ export function OpportunitiesCuratorClient() {
   const [editingRow, setEditingRow] = useState<AdminOpportunityRow | null>(null);
   const [deletingRow, setDeletingRow] = useState<AdminOpportunityRow | null>(null);
   const [confirmArchiveExpired, setConfirmArchiveExpired] = useState(false);
+  const [linkReport, setLinkReport] = useState<AdminLinkCheckResponse | null>(null);
 
   const listQuery = useQuery({
     queryKey: ["admin", "opportunities", status, domain, workMode, debouncedSearch],
@@ -182,6 +233,42 @@ export function OpportunitiesCuratorClient() {
     onError: (err) => show(problemMessage(err)),
   });
 
+  const checkLinksMutation = useMutation({
+    mutationFn: () => checkAdminOpportunityLinks(token as string, { limit: 20 }),
+    onSuccess: (res) => {
+      setLinkReport(res);
+      show(
+        `Pemeriksaan selesai: ${formatIdInt(res.summary.ok)} aktif, ${formatIdInt(res.summary.broken)} mati dari ${formatIdInt(res.checked)} tautan.`,
+      );
+    },
+    onError: (err) => show(problemMessage(err)),
+  });
+
+  const archiveByIdMutation = useMutation({
+    mutationFn: (item: OpportunityLinkCheckItem) =>
+      updateAdminOpportunity(token as string, item.id, { is_active: false }),
+    onSuccess: (_res, item) => {
+      show(`"${item.title}" berhasil diarsipkan.`);
+      setLinkReport((prev) =>
+        prev
+          ? {
+              ...prev,
+              results: prev.results.filter((r) => r.id !== item.id),
+            }
+          : null,
+      );
+      invalidateCatalog();
+    },
+    onError: (err) => show(problemMessage(err)),
+  });
+
+  const linkResultById = new Map<string, OpportunityLinkCheckItem>(
+    (linkReport?.results ?? []).map((item) => [item.id, item]),
+  );
+  const brokenOrBlockedLinks = (linkReport?.results ?? []).filter(
+    (r) => r.status === "broken" || r.status === "blocked",
+  );
+
   const counts = listQuery.data?.counts ?? {
     all: 0,
     active: 0,
@@ -200,11 +287,27 @@ export function OpportunitiesCuratorClient() {
             <Button
               type="button"
               variant="outline"
+              disabled={!token || counts.active === 0 || checkLinksMutation.isPending}
+              onClick={() => checkLinksMutation.mutate()}
+            >
+              {checkLinksMutation.isPending ? (
+                <Loader2
+                  className="size-4 animate-spin motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Link2 className="size-4" aria-hidden="true" />
+              )}
+              {checkLinksMutation.isPending ? "Memeriksa..." : "Cek tautan"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
               disabled={!token || counts.expired === 0 || archiveExpiredMutation.isPending}
               onClick={() => setConfirmArchiveExpired(true)}
             >
               <Archive className="size-4" aria-hidden="true" />
-              Arsipkan lewat tenggat ({formatIdInt(counts.expired)})
+              Arsipkan tenggat ({formatIdInt(counts.expired)})
             </Button>
             <Button
               type="button"
@@ -220,6 +323,116 @@ export function OpportunitiesCuratorClient() {
           </>
         }
       />
+
+      {/* Link Health Audit Report Banner */}
+      {linkReport ? (
+        <section
+          aria-label="Ringkasan pemeriksaan tautan lowongan"
+          data-testid="admin-link-check-report"
+          className="rounded-2xl border border-line-strong bg-white p-4 shadow-1 sm:p-5"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Link2 className="size-4 shrink-0 text-action" aria-hidden="true" />
+                <h2 className="font-head text-sm font-bold text-navy">
+                  Hasil Pemeriksaan Tautan ({formatIdInt(linkReport.checked)} lowongan aktif)
+                </h2>
+              </div>
+              <p className="font-mono text-xs text-ink-muted">
+                Diperiksa {formatIdDateTime(linkReport.checked_at)} · Proteksi SSRF aktif
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Tutup ringkasan pemeriksaan tautan"
+              onClick={() => setLinkReport(null)}
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-cloud hover:text-navy"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="mt-3.5 flex flex-wrap gap-2 font-mono text-xs tabular-nums">
+            <span className="inline-flex items-center gap-1.5 rounded-pill border border-ok/30 bg-ok-bg px-3 py-1 font-medium text-ok">
+              <CheckCircle2 className="size-3.5" aria-hidden="true" />
+              Aktif: {formatIdInt(linkReport.summary.ok)}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-pill border border-danger/30 bg-danger-bg px-3 py-1 font-medium text-danger">
+              <XCircle className="size-3.5" aria-hidden="true" />
+              Mati (404/410): {formatIdInt(linkReport.summary.broken)}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-pill border border-warn/30 bg-warn-bg px-3 py-1 font-medium text-warn">
+              <ShieldAlert className="size-3.5" aria-hidden="true" />
+              Anti-bot: {formatIdInt(linkReport.summary.restricted)}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-pill border border-line-strong bg-cloud/60 px-3 py-1 font-medium text-navy">
+              <AlertTriangle className="size-3.5 text-warn" aria-hidden="true" />
+              Tidak terjangkau: {formatIdInt(linkReport.summary.unreachable)}
+            </span>
+            {linkReport.summary.blocked > 0 ? (
+              <span className="inline-flex items-center gap-1.5 rounded-pill border border-danger/30 bg-danger-bg px-3 py-1 font-medium text-danger">
+                Diblokir: {formatIdInt(linkReport.summary.blocked)}
+              </span>
+            ) : null}
+          </div>
+
+          {brokenOrBlockedLinks.length > 0 ? (
+            <div className="mt-4 space-y-2 border-t border-line pt-3.5">
+              <p className="font-body text-xs font-semibold text-danger">
+                Tautan bermasalah yang disarankan untuk segera diarsipkan:
+              </p>
+              <ul className="space-y-2" role="list">
+                {brokenOrBlockedLinks.map((item) => {
+                  const safeUrl = safeOpportunityUrl(item.source_url);
+                  return (
+                    <li
+                      key={item.id}
+                      className="flex flex-col gap-2 rounded-xl border border-danger/25 bg-danger-bg/45 p-3 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-head text-xs font-bold text-navy">
+                          {item.title} · {item.company}
+                        </p>
+                        <p className="mt-0.5 truncate font-mono text-[11px] text-danger">
+                          {item.detail}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                        {safeUrl ? (
+                          <a
+                            href={safeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex h-11 items-center gap-1.5 rounded-sm border border-line-strong bg-white px-3 font-body text-xs font-semibold text-navy hover:bg-cloud"
+                          >
+                            <ExternalLink className="size-3.5" aria-hidden="true" />
+                            Cek manual
+                          </a>
+                        ) : null}
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          disabled={archiveByIdMutation.isPending}
+                          onClick={() => archiveByIdMutation.mutate(item)}
+                        >
+                          <Archive className="size-3.5" aria-hidden="true" />
+                          Arsipkan 1-klik
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : (
+            <p className="mt-3 font-body text-xs text-ink-muted">
+              Tidak ditemukan tautan mati (HTTP 404/410) pada batch yang diperiksa. Tautan berstatus Anti-bot biasanya tetap dapat dibuka normal oleh mahasiswa di browser.
+            </p>
+          )}
+        </section>
+      ) : null}
 
       {/* Status Tabs */}
       <div
@@ -363,6 +576,11 @@ export function OpportunitiesCuratorClient() {
                 {items.map((row) => {
                   const badge = statusBadge(row);
                   const safeUrl = safeOpportunityUrl(row.source_url);
+                  const linkHit = linkResultById.get(row.id);
+                  const linkMeta = linkHit
+                    ? linkStatusMeta(linkHit.status, linkHit.http_status)
+                    : null;
+                  const LinkIcon = linkMeta?.Icon;
                   return (
                     <tr key={row.id} className="transition-colors hover:bg-cloud/25">
                       <td className="px-4 py-3.5 align-top">
@@ -372,6 +590,18 @@ export function OpportunitiesCuratorClient() {
                         <p className="mt-0.5 text-xs text-ink-muted">
                           {row.company} · {row.location}
                         </p>
+                        {linkHit && linkMeta && LinkIcon ? (
+                          <span
+                            title={`${linkHit.detail} (${linkHit.latency_ms} ms)`}
+                            className={cn(
+                              "mt-1.5 inline-flex items-center gap-1 rounded-pill border px-2 py-0.5 font-mono text-[11px] font-medium",
+                              linkMeta.className,
+                            )}
+                          >
+                            <LinkIcon className="size-3 shrink-0" aria-hidden="true" />
+                            {linkMeta.label}
+                          </span>
+                        ) : null}
                       </td>
                       <td className="px-4 py-3.5 align-top">
                         <div className="flex flex-wrap gap-1.5">
@@ -481,6 +711,11 @@ export function OpportunitiesCuratorClient() {
             {items.map((row) => {
               const badge = statusBadge(row);
               const safeUrl = safeOpportunityUrl(row.source_url);
+              const linkHit = linkResultById.get(row.id);
+              const linkMeta = linkHit
+                ? linkStatusMeta(linkHit.status, linkHit.http_status)
+                : null;
+              const LinkIcon = linkMeta?.Icon;
               return (
                 <article
                   key={row.id}
@@ -504,6 +739,20 @@ export function OpportunitiesCuratorClient() {
                       {badge.label}
                     </span>
                   </div>
+
+                  {linkHit && linkMeta && LinkIcon ? (
+                    <div className="mt-2">
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-pill border px-2.5 py-0.5 font-mono text-[11px] font-medium",
+                          linkMeta.className,
+                        )}
+                      >
+                        <LinkIcon className="size-3 shrink-0" aria-hidden="true" />
+                        {linkMeta.label}
+                      </span>
+                    </div>
+                  ) : null}
 
                   <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-xs text-ink-muted">
                     <span className="rounded-md bg-cloud px-2 py-0.5 font-medium text-navy">

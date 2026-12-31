@@ -14,6 +14,7 @@ from app.ratelimit import limiter
 from app.schemas.admin import (
     OpportunityCreateRequest,
     OpportunityDraftRequest,
+    OpportunityLinkCheckRequest,
     OpportunityUpdateRequest,
 )
 
@@ -90,6 +91,19 @@ async def admin_archive_expired_opportunities(
 ) -> dict[str, Any]:
     return await _service(request).archive_expired_opportunities(
         actor_id=admin.user_id
+    )
+
+
+@router.post("/opportunities/check-links")
+@limiter.limit("12/minute")
+async def admin_check_opportunity_links(
+    request: Request,
+    payload: OpportunityLinkCheckRequest,
+    admin: AdminUser,
+) -> dict[str, Any]:
+    """SSRF-safe health check on active catalog `source_url` links."""
+    return await _service(request).check_opportunity_links(
+        payload, actor_id=admin.user_id
     )
 
 

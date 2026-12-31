@@ -6,6 +6,7 @@ import uuid
 from datetime import date, timedelta
 from typing import Any
 
+import httpx
 import jwt
 import pytest
 from fastapi import FastAPI
@@ -330,6 +331,9 @@ class FakeAdminDb:
             if "slug" in params:
                 wanted = params["slug"].removeprefix("eq.")
                 rows = [r for r in rows if r["slug"] == wanted]
+            if "is_active" in params:
+                want_active = params["is_active"] == "eq.true"
+                rows = [r for r in rows if bool(r.get("is_active")) == want_active]
             return rows[:limit] if limit else rows
         if table == "feedback":
             return list(self.feedback)[:limit] if limit else list(self.feedback)
@@ -422,6 +426,7 @@ def _test_settings() -> Settings:
 
 def _build_app(
     db: FakeAdminDb | None = None,
+    link_check_transport: httpx.AsyncBaseTransport | None = None,
 ) -> tuple[FastAPI, FakeAdminDb, FakeExtractionService]:
     fake_db = db or FakeAdminDb()
     fake_extract = FakeExtractionService()
@@ -436,6 +441,7 @@ def _build_app(
         assistant_router=object(),
         llm_client=object(),
         extraction_service=fake_extract,  # type: ignore[arg-type]
+        link_check_transport=link_check_transport,
     )
     register_exception_handlers(app)
     app.dependency_overrides[get_settings] = lambda: settings
@@ -687,3 +693,109 @@ def test_helper_functions_for_model_names_and_domain_inference() -> None:
     assert _sanitize_location("Jakarta Selatan (Hybrid)", "") == "Jakarta Selatan"
     assert _sanitize_location("(", "Lowongan magang full remote dari rumah") == "Remote"
     assert _sanitize_location(")", "Lowongan magang nasional") == "Indonesia"
+
+
+def test_admin_check_opportunity_links_handles_statuses_and_blocks_ssrf() -> None:
+    fake_db = FakeAdminDb()
+    fake_db.opportunities = [
+        {
+            "id": str(uuid.UUID("10000000-0000-0000-0000-000000000001")),
+            "title": "Live Intern",
+            "company": "PT Hidup",
+            "source_url": "https://live.example/intern",
+            "is_active": True,
+        },
+        {
+            "id": str(uuid.UUID("10000000-0000-0000-0000-000000000002")),
+            "title": "Head Fallback Intern",
+            "company": "PT Fallback",
+            "source_url": "https://fallback.example/intern",
+            "is_active": True,
+        },
+        {
+            "id": str(uuid.UUID("10000000-0000-0000-0000-000000000003")),
+            "title": "Closed Intern",
+            "company": "PT Tutup",
+            "source_url": "https://closed.example/404",
+            "is_active": True,
+        },
+        {
+            "id": str(uuid.UUID("10000000-0000-0000-0000-000000000004")),
+            "title": "Bot Protected Intern",
+            "company": "PT Linked",
+            "source_url": "https://botwall.example/jobs",
+            "is_active": True,
+        },
+        {
+            "id": str(uuid.UUID("10000000-0000-0000-0000-000000000005")),
+            "title": "SSRF Direct",
+            "company": "PT Lokal",
+            "source_url": "http://127.0.0.1:8000/internal",
+            "is_active": True,
+        },
+        {
+            "id": str(uuid.UUID("10000000-0000-0000-0000-000000000006")),
+            "title": "SSRF Redirect",
+            "company": "PT Hop",
+            "source_url": "https://redirect-ssrf.example/go",
+            "is_active": True,
+        },
+        {
+            "id": str(uuid.UUID("10000000-0000-0000-0000-000000000007")),
+            "title": "Timeout Intern",
+            "company": "PT Lambat",
+            "source_url": "https://timeout.example/slow",
+            "is_active": True,
+        },
+    ]
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if url == "https://live.example/intern":
+            return httpx.Response(200)
+        if url == "https://fallback.example/intern":
+            if request.method == "HEAD":
+                return httpx.Response(405)
+            return httpx.Response(200)
+        if url == "https://closed.example/404":
+            return httpx.Response(404)
+        if url == "https://botwall.example/jobs":
+            return httpx.Response(403)
+        if url == "https://redirect-ssrf.example/go":
+            return httpx.Response(
+                302, headers={"location": "http://169.254.169.254/latest/meta-data/"}
+            )
+        if url == "https://timeout.example/slow":
+            raise httpx.ReadTimeout("timed out")
+        return httpx.Response(500)
+
+    transport = httpx.MockTransport(_handler)
+    app, db, _ = _build_app(db=fake_db, link_check_transport=transport)
+
+    with TestClient(app) as client:
+        res = client.post(
+            "/v1/admin/opportunities/check-links",
+            headers=_admin_headers(),
+            json={"limit": 20},
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert body["checked"] == 7
+        assert body["summary"] == {
+            "ok": 2,
+            "broken": 1,
+            "restricted": 1,
+            "unreachable": 1,
+            "blocked": 2,
+        }
+        by_title = {item["title"]: item for item in body["results"]}
+        assert by_title["Live Intern"]["status"] == "ok"
+        assert by_title["Head Fallback Intern"]["status"] == "ok"
+        assert by_title["Closed Intern"]["status"] == "broken"
+        assert by_title["Closed Intern"]["http_status"] == 404
+        assert by_title["Bot Protected Intern"]["status"] == "restricted"
+        assert by_title["SSRF Direct"]["status"] == "blocked"
+        assert by_title["SSRF Redirect"]["status"] == "blocked"
+        assert by_title["Timeout Intern"]["status"] == "unreachable"
+        assert db.audit_logs[0]["action"] == "admin.opportunity.check_links"
+        _assert_zero_pii_and_secrets(body)

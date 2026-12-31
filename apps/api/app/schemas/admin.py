@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import uuid
 from datetime import date
 from typing import Literal
 from urllib.parse import urlparse
@@ -171,3 +172,8 @@ class OpportunityDraftRequest(BaseModel):
         if not self.text.strip() and not self.source_url:
             raise ValueError("Isi teks lowongan atau tautan publik terlebih dahulu.")
         return self
+
+
+class OpportunityLinkCheckRequest(BaseModel):
+    opportunity_ids: list[uuid.UUID] | None = Field(default=None, max_length=25)
+    limit: int = Field(default=20, ge=1, le=25)

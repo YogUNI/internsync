@@ -136,12 +136,12 @@ Audit live dilakukan di Chrome (`1440x900` & `390x844`) dengan akun mahasiswa bi
     8. Tandai `docs/21` Step 4 selesai, ubah status `ADR 0019` → **Diterima & Diimplementasikan**, perbarui `CHANGELOG.md`, verifikasi ulang di Chrome `1440px` & `390px`, lalu **commit & push**.
 
 ### Step 2 — Pemeriksa Tautan Mati (*Broken Link Checker*) di `/admin/lowongan`
-- [ ] **Substep 2A — Backend SSRF-Safe Link Checker:**
+- [x] **Substep 2A — Backend SSRF-Safe Link Checker:**
   - File target: `apps/api/app/schemas/admin.py`, `apps/api/app/admin_service.py`, `apps/api/app/routers/admin.py`, `apps/api/tests/test_admin_api.py`.
-  - DoD: `POST /v1/admin/opportunities/check-links` memblokir host privat/loopback (SSRF-safe), timeout `4,5s`, membedakan `ok` / `broken` (`404`/`410`) / `unreachable` / `blocked`, mencatat `audit_logs`, unit test lengkap.
-- [ ] **Substep 2B — UI Hasil Cek Tautan & Arsip 1-Klik:**
+  - DoD: `POST /v1/admin/opportunities/check-links` memblokir host privat/loopback (SSRF-safe), timeout `4,5s`, membedakan `ok` / `broken` (`404`/`410`) / `restricted` (`401`/`403`/`429`/`999`) / `unreachable` / `blocked`, mencatat `audit_logs`, unit test lengkap.
+- [x] **Substep 2B — UI Hasil Cek Tautan & Arsip 1-Klik:**
   - File target: `apps/web/lib/api/admin.ts`, `apps/web/lib/api/admin.test.ts`, `apps/web/app/admin/lowongan/_components/opportunities-curator-client.tsx`.
-  - DoD: Tombol **"Cek tautan aktif"** menampilkan ringkasan (`Aktif / Mati / Tidak terjangkau`), badge per baris/kartu, dan tombol **Arsipkan 1-klik** untuk tautan mati; lulus seluruh test, build, dan **commit & push**.
+  - DoD: Tombol **"Cek tautan"** menampilkan ringkasan (`Aktif / Mati / Anti-bot / Tidak terjangkau`), badge per baris/kartu, dan tombol **Arsipkan 1-klik** untuk tautan mati; lulus seluruh test, build, dan **commit & push**.
 
 ### Step 3 — Impor Massal Lowongan (CSV / JSON) + Deteksi Duplikat di `/admin/lowongan`
 - [ ] **Substep 3A — Backend `bulk-import` (`dry_run` + Duplicate Detector):**
@@ -174,8 +174,8 @@ Audit live dilakukan di Chrome (`1440x900` & `390x844`) dengan akun mahasiswa bi
 | Step / Substep | Status | Tanggal | Commit | Ringkasan Bukti & Verifikasi |
 | :--- | :--- | :--- | :--- | :--- |
 | Audit Live v1 & Penyusunan `docs/23` | Selesai | 2026-12-31 | — | Audit live Chrome `1440x900` & `390x844` seluruh 5 halaman `/admin/*` (100% HTTP 200, 0 console error, 0 PII), mendokumentasikan 8 temuan perbaikan + peta fitur production Gelombang 1 & 2 |
-| Step 1A & 1B — 8 Perbaikan + Budget Bar + Tutup `docs/21` | Selesai | 2026-12-31 | Pending commit | `_sanitize_location()` + budget fields di `admin_service.py`, 7 polesan UI (legend kelayakan vertikal, header 1 baris, label Indonesia domain & fitur AI, chip metadata feedback, `Belum ada` 0 sampel, alignment & mobile `390px`, debounce `300ms`, `id`/`name` form), `BudgetBurnBar` di `/admin` & `/admin/ai`, tutup `docs/21`, `ADR 0019`, & `CHANGELOG.md`; terverifikasi `ruff=0`, `mypy=0`, `test_admin_api` 10/10, `check:tokens=OK`, `eslint=0`, `tsc=0`, `next build` 28/28, & 100% PASS live Chrome `1440×900` & `390×844` |
-| Step 2A & 2B — Broken Link Checker (`/admin/lowongan`) | Belum | — | — | — |
+| Step 1A & 1B — 8 Perbaikan + Budget Bar + Tutup `docs/21` | Selesai | 2026-12-31 | `f844e2a` | `_sanitize_location()` + budget fields di `admin_service.py`, 7 polesan UI (legend kelayakan vertikal, header 1 baris, label Indonesia domain & fitur AI, chip metadata feedback, `Belum ada` 0 sampel, alignment & mobile `390px`, debounce `300ms`, `id`/`name` form), `BudgetBurnBar` di `/admin` & `/admin/ai`, tutup `docs/21`, `ADR 0019`, & `CHANGELOG.md`; terverifikasi `ruff=0`, `mypy=0`, `test_admin_api` 10/10, `check:tokens=OK`, `eslint=0`, `tsc=0`, `next build` 28/28, & 100% PASS live Chrome `1440×900` & `390×844` |
+| Step 2A & 2B — Broken Link Checker (`/admin/lowongan`) | Selesai | 2026-12-31 | Pending commit | `POST /v1/admin/opportunities/check-links` (SSRF-safe per redirect hop, konkurensi `Semaphore(5)`, timeout `4,5s`, `HEAD`→`GET Range` fallback, 5 klasifikasi `ok/broken/restricted/unreachable/blocked`, tercatat ke `audit_logs`), UI banner ringkasan + badge per baris/kartu + Arsipkan 1-klik; `ruff=0`, `mypy=0`, `test_admin_api` 11/11, `check:tokens=OK`, `eslint=0`, `tsc=0`, `vitest` 8/8, `next build` 28/28, & uji live 20 tautan nyata di Chrome `1440×900` & `390×844` PASS |
 | Step 3A & 3B — Impor Massal CSV/JSON + Deteksi Duplikat | Belum | — | — | — |
 | Step 4A & 4B — Pengumuman Global + Retry Pengingat Gagal | Belum | — | — | — |
 | Step 5A & 5B — Roster Tim, Laporan Mingguan & Cakupan KB | Belum | — | — | — |
