@@ -163,26 +163,69 @@ _INTENT_RULES: dict[AssistantIntent, tuple[tuple[re.Pattern[str], float], ...]] 
     ),
     "add_experience": (
         (
-            _rx(r"\b(tambah|catat|simpan|masukkan)\b.*\b(pengalaman|proyek|organisasi|kepanitiaan|magang\s+di|lomba)\b"),
+            _rx(
+                r"\b(tambah|catat|simpan|masukkan)\b.*\b"
+                r"(pengalaman|proyek|organisasi|kepanitiaan|magang\s+di|lomba|hackathon|panitia)\b"
+            ),
             2.1,
         ),
         (
-            _rx(r"\b(pengalaman|proyek)\b.*\b(tambah|baru|di\s+pt|di\s+cv|tahun\s+20\d{2}|20\d{2})\b"),
+            _rx(
+                r"\b(pengalaman|proyek)\b.*\b"
+                r"(tambah|baru|di\s+pt|tahun\s+20\d{2}|20\d{2})\b"
+            ),
             1.9,
+        ),
+        (
+            _rx(
+                r"\b(pernah\s+(?:magang|kerja|jadi|ikut)|panitia\s+[a-z0-9]+)\b.*\b"
+                r"(tambah|catat|simpan|masukkan|di\s+[a-z0-9]|20\d{2})\b"
+            ),
+            2.1,
         ),
         (_rx(r"\b(pernah\s+magang|pernah\s+jadi|ikut\s+proyek|panitia\s+di)\b"), 1.6),
     ),
     "update_profile": (
         (
-            _rx(r"\b(perbarui|ubah|isi|atur|set|tambah)\b.*\b(profil|ipk|semester|prodi|skill|dokumen|minat|tingkat\s+akhir)\b"),
+            _rx(
+                r"\b(perbarui|ubah|ganti|edit|isi|atur|set|tambah)\b.*\b"
+                r"(profil|ipk|semester|prodi|skill|dokumen|minat|tingkat\s+akhir)\b"
+            ),
             2.0,
         ),
         (
-            _rx(r"\b(ipk|semester|prodi|skill|dokumen)\b.*\b(\d|perbarui|ubah|tambah|punya|sudah\s+punya)\b"),
+            _rx(
+                r"\b(hapus|buang|hilang|hilangkan|cabut|keluarin|remove|delete)\b.*\b"
+                r"(skill|keahlian|keterampilan|minat)\b"
+            ),
+            2.1,
+        ),
+        (
+            _rx(
+                r"\b(ipk|semester|prodi|skill|dokumen|minat)\b.*\b"
+                r"(\d|perbarui|ubah|ganti|edit|tambah|hapus|punya|sudah\s+punya)\b"
+            ),
             1.7,
         ),
         (
-            _rx(r"\b(aku\s+(?:anak|mahasiswa|dari|sekarang|sudah))\b.*\b(semester|ipk|prodi|skill|tingkat\s+akhir)\b"),
+            _rx(
+                r"\b(prodi|jurusan)\s+(?:aku|saya|gw|ku|sekarang|itu)"
+                r"(?:\s+(?:itu|sekarang|adalah|jadi))?\s+[a-z]{2,}"
+            ),
+            1.9,
+        ),
+        (
+            _rx(
+                r"\bminat(?:ku)?\s+(?:(?:aku|saya|gw|sekarang|itu)\s+)*"
+                r"(?:jadi|sekarang|itu|adalah)?\s*[a-z]{2,}"
+            ),
+            1.9,
+        ),
+        (
+            _rx(
+                r"\b(aku\s+(?:anak|mahasiswa|dari|sekarang|sudah))\b.*\b"
+                r"(semester|ipk|prodi|skill|tingkat\s+akhir)\b"
+            ),
             1.9,
         ),
         (
@@ -217,8 +260,19 @@ _INTENT_RULES: dict[AssistantIntent, tuple[tuple[re.Pattern[str], float], ...]] 
         ),
         (
             _rx(
+                r"\b(lamaran|lowongan|loker|posisi)\b.*\b"
+                r"(sudah\s+(?:aku\s+)?(?:apply|submit|lamar|kirim)|"
+                r"lolos\s+(?:ke\s+)?(?:wawancara|interview)|"
+                r"dipanggil\s+(?:wawancara|interview))\b"
+            ),
+            2.2,
+        ),
+        (
+            _rx(
                 r"\b(ubah\s+status|tandai\b.*\b(?:persiapan|siap|dilamar|wawancara|hasil|ditarik)|"
-                r"sudah\s+aku\s+lamar|lanjut\s+ke\s+wawancara)\b"
+                r"sudah\s+(?:aku\s+)?(?:lamar|apply|submit)|lanjut\s+ke\s+wawancara|"
+                r"lolos\s+(?:ke\s+)?(?:wawancara|interview)|"
+                r"dipanggil\s+(?:wawancara|interview))\b"
             ),
             1.9,
         ),
@@ -230,10 +284,21 @@ _INTENT_RULES: dict[AssistantIntent, tuple[tuple[re.Pattern[str], float], ...]] 
     "toggle_task": (
         (
             _rx(
-                r"\b(selesai|tandai\s+selesai|belum\s+selesai)\b.*\b"
-                r"(tugas|cv|portofolio|surat\s+pengantar|berkas|lamaran|bikin|rapikan|kirim)\b"
+                r"\b(selesai|tandai\s+selesai|belum\s+selesai|centang|centangin|ceklis|"
+                r"beres|kelar)\b.*\b"
+                r"(tugas|cv|portofolio|surat\s+pengantar|transkrip|khs|berkas|lamaran|"
+                r"bikin|rapikan|kirim)\b"
             ),
             2.0,
+        ),
+        (
+            _rx(
+                r"\b(tugas|cv|portofolio|surat\s+pengantar|transkrip|khs|"
+                r"surat\s+rekomendasi|cover\s+letter|motivation\s+letter|berkas)\b.*\b"
+                r"(sudah\s+selesai|selesai|centang|centangin|ceklis|beres|kelar|"
+                r"udah\s+jadi|sudah\s+jadi)\b"
+            ),
+            2.1,
         ),
         (_rx(r"\b(tugas)\b.*\b(selesai|belum|centang)\b"), 2.0),
         (_rx(r"\b(sudah\s+selesai)\b.*\b(bikin|buat|rapikan|minta|siapkan|susun)\b"), 1.9),
@@ -281,14 +346,36 @@ _INTENT_RULES: dict[AssistantIntent, tuple[tuple[re.Pattern[str], float], ...]] 
     "navigate": (
         (
             _rx(
-                r"\b(buka|ke\s+halaman|pergi\s+ke|arahkan\s+ke|tampilkan\s+halaman|masuk\s+ke)\b.*"
-                r"\b(papan|beranda|profil|akun|privasi|latihan|onboarding|mulai)\b"
+                r"\b(buka|bukain|pencet|klik|tekan|ke\s+halaman|pergi\s+ke|arahkan\s+ke|"
+                r"tampilkan\s+halaman|masuk\s+ke|masuk\s+menu)\b.*"
+                r"\b(papan|beranda|profil|edit\s+profil|akun|privasi|latihan|onboarding|"
+                r"mulai|portofolio|porto|lowongan|bedah|kelayakan|peta|hasil|kalender|"
+                r"ics|upload\s+cv|unggah\s+cv|ekspor\s+data|hapus\s+akun)\b"
             ),
-            2.1,
+            2.3,
         ),
         (
-            _rx(r"^(?:buka|ke|lihat)\s+(?:halaman\s+)?(papan|beranda|profil|akun|privasi|latihan|mulai)\b"),
-            2.2,
+            _rx(
+                r"^(?:buka|bukain|ke|lihat|pencet|klik|tekan|arahkan\s+ke|masuk\s+ke)\s+"
+                r"(?:halaman\s+|menu\s+|tombol\s+|daftar\s+)?"
+                r"(papan|beranda|profil|edit\s+profil|akun|privasi|latihan|mulai|"
+                r"portofolio|porto|lowongan|bedah|kelayakan|peta|hasil|"
+                r"ekspor\s+kalender|upload\s+cv|unggah\s+cv)\b"
+            ),
+            2.4,
+        ),
+        (
+            _rx(
+                r"\b(pencet|klik|tekan|unduh|download|ekspor|export|upload|unggah)\b.*"
+                r"\b(tombol\s+(?:upload|unggah|ekspor|unduh)|upload\s+cv|unggah\s+cv|"
+                r"ekspor\s+kalender|kalender\s*\.?ics|\.ics|pdf\s+porto(?:folio)?|"
+                r"pptx\s+porto(?:folio)?|ekspor\s+data|hapus\s+akun)\b"
+            ),
+            2.4,
+        ),
+        (
+            _rx(r"\b(hapus\s+akun|ekspor\s+data\s+(?:akun|pribadi)|unduh\s+data\s+(?:akun|pribadi))\b"),
+            2.3,
         ),
     ),
     "career_consult": (
@@ -336,6 +423,10 @@ _INTENT_RULES: dict[AssistantIntent, tuple[tuple[re.Pattern[str], float], ...]] 
 }
 
 _EXPLAIN_BOOST_RE = _rx(r"\b(bagaimana|apakah|kenapa|cara\s+kerja|rumus|dikirim\s+ke\s+ai)\b")
+_CONCEPTUAL_EXPLAIN_RE = _rx(
+    r"\b(apa\s+beda(?:nya)?|bedanya\s+apa|perbedaan|arti\s+status|maksud(?:nya)?\s+status|"
+    r"apa\s+itu|bagaimana\s+cara\s+kerja|gimana\s+cara\s+kerja|cara\s+kerja)\b"
+)
 _MOVE_GUARD_RE = _rx(r"\b(pindahkan|ke\s+kolom|ke\s+tahap|status)\b")
 _EXP_BOOST_RE = _rx(r"\b(pengalaman|proyek|organisasi|kepanitiaan|pernah\s+magang)\b")
 _PLAN_BOOST_RE = _rx(r"\b(apa\s+saja|sisa\s+tugas|belum\s+aku\s+kerjakan|daftar\s+tugas|ringkas)\b")
@@ -412,8 +503,29 @@ def classify_intent_tier_a(utterance: NormalizedUtterance) -> IntentClassificati
         scores[intent] = total
 
     # Disambiguation nudges so closely related intents stay crisp
-    if scores["navigate"] > 0 and re.search(r"\b(ubah|perbarui|tambah|isi|hapus)\b", norm, re.I):
+    is_explicit_nav = bool(
+        re.search(
+            r"\b(buka|bukain|pencet|klik|tekan|arahkan\s+ke|masuk\s+ke|masuk\s+menu|"
+            r"pergi\s+ke|ke\s+halaman|hapus\s+akun|ekspor\s+data|unduh\s+data|"
+            r"ekspor\s+kalender|upload\s+cv|unggah\s+cv|unduh\s+pdf)\b",
+            f"{raw} {norm}",
+            re.I,
+        )
+    )
+    if (
+        scores["navigate"] > 0
+        and re.search(r"\b(ubah|perbarui|tambah|isi|hapus)\b", norm, re.I)
+        and not is_explicit_nav
+    ):
         scores["navigate"] *= 0.4
+    if scores["navigate"] >= 2.2 and is_explicit_nav and not has_url and len(raw) < 90:
+        scores["navigate"] += 0.8
+        if scores["extract_posting"] > 0:
+            scores["extract_posting"] *= 0.4
+        if scores["check_plan"] > 0:
+            scores["check_plan"] *= 0.4
+        if scores["check_eligibility"] > 0:
+            scores["check_eligibility"] *= 0.4
     if (
         scores["explain_feature"] > 0
         and _EXPLAIN_BOOST_RE.search(norm)
@@ -424,6 +536,21 @@ def classify_intent_tier_a(utterance: NormalizedUtterance) -> IntentClassificati
         )
     ):
         scores["explain_feature"] += 0.6
+    # Conceptual definition/difference questions (e.g. "Apa bedanya status Memenuhi,
+    # Perlu dicek, dan Belum memenuhi di halaman kelayakan?") must NEVER be hijacked
+    # by check_eligibility DB action.
+    if (
+        (_CONCEPTUAL_EXPLAIN_RE.search(raw) or _CONCEPTUAL_EXPLAIN_RE.search(norm))
+        and scores["check_eligibility"] > 0
+        and not re.search(
+            r"\b(cek\s+kelayakan\s+(?:aku|saya|gw)|aku\s+layak|saya\s+layak)\b",
+            norm,
+            re.I,
+        )
+    ):
+        scores["check_eligibility"] *= 0.3
+        scores["explain_feature"] = max(scores["explain_feature"], 2.3)
+
     if (
         scores["check_eligibility"] >= 1.8
         and scores["explain_feature"] > 0
@@ -433,9 +560,28 @@ def classify_intent_tier_a(utterance: NormalizedUtterance) -> IntentClassificati
         scores["check_eligibility"] += 0.8
     if scores["start_practice"] > 0 and _MOVE_GUARD_RE.search(norm):
         scores["start_practice"] *= 0.35
+    is_how_to_cv_question = bool(
+        re.search(
+            r"\b(cara\s+(?:nulis|menulis|bikin|buat)|gimana|bagaimana|tips|contoh|"
+            r"rumus\s+xyz|metode\s+star)\b",
+            f"{raw} {norm}",
+            re.I,
+        )
+        and not re.search(
+            r"\b(tambah|tambahin|nambah|catat|simpan|masukin|masukkan)\s+"
+            r"(?:dong\s+)?(?:pengalaman|proyek|organisasi|kepanitiaan|pernah)\b",
+            f"{raw} {norm}",
+            re.I,
+        )
+    )
+    if scores["add_experience"] > 0 and is_how_to_cv_question:
+        scores["add_experience"] *= 0.2
+        scores["career_consult"] = max(scores["career_consult"], 2.5)
+
     if (
         scores["update_profile"] > 0
         and scores["add_experience"] > 0
+        and not is_how_to_cv_question
         and _EXP_BOOST_RE.search(norm)
     ):
         scores["add_experience"] += 0.5

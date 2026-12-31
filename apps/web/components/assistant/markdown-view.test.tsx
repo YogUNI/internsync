@@ -27,4 +27,29 @@ describe("MarkdownView safe renderer (MAT-24)", () => {
     expect(navSpy).toHaveBeenCalledWith("/akun");
     expect(navSpy).toHaveBeenCalledWith("/latihan");
   });
+
+  it("recognizes /bedah, /lowongan, /portofolio routes and renders thin streaming caret only when text exists", () => {
+    const navSpy = vi.fn();
+    const { container, rerender } = render(
+      <MarkdownView text="" streaming onNavigate={navSpy} />,
+    );
+    expect(container.firstChild).toBeNull();
+    expect(screen.queryByTestId("assistant-streaming-caret")).toBeNull();
+
+    rerender(
+      <MarkdownView
+        text="Cek `/bedah`, cari peluang di /lowongan, atau rapikan /portofolio kamu."
+        streaming
+        onNavigate={navSpy}
+      />,
+    );
+
+    expect(screen.getByTestId("assistant-streaming-caret")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "/bedah" }));
+    fireEvent.click(screen.getByRole("button", { name: "/lowongan" }));
+    fireEvent.click(screen.getByRole("button", { name: "/portofolio" }));
+    expect(navSpy).toHaveBeenCalledWith("/bedah");
+    expect(navSpy).toHaveBeenCalledWith("/lowongan");
+    expect(navSpy).toHaveBeenCalledWith("/portofolio");
+  });
 });

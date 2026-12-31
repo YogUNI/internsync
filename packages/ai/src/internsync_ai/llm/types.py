@@ -31,6 +31,7 @@ class LLMClient(Protocol):
         messages: list[dict[str, str]],
         *,
         model: str | None = None,
+        temperature: float | None = None,
     ) -> LLMResult:
         """One non-streaming completion."""
         ...

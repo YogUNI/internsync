@@ -57,6 +57,7 @@ export type AssistantDoneEvent = {
   prompt_injection_blocked: boolean;
   sources: AssistantRagSource[];
   suggested_actions: AssistantSuggestedActionPayload[];
+  suggested_followups: string[];
   latency_ms: number;
 };
 
@@ -148,6 +149,14 @@ export async function streamAssistantChat(
     }
 
     if (parsed.event === "done") {
+      const rawFollowups = Array.isArray(obj.suggested_followups)
+        ? obj.suggested_followups
+        : [];
+      const suggestedFollowups = rawFollowups
+        .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+        .map((item) => item.trim())
+        .slice(0, 2);
+
       donePayload = {
         intent: (typeof obj.intent === "string"
           ? obj.intent
@@ -164,6 +173,7 @@ export async function streamAssistantChat(
         suggested_actions: Array.isArray(obj.suggested_actions)
           ? (obj.suggested_actions as AssistantSuggestedActionPayload[])
           : lastActions,
+        suggested_followups: suggestedFollowups,
         latency_ms: typeof obj.latency_ms === "number" ? obj.latency_ms : 0,
       };
       handlers?.onDone?.(donePayload);

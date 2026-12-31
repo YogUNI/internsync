@@ -197,41 +197,28 @@
   }
 }
 
-@keyframes internsync-liquid-shimmer {
-  0% {
-    background-position: 180% 50%;
-  }
-  100% {
-    background-position: -80% 50%;
-  }
-}
-
 .animate-liquid-float {
   animation: internsync-liquid-float 1.45s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
 }
 
-.assistant-liquid-text {
-  background: linear-gradient(
-    90deg,
-    var(--ink-muted) 0%,
-    var(--action) 45%,
-    var(--sky) 55%,
-    var(--ink-muted) 100%
-  );
-  background-size: 220% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: internsync-liquid-shimmer 2.4s ease-in-out infinite;
+@keyframes internsync-caret-blink {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  55%,
+  100% {
+    opacity: 0.15;
+  }
+}
+
+.assistant-caret {
+  animation: internsync-caret-blink 0.9s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-liquid-float,
-  .assistant-liquid-text {
+  .assistant-caret {
     animation: none;
-  }
-  .assistant-liquid-text {
-    background: none;
-    color: var(--ink-muted);
   }
 }

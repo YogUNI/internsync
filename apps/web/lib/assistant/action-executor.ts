@@ -50,6 +50,10 @@ import type { Database } from "@/lib/supabase/database.types";
 
 import { type AssistantParseResult } from "./action-protocol";
 import { answerFromKnowledgeBase, OUT_OF_SCOPE_REPLY } from "./knowledge";
+import {
+  type PendingProfileField,
+  type PendingSlotPrompt,
+} from "./local-engine";
 import { buildLocalProfileReview } from "./profile-review";
 
 export type StepStatus = "pending" | "running" | "done" | "error";
@@ -101,12 +105,14 @@ export type ExecutionOutcome = {
   portfolioPresets?: PortfolioStylePreset[];
   recommendedPresetId?: string;
   requiresAuth?: boolean;
+  pendingSlotPrompt?: PendingSlotPrompt;
 };
 
 export type ExecutorContext = {
   supabase: SupabaseClient<Database>;
   queryClient: QueryClient;
   pathname: string;
+  rawText?: string;
   navigate: (href: string) => void;
   refresh: () => void;
   lastUndo: UndoPayload | null;
@@ -148,12 +154,80 @@ function formatGpaId(gpa: number): string {
   return gpa.toFixed(2).replace(".", ",");
 }
 
+const MSG_MATCH_STOP = new Set([
+  "lamaran",
+  "lowongan",
+  "loker",
+  "intern",
+  "internship",
+  "magang",
+  "posisi",
+  "sudah",
+  "udah",
+  "belum",
+  "pindahkan",
+  "pindahin",
+  "geser",
+  "tarik",
+  "wawancara",
+  "interview",
+  "dilamar",
+  "persiapan",
+  "siap",
+  "hasil",
+  "ditarik",
+  "apply",
+  "submit",
+  "dipanggil",
+  "lolos",
+  "tugas",
+  "selesai",
+  "centang",
+  "kelayakan",
+  "peta",
+  "cek",
+  "tolong",
+  "dong",
+  "nih",
+  "bro",
+  "kak",
+  "alhamdulillah",
+]);
+
 function matchByQuery<T extends { title: string; company?: string | null }>(
   items: T[],
   query: string | undefined,
+  fallbackMessage?: string,
 ): T | null {
   if (items.length === 0) return null;
-  if (!query || query === "latest") return items[0];
+  if (!query || query === "latest") {
+    if (fallbackMessage && fallbackMessage.trim()) {
+      const msgLow = fallbackMessage.toLowerCase();
+      // First pass: direct company name match inside the free-form user message (#29)
+      const byCompany = items.find((item) => {
+        const comp = (item.company ?? "").trim().toLowerCase();
+        if (comp.length < 3) return false;
+        if (msgLow.includes(comp)) return true;
+        const compTokens = comp
+          .replace(/^pt\.?\s+/i, "")
+          .split(/\s+/)
+          .filter((t) => t.length >= 3 && !MSG_MATCH_STOP.has(t));
+        return compTokens.some((tok) => msgLow.includes(tok));
+      });
+      if (byCompany) return byCompany;
+
+      // Second pass: distinctive title token match inside the user message
+      const byTitle = items.find((item) => {
+        const titleTokens = item.title
+          .toLowerCase()
+          .split(/\s+/)
+          .filter((t) => t.length >= 3 && !MSG_MATCH_STOP.has(t));
+        return titleTokens.some((tok) => msgLow.includes(tok));
+      });
+      if (byTitle) return byTitle;
+    }
+    return items[0];
+  }
   const q = query.trim().toLowerCase();
   const exact = items.find(
     (item) =>
@@ -193,7 +267,7 @@ function guestRequiredOutcome(steps: ExecutedStep[], nextPath: string): Executio
     ok: false,
     requiresAuth: true,
     reply:
-      "Untuk menyimpan atau membaca data akunmu, kamu perlu masuk dulu. Profil dan lamaranmu tetap aman dengan RLS dan tidak dikirim ke AI eksternal.",
+      "Untuk menyimpan atau membaca data akunmu, kamu perlu masuk dulu ya. Profil dan lamaranmu tetap aman di akunmu dan tidak pernah dikirim ke AI eksternal.",
     steps: steps.map((s, idx) =>
       idx === 0 ? { ...s, status: "done" } : { ...s, status: "error", detail: "Perlu masuk akun" },
     ),
@@ -300,7 +374,7 @@ export async function executeAssistantIntent(
   ctx: ExecutorContext,
 ): Promise<ExecutionOutcome> {
   const baseSteps: ExecutedStep[] = [
-    { id: "understand", label: "Memahami pesan secara lokal (< 2 ms)", status: "done" },
+    { id: "understand", label: "Memahami permintaanmu", status: "done" },
     ...parsed.actionPlan.map((step) => ({
       id: step.id,
       label: step.label,
@@ -317,7 +391,7 @@ export async function executeAssistantIntent(
   if (parsed.intent === "explain_feature") {
     if (parsed.slots.topic === "profile_review") {
       const reviewSteps: ExecutedStep[] = [
-        { id: "load_profile", label: "Membaca profilmu secara lokal (RLS)", status: "running" },
+        { id: "load_profile", label: "Membaca data profilmu", status: "running" },
       ];
       emitSteps(reviewSteps, ctx.onStepUpdate);
       const session = await getSignedInSession(ctx.supabase);
@@ -368,24 +442,98 @@ export async function executeAssistantIntent(
     };
   }
 
-  // 3. Navigate
+  // 3. Navigate & physical button guidance
   if (parsed.intent === "navigate") {
-    const route = typeof parsed.slots.route === "string" ? parsed.slots.route : "/beranda";
-    const steps = baseSteps.map((s, i) => ({
-      ...s,
-      status: i === 0 ? ("done" as StepStatus) : ("running" as StepStatus),
-    }));
+    const rawRoute = typeof parsed.slots.route === "string" ? parsed.slots.route : "/beranda";
+    const uiHint = typeof parsed.slots.ui_hint === "string" ? parsed.slots.ui_hint : undefined;
+    const steps: ExecutedStep[] = [
+      { id: "understand", label: "Memahami tujuan halaman", status: "done" },
+      { id: "navigate", label: "Menyiapkan halaman tujuan", status: "running" },
+    ];
     emitSteps(steps, ctx.onStepUpdate);
-    ctx.navigate(route);
-    const finished = steps.map((s) => ({ ...s, status: "done" as StepStatus }));
+
+    let dest = rawRoute;
+    let fallbackNote: string | null = null;
+
+    if (rawRoute === "/kelayakan" || rawRoute === "/peta" || rawRoute === "/hasil") {
+      const routePostingId = currentPostingIdFromPath(ctx.pathname);
+      if (routePostingId) {
+        dest = `${rawRoute}/${routePostingId}`;
+      } else {
+        const session = await getSignedInSession(ctx.supabase);
+        if (session) {
+          if (rawRoute === "/peta") {
+            const { data } = await ctx.supabase
+              .from("applications")
+              .select("posting_id")
+              .eq("user_id", session.userId)
+              .order("updated_at", { ascending: false })
+              .limit(1);
+            const firstId = data?.[0]?.posting_id;
+            if (firstId) {
+              dest = `/peta/${firstId}`;
+            } else {
+              dest = "/papan";
+              fallbackNote =
+                "Belum ada Peta Persiapan aktif di akunmu. Aku buka Papan Lamaran (/papan) dulu ya supaya kamu bisa pilih lowongan dan buat petanya.";
+            }
+          } else {
+            const { data } = await ctx.supabase
+              .from("postings")
+              .select("id")
+              .eq("user_id", session.userId)
+              .eq("archived", false)
+              .order("confirmed_at", { ascending: false })
+              .limit(1);
+            const firstId = data?.[0]?.id;
+            if (firstId) {
+              dest = `${rawRoute}/${firstId}`;
+            } else {
+              dest = "/bedah";
+              fallbackNote =
+                "Belum ada lowongan tersimpan untuk dicek. Aku buka halaman Bedah Lowongan (/bedah) dulu ya supaya kamu bisa tempel lowongan pertamamu.";
+            }
+          }
+        } else {
+          dest = rawRoute === "/peta" ? "/papan" : "/bedah";
+          fallbackNote =
+            rawRoute === "/peta"
+              ? "Aku buka Papan Lamaran (/papan) dulu ya. Masuk ke akunmu lalu pilih lowongan untuk membuka Peta Persiapannya."
+              : "Aku buka halaman Bedah Lowongan (/bedah) dulu ya supaya kamu bisa tempel teks atau tautan lowongan.";
+        }
+      }
+    }
+
+    ctx.navigate(dest);
+    const finished: ExecutedStep[] = [
+      steps[0],
+      { id: "navigate", label: `Mengarahkan ke ${dest}`, status: "done" },
+    ];
     emitSteps(finished, ctx.onStepUpdate);
+
+    let reply = fallbackNote ?? `Siap, aku sudah membukakan halaman ${dest} untukmu.`;
+    if (uiHint === "upload_cv") {
+      reply =
+        "Siap, aku sudah buka halaman Edit Profil (/akun#edit-profil). Klik tombol Unggah CV PDF di sana ya, berkasnya dibaca langsung di browsermu.";
+    } else if (uiHint === "export_ics") {
+      reply = fallbackNote
+        ? "Belum ada Peta Persiapan aktif di akunmu. Aku buka Papan Lamaran (/papan) dulu ya, pilih lowongan dan buat petanya lalu klik tombol Ekspor Kalender (.ics)."
+        : `Siap, aku sudah buka Peta Persiapanmu (${dest}). Klik tombol Ekspor Kalender (.ics) di bagian atas halaman untuk mengunduh jadwalnya ya.`;
+    } else if (uiHint === "export_portfolio") {
+      reply =
+        "Siap, aku sudah buka Studio Portofolio (/portofolio). Klik tombol Unduh PDF atau Ekspor PPTX di bilah atas untuk menyimpan portofoliomu ya.";
+    } else if (uiHint === "account_security") {
+      reply =
+        "Demi keamanan akunmu, ekspor data atau hapus akun perlu dikonfirmasi langsung oleh kamu. Aku sudah buka bagian Keamanan Akun (/akun#keamanan) ya.";
+    }
+
     return {
       ok: true,
-      reply: `Siap, aku sudah membukakan halaman ${route} untukmu.`,
-      chips: [`Rute: ${route}`],
+      reply,
+      chips: [`Halaman: ${dest}`],
       steps: finished,
-      navigatedTo: route,
-      targetLink: { label: `Buka ${route}`, href: route },
+      navigatedTo: dest,
+      targetLink: { label: `Buka ${dest}`, href: dest },
     };
   }
 
@@ -403,7 +551,7 @@ export async function executeAssistantIntent(
     const steps: ExecutedStep[] = [
       {
         id: "design_parse",
-        label: "Membaca permintaan gaya desain secara lokal (0 PII)",
+        label: "Membaca permintaan gaya desain portofolio",
         status: "done",
       },
       {
@@ -502,8 +650,8 @@ export async function executeAssistantIntent(
   // 5. Extract posting (works for both signed-in and guest!)
   if (parsed.intent === "extract_posting") {
     const steps: ExecutedStep[] = [
-      { id: "understand", label: "Memahami pesan secara lokal", status: "done" },
-      { id: "extract", label: "Membedah syarat lowongan via mesin ekstraksi", status: "running" },
+      { id: "understand", label: "Memahami permintaan bedah lowongan", status: "done" },
+      { id: "extract", label: "Membedah syarat lowongan", status: "running" },
       { id: "navigate", label: "Membuka Lembar Bedah", status: "pending" },
     ];
     emitSteps(steps, ctx.onStepUpdate);
@@ -556,13 +704,13 @@ export async function executeAssistantIntent(
       }
 
       const rawText = typeof parsed.slots.text === "string" ? parsed.slots.text.trim() : "";
-      if (rawText.length < 25) {
-        steps[1] = { ...steps[1], status: "error", detail: "Teks lowongan terlalu singkat" };
+      if (rawText.length < 40) {
         return {
-          ok: false,
+          ok: true,
           reply:
-            "Tempelkan teks syarat lowongan yang lebih lengkap atau tautan publik lowongannya di sini, nanti langsung aku bedahkan.",
-          steps,
+            "Tempelkan teks syarat lowongan yang lebih lengkap atau tautan publik lowongannya di sini ya, nanti langsung aku bedahkan.",
+          steps: [],
+          targetLink: { label: "Buka Bedah Lowongan", href: "/bedah" },
         };
       }
 
@@ -697,29 +845,80 @@ export async function executeAssistantIntent(
   // 6. Update profile (Level 2 Undoable)
   if (parsed.intent === "update_profile") {
     const slots = parsed.slots;
+    const skillsAdd = Array.isArray(slots.skills_add)
+      ? slots.skills_add.filter((s): s is string => typeof s === "string")
+      : [];
+    const skillsRemove = Array.isArray(slots.skills_remove)
+      ? slots.skills_remove.filter((s): s is string => typeof s === "string")
+      : [];
+    const interestsAdd = Array.isArray(slots.interests_add)
+      ? slots.interests_add.filter((s): s is string => typeof s === "string")
+      : [];
+    const docsAdd = Array.isArray(slots.documents_add)
+      ? slots.documents_add.filter((d): d is string => typeof d === "string")
+      : [];
+
     const hasAnyField =
       typeof slots.semester === "number" ||
       typeof slots.gpa === "number" ||
       typeof slots.final_year === "boolean" ||
       typeof slots.program_name === "string" ||
-      (Array.isArray(slots.skills_add) && slots.skills_add.length > 0) ||
-      (Array.isArray(slots.documents_add) && slots.documents_add.length > 0);
+      skillsAdd.length > 0 ||
+      skillsRemove.length > 0 ||
+      interestsAdd.length > 0 ||
+      docsAdd.length > 0;
 
     if (!hasAnyField) {
+      if (typeof slots.invalid_gpa === "number") {
+        return {
+          ok: true,
+          reply: "IPK hanya bisa diisi antara 0,00 sampai 4,00 ya. Mau diubah jadi berapa?",
+          steps: [],
+          pendingSlotPrompt: { intent: "update_profile", field: "gpa" },
+        };
+      }
+      if (typeof slots.invalid_semester === "number") {
+        return {
+          ok: true,
+          reply: "Semester di profil berlaku 1 sampai 14 ya. Kamu sekarang semester berapa?",
+          steps: [],
+          pendingSlotPrompt: { intent: "update_profile", field: "semester" },
+        };
+      }
+      const hintText = parsed.normalizedText.toLowerCase();
+      let field: PendingProfileField = "any";
+      let reply =
+        "Boleh, bagian profil mana yang mau aku ubah? Kamu bisa langsung sebutin santai aja, misalnya IPK, semester, prodi, skill, atau minatmu.";
+      if (/\b(ipk|gpa)\b/.test(hintText)) {
+        field = "gpa";
+        reply = "Siap, IPK-mu mau diubah jadi berapa?";
+      } else if (/\b(semester|smt)\b/.test(hintText)) {
+        field = "semester";
+        reply = "Sekarang mau diubah ke semester berapa?";
+      } else if (/\b(prodi|jurusan)\b/.test(hintText)) {
+        field = "program_name";
+        reply = "Boleh, program studi atau jurusanmu apa?";
+      } else if (/\b(hapus|buang|hilang)\b.*\b(skill|keahlian)\b/.test(hintText)) {
+        field = "skills_remove";
+        reply = "Skill apa aja yang mau dihapus dari profilmu?";
+      } else if (/\b(skill|keahlian)\b/.test(hintText)) {
+        field = "skills_add";
+        reply = "Skill apa aja yang mau ditambahkan ke profilmu?";
+      } else if (/\bminat\b/.test(hintText)) {
+        field = "interests_add";
+        reply = "Bidang magang apa aja yang lagi kamu minati?";
+      }
       return {
-        ok: false,
-        reply:
-          'Sebutkan data yang ingin diubah ya, misalnya: "gw anak TI smt 6 ipk 3,75 skill nambah react sm sql".',
-        steps: [
-          { id: "understand", label: "Memahami pesan secara lokal", status: "done" },
-          { id: "parse", label: "Menunggu detail bidang profil", status: "error" },
-        ],
+        ok: true,
+        reply,
+        steps: [],
+        pendingSlotPrompt: { intent: "update_profile", field },
       };
     }
 
     const steps: ExecutedStep[] = [
-      { id: "understand", label: "Memahami pembaruan profil secara lokal", status: "done" },
-      { id: "save_profile", label: "Menyimpan perubahan ke profilmu (RLS)", status: "running" },
+      { id: "understand", label: "Memahami pembaruan profil", status: "done" },
+      { id: "save_profile", label: "Menyimpan perubahan ke profilmu", status: "running" },
       { id: "navigate", label: "Membuka ringkasan profil", status: "pending" },
     ];
     emitSteps(steps, ctx.onStepUpdate);
@@ -743,21 +942,26 @@ export async function executeAssistantIntent(
       experiences: parseExperiences(current?.experiences),
     };
 
-    const nextSkills = Array.isArray(slots.skills_add)
-      ? normalizeSkills([
-          ...before.skills,
-          ...slots.skills_add.filter((s): s is string => typeof s === "string"),
-        ])
-      : before.skills;
+    const removeSet = new Set(skillsRemove.map((s) => s.trim().toLowerCase()));
+    const keptSkills =
+      removeSet.size > 0
+        ? before.skills.filter((s) => !removeSet.has(s.trim().toLowerCase()))
+        : before.skills;
 
-    const nextDocs = Array.isArray(slots.documents_add)
-      ? Array.from(
-          new Set([
-            ...before.documents_owned,
-            ...slots.documents_add.filter((d): d is string => typeof d === "string"),
-          ]),
-        )
-      : before.documents_owned;
+    const nextSkills =
+      skillsAdd.length > 0 ? normalizeSkills([...keptSkills, ...skillsAdd]) : keptSkills;
+
+    const nextInterests =
+      interestsAdd.length > 0
+        ? slots.interests_replace === true
+          ? normalizeSkills(interestsAdd, 10)
+          : normalizeSkills([...before.interests, ...interestsAdd], 10)
+        : before.interests;
+
+    const nextDocs =
+      docsAdd.length > 0
+        ? Array.from(new Set([...before.documents_owned, ...docsAdd]))
+        : before.documents_owned;
 
     const updated: ProfilePayload = {
       ...before,
@@ -767,6 +971,7 @@ export async function executeAssistantIntent(
       final_year:
         typeof slots.final_year === "boolean" ? slots.final_year : before.final_year,
       gpa: typeof slots.gpa === "number" ? slots.gpa : before.gpa,
+      interests: nextInterests,
       skills: nextSkills,
       documents_owned: nextDocs,
     };
@@ -801,15 +1006,17 @@ export async function executeAssistantIntent(
     if (typeof slots.semester === "number") chips.push(`Semester ${slots.semester}`);
     if (typeof slots.gpa === "number") chips.push(`IPK ${formatGpaId(slots.gpa)}`);
     if (slots.final_year === true) chips.push("Tingkat akhir");
-    if (Array.isArray(slots.skills_add)) {
-      for (const sk of slots.skills_add) {
-        if (typeof sk === "string") chips.push(`+${sk}`);
-      }
+    for (const sk of skillsAdd) {
+      chips.push(`+${sk}`);
     }
-    if (Array.isArray(slots.documents_add)) {
-      for (const doc of slots.documents_add) {
-        if (typeof doc === "string") chips.push(`Dokumen: ${doc}`);
-      }
+    for (const sk of skillsRemove) {
+      chips.push(`-${sk}`);
+    }
+    for (const item of interestsAdd) {
+      chips.push(`Minat: ${item}`);
+    }
+    for (const doc of docsAdd) {
+      chips.push(`Dokumen: ${doc}`);
     }
 
     steps[1] = { ...steps[1], status: "done" };
@@ -831,7 +1038,7 @@ export async function executeAssistantIntent(
 
     return {
       ok: true,
-      reply: `Profilmu sudah diperbarui secara lokal & tersimpan aman (${chips.join(", ")}). Kalau salah ketik, klik Urungkan di bawah.`,
+      reply: `Beres! Profilmu sudah diperbarui (${chips.join(", ")}). Kalau salah ketik, tinggal klik Urungkan di bawah ya.`,
       chips,
       steps,
       navigatedTo: dest,
@@ -854,18 +1061,16 @@ export async function executeAssistantIntent(
 
     if (!title && !organization) {
       return {
-        ok: false,
+        ok: true,
         reply:
-          'Sebutkan nama posisi/proyek dan organisasinya ya, misalnya: "tambahin pengalaman magang frontend di PT Nusantara Jan-Jun 2025".',
-        steps: [
-          { id: "understand", label: "Memahami pesan secara lokal", status: "done" },
-          { id: "save_exp", label: "Menunggu detail pengalaman", status: "error" },
-        ],
+          "Boleh, pengalaman apa yang mau dicatat? Tulis santai aja posisi atau proyek, tempat, sama tahunnya.",
+        steps: [],
+        pendingSlotPrompt: { intent: "add_experience" },
       };
     }
 
     const steps: ExecutedStep[] = [
-      { id: "understand", label: "Membaca detail pengalaman secara lokal", status: "done" },
+      { id: "understand", label: "Membaca detail pengalaman", status: "done" },
       { id: "save_exp", label: "Menambahkan pengalaman ke profilmu", status: "running" },
       { id: "navigate", label: "Menampilkan profil terbarui", status: "pending" },
     ];
@@ -1042,10 +1247,11 @@ export async function executeAssistantIntent(
       .limit(20);
 
     const postings = data ?? [];
+    const fallbackMsg = `${ctx.rawText ?? ""} ${parsed.normalizedText}`;
     const target =
       (query === "latest" && routePostingId
         ? postings.find((p) => p.id === routePostingId)
-        : null) ?? matchByQuery(postings, query);
+        : null) ?? matchByQuery(postings, query, fallbackMsg);
 
     if (!target) {
       steps[1] = { ...steps[1], status: "error", detail: "Belum ada lowongan tersimpan" };
@@ -1067,7 +1273,7 @@ export async function executeAssistantIntent(
 
     return {
       ok: true,
-      reply: `Membuka hasil cek kelayakan deterministik untuk "${target.title}".`,
+      reply: `Siap, aku sudah buka rincian kelayakan untuk "${target.title}".`,
       chips: [target.title],
       steps,
       navigatedTo: dest,
@@ -1099,10 +1305,11 @@ export async function executeAssistantIntent(
       title: a.postings?.title ?? "Lowongan",
       company: a.postings?.company ?? null,
     }));
+    const fallbackMsg = `${ctx.rawText ?? ""} ${parsed.normalizedText}`;
     const target =
       (query === "latest" && routePostingId
         ? apps.find((a) => a.posting_id === routePostingId)
-        : null) ?? matchByQuery(apps, query);
+        : null) ?? matchByQuery(apps, query, fallbackMsg);
 
     if (!target) {
       steps[1] = { ...steps[1], status: "error", detail: "Belum ada peta aktif" };
@@ -1164,12 +1371,18 @@ export async function executeAssistantIntent(
     emitSteps(steps, ctx.onStepUpdate);
 
     if (!targetStatus) {
-      steps[1] = { ...steps[1], status: "error", detail: "Status tujuan belum jelas" };
+      const namedLabel =
+        query && query !== "latest"
+          ? `Lamaran ${query.replace(/\b\w/g, (ch) => ch.toUpperCase())}`
+          : "Lamaran itu";
       return {
-        ok: false,
-        reply:
-          'Sebutkan tahap tujuan yang kamu mau ya (Persiapan, Siap, Dilamar, Wawancara, Hasil, atau Ditarik), misalnya: "pindahin loker frontend ke dilamar".',
-        steps,
+        ok: true,
+        reply: `${namedLabel} mau dipindah ke tahap mana? Persiapan, Siap, Dilamar, Wawancara, Hasil, atau Ditarik?`,
+        steps: [],
+        pendingSlotPrompt: {
+          intent: "move_application",
+          postingQuery: query,
+        },
       };
     }
 
@@ -1185,7 +1398,8 @@ export async function executeAssistantIntent(
       title: a.postings?.title ?? "Lowongan",
       company: a.postings?.company ?? null,
     }));
-    const target = matchByQuery(apps, query);
+    const fallbackMsg = `${ctx.rawText ?? ""} ${parsed.normalizedText}`;
+    const target = matchByQuery(apps, query, fallbackMsg);
     if (!target) {
       steps[1] = { ...steps[1], status: "error", detail: "Lamaran tidak ditemukan" };
       return {
@@ -1296,10 +1510,11 @@ export async function executeAssistantIntent(
       title: a.postings?.title ?? "Lowongan",
       company: a.postings?.company ?? null,
     }));
+    const fallbackMsg = `${ctx.rawText ?? ""} ${parsed.normalizedText}`;
     const targetApp =
       (postingQuery === "latest" && routePostingId
         ? apps.find((a) => a.posting_id === routePostingId)
-        : null) ?? matchByQuery(apps, postingQuery);
+        : null) ?? matchByQuery(apps, postingQuery, fallbackMsg);
 
     if (!targetApp) {
       steps[1] = { ...steps[1], status: "error", detail: "Peta belum ditemukan" };

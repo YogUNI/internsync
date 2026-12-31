@@ -8,7 +8,9 @@ import httpx
 import pytest
 
 from internsync_ai.llm import (
+    FakeLLMClient,
     LLMResponseError,
+    LLMResult,
     LLMUnavailable,
     OpenAICompatibleClient,
 )
@@ -272,3 +274,71 @@ async def test_stream_chat_rotates_on_429_before_first_byte() -> None:
 
     assert chunks == ["Siap", " magang"]
     assert seen_auth == ["Bearer stream-k1", "Bearer stream-k2"]
+
+
+async def test_temperature_defaults_to_zero_and_supports_optional_chat_override() -> None:
+    captured_bodies: list[dict[str, object]] = []
+    sse_body = (
+        'data: {"choices": [{"delta": {"content": "Halo"}}]}\n\n'
+        "data: [DONE]\n\n"
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        captured_bodies.append(body)
+        if body.get("stream"):
+            return httpx.Response(
+                200,
+                content=sse_body.encode(),
+                headers={"content-type": "text/event-stream"},
+            )
+        return httpx.Response(200, json=PAYLOAD)
+
+    async with make_client(handler) as client:
+        # Extraction methods stay strictly locked to temperature=0
+        await client.extract({"type": "object"}, {"system": "S", "user": "U"})
+        await client.extract_image(
+            "AAAA", "image/png", {"type": "object"}, {"system": "S", "user": "U"}
+        )
+        # chat & stream_chat default to 0 when omitted
+        await client.chat([{"role": "user", "content": "halo"}])
+        _ = [c async for c in client.stream_chat([{"role": "user", "content": "halo"}])]
+        # chat & stream_chat forward explicit conversational temperature
+        await client.chat([{"role": "user", "content": "halo"}], temperature=0.45)
+        _ = [
+            c
+            async for c in client.stream_chat(
+                [{"role": "user", "content": "halo"}], temperature=0.45
+            )
+        ]
+
+        # Out-of-range temperatures are rejected safely before hitting network
+        for bad_temp in (-0.1, 2.1, float("nan"), float("inf")):
+            with pytest.raises(ValueError, match="temperature"):
+                await client.chat([{"role": "user", "content": "halo"}], temperature=bad_temp)
+            with pytest.raises(ValueError, match="temperature"):
+                async for _ in client.stream_chat(
+                    [{"role": "user", "content": "halo"}], temperature=bad_temp
+                ):
+                    pass
+
+    assert [b["temperature"] for b in captured_bodies] == [0, 0, 0, 0, 0.45, 0.45]
+
+
+async def test_fake_llm_client_records_optional_temperature() -> None:
+    fake = FakeLLMClient(
+        [
+            LLMResult(text="satu", model="fake"),
+            LLMResult(text="dua tiga", model="fake"),
+        ]
+    )
+    await fake.chat([{"role": "user", "content": "a"}], temperature=0.45)
+    chunks = [
+        c
+        async for c in fake.stream_chat(
+            [{"role": "user", "content": "b"}], temperature=0.45
+        )
+    ]
+    assert chunks == ["dua", " tiga"]
+    assert fake.calls[0]["temperature"] == 0.45
+    assert fake.calls[1]["temperature"] == 0.45

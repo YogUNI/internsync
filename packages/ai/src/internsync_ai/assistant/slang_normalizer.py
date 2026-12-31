@@ -123,6 +123,16 @@ SLANG_MAP: dict[str, str] = {
     "kanban": "papan",
     "roadmap": "peta",
     "penglmn": "pengalaman",
+    "pnglmn": "pengalaman",
+    "mgng": "magang",
+    "skali": "sekali",
+    "cm": "cuma",
+    "cma": "cuma",
+    "cman": "cuma",
+    "msh": "masih",
+    "degdegan": "grogi",
+    "ngeblank": "grogi",
+    "blank": "grogi",
     "exp": "pengalaman",
     "experience": "pengalaman",
     "project": "proyek",
@@ -479,11 +489,123 @@ def _squeeze_stretched(token: str) -> str:
     return squeezed
 
 
+_PHRASE_PRE_REPLACEMENTS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\bsm\s+skali\b", re.IGNORECASE), "sama sekali"),
+    (re.compile(r"\bsm\s+sekali\b", re.IGNORECASE), "sama sekali"),
+    (re.compile(r"\bdeg[\s-]+degan\b", re.IGNORECASE), "grogi"),
+)
+
+# Standard common Indonesian words protected from edit-distance <= 1 domain typo corruption
+# (e.g. preventing "sedang" -> "sidang" or "bidang" -> "sidang").
+_COMMON_PROTECTED_WORDS: frozenset[str] = frozenset(
+    {
+        "sedang",
+        "bidang",
+        "datang",
+        "pulang",
+        "terang",
+        "kurang",
+        "barang",
+        "orang",
+        "sekarang",
+        "memang",
+        "bilang",
+        "hilang",
+        "siang",
+        "saran",
+        "bulan",
+        "bukan",
+        "tahun",
+        "mulai",
+        "teman",
+        "tanya",
+        "bantu",
+        "punya",
+        "dalam",
+        "kapan",
+        "harus",
+        "terus",
+        "sudah",
+        "belum",
+        "untuk",
+        "dapat",
+        "semua",
+        "hanya",
+        "kalau",
+        "karena",
+        "tidak",
+        "boleh",
+        "pilih",
+        "pakai",
+        "masuk",
+        "keluar",
+        "jalan",
+        "waktu",
+        "tempat",
+        "benar",
+        "salah",
+        "cepat",
+        "dekat",
+        "bagus",
+        "susah",
+        "mudah",
+        "berat",
+        "besar",
+        "kecil",
+        "banyak",
+        "sering",
+        "jarang",
+        "kantor",
+        "kampus",
+        "kuliah",
+        "dosen",
+        "nilai",
+        "tugas",
+        "kelas",
+        "ujian",
+        "lulus",
+        "kerja",
+        "biaya",
+        "daftar",
+        "pesan",
+        "kirim",
+        "jawab",
+        "cerita",
+        "butuh",
+        "ingin",
+        "cukup",
+        "masih",
+        "tetap",
+        "lewat",
+        "halaman",
+        "fitur",
+        "sistem",
+        "status",
+        "fungsi",
+        "proses",
+        "bagian",
+        "contoh",
+        "sumber",
+        "materi",
+        "hasil",
+        "tujuan",
+        "target",
+        "jadwal",
+        "minggu",
+    }
+)
+
+
 def _correct_domain_typo(token: str) -> str | None:
     """Apply distance <= 1 typo fix ONLY to >= 5-letter alphabetic tokens matching domain vocab."""
     if not token.isalpha() or len(token) < 5:
         return None
-    if is_protected_domain_token(token) or token in SLANG_MAP or token in DOMAIN_VOCAB:
+    if (
+        token in _COMMON_PROTECTED_WORDS
+        or is_protected_domain_token(token)
+        or token in SLANG_MAP
+        or token in DOMAIN_VOCAB
+    ):
         return None
     for vocab in DOMAIN_VOCAB:
         if abs(len(vocab) - len(token)) <= 1 and _damerau_levenshtein_le_1(token, vocab):
@@ -604,6 +726,8 @@ def normalize_slang(raw_text: str) -> NormalizedUtterance:
         return f" __url{idx}__ "
 
     masked = _URL_RE.sub(_stash_url, text)
+    for phrase_re, phrase_target in _PHRASE_PRE_REPLACEMENTS:
+        masked = phrase_re.sub(phrase_target, masked)
     raw_tokens = _TOKEN_RE.findall(masked)
 
     out_tokens: list[str] = []

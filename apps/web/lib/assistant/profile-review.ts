@@ -141,10 +141,10 @@ export function buildLocalProfileReview(profile: LocalProfileSnapshot | null): L
   const readinessPct = Math.min(100, Math.round((score / 5) * 100));
   const opener =
     readinessPct >= 80
-      ? `Aku barusan ngecek profilmu secara lokal (tanpa kirim ke AI eksternal) — kesiapan profilmu udah di angka **${readinessPct}%**, keren banget!`
+      ? `Aku barusan cek profilmu langsung di akunmu. Kesiapan profilmu udah di angka **${readinessPct}%**, keren banget!`
       : readinessPct >= 50
-        ? `Aku udah lihat profilmu secara lokal (aman, tidak dikirim ke AI eksternal). Fondasimu udah kebentuk (**${readinessPct}% siap**), tinggal dipoles sedikit biar makin pede pas melamar!`
-        : `Aku udah ngecek profilmu secara lokal (**${readinessPct}% siap**). Tenang, semua orang mulai dari sini kok — yuk lengkapi pelan-pelan biar gampang lolos screening awal!`;
+        ? `Aku udah cek profilmu langsung di akunmu. Fondasimu udah kebentuk (**${readinessPct}% siap**), tinggal dipoles sedikit biar makin pede pas melamar!`
+        : `Aku udah cek profilmu langsung di akunmu (**${readinessPct}% siap**). Tenang, semua orang mulai dari sini kok. Yuk lengkapi pelan-pelan biar makin siap lolos screening awal!`;
 
   const sections: string[] = [opener];
 
@@ -158,7 +158,7 @@ export function buildLocalProfileReview(profile: LocalProfileSnapshot | null): L
     );
   } else {
     sections.push(
-      "Profilmu udah rapi banget! Langkah seru berikutnya: coba tempel 1 lowongan incaran di `/beranda` buat lihat kecocokan aslinya, atau gas pemanasan wawancara di `/latihan`.",
+      "Profilmu udah rapi banget! Langkah seru berikutnya: coba tempel 1 lowongan incaran di `/bedah` buat lihat kecocokan aslinya, atau gas pemanasan wawancara di `/latihan`.",
     );
   }
 
@@ -168,6 +168,6 @@ export function buildLocalProfileReview(profile: LocalProfileSnapshot | null): L
     targetLink:
       nextSteps.length > 0
         ? { label: "Edit & lengkapi profil", href: "/akun#edit-profil" }
-        : { label: "Coba bedah lowongan", href: "/beranda" },
+        : { label: "Coba bedah lowongan", href: "/bedah" },
   };
 }

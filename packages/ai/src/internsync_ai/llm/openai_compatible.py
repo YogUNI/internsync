@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
@@ -46,11 +47,26 @@ def _normalize_keys(api_key: str, api_keys: Sequence[str] | None) -> tuple[str, 
     return tuple(ordered)
 
 
+def _resolve_temperature(temperature: float | None) -> float | int:
+    if temperature is None:
+        return 0
+    if (
+        isinstance(temperature, bool)
+        or not isinstance(temperature, (int, float))
+        or math.isnan(temperature)
+        or math.isinf(temperature)
+        or not (0.0 <= float(temperature) <= 2.0)
+    ):
+        raise ValueError("temperature harus berada dalam rentang 0.0 sampai 2.0")
+    return float(temperature)
+
+
 class OpenAICompatibleClient:
     """Works with any provider exposing `/chat/completions` (OpenAI-style).
 
-    Temperature is always 0 and the model name comes from configuration, so no
-    provider/model is hard-coded into the pipeline (docs/03 §3.4).
+    Default temperature is 0 and `extract()`/`extract_image()` are always locked
+    to 0 for deterministic extraction (docs/03 §3.4). `chat()` and `stream_chat()`
+    accept an optional `temperature` override (0.0..2.0) for conversational flows.
     Supports automatic multi-key failover on 429/5xx/timeouts/auth errors
     without ever exposing API key material in logs or error messages.
     """
@@ -164,9 +180,11 @@ class OpenAICompatibleClient:
         messages: list[dict[str, str]],
         *,
         model: str | None = None,
+        temperature: float | None = None,
     ) -> LLMResult:
         response = await self._post(
-            "/chat/completions", self._payload(messages, model)
+            "/chat/completions",
+            self._payload(messages, model, temperature=temperature),
         )
         return self._parse(response)
 
@@ -175,8 +193,9 @@ class OpenAICompatibleClient:
         messages: list[dict[str, str]],
         *,
         model: str | None = None,
+        temperature: float | None = None,
     ) -> AsyncIterator[str]:
-        payload = self._payload(messages, model)
+        payload = self._payload(messages, model, temperature=temperature)
         payload["stream"] = True
 
         attempts = len(self._api_keys)
@@ -226,12 +245,16 @@ class OpenAICompatibleClient:
                 ) from exc
 
     def _payload(
-        self, messages: list[dict[str, str]], model: str | None
+        self,
+        messages: list[dict[str, str]],
+        model: str | None,
+        *,
+        temperature: float | None = None,
     ) -> dict[str, Any]:
         return {
             "model": model or self._model,
             "messages": messages,
-            "temperature": 0,
+            "temperature": _resolve_temperature(temperature),
         }
 
     async def _post(self, path: str, payload: dict[str, Any]) -> httpx.Response:

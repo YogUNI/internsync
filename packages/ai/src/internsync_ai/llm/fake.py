@@ -60,8 +60,16 @@ class FakeLLMClient:
         messages: list[dict[str, str]],
         *,
         model: str | None = None,
+        temperature: float | None = None,
     ) -> LLMResult:
-        self.calls.append({"kind": "chat", "messages": messages, "model": model})
+        self.calls.append(
+            {
+                "kind": "chat",
+                "messages": messages,
+                "model": model,
+                "temperature": temperature,
+            }
+        )
         return self._next()
 
     async def stream_chat(
@@ -69,8 +77,16 @@ class FakeLLMClient:
         messages: list[dict[str, str]],
         *,
         model: str | None = None,
+        temperature: float | None = None,
     ) -> AsyncIterator[str]:
-        self.calls.append({"kind": "stream_chat", "messages": messages, "model": model})
+        self.calls.append(
+            {
+                "kind": "stream_chat",
+                "messages": messages,
+                "model": model,
+                "temperature": temperature,
+            }
+        )
         result = self._next()
         words = result.text.split(" ")
         for idx, word in enumerate(words):

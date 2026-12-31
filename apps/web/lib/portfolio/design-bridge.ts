@@ -631,7 +631,7 @@ export function parsePortfolioDesignIntent(
     : "";
 
   const reply =
-    `${contextNote}Siap, gaya portofoliomu langsung aku sesuaikan secara lokal: ${changes.join(", ")}.\n\n` +
+    `${contextNote}Siap, gaya portofoliomu langsung aku sesuaikan: ${changes.join(", ")}.\n\n` +
     "Pratinjau di Studio langsung berubah ya. Halaman publik `/p/[slug]` tidak ikut berubah sampai kamu menekan **Simpan portofolio**, dan kamu bisa klik **Urungkan** kapan saja kalau mau kembali.";
 
   return {

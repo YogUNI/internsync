@@ -17,8 +17,8 @@ Sesuai Aturan Emas #2 INTERNSYNC, setiap bidang yang tidak tertulis di lowongan 
 Keputusan kelayakan di INTERNSYNC dihitung 100% oleh kode deterministik, bukan oleh LLM (Aturan Emas #1). Mesin membandingkan profilmu (program studi, semester, tingkat akhir, IPK, keterampilan, dan dokumen) terhadap syarat lowongan yang sudah kamu konfirmasi. Setiap syarat mutlak diperiksa secara transparan dengan alasan yang jelas, sedangkan kecocokan keterampilan dihitung terpisah dari keterampilan wajib, nilai tambah, dan bidang.
 
 ## Arti Tiga Status Kelayakan (Layak, Perlu Dicek, Belum Layak)
-<!-- tags: layak, perlu_dicek, belum_layak, status kelayakan, arti status -->
-Status `layak` berarti seluruh syarat mutlak yang tertulis di lowongan terpenuhi oleh profilmu. Status `perlu_dicek` muncul ketika ada syarat yang belum disebutkan jelas di lowongan, ada data profilmu yang masih kosong, atau dokumen tertentu perlu dilengkapi sebelum mendaftar. Status `belum_layak` berarti ada syarat mutlak (misalnya minimal IPK, minimal semester, atau jurusan tertentu) yang saat ini belum sesuai dengan profilmu, lengkap dengan daftar kekurangan spesifiknya.
+<!-- tags: layak, perlu_dicek, belum_layak, memenuhi, belum memenuhi, status kelayakan, arti status -->
+Di halaman `/kelayakan`, hasil evaluasi ditampilkan dalam tiga status resmi: **Memenuhi**, **Perlu dicek**, dan **Belum memenuhi**. Status **Memenuhi** berarti seluruh syarat mutlak yang tertulis di lowongan sudah sesuai dengan profilmu. Status **Perlu dicek** muncul ketika ada syarat yang belum disebutkan jelas di lowongan, ada data profilmu yang masih kosong, atau dokumen tertentu perlu dilengkapi sebelum mendaftar. Status **Belum memenuhi** berarti ada syarat mutlak (misalnya minimal IPK, minimal semester, atau jurusan tertentu) yang saat ini belum sesuai dengan profilmu, lengkap dengan daftar kekurangan spesifiknya.
 
 ## Peta Persiapan Mundur dan Ekspor Kalender (.ics)
 <!-- tags: peta persiapan, jadwal mundur, tenggat, kalender, ics, tugas -->

@@ -129,4 +129,281 @@ describe("browser-local Indonesian Assistant NLP engine (MAT-16, MAT-18, MAT-23)
     expect(applied.slots.target_status).toBe("applied");
     expect(applied.slots.posting_query).toBe("data analyst");
   });
+
+  it("fixes Putaran 1 P0 regressions (sedang!=sidang, conceptual status, multi-intent, clean opportunity query)", () => {
+    const normPage = normalizeSlang(
+      "Saya sedang di halaman ini, fitur ini fungsinya buat apa dan gimana cara pakainya?",
+    );
+    expect(normPage.tokens).toContain("sedang");
+    expect(normPage.tokens).not.toContain("sidang");
+
+    const normSlang = normalizeSlang(
+      "bro gw blm punya pnglmn mgng sm skali, cm msh deg-degan takut ngeblank",
+    );
+    expect(normSlang.tokens).toContain("pengalaman");
+    expect(normSlang.tokens).toContain("magang");
+    expect(normSlang.tokens).toContain("sekali");
+    expect(normSlang.tokens).toContain("cuma");
+    expect(normSlang.tokens).toContain("masih");
+    expect(normSlang.tokens).toContain("grogi");
+
+    const statusParsed = parseUtteranceLocally(
+      "Apa bedanya status Memenuhi, Perlu dicek, dan Belum memenuhi di halaman kelayakan?",
+    );
+    expect(statusParsed.intent).toBe("explain_feature");
+
+    const multiProfile = parseUtteranceLocally(
+      "aku mau magang backend tapi bingung mulai dari mana, sekalian ubah semesterku jadi 6 ya",
+    );
+    expect(multiProfile.intent).toBe("career_consult");
+    expect(multiProfile.suggestedActions.some((a) => a.intent === "update_profile")).toBe(true);
+
+    const multiOpp = parseUtteranceLocally(
+      "tolong cek lowongan yang cocok buat aku dong terus kasih tips biar lolos screening",
+    );
+    expect(multiOpp.intent).toBe("career_consult");
+    expect(multiOpp.suggestedActions.some((a) => a.intent === "search_opportunities")).toBe(true);
+
+    const cleanOpp = parseUtteranceLocally("tolong cek lowongan frontend yang cocok buat aku dong");
+    expect(cleanOpp.intent).toBe("search_opportunities");
+    expect(cleanOpp.slots.query).toBe("frontend");
+  });
+
+  it("parses 25+ free-form natural Indonesian commands across GPA, semester, prodi, skills, interests, experience, tasks, board, and UI navigation", () => {
+    // 1–6: Flexible, filler-tolerant, reversed, from-to, and integer GPA
+    expect(parseUtteranceLocally("ipk gw itu 3.78 broo tolong edit dong")).toMatchObject({
+      intent: "update_profile",
+      slots: { gpa: 3.78 },
+    });
+    expect(parseUtteranceLocally("tolong editin ipk aku dong jadi 3,85")).toMatchObject({
+      intent: "update_profile",
+      slots: { gpa: 3.85 },
+    });
+    expect(parseUtteranceLocally("ipk ku skrg udah naik dari 3.40 ke 3.78")).toMatchObject({
+      intent: "update_profile",
+      slots: { gpa: 3.78 },
+    });
+    expect(parseUtteranceLocally("3.78 itu ipk gw bro, ubahin")).toMatchObject({
+      intent: "update_profile",
+      slots: { gpa: 3.78 },
+    });
+    expect(parseUtteranceLocally("ipk aku sekarang 4")).toMatchObject({
+      intent: "update_profile",
+      slots: { gpa: 4 },
+    });
+    expect(parseUtteranceLocally("ipk jadi 3")).toMatchObject({
+      intent: "update_profile",
+      slots: { gpa: 3 },
+    });
+
+    // 7–11: Flexible semester & guard against leaking semester into GPA
+    const semOnly = parseUtteranceLocally("semester gw udah masuk 6 bro");
+    expect(semOnly.intent).toBe("update_profile");
+    expect(semOnly.slots.semester).toBe(6);
+    expect(semOnly.slots.gpa).toBeUndefined();
+
+    expect(parseUtteranceLocally("udah masuk semester 7 nih")).toMatchObject({
+      intent: "update_profile",
+      slots: { semester: 7 },
+    });
+    expect(parseUtteranceLocally("naik dari smt 5 ke 6")).toMatchObject({
+      intent: "update_profile",
+      slots: { semester: 6 },
+    });
+    expect(parseUtteranceLocally("gantiin semester aku dong jadi 6")).toMatchObject({
+      intent: "update_profile",
+      slots: { semester: 6 },
+    });
+    expect(parseUtteranceLocally("ubah semester aku jadi semester enam")).toMatchObject({
+      intent: "update_profile",
+      slots: { semester: 6 },
+    });
+
+    // 12–16: Prodi, skills_remove, skills_add (freeform), & interests_add
+    expect(parseUtteranceLocally("jurusan gw itu teknik informatika")).toMatchObject({
+      intent: "update_profile",
+      slots: { program_name: "teknik informatika" },
+    });
+    expect(parseUtteranceLocally("ganti prodi aku jadi dkv")).toMatchObject({
+      intent: "update_profile",
+      slots: { program_name: "desain komunikasi visual" },
+    });
+    const rmSkill = parseUtteranceLocally("hapus skill php dari profilku");
+    expect(rmSkill.intent).toBe("update_profile");
+    expect(rmSkill.slots.skills_remove).toEqual(["php"]);
+    expect(rmSkill.slots.skills_add).toBeUndefined();
+
+    const addInterests = parseUtteranceLocally("tambah minat backend dan data analyst");
+    expect(addInterests.intent).toBe("update_profile");
+    expect(addInterests.slots.interests_add).toEqual(["backend", "data analyst"]);
+
+    const replaceInterests = parseUtteranceLocally("ganti minat jadi product management");
+    expect(replaceInterests.intent).toBe("update_profile");
+    expect(replaceInterests.slots.interests_add).toEqual(["product management"]);
+    expect(replaceInterests.slots.skills_add).toBeUndefined();
+
+    const customSkill = parseUtteranceLocally("tambahin skill supabase dan tailwind dong");
+    expect(customSkill.intent).toBe("update_profile");
+    expect(customSkill.slots.skills_add).toEqual(
+      expect.arrayContaining(["supabase", "tailwind css"]),
+    );
+
+    // 17–18: Order-independent add_experience
+    const exp1 = parseUtteranceLocally("di Tokopedia gw pernah magang backend 2025, masukin dong");
+    expect(exp1.intent).toBe("add_experience");
+    expect(exp1.slots.organization).toBe("Tokopedia");
+    expect(exp1.slots.period).toBe("2025");
+    expect(String(exp1.slots.title ?? "").toLowerCase()).toContain("backend");
+
+    const exp2 = parseUtteranceLocally("catat dong pernah jadi panitia hackathon 2025 di kampus");
+    expect(exp2.intent).toBe("add_experience");
+    expect(exp2.slots.organization).toBe("kampus");
+    expect(exp2.slots.period).toBe("2025");
+    expect(String(exp2.slots.title ?? "").toLowerCase()).toContain("panitia hackathon");
+
+    // 19–21: Natural toggle_task & move_application
+    expect(parseUtteranceLocally("centangin tugas cv udah beres dong")).toMatchObject({
+      intent: "toggle_task",
+      slots: { done: true, task_query: "cv" },
+    });
+    expect(parseUtteranceLocally("surat pengantar udah kelar nih")).toMatchObject({
+      intent: "toggle_task",
+      slots: { done: true, task_query: "surat pengantar" },
+    });
+    expect(parseUtteranceLocally("lamaran gojek udah aku apply")).toMatchObject({
+      intent: "move_application",
+      slots: { posting_query: "gojek", target_status: "applied" },
+    });
+    expect(parseUtteranceLocally("geser lamaran tokopedia ke wawancara")).toMatchObject({
+      intent: "move_application",
+      slots: { posting_query: "tokopedia", target_status: "interview" },
+    });
+
+    // 22–27: Full navigate & physical button click guidance
+    expect(parseUtteranceLocally("bukain halaman bedah lowongan")).toMatchObject({
+      intent: "navigate",
+      slots: { route: "/bedah" },
+    });
+    expect(parseUtteranceLocally("buka edit profil")).toMatchObject({
+      intent: "navigate",
+      slots: { route: "/akun#edit-profil" },
+    });
+    expect(parseUtteranceLocally("pencet tombol peta persiapan")).toMatchObject({
+      intent: "navigate",
+      slots: { route: "/peta" },
+    });
+    expect(parseUtteranceLocally("arahkan ke halaman kelayakan")).toMatchObject({
+      intent: "navigate",
+      slots: { route: "/kelayakan" },
+    });
+    expect(parseUtteranceLocally("klik ekspor kalender")).toMatchObject({
+      intent: "navigate",
+      slots: { route: "/peta", ui_hint: "export_ics" },
+    });
+    expect(parseUtteranceLocally("pencet tombol upload cv")).toMatchObject({
+      intent: "navigate",
+      slots: { route: "/akun#edit-profil", ui_hint: "upload_cv" },
+    });
+    expect(parseUtteranceLocally("unduh pdf portofolio")).toMatchObject({
+      intent: "navigate",
+      slots: { route: "/portofolio", ui_hint: "export_portfolio" },
+    });
+    expect(parseUtteranceLocally("ekspor data akun")).toMatchObject({
+      intent: "navigate",
+      slots: { route: "/akun#keamanan", ui_hint: "account_security" },
+    });
+  });
+
+  it("resolves multi-turn conversational slot-filling and supports safe auto-cancel", async () => {
+    const { resolvePendingSlotReply } = await import("./local-engine");
+
+    const gpaRes = resolvePendingSlotReply({ intent: "update_profile", field: "gpa" }, "jadi 3,78 bro");
+    expect(gpaRes.kind).toBe("resolved");
+    if (gpaRes.kind === "resolved") {
+      expect(gpaRes.parsed.slots.gpa).toBe(3.78);
+    }
+
+    const semRes = resolvePendingSlotReply({ intent: "update_profile", field: "semester" }, "6");
+    expect(semRes.kind).toBe("resolved");
+    if (semRes.kind === "resolved") {
+      expect(semRes.parsed.slots.semester).toBe(6);
+    }
+
+    const moveRes = resolvePendingSlotReply(
+      { intent: "move_application", postingQuery: "gojek" },
+      "wawancara",
+    );
+    expect(moveRes.kind).toBe("resolved");
+    if (moveRes.kind === "resolved") {
+      expect(moveRes.parsed.slots.posting_query).toBe("gojek");
+      expect(moveRes.parsed.slots.target_status).toBe("interview");
+    }
+
+    const cancelRes = resolvePendingSlotReply({ intent: "update_profile", field: "gpa" }, "eh gajadi");
+    expect(cancelRes.kind).toBe("cancelled");
+
+    const bypassRes = resolvePendingSlotReply(
+      { intent: "update_profile", field: "gpa" },
+      "buka papan lamaran dong",
+    );
+    expect(bypassRes.kind).toBe("bypass");
+  });
+
+  it("prevents all 7 audit-100 FAIL regressions (P0-A..F) and P1 slot edge cases", async () => {
+    const { isMultiIntentConsultMessage, isProfileReviewQuery } = await import("./local-engine");
+
+    // P0-A (#73, #96): GPA advice & scam red-flag NEVER hijacked by search_opportunities
+    const q73 = parseUtteranceLocally(
+      "ipk gw cma 2.68 bro, msh ada harapan keterima magang ga sih atau udh auto gugur?",
+    );
+    expect(q73.intent).toBe("career_consult");
+
+    const q96 = parseUtteranceLocally(
+      "ada lowongan magang tapi HRD-nya minta transfer biaya administrasi 150 ribu dan tahan ijazah asli, aman ga ya?",
+    );
+    expect(q96.intent).toBe("career_consult");
+
+    // P0-B (#86): CV XYZ writing question NEVER hijacked by add_experience
+    const q86 = parseUtteranceLocally(
+      "cara nulis deskripsi proyek di CV pakai rumus XYZ gimana sih?",
+    );
+    expect(q86.intent).toBe("career_consult");
+
+    // P0-C (#74): General CV GitHub advice NEVER hijacked by profile_review, while #55-#57 stay local
+    expect(
+      isProfileReviewQuery(
+        "klo gapunya pengalaman organisasi sm skali tp banyak proyek coding mandiri di github, oke ga buat cv?",
+      ),
+    ).toBe(false);
+    expect(isProfileReviewQuery("menurut lu profil gw udah oke belum buat daftar magang?")).toBe(
+      true,
+    );
+    expect(isProfileReviewQuery("profil aku kurang apa aja ya sekarang?")).toBe(true);
+    expect(isProfileReviewQuery("review pengalaman aku dong")).toBe(true);
+
+    // P0-D (#11): Compound skills stay intact (no sql/javascript/next leakage)
+    const sk11 = parseUtteranceLocally("tambahin skill docker, next.js, sama postgresql dong");
+    expect(sk11.intent).toBe("update_profile");
+    expect(sk11.slots.skills_add).toEqual(["docker", "next.js", "postgresql"]);
+
+    // P1 (#5, #8, #10, #14, #94)
+    expect(parseUtteranceLocally("ubah ipk gw jadi 4.5 dong").slots).toMatchObject({
+      invalid_gpa: 4.5,
+    });
+    expect(parseUtteranceLocally("ganti semester gw jadi 20").slots).toMatchObject({
+      invalid_semester: 20,
+    });
+    expect(parseUtteranceLocally("prodi aku sekarang manajemen bisnis, ganti ya").slots).toMatchObject(
+      { program_name: "manajemen bisnis" },
+    );
+    expect(parseUtteranceLocally("ganti minatku jadi ui/ux design aja").slots).toMatchObject({
+      interests_add: ["ui/ux design"],
+      interests_replace: true,
+    });
+    expect(
+      isMultiIntentConsultMessage(
+        "aku grogi parah mau interview user minggu depan, mau coba latihan wawancara dong",
+      ),
+    ).toBe(true);
+  });
 });

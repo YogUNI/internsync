@@ -288,5 +288,202 @@ describe("action-executor (MAT-18)", () => {
     expect(res.ok).toBe(false);
     expect(res.requiresAuth).toBe(true);
     expect(res.targetLink?.href).toContain("/masuk");
+    expect(res.reply).not.toContain("(RLS)");
+  });
+
+  it("supports skills_remove and interests_add with full 1-click Undo restoration and clean copy", async () => {
+    const upsertSpy = vi.fn().mockResolvedValue({ error: null });
+    const { supabase } = makeSupabaseMock({
+      upsertSpy,
+      profileRow: {
+        program_name: "Teknik Informatika",
+        semester: 5,
+        final_year: false,
+        gpa: 3.6,
+        interests: ["frontend"],
+        skills: ["python", "php", "react"],
+        documents_owned: ["cv"],
+        experiences: [],
+      },
+    });
+    const ctx = makeCtx(supabase);
+
+    const rmParsed = parseUtteranceLocally("hapus skill php dari profilku");
+    const rmRes = await executeAssistantIntent(rmParsed, ctx);
+    expect(rmRes.ok).toBe(true);
+    expect(rmRes.reply).not.toContain("secara lokal (< 2 ms)");
+    expect(rmRes.reply).not.toContain("(RLS)");
+    expect((upsertSpy.mock.calls[0][0] as Record<string, unknown>).skills).toEqual([
+      "python",
+      "react",
+    ]);
+
+    const undoRm = await executeUndoAction(rmRes.undo!, ctx);
+    expect(undoRm.ok).toBe(true);
+    expect((upsertSpy.mock.calls[1][0] as Record<string, unknown>).skills).toEqual([
+      "python",
+      "php",
+      "react",
+    ]);
+
+    const intParsed = parseUtteranceLocally("tambah minat backend dan data analyst");
+    const intRes = await executeAssistantIntent(intParsed, ctx);
+    expect(intRes.ok).toBe(true);
+    expect((upsertSpy.mock.calls[2][0] as Record<string, unknown>).interests).toEqual([
+      "frontend",
+      "backend",
+      "data analyst",
+    ]);
+  });
+
+  it("returns friendly pendingSlotPrompt with empty steps (no red error steps) when details are missing", async () => {
+    const { supabase } = makeSupabaseMock({});
+    const ctx = makeCtx(supabase);
+
+    const askGpa = await executeAssistantIntent(parseUtteranceLocally("edit ipk gw dong"), ctx);
+    expect(askGpa.ok).toBe(true);
+    expect(askGpa.steps).toEqual([]);
+    expect(askGpa.pendingSlotPrompt).toEqual({ intent: "update_profile", field: "gpa" });
+    expect(askGpa.reply).toContain("IPK-mu");
+
+    const askMove = await executeAssistantIntent(
+      parseUtteranceLocally("pindahin lamaran gojek dong"),
+      ctx,
+    );
+    expect(askMove.ok).toBe(true);
+    expect(askMove.steps).toEqual([]);
+    expect(askMove.pendingSlotPrompt).toEqual({
+      intent: "move_application",
+      postingQuery: "gojek",
+    });
+    expect(askMove.reply).toContain("Gojek");
+  });
+
+  it("handles physical button guidance navigation and dynamic /peta resolution smoothly", async () => {
+    const navigate = vi.fn();
+    const { supabase } = makeSupabaseMock({
+      applications: [
+        {
+          id: "app-1",
+          posting_id: "post-42",
+          status: "preparing",
+          deadline: null,
+          updated_at: "2026-12-30T00:00:00Z",
+          postings: { id: "post-42", title: "Backend Intern", company: "Gojek", deadline: null },
+        },
+      ],
+    });
+    const ctx = makeCtx(supabase, { navigate });
+
+    const icsRes = await executeAssistantIntent(parseUtteranceLocally("klik ekspor kalender"), ctx);
+    expect(icsRes.ok).toBe(true);
+    expect(navigate).toHaveBeenCalledWith("/peta/post-42");
+    expect(icsRes.reply).toContain("Ekspor Kalender (.ics)");
+
+    const cvRes = await executeAssistantIntent(parseUtteranceLocally("pencet tombol upload cv"), ctx);
+    expect(cvRes.ok).toBe(true);
+    expect(navigate).toHaveBeenCalledWith("/akun#edit-profil");
+    expect(cvRes.reply).toContain("Unggah CV PDF");
+  });
+
+  it("keeps profile-review.ts 100% free of em-dashes and routes ready profiles to /bedah", async () => {
+    const { buildLocalProfileReview } = await import("./profile-review");
+    for (const sample of [
+      null,
+      {
+        program_name: "Teknik Informatika",
+        semester: 6,
+        final_year: false,
+        gpa: 3.8,
+        skills: ["react", "typescript", "python", "sql"],
+        interests: ["frontend"],
+        documents_owned: ["cv", "portofolio"],
+        experiences: [
+          {
+            title: "Frontend Intern",
+            organization: "PT Karya",
+            period: "2025",
+            highlight: "Membangun antarmuka dashboard analitik magang untuk 500 pengguna.",
+          },
+        ],
+      },
+      {
+        program_name: null,
+        semester: null,
+        final_year: false,
+        gpa: null,
+        skills: ["python"],
+        interests: [],
+        documents_owned: [],
+        experiences: [],
+      },
+    ]) {
+      const review = buildLocalProfileReview(sample);
+      expect(review.reply).not.toContain("—");
+      if (sample && sample.gpa === 3.8) {
+        expect(review.targetLink.href).toBe("/bedah");
+        expect(review.reply).toContain("/bedah");
+      }
+    }
+  });
+
+  it("handles P0-E company fallback (#29), explicit range errors (#5, #8), and short extract guard (#45)", async () => {
+    const updateSpy = vi.fn().mockResolvedValue({ error: null });
+    const { supabase } = makeSupabaseMock({
+      updateSpy,
+      applications: [
+        {
+          id: "app-gojek",
+          posting_id: "post-1",
+          status: "ready",
+          deadline: null,
+          updated_at: "2026-12-30T00:00:00Z",
+          postings: { id: "post-1", title: "Backend Intern", company: "Gojek", deadline: null },
+        },
+        {
+          id: "app-tokped",
+          posting_id: "post-2",
+          status: "applied",
+          deadline: null,
+          updated_at: "2026-12-29T00:00:00Z",
+          postings: { id: "post-2", title: "Frontend Intern", company: "Tokopedia", deadline: null },
+        },
+      ],
+    });
+    const ctx = makeCtx(supabase);
+
+    // P0-E (#29): Matches Tokopedia even without "lamaran" prefix
+    const msg29 = "alhamdulillah tokopedia udah dipanggil wawancara nih, geser dong";
+    const mvRes = await executeAssistantIntent(parseUtteranceLocally(msg29), {
+      ...ctx,
+      rawText: msg29,
+    });
+    expect(mvRes.ok).toBe(true);
+    expect(updateSpy).toHaveBeenCalledWith("applications", { status: "interview" }, "id", "app-tokped");
+
+    // P1 (#5, #8): Out-of-range GPA & semester return clear range explanation + pendingSlotPrompt
+    const badGpa = await executeAssistantIntent(
+      parseUtteranceLocally("ubah ipk gw jadi 4.5 dong"),
+      ctx,
+    );
+    expect(badGpa.steps).toEqual([]);
+    expect(badGpa.reply).toContain("0,00 sampai 4,00");
+    expect(badGpa.pendingSlotPrompt).toEqual({ intent: "update_profile", field: "gpa" });
+
+    const badSem = await executeAssistantIntent(
+      parseUtteranceLocally("ganti semester gw jadi 20"),
+      ctx,
+    );
+    expect(badSem.steps).toEqual([]);
+    expect(badSem.reply).toContain("1 sampai 14");
+    expect(badSem.pendingSlotPrompt).toEqual({ intent: "update_profile", field: "semester" });
+
+    // P1 (#45): Short command "tolong bedah lowongan ini" asks for full posting text cleanly
+    const shortExt = await executeAssistantIntent(
+      parseUtteranceLocally("tolong bedah lowongan ini"),
+      ctx,
+    );
+    expect(shortExt.steps).toEqual([]);
+    expect(shortExt.reply).toContain("lebih lengkap");
   });
 });

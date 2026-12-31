@@ -23,13 +23,17 @@ from internsync_ai.assistant import (
     AssistantIntent,
     AssistantRouterFn,
     SecondaryAction,
+    build_casual_social_reply,
     build_consult_messages,
     build_local_rag_reply,
+    build_suggested_followups,
     detect_secondary_actions,
+    is_deictic_page_query,
     is_hard_oos,
     is_prompt_injection,
     normalize_slang,
     parse_utterance,
+    resolve_active_page,
     retrieve_kb,
 )
 from internsync_ai.llm import (
@@ -46,6 +50,8 @@ from internsync_ai.practice.dialog import estimate_tokens
 from app.config import Settings
 
 logger = logging.getLogger(__name__)
+
+_CONSULT_TEMPERATURE = 0.45
 
 OUT_OF_SCOPE_MESSAGE = (
     "Hehe, maaf ya, topik itu di luar bahasan INTERNSYNC. Aku fokus nemenin persiapan "
@@ -137,12 +143,11 @@ class AssistantService:
         self._usage = usage
         self._router_model = router_model
 
-    def _dialog_model(self) -> str:
-        return (
-            self._settings.llm_model_dialog
-            or self._settings.llm_model_extract
-            or "gemini-3.5-flash-lite"
-        )
+    def _dialog_model(self) -> str | None:
+        model = (
+            self._settings.llm_model_dialog or self._settings.llm_model_extract
+        ).strip()
+        return model or None
 
     async def _record_usage(self, result: LLMResult) -> None:
         if self._usage is None:
@@ -153,16 +158,24 @@ class AssistantService:
             logger.warning("assistant.unknown_model_price model=%s", result.model)
 
     async def _stream_llm(
-        self, messages: list[dict[str, str]], *, model: str
+        self,
+        messages: list[dict[str, str]],
+        *,
+        model: str,
+        temperature: float = _CONSULT_TEMPERATURE,
     ) -> AsyncIterator[str]:
         assert self._client is not None
         stream_fn = getattr(self._client, "stream_chat", None)
         if callable(stream_fn):
-            async for chunk in stream_fn(messages, model=model):
+            async for chunk in stream_fn(
+                messages, model=model, temperature=temperature
+            ):
                 if chunk:
                     yield str(chunk)
             return
-        result = await self._client.chat(messages, model=model)
+        result = await self._client.chat(
+            messages, model=model, temperature=temperature
+        )
         for piece in _chunk_text_words(result.text):
             yield piece
 
@@ -179,6 +192,10 @@ class AssistantService:
         tier_a = parse_utterance(message)
         if tier_a.prompt_injection_blocked:
             return "out_of_scope", 0.99, "guard_l1", True
+
+        # Fast-path #0: Pure casual greeting or thank-you closing (0 RAG noise, < 50 ms)
+        if build_casual_social_reply(message) is not None:
+            return "career_consult", 0.90, "casual_greeting", False
 
         norm = tier_a.normalized_text or message
         hard_oos = is_hard_oos(message) or is_hard_oos(norm)
@@ -224,7 +241,10 @@ class AssistantService:
             return tier_a.intent, tier_a.confidence, "tier_a", False
 
         # Smart Free-Form Escalation #0: Warm casual greetings / thanks (0 stray RAG badges)
-        if _CASUAL_GREETING_RE.match(message.strip()):
+        if (
+            _CASUAL_GREETING_RE.match(message.strip())
+            or build_casual_social_reply(message) is not None
+        ):
             return "career_consult", 0.86, "casual_greeting", False
 
         # Smart Free-Form Escalation #1: Multi-turn follow-up continuity
@@ -251,7 +271,6 @@ class AssistantService:
         active_route: str | None = None,
     ) -> AsyncIterator[str]:
         """Yield SSE events (`thinking`, `sources`, `token`, `suggested_actions`, `done`)."""
-        del active_route
         t0 = time.perf_counter()
         cleaned = message.strip()
 
@@ -284,6 +303,12 @@ class AssistantService:
         # Path 2: Hard Out-of-Scope or Prompt-Injection -> 100% local refusal, 0 LLM calls
         if intent == "out_of_scope":
             refusal = PROMPT_INJECTION_MESSAGE if injection_blocked else OUT_OF_SCOPE_MESSAGE
+            followups = build_suggested_followups(
+                cleaned,
+                [],
+                intent="out_of_scope",
+                prompt_injection_blocked=injection_blocked,
+            )
             for piece in _chunk_text_words(refusal):
                 yield _sse_event("token", {"text": piece})
             yield _sse_event(
@@ -297,6 +322,7 @@ class AssistantService:
                     "prompt_injection_blocked": injection_blocked,
                     "sources": [],
                     "suggested_actions": [],
+                    "suggested_followups": followups,
                     "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
                 },
             )
@@ -338,6 +364,30 @@ class AssistantService:
                     "prompt_injection_blocked": False,
                     "sources": [],
                     "suggested_actions": actions_payload,
+                    "suggested_followups": [],
+                    "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                },
+            )
+            return
+
+        # Fast-path: pure greetings or thank-you closings (< 50 ms, 0 stray RAG/LLM hallucination)
+        casual_reply = build_casual_social_reply(cleaned)
+        if router_tag == "casual_greeting" and casual_reply is not None:
+            suggested_followups = build_suggested_followups(cleaned, [], intent="career_consult")
+            for piece in _chunk_text_words(casual_reply):
+                yield _sse_event("token", {"text": piece})
+            yield _sse_event(
+                "done",
+                {
+                    "intent": "career_consult",
+                    "confidence": confidence,
+                    "router": "casual_greeting",
+                    "used_llm": False,
+                    "fallback_mode": "casual_greeting",
+                    "prompt_injection_blocked": False,
+                    "sources": [],
+                    "suggested_actions": [],
+                    "suggested_followups": suggested_followups,
                     "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
                 },
             )
@@ -351,15 +401,41 @@ class AssistantService:
                 "label": "Menelusuri referensi INTERNSYNC dan persiapan magang...",
             },
         )
+        active_page = resolve_active_page(active_route)
         is_casual_greeting = bool(_CASUAL_GREETING_RE.match(cleaned))
         if is_casual_greeting:
             hits = []
         else:
-            hits = retrieve_kb(cleaned, top_k=3, min_score=2.2)
-            if not hits and history:
+            is_deictic = active_page is not None and is_deictic_page_query(cleaned)
+            retrieval_query = cleaned
+            if is_deictic and active_page is not None:
+                retrieval_query = f"{active_page[1]['rag_hint']} {cleaned}"
+
+            # P1-1: For short multi-turn follow-ups (non-deictic), proactively merge prior user
+            # context into BM25 retrieval when the standalone short query lacks strong topic match
+            # (prevents #12 "terus contoh kalimat pembukanya gimana?" from drifting to LinkedIn).
+            is_short_followup = (
+                bool(history)
+                and not is_deictic
+                and (router_tag == "freeform_followup" or len(cleaned.split()) <= 8)
+            )
+            if is_short_followup:
                 prev_user = _last_user_context(history)
-                if prev_user and not _CASUAL_GREETING_RE.match(prev_user):
+                raw_hits = retrieve_kb(retrieval_query, top_k=3, min_score=2.2)
+                if (
+                    prev_user
+                    and not _CASUAL_GREETING_RE.match(prev_user)
+                    and (not raw_hits or raw_hits[0].score < 8.0)
+                ):
                     hits = retrieve_kb(f"{prev_user} {cleaned}", top_k=3, min_score=2.2)
+                else:
+                    hits = raw_hits
+            else:
+                hits = retrieve_kb(retrieval_query, top_k=3, min_score=2.2)
+                if not hits and history:
+                    prev_user = _last_user_context(history)
+                    if prev_user and not _CASUAL_GREETING_RE.match(prev_user):
+                        hits = retrieve_kb(f"{prev_user} {cleaned}", top_k=3, min_score=2.2)
 
         sources_payload = [hit.to_source_dict() for hit in hits]
         yield _sse_event("sources", {"items": sources_payload})
@@ -390,26 +466,37 @@ class AssistantService:
 
         if can_try_llm and self._client is not None:
             model_name = self._dialog_model()
-            messages = build_consult_messages(cleaned, hits, history=history)
-            try:
-                async for token in self._stream_llm(messages, model=model_name):
-                    streamed_chunks.append(token)
-                    yield _sse_event("token", {"text": token})
-                if streamed_chunks:
-                    used_llm = True
-                    prompt_text = "\n".join(m["content"] for m in messages)
-                    output_text = "".join(streamed_chunks)
-                    await self._record_usage(
-                        LLMResult(
-                            text=output_text,
-                            model=model_name,
-                            input_tokens=estimate_tokens(prompt_text),
-                            output_tokens=estimate_tokens(output_text),
+            if model_name is None:
+                logger.warning("assistant.dialog_model_unconfigured fallback=local_rag")
+                fallback_mode = "unconfigured_model_local_rag"
+            else:
+                messages = build_consult_messages(
+                    cleaned,
+                    hits,
+                    history=history,
+                    active_route=active_route,
+                )
+                try:
+                    async for token in self._stream_llm(
+                        messages, model=model_name, temperature=_CONSULT_TEMPERATURE
+                    ):
+                        streamed_chunks.append(token)
+                        yield _sse_event("token", {"text": token})
+                    if streamed_chunks:
+                        used_llm = True
+                        prompt_text = "\n".join(m["content"] for m in messages)
+                        output_text = "".join(streamed_chunks)
+                        await self._record_usage(
+                            LLMResult(
+                                text=output_text,
+                                model=model_name,
+                                input_tokens=estimate_tokens(prompt_text),
+                                output_tokens=estimate_tokens(output_text),
+                            )
                         )
-                    )
-            except (LLMUnavailable, LLMResponseError):
-                if not streamed_chunks:
-                    fallback_mode = "llm_unavailable_local_rag"
+                except (LLMUnavailable, LLMResponseError):
+                    if not streamed_chunks:
+                        fallback_mode = "llm_unavailable_local_rag"
 
         if not streamed_chunks:
             fallback_mode = fallback_mode or "local_rag"
@@ -419,6 +506,8 @@ class AssistantService:
 
         if actions_payload:
             yield _sse_event("suggested_actions", {"actions": actions_payload})
+
+        suggested_followups = build_suggested_followups(cleaned, hits, intent=intent)
 
         yield _sse_event(
             "done",
@@ -431,6 +520,7 @@ class AssistantService:
                 "prompt_injection_blocked": False,
                 "sources": sources_payload,
                 "suggested_actions": actions_payload,
+                "suggested_followups": suggested_followups,
                 "latency_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             },
         )

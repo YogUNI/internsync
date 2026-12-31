@@ -9,10 +9,10 @@ type MarkdownViewProps = {
 };
 
 const KNOWN_ROUTE_RE =
-  /^\/(beranda|mulai|akun|hasil|kelayakan|peta|papan|latihan|privasi)(?:\/[a-z0-9_-]+)?(?:#[a-z0-9_-]+)?$/i;
+  /^\/(beranda|bedah|lowongan|portofolio|mulai|akun|hasil|kelayakan|peta|papan|latihan|privasi)(?:\/[a-z0-9_-]+)?(?:#[a-z0-9_-]+)?$/i;
 
 const INLINE_TOKEN_RE =
-  /(\*\*[^*\n]+\*\*|\*[^*\n]+\*|`[^`\n]+`|\/(?:beranda|mulai|akun|hasil|kelayakan|peta|papan|latihan|privasi)(?:\/[a-z0-9_-]+)?(?:#[a-z0-9_-]+)?)/gi;
+  /(\*\*[^*\n]+\*\*|\*[^*\n]+\*|`[^`\n]+`|\/(?:beranda|bedah|lowongan|portofolio|mulai|akun|hasil|kelayakan|peta|papan|latihan|privasi)(?:\/[a-z0-9_-]+)?(?:#[a-z0-9_-]+)?)/gi;
 
 function renderInline(
   line: string,
@@ -55,7 +55,7 @@ function renderInline(
             key={`${keyPrefix}-rc-${idx++}`}
             type="button"
             onClick={() => onNavigate(inner)}
-            className="inline-flex items-center rounded-md border border-sky/50 bg-sky-soft/60 px-1.5 py-0.5 font-mono text-xs font-medium text-action underline-offset-2 hover:underline"
+            className="inline-flex items-center rounded-md border border-sky/50 bg-cloud px-1.5 py-0.5 font-mono text-xs font-medium text-action underline-offset-2 hover:underline"
           >
             {inner}
           </button>,
@@ -76,7 +76,7 @@ function renderInline(
           key={`${keyPrefix}-r-${idx++}`}
           type="button"
           onClick={() => onNavigate(token)}
-          className="inline-flex items-center rounded-md border border-sky/50 bg-sky-soft/60 px-1.5 py-0.5 font-mono text-xs font-medium text-action underline-offset-2 hover:underline"
+          className="inline-flex items-center rounded-md border border-sky/50 bg-cloud px-1.5 py-0.5 font-mono text-xs font-medium text-action underline-offset-2 hover:underline"
         >
           {token}
         </button>,
@@ -140,21 +140,26 @@ function parseBlocks(text: string): Block[] {
   return blocks;
 }
 
+function StreamingCaret() {
+  return (
+    <span
+      aria-hidden="true"
+      data-testid="assistant-streaming-caret"
+      className="assistant-caret ml-0.5 inline-block h-[1.05em] w-[2px] rounded-full bg-action align-[-0.15em]"
+    />
+  );
+}
+
 /**
  * Safe React Markdown renderer (zero dangerouslySetInnerHTML, zero external deps).
  * Renders bold, inline code, bullet/numbered lists, clickable INTERNSYNC routes,
- * and an optional streaming caret respecting prefers-reduced-motion.
+ * and an optional thin streaming caret respecting prefers-reduced-motion.
  */
 export function MarkdownView({ text, streaming, onNavigate }: MarkdownViewProps) {
   const blocks = parseBlocks(text);
 
   if (blocks.length === 0) {
-    return streaming ? (
-      <span
-        aria-hidden="true"
-        className="inline-block h-4 w-1.5 rounded-sm bg-action motion-safe:animate-pulse"
-      />
-    ) : null;
+    return null;
   }
 
   return (
@@ -168,10 +173,7 @@ export function MarkdownView({ text, streaming, onNavigate }: MarkdownViewProps)
                 <li key={`ul-${bIdx}-${iIdx}`}>
                   {renderInline(item, `ul-${bIdx}-${iIdx}`, onNavigate)}
                   {streaming && isLast && iIdx === block.items.length - 1 ? (
-                    <span
-                      aria-hidden="true"
-                      className="ml-1 inline-block h-3.5 w-1.5 align-middle rounded-sm bg-action motion-safe:animate-pulse"
-                    />
+                    <StreamingCaret />
                   ) : null}
                 </li>
               ))}
@@ -185,10 +187,7 @@ export function MarkdownView({ text, streaming, onNavigate }: MarkdownViewProps)
                 <li key={`ol-${bIdx}-${iIdx}`}>
                   {renderInline(item, `ol-${bIdx}-${iIdx}`, onNavigate)}
                   {streaming && isLast && iIdx === block.items.length - 1 ? (
-                    <span
-                      aria-hidden="true"
-                      className="ml-1 inline-block h-3.5 w-1.5 align-middle rounded-sm bg-action motion-safe:animate-pulse"
-                    />
+                    <StreamingCaret />
                   ) : null}
                 </li>
               ))}
@@ -198,12 +197,7 @@ export function MarkdownView({ text, streaming, onNavigate }: MarkdownViewProps)
         return (
           <p key={`b-${bIdx}`}>
             {renderInline(block.lines.join(" "), `p-${bIdx}`, onNavigate)}
-            {streaming && isLast ? (
-              <span
-                aria-hidden="true"
-                className="ml-1 inline-block h-3.5 w-1.5 align-middle rounded-sm bg-action motion-safe:animate-pulse"
-              />
-            ) : null}
+            {streaming && isLast ? <StreamingCaret /> : null}
           </p>
         );
       })}

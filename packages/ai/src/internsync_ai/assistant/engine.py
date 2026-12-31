@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 from .intents import (
     DEFAULT_CONFIDENCE_THRESHOLD,
@@ -25,11 +25,14 @@ class ActionStep:
     target_route: str | None = None
 
 
+SecondaryActionIntent = AssistantIntent | Literal["search_opportunities"]
+
+
 @dataclass(frozen=True)
 class SecondaryAction:
     """Actionable 1-click suggestion extracted alongside a consultation utterance."""
 
-    intent: AssistantIntent
+    intent: SecondaryActionIntent
     label: str
     description: str
     slots: dict[str, Any]
@@ -74,7 +77,13 @@ _PROFILE_MUTATION_CUE = re.compile(
     re.IGNORECASE,
 )
 _PRACTICE_CUE = re.compile(
-    r"\b(wawancara|interview|presentasi|sidang|grogi|latihan)\b",
+    r"\b(wawancara|interview|presentasi|grogi|latihan)\b",
+    re.IGNORECASE,
+)
+_SEARCH_OPPORTUNITIES_CUE = re.compile(
+    r"(?:\b(?:cari|cariin|carikan|cek|rekomendasi|rekomendasiin|tampilkan|lihat)\b"
+    r".{0,24}\b(?:lowongan|loker|peluang\s+magang)\b"
+    r"|\b(?:lowongan|loker)\s+(?:yang\s+)?(?:cocok|sesuai|terbaru|remote|hybrid)\b)",
     re.IGNORECASE,
 )
 _URGENT_CUE = re.compile(
@@ -130,7 +139,7 @@ def detect_secondary_actions(
     utterance = normalize_slang(raw_text)
     norm = utterance.normalized
     actions: list[SecondaryAction] = []
-    seen_intents: set[AssistantIntent] = set()
+    seen_intents: set[SecondaryActionIntent] = set()
 
     # 1. Embedded profile update inside a consultation message
     #    e.g. "gw bingung mulai magang, sekalian ubah semester jadi 6 sama tambahin skill react"
@@ -189,10 +198,33 @@ def detect_secondary_actions(
             )
         )
 
-    # 4. Helpful bridge to Practice Room when consulting about interviews/nervousness/presentations
+    # 4. Embedded opportunity discovery request inside consultation (P1-5)
+    #    e.g. "tolong cek lowongan yang cocok buat aku dong terus kasih tips biar lolos screening"
+    if (
+        "search_opportunities" not in seen_intents
+        and (_SEARCH_OPPORTUNITIES_CUE.search(raw_text) or _SEARCH_OPPORTUNITIES_CUE.search(norm))
+        and not re.search(r"\b(tenggat|mepet|bedah|ekstrak)\b", norm, re.IGNORECASE)
+    ):
+        seen_intents.add("search_opportunities")
+        actions.append(
+            SecondaryAction(
+                intent="search_opportunities",
+                label="Cari Lowongan Cocok",
+                description="Tampilkan peluang magang aktif yang dicocokkan dengan profilmu.",
+                slots={},
+                safety_level="read_navigate",
+                target_route="/lowongan",
+            )
+        )
+
+    # 5. Helpful bridge to Practice Room when consulting about interviews/nervousness/presentations
+    #    (Never offers the removed "sidang" scenario in consultation cards.)
     if "start_practice" not in seen_intents and _PRACTICE_CUE.search(norm):
         practice_slots = extract_slots(utterance, "start_practice")
         scenario = str(practice_slots.get("scenario") or "wawancara")
+        if scenario == "sidang":
+            scenario = "wawancara"
+            practice_slots = {**practice_slots, "scenario": "wawancara"}
         seen_intents.add("start_practice")
         actions.append(
             SecondaryAction(

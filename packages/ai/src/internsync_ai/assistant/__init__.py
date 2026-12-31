@@ -26,13 +26,18 @@ from .onnx_router import (
     temperature_softmax,
 )
 from .rag import (
+    ACTIVE_PAGE_CONTEXT,
     KbChunk,
     RagHit,
+    build_casual_social_reply,
     build_consult_messages,
     build_local_rag_reply,
+    build_suggested_followups,
+    is_deictic_page_query,
     kb_dir,
     load_kb_chunks,
     reset_kb_cache,
+    resolve_active_page,
     retrieve_kb,
 )
 from .slang_normalizer import (
@@ -47,6 +52,7 @@ from .slang_normalizer import (
 from .slots import extract_slots
 
 __all__ = [
+    "ACTIVE_PAGE_CONTEXT",
     "ALL_INTENTS",
     "DEFAULT_CONFIDENCE_THRESHOLD",
     "DOMAIN_VOCAB",
@@ -65,11 +71,14 @@ __all__ = [
     "RagHit",
     "SecondaryAction",
     "SlangReplacement",
+    "build_casual_social_reply",
     "build_consult_messages",
     "build_local_rag_reply",
+    "build_suggested_followups",
     "classify_intent_tier_a",
     "detect_secondary_actions",
     "extract_slots",
+    "is_deictic_page_query",
     "is_hard_oos",
     "is_prompt_injection",
     "is_protected_domain_token",
@@ -80,6 +89,7 @@ __all__ = [
     "parse_utterance",
     "protected_domain_tokens",
     "reset_kb_cache",
+    "resolve_active_page",
     "retrieve_kb",
     "temperature_softmax",
 ]

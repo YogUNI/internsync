@@ -91,7 +91,7 @@ export function ActionLogCard({
                     }
                   />
                 ) : step.status === "error" ? (
-                  <AlertCircle className="size-4 text-err" />
+                  <AlertCircle className="size-4 text-danger" />
                 ) : (
                   <Clock3 className="size-4 text-ink-muted" />
                 )}
@@ -115,7 +115,7 @@ export function ActionLogCard({
           {chips!.map((chip, idx) => (
             <span
               key={`${chip}-${idx}`}
-              className="rounded-pill border border-sky/40 bg-sky-soft/60 px-2.5 py-1 text-xs font-medium text-navy"
+              className="rounded-pill border border-sky/40 bg-cloud px-2.5 py-1 text-xs font-medium text-navy"
             >
               {chip}
             </span>
@@ -143,7 +143,7 @@ export function ActionLogCard({
         <div
           role="group"
           aria-label="Konfirmasi aksi sensitif"
-          className="rounded-2xl border border-warn/35 bg-warn-soft/50 p-3"
+          className="rounded-2xl border border-warn/35 bg-warn-bg/70 p-3"
         >
           <p className="text-xs font-medium text-ink">
             Konfirmasi diperlukan sebelum menarik lamaran &ldquo;{confirmation.title}&rdquo;.
@@ -153,7 +153,7 @@ export function ActionLogCard({
               type="button"
               disabled={disabled}
               onClick={() => onConfirm(true)}
-              className="min-h-11 rounded-pill bg-err px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50"
+              className="min-h-11 rounded-pill bg-danger px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50"
             >
               Ya, tarik lamaran
             </button>

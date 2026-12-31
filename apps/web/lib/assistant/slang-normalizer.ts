@@ -120,6 +120,16 @@ export const SLANG_MAP: Record<string, string> = {
   kanban: "papan",
   roadmap: "peta",
   penglmn: "pengalaman",
+  pnglmn: "pengalaman",
+  mgng: "magang",
+  skali: "sekali",
+  cm: "cuma",
+  cma: "cuma",
+  cman: "cuma",
+  msh: "masih",
+  degdegan: "grogi",
+  ngeblank: "grogi",
+  blank: "grogi",
   exp: "pengalaman",
   experience: "pengalaman",
   project: "proyek",
@@ -441,9 +451,114 @@ function squeezeStretched(token: string): string {
   return squeezed;
 }
 
+const PHRASE_PRE_REPLACEMENTS: [RegExp, string][] = [
+  [/\bsm\s+skali\b/gi, "sama sekali"],
+  [/\bsm\s+sekali\b/gi, "sama sekali"],
+  [/\bdeg[\s-]+degan\b/gi, "grogi"],
+];
+
+// Standard common Indonesian words protected from edit-distance <= 1 domain typo corruption
+// (e.g. preventing "sedang" -> "sidang" or "bidang" -> "sidang").
+const COMMON_PROTECTED_WORDS = new Set<string>([
+  "sedang",
+  "bidang",
+  "datang",
+  "pulang",
+  "terang",
+  "kurang",
+  "barang",
+  "orang",
+  "sekarang",
+  "memang",
+  "bilang",
+  "hilang",
+  "siang",
+  "saran",
+  "bulan",
+  "bukan",
+  "tahun",
+  "mulai",
+  "teman",
+  "tanya",
+  "bantu",
+  "punya",
+  "dalam",
+  "kapan",
+  "harus",
+  "terus",
+  "sudah",
+  "belum",
+  "untuk",
+  "dapat",
+  "semua",
+  "hanya",
+  "kalau",
+  "karena",
+  "tidak",
+  "boleh",
+  "pilih",
+  "pakai",
+  "masuk",
+  "keluar",
+  "jalan",
+  "waktu",
+  "tempat",
+  "benar",
+  "salah",
+  "cepat",
+  "dekat",
+  "bagus",
+  "susah",
+  "mudah",
+  "berat",
+  "besar",
+  "kecil",
+  "banyak",
+  "sering",
+  "jarang",
+  "kantor",
+  "kampus",
+  "kuliah",
+  "dosen",
+  "nilai",
+  "tugas",
+  "kelas",
+  "ujian",
+  "lulus",
+  "kerja",
+  "biaya",
+  "daftar",
+  "pesan",
+  "kirim",
+  "jawab",
+  "cerita",
+  "butuh",
+  "ingin",
+  "cukup",
+  "masih",
+  "tetap",
+  "lewat",
+  "halaman",
+  "fitur",
+  "sistem",
+  "status",
+  "fungsi",
+  "proses",
+  "bagian",
+  "contoh",
+  "sumber",
+  "materi",
+  "hasil",
+  "tujuan",
+  "target",
+  "jadwal",
+  "minggu",
+]);
+
 function correctDomainTypo(token: string): string | null {
   if (!/^[a-z]+$/.test(token) || token.length < 5) return null;
   if (
+    COMMON_PROTECTED_WORDS.has(token) ||
     isProtectedDomainToken(token) ||
     token in SLANG_MAP ||
     DOMAIN_VOCAB_SET.has(token)
@@ -543,11 +658,14 @@ export function normalizeSlang(rawText: string): NormalizedUtterance {
   }
 
   const urls: string[] = [];
-  const masked = trimmed.replace(URL_RE, (match) => {
+  let masked = trimmed.replace(URL_RE, (match) => {
     const idx = urls.length;
     urls.push(match);
     return ` __url${idx}__ `;
   });
+  for (const [phraseRe, replacement] of PHRASE_PRE_REPLACEMENTS) {
+    masked = masked.replace(phraseRe, replacement);
+  }
 
   const rawTokens = masked.match(TOKEN_RE) ?? [];
   const outTokens: string[] = [];

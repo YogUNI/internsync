@@ -32,8 +32,12 @@ import {
 
 import { ActionLogCard } from "./action-log-card";
 import { useAssistant } from "./assistant-context";
-import { ConsultationExtras, ThinkingStatus } from "./consultation-panel";
+import { ConsultationExtras, TypingIndicator } from "./consultation-panel";
 import { MarkdownView } from "./markdown-view";
+
+const TOOLTIP_DISMISSED_KEY = "internsync_assistant_tooltip_dismissed_v1";
+const TOOLTIP_SHOW_DELAY_MS = 2500;
+const TOOLTIP_AUTO_DISMISS_MS = 8000;
 
 const WORKSPACE_PREFIXES = [
   "/beranda",
@@ -85,6 +89,7 @@ export function AssistantShell() {
 
   const [draft, setDraft] = useState("");
   const [showHistory, setShowHistory] = useState(false);
+  const [showIdleTooltip, setShowIdleTooltip] = useState(false);
   const [clockTick, setClockTick] = useState<number>(0);
   const launcherRef = useRef<HTMLButtonElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -93,6 +98,48 @@ export function AssistantShell() {
   const visible = isWorkspaceRoute(pathname);
   const isHasilRoute = pathname === "/hasil" || pathname.startsWith("/hasil/");
   const chips = quickChipsForPath(pathname);
+
+  function markTooltipDismissed() {
+    setShowIdleTooltip(false);
+    try {
+      window.sessionStorage?.setItem(TOOLTIP_DISMISSED_KEY, "1");
+    } catch {
+      // Ignore storage quota / restricted mode gracefully
+    }
+  }
+
+  useEffect(() => {
+    if (!visible || isOpen) {
+      return;
+    }
+    try {
+      if (window.sessionStorage?.getItem(TOOLTIP_DISMISSED_KEY) === "1") {
+        return;
+      }
+    } catch {
+      // Proceed without persistence if sessionStorage is unavailable
+    }
+
+    let hideTimer: number | null = null;
+    const showTimer = window.setTimeout(() => {
+      setShowIdleTooltip(true);
+      hideTimer = window.setTimeout(() => {
+        setShowIdleTooltip(false);
+        try {
+          window.sessionStorage?.setItem(TOOLTIP_DISMISSED_KEY, "1");
+        } catch {
+          // Ignore storage error
+        }
+      }, TOOLTIP_AUTO_DISMISS_MS);
+    }, TOOLTIP_SHOW_DELAY_MS);
+
+    return () => {
+      window.clearTimeout(showTimer);
+      if (hideTimer !== null) {
+        window.clearTimeout(hideTimer);
+      }
+    };
+  }, [visible, isOpen]);
 
   useEffect(() => {
     const el = inputRef.current;
@@ -168,11 +215,14 @@ export function AssistantShell() {
   const launcherOffsetClass = isHasilRoute
     ? "bottom-24 sm:bottom-24"
     : "bottom-20 sm:bottom-6";
+  const tooltipOffsetClass = isHasilRoute
+    ? "bottom-[10.25rem]"
+    : "bottom-[5.25rem]";
 
   const panelClass =
     mode === "fullscreen"
       ? "fixed inset-3 sm:inset-6 z-50 flex flex-col overflow-hidden rounded-[28px] border border-line-strong bg-white shadow-float"
-      : `fixed right-3 sm:right-5 z-50 ${launcherOffsetClass} flex h-[min(590px,calc(100dvh-8.5rem))] w-[min(400px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[28px] border border-line-strong bg-white shadow-float`;
+      : `fixed right-3 sm:right-5 z-50 ${launcherOffsetClass} flex h-[min(590px,calc(100dvh-8.5rem))] w-[min(440px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[28px] border border-line-strong bg-white shadow-float`;
 
   return (
     <div className="pf-print-hide">
@@ -214,15 +264,18 @@ export function AssistantShell() {
             className={panelClass}
           >
             {/* Deep Navy Editorial Header */}
-            <div className="flex items-center justify-between gap-1.5 bg-navy px-3.5 py-3 text-white sm:px-4">
+            <div
+              data-testid="assistant-header"
+              className="flex items-center justify-between gap-2 bg-navy px-3.5 py-3 text-white sm:px-4"
+            >
               <div className="flex min-w-0 items-center gap-2.5">
-                <div className="relative flex size-9 shrink-0 items-center justify-center rounded-2xl bg-white/10">
+                <div className="relative flex size-10 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-navy-2">
                   <Image
                     src={busy ? "/images/mascot/curious.webp" : "/images/mascot/happy.webp"}
                     alt=""
-                    width={32}
-                    height={32}
-                    className="size-7 object-contain"
+                    width={34}
+                    height={34}
+                    className="size-8 object-contain"
                   />
                   <span
                     className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-navy bg-ok"
@@ -230,19 +283,22 @@ export function AssistantShell() {
                   />
                 </div>
                 <div className="min-w-0">
-                  <h2 className="truncate font-display text-sm font-semibold tracking-tight text-white">
-                    {mode === "fullscreen" ? "Asisten INTERNSYNC" : "Asisten"}
+                  <h2
+                    data-testid="assistant-header-title"
+                    className="truncate font-head text-sm font-semibold tracking-tight text-white"
+                  >
+                    Asisten INTERNSYNC
                   </h2>
-                  <p className="flex items-center gap-1 text-xs text-white/80">
+                  <p className="mt-0.5 flex items-center gap-1 text-xs text-white/80">
                     <ShieldCheck className="size-3.5 shrink-0 text-sky" aria-hidden="true" />
-                    <span className="truncate">
-                      {mode === "fullscreen" ? "Profil aman · teman magangmu" : "Profil aman"}
+                    <span data-testid="assistant-header-subtitle" className="truncate">
+                      Teman magang · Profil aman
                     </span>
                   </p>
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-0.5">
+              <div className="flex shrink-0 items-center gap-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -347,7 +403,7 @@ export function AssistantShell() {
                       <button
                         type="button"
                         onClick={clearHistory}
-                        className="min-h-11 rounded-pill px-3 text-xs font-medium text-ink-muted transition-colors hover:bg-white hover:text-err"
+                        className="min-h-11 rounded-pill px-3 text-xs font-medium text-ink-muted transition-colors hover:bg-white hover:text-danger"
                       >
                         Hapus semua
                       </button>
@@ -380,7 +436,7 @@ export function AssistantShell() {
                             key={sess.id}
                             className={`flex items-center gap-2 rounded-2xl border bg-white p-2 transition-colors ${
                               isCurrent
-                                ? "border-action bg-sky-soft/25"
+                                ? "border-action bg-cloud"
                                 : "border-line hover:border-line-strong"
                             }`}
                           >
@@ -412,7 +468,7 @@ export function AssistantShell() {
                               type="button"
                               onClick={() => removeSession(sess.id)}
                               aria-label={`Hapus obrolan ${sess.title}`}
-                              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-err-soft hover:text-err"
+                              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-danger-bg hover:text-danger"
                             >
                               <Trash2 className="size-4" aria-hidden="true" />
                             </button>
@@ -446,7 +502,7 @@ export function AssistantShell() {
                         height={84}
                         className="size-20 object-contain"
                       />
-                      <h3 className="mt-3 font-display text-base font-semibold text-navy">
+                      <h3 className="mt-3 font-head text-base font-semibold text-navy">
                         Halo! Mau ngobrol atau dibantu apa hari ini?
                       </h3>
                       <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
@@ -501,6 +557,27 @@ export function AssistantShell() {
                           ) : null}
 
                           <div
+                            data-testid={
+                              msg.role === "assistant" && msg.isConsultation
+                                ? "assistant-consultation-message"
+                                : undefined
+                            }
+                            data-thinking-ms={
+                              msg.role === "assistant" &&
+                              typeof msg.thinkingDurationMs === "number"
+                                ? String(msg.thinkingDurationMs)
+                                : undefined
+                            }
+                            data-fallback-mode={
+                              msg.role === "assistant" && msg.fallbackMode
+                                ? msg.fallbackMode
+                                : undefined
+                            }
+                            data-used-llm={
+                              msg.role === "assistant" && typeof msg.usedLlm === "boolean"
+                                ? String(msg.usedLlm)
+                                : undefined
+                            }
                             className={
                               msg.role === "user"
                                 ? "flex max-w-[85%] flex-col items-end"
@@ -508,21 +585,21 @@ export function AssistantShell() {
                             }
                           >
                             <div
+                              data-testid={
+                                msg.role === "assistant" ? "assistant-bubble" : undefined
+                              }
                               className={
                                 msg.role === "user"
                                   ? "rounded-2xl rounded-br-sm bg-navy px-4 py-2.5 text-sm leading-relaxed text-white"
                                   : "rounded-2xl rounded-bl-sm border border-line bg-white px-4 py-3 text-sm leading-relaxed text-ink"
                               }
                             >
-                              {msg.role === "assistant" && msg.isConsultation ? (
-                                <ThinkingStatus
-                                  streaming={msg.isStreaming}
-                                  thinkingStartedAt={msg.thinkingStartedAt}
-                                  thinkingDurationMs={msg.thinkingDurationMs}
-                                />
-                              ) : null}
-
-                              {msg.role === "assistant" ? (
+                              {msg.role === "assistant" &&
+                              msg.isConsultation &&
+                              msg.isStreaming &&
+                              msg.text.length === 0 ? (
+                                <TypingIndicator visible />
+                              ) : msg.role === "assistant" ? (
                                 <MarkdownView
                                   text={msg.text}
                                   streaming={msg.isStreaming}
@@ -531,24 +608,6 @@ export function AssistantShell() {
                               ) : (
                                 <p className="whitespace-pre-wrap break-words">{msg.text}</p>
                               )}
-
-                              {msg.role === "assistant" && msg.isConsultation ? (
-                                <ConsultationExtras
-                                  sources={msg.sources}
-                                  suggestedActions={msg.suggestedActions}
-                                  executedActionIndexes={msg.executedActionIndexes}
-                                  fallbackMode={msg.fallbackMode}
-                                  usedLlm={msg.usedLlm}
-                                  streaming={msg.isStreaming}
-                                  feedbackChoice={msg.feedbackChoice}
-                                  feedbackNote={msg.feedbackNote}
-                                  disabled={busy}
-                                  onRunSuggestedAction={(idx) =>
-                                    void runSuggestedAction(msg.id, idx, pathname)
-                                  }
-                                  onFeedback={(helpful) => void sendFeedback(msg.id, helpful)}
-                                />
-                              ) : null}
 
                               {msg.role === "assistant" &&
                               msg.opportunities &&
@@ -641,7 +700,7 @@ export function AssistantShell() {
                                         data-testid="assistant-portfolio-preset-card"
                                         className={`rounded-xl border p-3 transition-colors ${
                                           isApplied
-                                            ? "border-action bg-tint/60"
+                                            ? "border-action bg-hl"
                                             : isRecommended
                                               ? "border-action/50 bg-cloud/40"
                                               : "border-line bg-cloud/35"
@@ -660,7 +719,7 @@ export function AssistantShell() {
                                             </p>
                                           </div>
                                           {isRecommended ? (
-                                            <span className="shrink-0 rounded-pill bg-tint px-2 py-0.5 font-mono text-[10px] font-semibold text-action">
+                                            <span className="shrink-0 rounded-pill bg-hl px-2 py-0.5 font-mono text-[10px] font-semibold text-action">
                                               Cocok
                                             </span>
                                           ) : null}
@@ -710,6 +769,27 @@ export function AssistantShell() {
                                 />
                               ) : null}
                             </div>
+
+                            {msg.role === "assistant" && msg.isConsultation ? (
+                              <ConsultationExtras
+                                sources={msg.sources}
+                                suggestedActions={msg.suggestedActions}
+                                suggestedFollowups={msg.suggestedFollowups}
+                                executedActionIndexes={msg.executedActionIndexes}
+                                fallbackMode={msg.fallbackMode}
+                                streaming={msg.isStreaming}
+                                feedbackChoice={msg.feedbackChoice}
+                                feedbackNote={msg.feedbackNote}
+                                disabled={busy}
+                                onRunSuggestedAction={(idx) =>
+                                  void runSuggestedAction(msg.id, idx, pathname)
+                                }
+                                onSelectFollowup={(prompt) =>
+                                  void sendMessage(prompt, pathname)
+                                }
+                                onFeedback={(helpful) => void sendFeedback(msg.id, helpful)}
+                              />
+                            ) : null}
 
                             {timeLabel && !msg.isStreaming ? (
                               <time
@@ -804,19 +884,59 @@ export function AssistantShell() {
         ) : null}
       </AnimatePresence>
 
+      {/* Desktop Idle Greeting Tooltip */}
+      <AnimatePresence>
+        {visible && !isOpen && showIdleTooltip ? (
+          <motion.div
+            key="assistant-idle-tooltip"
+            role="status"
+            aria-live="polite"
+            data-testid="assistant-idle-tooltip"
+            initial={reduced ? { opacity: 1 } : { opacity: 0, y: 8, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.98 }}
+            transition={reduced ? { duration: 0 } : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className={`fixed right-4 z-40 ${tooltipOffsetClass} hidden max-w-[290px] items-center gap-1 rounded-2xl border border-line-strong bg-white py-1 pr-1 pl-3.5 shadow-card sm:flex`}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                markTooltipDismissed();
+                toggleOpen();
+              }}
+              className="min-h-11 flex-1 py-1.5 text-left text-xs leading-snug font-medium text-navy transition-colors hover:text-action"
+            >
+              Butuh teman diskusi magang atau CV? Tanya aku di sini
+            </button>
+            <button
+              type="button"
+              onClick={markTooltipDismissed}
+              aria-label="Tutup sapaan asisten"
+              data-testid="assistant-tooltip-close"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-cloud hover:text-navy"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
       {/* Floating Mascot Launcher (Bottom-Right) */}
       {!isOpen ? (
         <motion.button
           ref={launcherRef}
           type="button"
-          onClick={toggleOpen}
+          onClick={() => {
+            markTooltipDismissed();
+            toggleOpen();
+          }}
           aria-label="Buka Asisten INTERNSYNC"
           data-testid="assistant-launcher"
           data-tour-target="assistant-launcher"
           initial={reduced ? false : { opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={reduced ? { duration: 0 } : { duration: 0.18 }}
-          className={`fixed right-4 z-40 ${launcherOffsetClass} inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-pill border border-white/15 bg-navy p-2 text-sm font-semibold text-white shadow-float transition-transform hover:scale-[1.02] active:scale-[0.98] sm:py-1.5 sm:pr-4 sm:pl-2`}
+          className={`fixed right-4 z-40 ${launcherOffsetClass} inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-pill border border-white/15 bg-navy p-2 text-sm font-semibold text-white shadow-float transition-transform duration-200 motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0 sm:py-1.5 sm:pr-4 sm:pl-2`}
         >
           <span className="relative flex size-9 items-center justify-center rounded-full bg-white/10">
             <Image
@@ -826,10 +946,10 @@ export function AssistantShell() {
               height={32}
               className="size-8 object-contain"
             />
-            <span
-              className="absolute right-0 bottom-0 size-2.5 rounded-full border-2 border-navy bg-ok"
-              aria-hidden="true"
-            />
+            <span className="absolute right-0 bottom-0 flex size-2.5" aria-hidden="true">
+              <span className="absolute inline-flex size-full rounded-full bg-ok/50 motion-safe:animate-ping [animation-duration:2.2s]" />
+              <span className="relative inline-flex size-2.5 rounded-full border-2 border-navy bg-ok" />
+            </span>
           </span>
           <span className="hidden sm:inline">Asisten</span>
         </motion.button>

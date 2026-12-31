@@ -61,22 +61,6 @@ export function formatRelativeTimeId(iso: string, nowMs = Date.now()): string {
   return `${dt.getDate()} ${SHORT_MONTHS_ID[dt.getMonth()]} · ${clock}`;
 }
 
-/** Format thinking duration in ms to natural Indonesian string (`1,4 detik`, `1 menit 5 detik`). */
-export function formatThinkingDurationId(ms: number): string {
-  const safeMs = Math.max(100, Math.round(ms));
-  const totalSec = safeMs / 1000;
-  if (totalSec < 10) {
-    return `${totalSec.toFixed(1).replace(".", ",")} detik`;
-  }
-  const roundedSec = Math.round(totalSec);
-  if (roundedSec < 60) {
-    return `${roundedSec} detik`;
-  }
-  const mins = Math.floor(roundedSec / 60);
-  const remSec = roundedSec % 60;
-  return remSec > 0 ? `${mins} menit ${remSec} detik` : `${mins} menit`;
-}
-
 function deriveSessionTitle(messages: AssistantMessage[]): string {
   const firstUser = messages.find((m) => m.role === "user" && m.text.trim().length > 0);
   if (!firstUser) return "Obrolan baru";

@@ -210,6 +210,13 @@ test.describe("Tahap 6 Batch F4 — E2E Otak Asisten INTERNSYNC", () => {
     const panel = page.getByTestId("assistant-panel");
     await expect(panel).toBeVisible();
 
+    // Verify popout header title "Asisten INTERNSYNC" is NOT truncated
+    const titleMetrics = await page.getByTestId("assistant-header-title").evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    expect(titleMetrics.scrollWidth).toBeLessThanOrEqual(titleMetrics.clientWidth);
+
     // Level 2: Colloquial Indonesian slang profile update -> saves to Supabase RLS + auto-navigates to /akun
     const input = page.getByTestId("assistant-input");
     const upsertPromise = page.waitForResponse(
@@ -222,7 +229,7 @@ test.describe("Tahap 6 Batch F4 — E2E Otak Asisten INTERNSYNC", () => {
 
     await page.waitForURL("**/akun**", { timeout: 10_000 });
     await expect(panel).toBeVisible(); // Popout persists across auto-navigation!
-    await expect(page.getByText(/Profilmu sudah diperbarui secara lokal/i)).toBeVisible();
+    await expect(page.getByText(/Profilmu sudah diperbarui/i)).toBeVisible();
     await expect(page.getByText(/Dipahami:/i)).toHaveCount(0);
 
     // Local deterministic Profile & Experience Review (0 external AI leaks!)
@@ -280,6 +287,9 @@ test.describe("Tahap 6 Batch F4 — E2E Otak Asisten INTERNSYNC", () => {
     browser,
   }) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await context.addInitScript(() => {
+      window.localStorage.setItem("internsync_onboarding_tour_v1", "done");
+    });
     await context.addCookies(authCookies);
     const page = await context.newPage();
 
@@ -340,8 +350,17 @@ test.describe("Tahap 6 Batch F4 — E2E Otak Asisten INTERNSYNC", () => {
       .fill("gw grogi banget besok wawancara, minta tips metode star dong");
     await page.getByTestId("assistant-send").click();
 
-    await expect(page.getByTestId("assistant-thinking-status")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText(/Berpikir selama/i)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("assistant-consultation-message")).toHaveCount(1, {
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId("assistant-consultation-extras")).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByText(/Berpikir selama/i)).toHaveCount(0);
+    await expect(page.getByText(/Mode referensi lokal/i)).toHaveCount(0);
+    await expect(page.getByTestId("assistant-suggested-followups")).toBeVisible({
+      timeout: 15_000,
+    });
     await expect(page.getByLabel("Sumber referensi RAG")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("suggested-action-start_practice")).toBeVisible({
       timeout: 15_000,
@@ -380,12 +399,17 @@ test.describe("Tahap 6 Batch F4 — E2E Otak Asisten INTERNSYNC", () => {
       await page.setViewportSize({ width: 1440, height: 900 });
     }
 
-    // Turn 2 natural follow-up without domain keywords -> continues smoothly via 6-turn memory!
-    await page.getByTestId("assistant-input").fill("terus contoh kalimat pembukanya gimana?");
-    await page.getByTestId("assistant-send").click();
-    await expect(page.getByTestId("assistant-thinking-status")).toHaveCount(2, {
+    // Turn 2: Click a contextual suggested follow-up button -> continues smoothly via 6-turn memory!
+    await page
+      .getByTestId("assistant-suggested-followups")
+      .first()
+      .getByRole("button")
+      .first()
+      .click();
+    await expect(page.getByTestId("assistant-consultation-message")).toHaveCount(2, {
       timeout: 15_000,
     });
+    await expect(page.getByText(/Berpikir selama/i)).toHaveCount(0);
 
     // Click 1-click Suggested Action card -> opens /latihan seamlessly
     await page
