@@ -11,7 +11,9 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Shield,
   Trash2,
+  UserMinus,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -26,16 +28,19 @@ import {
 } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import {
+  type AdminTeamMember,
   type AnnouncementLiveStatus,
   type SiteAnnouncement,
   deleteAdminAnnouncement,
   fetchAdminAnnouncements,
   fetchAdminOperations,
+  fetchAdminTeam,
   formatIdDate,
   formatIdDateTime,
   formatIdInt,
   purgeAdminExpiredCache,
   retryAdminFailedReminders,
+  revokeAdminTeamMember,
   updateAdminAnnouncement,
 } from "@/lib/api/admin";
 import { problemMessage } from "@/lib/api/problem";
@@ -104,6 +109,7 @@ export function OperationsClient() {
   const [annFormOpen, setAnnFormOpen] = useState(false);
   const [editingAnn, setEditingAnn] = useState<SiteAnnouncement | null>(null);
   const [deletingAnn, setDeletingAnn] = useState<SiteAnnouncement | null>(null);
+  const [revokingMember, setRevokingMember] = useState<AdminTeamMember | null>(null);
 
   const query = useQuery({
     queryKey: ["admin", "operations"],
@@ -117,9 +123,16 @@ export function OperationsClient() {
     queryFn: ({ signal }) => fetchAdminAnnouncements(token as string, signal),
   });
 
+  const teamQuery = useQuery({
+    queryKey: ["admin", "team"],
+    enabled: ready && Boolean(token),
+    queryFn: ({ signal }) => fetchAdminTeam(token as string, signal),
+  });
+
   function refreshAll() {
     void query.refetch();
     void announcementsQuery.refetch();
+    void teamQuery.refetch();
   }
 
   const purgeMutation = useMutation({
@@ -178,8 +191,20 @@ export function OperationsClient() {
     onError: (err) => show(problemMessage(err)),
   });
 
+  const revokeTeamMutation = useMutation({
+    mutationFn: (userId: string) => revokeAdminTeamMember(token as string, userId),
+    onSuccess: () => {
+      show("Hak akses admin anggota tim berhasil dicabut.");
+      setRevokingMember(null);
+      void queryClient.invalidateQueries({ queryKey: ["admin", "team"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin", "operations"] });
+    },
+    onError: (err) => show(problemMessage(err)),
+  });
+
   const data = query.data;
   const announcements = announcementsQuery.data?.items ?? [];
+  const teamMembers = teamQuery.data?.items ?? [];
   const filteredLogs = (data?.audit_logs ?? []).filter((entry) => {
     if (auditFilter === "all") return true;
     return auditCategory(entry.action) === auditFilter;
@@ -507,6 +532,80 @@ export function OperationsClient() {
             )}
           </section>
 
+          {/* Internal Team Admin Roster */}
+          <section
+            aria-label="Daftar admin tim internal"
+            className="rounded-2xl border border-line bg-white p-5 shadow-1"
+          >
+            <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-2.5">
+                <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-cloud text-action">
+                  <Shield className="size-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <h2 className="font-head text-base font-bold text-navy">
+                    Roster Tim Admin Internal ({formatIdInt(teamMembers.length)})
+                  </h2>
+                  <p className="font-body text-xs text-ink-muted">
+                    Hanya menampilkan akun tim dengan peran admin aktif (0 akun mahasiswa). Penambahan admin baru tetap melalui CLI server untuk keamanan.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {teamQuery.isLoading ? (
+              <div className="h-20 animate-pulse rounded-xl bg-cloud/50 motion-reduce:animate-none" />
+            ) : teamMembers.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-line bg-cloud/30 px-4 py-6 text-center font-body text-sm text-ink-muted">
+                Belum ada akun admin terdaftar.
+              </p>
+            ) : (
+              <ul className="divide-y divide-line" role="list">
+                {teamMembers.map((member) => (
+                  <li
+                    key={member.id}
+                    className="flex flex-col gap-2.5 py-3 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="truncate font-body text-sm font-semibold text-navy">
+                          {member.email}
+                        </span>
+                        {member.is_self ? (
+                          <span className="rounded-pill border border-ok/30 bg-ok-bg px-2.5 py-0.5 font-mono text-[11px] font-medium text-ok">
+                            Akun kamu
+                          </span>
+                        ) : (
+                          <span className="rounded-pill border border-line-strong bg-cloud px-2.5 py-0.5 font-mono text-[11px] font-medium text-navy">
+                            Admin tim
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 font-mono text-xs text-ink-muted">
+                        Login terakhir: {formatIdDateTime(member.last_sign_in_at)}
+                      </p>
+                    </div>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={member.is_self || revokeTeamMutation.isPending}
+                      onClick={() => setRevokingMember(member)}
+                    >
+                      <UserMinus className="size-3.5" aria-hidden="true" />
+                      {member.is_self ? "Aktif (kamu)" : "Cabut akses"}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <p className="mt-3 rounded-xl border border-line bg-cloud/30 px-3.5 py-2.5 font-mono text-[11px] text-ink-muted">
+              Tambah anggota baru via server CLI: uv --directory apps/api run python scripts/set_admin_role.py --email nama@tim.id --grant
+            </p>
+          </section>
+
           {/* Audit Logs Timeline */}
           <section className="rounded-2xl border border-line bg-white p-5 shadow-1">
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -665,6 +764,45 @@ export function OperationsClient() {
               {retryRemindersMutation.isPending
                 ? "Mereset antrean..."
                 : "Ya, reset antrean gagal"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirm Revoke Team Admin Dialog */}
+      <Dialog
+        open={Boolean(revokingMember)}
+        onOpenChange={(open) => {
+          if (!open) setRevokingMember(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="font-head text-base font-bold text-navy">
+              Cabut hak admin tim?
+            </DialogTitle>
+            <DialogDescription className="font-body text-sm text-ink-muted">
+              Akun <strong>{revokingMember?.email}</strong> tidak lagi bisa mengakses Pusat Tim setelah sesi tokennya diperbarui. Aksi ini tercatat di jejak audit.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setRevokingMember(null)}
+              disabled={revokeTeamMutation.isPending}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={revokeTeamMutation.isPending || !revokingMember}
+              onClick={() => {
+                if (revokingMember) revokeTeamMutation.mutate(revokingMember.id);
+              }}
+            >
+              {revokeTeamMutation.isPending ? "Mencabut..." : "Ya, cabut akses"}
             </Button>
           </DialogFooter>
         </DialogContent>

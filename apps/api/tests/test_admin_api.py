@@ -233,6 +233,29 @@ class FakeAdminDb:
                 "send_on": date.today().isoformat(),
             },
         ]
+        self.auth_users: list[dict[str, Any]] = [
+            {
+                "id": ADMIN_USER_ID,
+                "email": "admin@internsync.id",
+                "created_at": "2026-12-01T00:00:00Z",
+                "last_sign_in_at": "2026-12-31T10:00:00Z",
+                "app_metadata": {"role": "admin"},
+            },
+            {
+                "id": str(uuid.UUID("cccccccc-cccc-cccc-cccc-cccccccccccc")),
+                "email": "kurator@internsync.id",
+                "created_at": "2026-12-10T00:00:00Z",
+                "last_sign_in_at": "2026-12-31T09:00:00Z",
+                "app_metadata": {"role": "admin"},
+            },
+            {
+                "id": STUDENT_USER_ID,
+                "email": "budi.rahasia@kampus.ac.id",
+                "created_at": "2026-12-15T00:00:00Z",
+                "last_sign_in_at": "2026-12-31T08:00:00Z",
+                "app_metadata": {},
+            },
+        ]
         self.audit_logs: list[dict[str, Any]] = [
             {
                 "id": 1,
@@ -444,6 +467,23 @@ class FakeAdminDb:
         elif table == "site_announcements" and "id" in params:
             wanted = params["id"].removeprefix("eq.")
             self.announcements = [r for r in self.announcements if r["id"] != wanted]
+
+    async def list_auth_users(
+        self, *, page: int = 1, per_page: int = 200
+    ) -> list[dict[str, Any]]:
+        if page > 1:
+            return []
+        return list(self.auth_users)[:per_page]
+
+    async def update_auth_user_app_metadata(
+        self, user_id: uuid.UUID, app_metadata: dict[str, Any]
+    ) -> dict[str, Any]:
+        target = str(user_id)
+        for user in self.auth_users:
+            if user["id"] == target:
+                user["app_metadata"] = dict(app_metadata)
+                return dict(user)
+        return {}
 
     async def record_audit(
         self,
@@ -1047,3 +1087,48 @@ def test_admin_announcements_crud_public_active_and_retry_failed_reminders() -> 
         assert db.reminders[1]["error"] == "Old bounce"
         assert db.audit_logs[0]["action"] == "admin.reminders.retry_failed"
         _assert_zero_pii_and_secrets(retried.json())
+
+
+def test_admin_team_roster_excludes_students_blocks_self_revoke_and_kb_coverage() -> None:
+    app, db, _ = _build_app()
+    with TestClient(app) as client:
+        # AI telemetry includes live KB coverage (6 docs, 65 chunks, 0 PII)
+        tel = client.get("/v1/admin/ai-telemetry?days=14", headers=_admin_headers())
+        assert tel.status_code == 200
+        kb = tel.json()["kb_coverage"]
+        assert kb["total_docs"] >= 6
+        assert kb["total_chunks"] >= 60
+        _assert_zero_pii_and_secrets(tel.json())
+
+        # Team roster returns ONLY admins, NEVER student emails
+        roster = client.get("/v1/admin/team", headers=_admin_headers())
+        assert roster.status_code == 200
+        items = roster.json()["items"]
+        assert len(items) == 2
+        emails = {i["email"] for i in items}
+        assert emails == {"admin@internsync.id", "kurator@internsync.id"}
+        assert "budi.rahasia@kampus.ac.id" not in emails
+
+        # Self-revoke MUST be blocked (400)
+        self_rev = client.post(
+            "/v1/admin/team/revoke",
+            headers=_admin_headers(),
+            json={"user_id": ADMIN_USER_ID},
+        )
+        assert self_rev.status_code == 400
+        assert self_rev.json()["code"] == "cannot_revoke_self"
+
+        # Revoking another team admin succeeds and removes them from roster
+        other_id = str(uuid.UUID("cccccccc-cccc-cccc-cccc-cccccccccccc"))
+        rev = client.post(
+            "/v1/admin/team/revoke",
+            headers=_admin_headers(),
+            json={"user_id": other_id},
+        )
+        assert rev.status_code == 200
+        assert rev.json()["revoked"] is True
+        assert db.audit_logs[0]["action"] == "admin.role.revoke"
+
+        after = client.get("/v1/admin/team", headers=_admin_headers()).json()["items"]
+        assert len(after) == 1
+        assert after[0]["email"] == "admin@internsync.id"

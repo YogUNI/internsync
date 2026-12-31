@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   Award,
+  BookOpen,
   Clock,
   Cpu,
   Mic,
@@ -574,6 +575,93 @@ export function AiTelemetryClient() {
               </article>
             </div>
           </section>
+
+          {/* Row 4: Assistant Knowledge Base Coverage Monitor */}
+          {data.kb_coverage ? (
+            <section
+              aria-label="Cakupan Knowledge Base Asisten"
+              className="rounded-2xl border border-line bg-white p-5 shadow-1"
+            >
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-start gap-2.5">
+                  <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-cloud text-action">
+                    <BookOpen className="size-4" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h2 className="font-head text-base font-bold text-navy">
+                      Cakupan Knowledge Base Asisten
+                    </h2>
+                    <p className="font-body text-xs text-ink-muted">
+                      Distribusi materi panduan magang aktif & rekap penilaian anonim per topik KB
+                    </p>
+                  </div>
+                </div>
+                <span className="rounded-pill border border-line-strong bg-cloud/50 px-3 py-1 font-mono text-xs font-semibold text-navy tabular-nums">
+                  {formatIdInt(data.kb_coverage.total_docs)} dokumen ·{" "}
+                  {formatIdInt(data.kb_coverage.total_chunks)} bagian aktif
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {data.kb_coverage.documents.map((doc) => {
+                  const totalFb = doc.helpful + doc.unhelpful;
+                  return (
+                    <article
+                      key={doc.doc_id}
+                      className="flex flex-col justify-between rounded-xl border border-line bg-cloud/20 p-3.5"
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="font-head text-xs font-bold text-navy">
+                            {doc.doc_title}
+                          </h3>
+                          <span className="shrink-0 rounded-md bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-action ring-1 ring-line tabular-nums">
+                            {formatIdInt(doc.chunk_count)} bagian
+                          </span>
+                        </div>
+                        <p className="mt-0.5 font-mono text-[11px] text-ink-muted">
+                          {doc.doc_id}
+                        </p>
+                        {doc.sample_sections.length > 0 ? (
+                          <p className="mt-2 line-clamp-2 font-body text-xs text-ink-muted">
+                            {doc.sample_sections.join(" · ")}
+                          </p>
+                        ) : null}
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between border-t border-line pt-2 font-mono text-[11px] tabular-nums">
+                        <span className="text-ink-muted">Penilaian topik</span>
+                        {totalFb > 0 ? (
+                          <span className="font-semibold text-navy">
+                            <span className="text-ok">{formatIdInt(doc.helpful)} baik</span>
+                            {" · "}
+                            <span className="text-danger">{formatIdInt(doc.unhelpful)} kurang</span>
+                          </span>
+                        ) : (
+                          <span className="text-ink-muted">Belum ada</span>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+
+              {data.kb_coverage.unmapped_feedback.helpful +
+                data.kb_coverage.unmapped_feedback.unhelpful >
+              0 ? (
+                <p className="mt-3 font-mono text-xs text-ink-muted tabular-nums">
+                  Topik umum tanpa dokumen KB spesifik:{" "}
+                  <strong className="text-ok">
+                    {formatIdInt(data.kb_coverage.unmapped_feedback.helpful)} membantu
+                  </strong>
+                  {" · "}
+                  <strong className="text-danger">
+                    {formatIdInt(data.kb_coverage.unmapped_feedback.unhelpful)} kurang
+                  </strong>
+                </p>
+              ) : null}
+            </section>
+          ) : null}
         </>
       ) : null}
     </div>

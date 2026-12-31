@@ -14,6 +14,7 @@ from typing import Any
 from urllib.parse import urljoin, urlparse
 
 import httpx
+from internsync_ai.assistant.rag import load_kb_chunks
 from internsync_ai.preprocess.fetch_url import (
     MAX_REDIRECTS,
     USER_AGENT,
@@ -28,6 +29,7 @@ from app.db import SupabaseAdmin, SupabaseError
 from app.errors import ProblemError
 from app.extraction_service import ExtractionService
 from app.schemas.admin import (
+    AdminTeamRevokeRequest,
     AnnouncementCreateRequest,
     AnnouncementUpdateRequest,
     OpportunityBulkImportRequest,
@@ -1338,7 +1340,60 @@ class AdminService:
         data["llm_budget_daily_usd"] = max(0.0, float(self._settings.llm_daily_budget_usd))
         data["llm_key_count"] = len(self._settings.llm_api_keys_list)
         data["golden_benchmarks"] = _load_golden_benchmarks(self._reports_dir)
+        data["kb_coverage"] = await self._build_kb_coverage(db)
         return data
+
+    async def _build_kb_coverage(self, db: SupabaseAdmin) -> dict[str, Any]:
+        """Return live KB document/chunk counts paired with anonymized doc-tag feedback."""
+        chunks = load_kb_chunks()
+        docs: dict[str, dict[str, Any]] = {}
+        for ch in chunks:
+            entry = docs.setdefault(
+                ch.doc_id,
+                {
+                    "doc_id": ch.doc_id,
+                    "doc_title": ch.doc_title,
+                    "chunk_count": 0,
+                    "sample_sections": [],
+                    "helpful": 0,
+                    "unhelpful": 0,
+                },
+            )
+            entry["chunk_count"] = int(entry["chunk_count"]) + 1
+            samples: list[str] = entry["sample_sections"]
+            if len(samples) < 3:
+                samples.append(ch.section_title)
+
+        unmapped = {"helpful": 0, "unhelpful": 0}
+        try:
+            fb_rows = await db.select(
+                "feedback",
+                params={
+                    "select": "helpful,note",
+                    "target_type": "eq.assistant",
+                },
+                limit=500,
+            )
+        except SupabaseError:
+            fb_rows = []
+
+        for row in fb_rows:
+            note = str(row.get("note") or "")
+            m = re.search(r"\bdoc:([a-z0-9_]+)\b", note, flags=re.IGNORECASE)
+            doc_key = m.group(1) if m else "none"
+            is_ok = bool(row.get("helpful"))
+            if doc_key in docs:
+                docs[doc_key]["helpful" if is_ok else "unhelpful"] += 1
+            else:
+                unmapped["helpful" if is_ok else "unhelpful"] += 1
+
+        doc_list = list(docs.values())
+        return {
+            "total_docs": len(doc_list),
+            "total_chunks": len(chunks),
+            "documents": doc_list,
+            "unmapped_feedback": unmapped,
+        }
 
     # -------------------------------------------------------- Anonymized Feedback
 
@@ -1759,6 +1814,129 @@ class AdminService:
             meta={"announcement_id": str(announcement_id)},
         )
         return {"deleted": True, "id": str(announcement_id)}
+
+    # ---------------------------------------------- Internal Team Admin Roster
+
+    async def list_team_admins(
+        self, *, actor_id: uuid.UUID | None
+    ) -> dict[str, Any]:
+        """Return ONLY internal team accounts with `app_metadata.role == 'admin'` (0 students)."""
+        db = self._require_admin_db()
+        admins: list[dict[str, Any]] = []
+        actor_str = str(actor_id) if actor_id else ""
+        try:
+            page = 1
+            while page <= 15:
+                users = await db.list_auth_users(page=page, per_page=200)
+                if not users:
+                    break
+                for user in users:
+                    meta = user.get("app_metadata")
+                    if (
+                        isinstance(meta, dict)
+                        and str(meta.get("role") or "").strip().lower() == "admin"
+                    ):
+                        uid = str(user.get("id") or "")
+                        admins.append(
+                            {
+                                "id": uid,
+                                "email": str(user.get("email") or ""),
+                                "created_at": user.get("created_at"),
+                                "last_sign_in_at": user.get("last_sign_in_at"),
+                                "is_self": bool(actor_str and uid == actor_str),
+                            }
+                        )
+                if len(users) < 200:
+                    break
+                page += 1
+        except SupabaseError as exc:
+            raise ProblemError(
+                503,
+                "internal_error",
+                "Service unavailable",
+                "Gagal memuat daftar anggota tim admin.",
+            ) from exc
+
+        admins.sort(key=lambda item: (not item["is_self"], item["email"].lower()))
+        return {"items": admins, "total": len(admins)}
+
+    async def revoke_team_admin(
+        self,
+        payload: AdminTeamRevokeRequest,
+        *,
+        actor_id: uuid.UUID | None,
+    ) -> dict[str, Any]:
+        """Revoke admin role from another internal team member (self-revoke forbidden)."""
+        db = self._require_admin_db()
+        if actor_id is not None and payload.user_id == actor_id:
+            raise ProblemError(
+                400,
+                "cannot_revoke_self",
+                "Tidak bisa mencabut akses sendiri",
+                "Kamu tidak dapat mencabut hak admin dari akunmu sendiri.",
+            )
+
+        target_user: dict[str, Any] | None = None
+        target_str = str(payload.user_id)
+        try:
+            page = 1
+            while page <= 15 and target_user is None:
+                users = await db.list_auth_users(page=page, per_page=200)
+                if not users:
+                    break
+                for user in users:
+                    if str(user.get("id") or "") == target_str:
+                        target_user = user
+                        break
+                if len(users) < 200:
+                    break
+                page += 1
+        except SupabaseError as exc:
+            raise ProblemError(
+                503,
+                "internal_error",
+                "Service unavailable",
+                "Gagal memeriksa akun anggota tim.",
+            ) from exc
+
+        if target_user is None:
+            raise ProblemError(
+                404,
+                "not_found",
+                "Akun tim tidak ditemukan",
+                "Anggota tim yang dipilih sudah tidak tersedia.",
+            )
+
+        existing_meta = (
+            dict(target_user["app_metadata"])
+            if isinstance(target_user.get("app_metadata"), dict)
+            else {}
+        )
+        if str(existing_meta.get("role") or "").strip().lower() != "admin":
+            raise ProblemError(
+                404,
+                "not_found",
+                "Bukan akun admin",
+                "Akun tersebut tidak memiliki hak admin aktif.",
+            )
+
+        existing_meta["role"] = None
+        try:
+            await db.update_auth_user_app_metadata(payload.user_id, existing_meta)
+        except SupabaseError as exc:
+            raise ProblemError(
+                503,
+                "internal_error",
+                "Service unavailable",
+                "Gagal mencabut hak admin anggota tim.",
+            ) from exc
+
+        await db.record_audit(
+            user_id=actor_id,
+            action="admin.role.revoke",
+            meta={"target_role": "admin"},
+        )
+        return {"revoked": True, "id": target_str}
 
 
 def _parse_iso_dt(raw: Any) -> datetime | None:

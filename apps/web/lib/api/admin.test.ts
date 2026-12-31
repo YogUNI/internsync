@@ -4,6 +4,7 @@ import { isAdminUser } from "@/lib/auth/admin";
 
 import {
   archiveExpiredAdminOpportunities,
+  buildExecutiveWeeklyReportMd,
   buildOpportunityCsvTemplate,
   buildSafeFeedbackCsv,
   bulkImportAdminOpportunities,
@@ -20,12 +21,14 @@ import {
   fetchAdminOpportunities,
   fetchAdminOperations,
   fetchAdminOverview,
+  fetchAdminTeam,
   formatIdInt,
   formatIdPercent,
   formatUsd,
   parseOpportunityImportFile,
   purgeAdminExpiredCache,
   retryAdminFailedReminders,
+  revokeAdminTeamMember,
   updateAdminAnnouncement,
   updateAdminOpportunity,
 } from "./admin";
@@ -165,8 +168,10 @@ describe("Admin API client wrappers", () => {
     });
     await updateAdminAnnouncement("tok-admin", "ann-1", { is_active: false });
     await deleteAdminAnnouncement("tok-admin", "ann-1");
+    await fetchAdminTeam("tok-admin");
+    await revokeAdminTeamMember("tok-admin", "admin-2");
 
-    expect(spy).toHaveBeenCalledTimes(18);
+    expect(spy).toHaveBeenCalledTimes(20);
     for (const call of spy.mock.calls) {
       const init = (call as unknown as [string, RequestInit])[1];
       const headers = new Headers(init.headers);
@@ -186,6 +191,68 @@ describe("Admin API client wrappers", () => {
     expect(urls[13]).toMatch(/\/v1\/admin\/operations\/retry-failed-reminders$/);
     expect(urls[14]).toMatch(/\/v1\/admin\/announcements$/);
     expect(urls[16]).toMatch(/\/v1\/admin\/announcements\/ann-1$/);
+    expect(urls[18]).toMatch(/\/v1\/admin\/team$/);
+    expect(urls[19]).toMatch(/\/v1\/admin\/team\/revoke$/);
+  });
+});
+
+describe("Executive Weekly Markdown report builder", () => {
+  it("formats Zero-PII executive Markdown report cleanly", () => {
+    const md = buildExecutiveWeeklyReportMd({
+      generated_at: "2026-12-31T12:00:00Z",
+      kpis: {
+        extractions_total: 20,
+        extractions_7d: 10,
+        postings_total: 15,
+        confirm_rate_pct: 75,
+        opportunities_active: 34,
+        opportunities_expired: 1,
+        opportunities_archived: 2,
+        llm_spent_today_usd: 0.05,
+        llm_budget_daily_usd: 2,
+        llm_budget_pct: 2.5,
+        feedback_total: 8,
+        feedback_helpful_pct: 87.5,
+      },
+      runtime_health: {
+        supabase_ok: true,
+        supabase_latency_ms: 90,
+        ner_onnx_active: true,
+        ner_model_name: "ner_indobert_v2",
+        assistant_onnx_active: true,
+        assistant_model_name: "assistant_tier_c",
+        llm_configured: true,
+        llm_provider: "gemini",
+        llm_extract_model: "gemini-2.5-flash",
+        llm_dialog_model: "gemini-2.5-flash",
+        llm_key_count: 4,
+        email_provider: "resend",
+        google_cse_configured: false,
+      },
+      funnel: [
+        { stage: "extractions", label: "Bedah lowongan", count: 20 },
+      ],
+      eligibility_distribution: {
+        memenuhi: 5,
+        perlu_dicek: 3,
+        belum_memenuhi: 2,
+        total: 10,
+      },
+      portfolio_adoption: {
+        total: 4,
+        published: 2,
+        draft: 2,
+        by_template: {
+          "editorial-atelier": 2,
+          "studio-grid": 1,
+          "midnight-craft": 1,
+        },
+      },
+    });
+    expect(md).toContain("# Laporan Operasional Mingguan INTERNSYNC (Mode Zero-PII)");
+    expect(md).toContain("Bedah lowongan (7 hari terakhir) | 10");
+    expect(md).toContain("ner_indobert_v2");
+    expect(md).toContain("Memenuhi:** 5");
   });
 });
 

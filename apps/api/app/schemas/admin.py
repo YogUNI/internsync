@@ -288,3 +288,7 @@ class AnnouncementUpdateRequest(BaseModel):
         if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
             raise ValueError("Waktu berakhir harus lebih lambat dari waktu mulai.")
         return self
+
+
+class AdminTeamRevokeRequest(BaseModel):
+    user_id: uuid.UUID

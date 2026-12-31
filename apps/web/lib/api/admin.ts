@@ -311,6 +311,30 @@ export type AdminAiTelemetry = {
       generated_at: string | null;
     } | null;
   };
+  kb_coverage?: {
+    total_docs: number;
+    total_chunks: number;
+    documents: {
+      doc_id: string;
+      doc_title: string;
+      chunk_count: number;
+      sample_sections: string[];
+      helpful: number;
+      unhelpful: number;
+    }[];
+    unmapped_feedback: {
+      helpful: number;
+      unhelpful: number;
+    };
+  };
+};
+
+export type AdminTeamMember = {
+  id: string;
+  email: string;
+  created_at: string | null;
+  last_sign_in_at: string | null;
+  is_self: boolean;
 };
 
 export type AdminFeedbackItem = {
@@ -673,6 +697,28 @@ export function deleteAdminAnnouncement(
   );
 }
 
+export function fetchAdminTeam(
+  token: string,
+  signal?: AbortSignal,
+): Promise<{ items: AdminTeamMember[]; total: number }> {
+  return adminRequest<{ items: AdminTeamMember[]; total: number }>(
+    "/v1/admin/team",
+    token,
+    { method: "GET", signal },
+  );
+}
+
+export function revokeAdminTeamMember(
+  token: string,
+  userId: string,
+): Promise<{ revoked: boolean; id: string }> {
+  return adminRequest<{ revoked: boolean; id: string }>(
+    "/v1/admin/team/revoke",
+    token,
+    { method: "POST", body: JSON.stringify({ user_id: userId }) },
+  );
+}
+
 /* ---------- Formatters & Safe CSV Export (docs/21 §5.2) ---------- */
 
 const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
@@ -700,6 +746,63 @@ export function buildSafeFeedbackCsv(items: AdminFeedbackItem[]): string {
   ]);
   const lines = [header.join(","), ...rows.map((r) => r.join(","))];
   return `\uFEFF${lines.join("\n")}`;
+}
+
+export function buildExecutiveWeeklyReportMd(overview: AdminOverview): string {
+  const dateStr = formatIdDateTime(overview.generated_at);
+  const k = overview.kpis;
+  const h = overview.runtime_health;
+  const e = overview.eligibility_distribution;
+  const p = overview.portfolio_adoption;
+
+  const lines: string[] = [
+    "# Laporan Operasional Mingguan INTERNSYNC (Mode Zero-PII)",
+    "",
+    `- **Waktu pembuatan:** ${dateStr}`,
+    "- **Cakupan data:** Agregat operasional non-PII (tanpa data pribadi mahasiswa)",
+    "",
+    "## 1. Indikator Kinerja Utama",
+    "",
+    "| Metrik | Nilai |",
+    "| :--- | ---: |",
+    `| Bedah lowongan (7 hari terakhir) | ${formatIdInt(k.extractions_7d)} |`,
+    `| Total bedah lowongan | ${formatIdInt(k.extractions_total)} |`,
+    `| Rasio konfirmasi lowongan | ${formatIdPercent(k.confirm_rate_pct)} |`,
+    `| Lowongan aktif di Eksplor Magang | ${formatIdInt(k.opportunities_active)} |`,
+    `| Lowongan lewat tenggat / diarsipkan | ${formatIdInt(k.opportunities_expired)} / ${formatIdInt(k.opportunities_archived)} |`,
+    `| Biaya AI hari ini vs batas harian | ${formatUsd(k.llm_spent_today_usd)} / ${formatUsd(k.llm_budget_daily_usd)} (${formatIdPercent(k.llm_budget_pct)}) |`,
+    `| Umpan balik membantu | ${k.feedback_total > 0 ? formatIdPercent(k.feedback_helpful_pct) : "Belum ada"} (${formatIdInt(k.feedback_total)} masukan) |`,
+    "",
+    "## 2. Status Engine Live",
+    "",
+    `- **Basis data Supabase:** ${h.supabase_ok ? `Aktif (${formatIdInt(h.supabase_latency_ms)} ms)` : "Terputus"}`,
+    `- **NER IndoBERT ONNX:** ${h.ner_onnx_active ? h.ner_model_name || "Aktif" : "Aturan lokal"}`,
+    `- **Router Asisten ONNX:** ${h.assistant_onnx_active ? h.assistant_model_name || "Aktif" : "Fallback aturan"}`,
+    `- **Penyedia LLM:** ${h.llm_configured ? `${h.llm_provider || "Aktif"} (${formatIdInt(h.llm_key_count)} kunci API)` : "Belum dikonfigurasi"}`,
+    `- **Pengingat Email:** ${h.email_provider}`,
+    "",
+    "## 3. Corong Aktivitas Mahasiswa",
+    "",
+    ...overview.funnel.map(
+      (step, idx) => `${idx + 1}. **${step.label}:** ${formatIdInt(step.count)}`,
+    ),
+    "",
+    "## 4. Distribusi Cek Kelayakan Deterministik",
+    "",
+    `- **Total pemeriksaan:** ${formatIdInt(e.total)}`,
+    `- **Memenuhi:** ${formatIdInt(e.memenuhi)}`,
+    `- **Perlu dicek:** ${formatIdInt(e.perlu_dicek)}`,
+    `- **Belum memenuhi:** ${formatIdInt(e.belum_memenuhi)}`,
+    "",
+    "## 5. Adopsi Auto-Portofolio",
+    "",
+    `- **Total situs:** ${formatIdInt(p.total)} (${formatIdInt(p.published)} terbit, ${formatIdInt(p.draft)} draf)`,
+    `- **Editorial Atelier:** ${formatIdInt(p.by_template["editorial-atelier"])}`,
+    `- **Studio Grid:** ${formatIdInt(p.by_template["studio-grid"])}`,
+    `- **Midnight Craft:** ${formatIdInt(p.by_template["midnight-craft"])}`,
+    "",
+  ];
+  return lines.join("\n");
 }
 
 /* ---------- Bulk Import CSV/JSON Template & Zero-Dep Parser ---------- */

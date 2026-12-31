@@ -12,6 +12,7 @@ from app.deps import AdminUser
 from app.errors import ProblemError
 from app.ratelimit import limiter
 from app.schemas.admin import (
+    AdminTeamRevokeRequest,
     AnnouncementCreateRequest,
     AnnouncementUpdateRequest,
     OpportunityBulkImportRequest,
@@ -240,4 +241,24 @@ async def admin_delete_announcement(
 ) -> dict[str, Any]:
     return await _service(request).delete_announcement(
         announcement_id, actor_id=admin.user_id
+    )
+
+
+@router.get("/team")
+@limiter.limit("60/minute")
+async def admin_list_team(request: Request, admin: AdminUser) -> dict[str, Any]:
+    """List ONLY active internal team admins (never returns student accounts)."""
+    return await _service(request).list_team_admins(actor_id=admin.user_id)
+
+
+@router.post("/team/revoke")
+@limiter.limit("12/minute")
+async def admin_revoke_team_member(
+    request: Request,
+    payload: AdminTeamRevokeRequest,
+    admin: AdminUser,
+) -> dict[str, Any]:
+    """Revoke admin access from another team member (self-revoke blocked)."""
+    return await _service(request).revoke_team_admin(
+        payload, actor_id=admin.user_id
     )

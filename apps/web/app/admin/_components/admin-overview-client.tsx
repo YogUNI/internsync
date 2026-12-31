@@ -9,6 +9,7 @@ import {
   Cpu,
   Database,
   DollarSign,
+  Download,
   FileSearch,
   Mail,
   MessageSquareHeart,
@@ -18,7 +19,9 @@ import {
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import {
+  buildExecutiveWeeklyReportMd,
   fetchAdminOverview,
   formatIdDateTime,
   formatIdInt,
@@ -85,6 +88,7 @@ function EngineStatusPill({
 
 export function AdminOverviewClient() {
   const { token, ready } = useAdminToken();
+  const { show } = useToast();
 
   const query = useQuery({
     queryKey: ["admin", "overview"],
@@ -94,27 +98,53 @@ export function AdminOverviewClient() {
 
   const data = query.data;
 
+  function handleExportWeeklyMd() {
+    if (!data) return;
+    const md = buildExecutiveWeeklyReportMd(data);
+    const blob = new Blob([md], { type: "text/markdown;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const stamp = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `internsync-laporan-mingguan-${stamp}.md`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    show("Laporan mingguan eksekutif (Markdown) berhasil diunduh.");
+  }
+
   return (
     <div className="space-y-6">
       <AdminPageHeader
         title="Ikhtisar Operasional"
         description="Ringkasan agregat kesehatan engine, katalog Eksplor Magang, biaya AI, dan adopsi fitur tanpa menyentuh data pribadi mahasiswa."
         actions={
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void query.refetch()}
-            disabled={query.isFetching}
-          >
-            <RefreshCw
-              className={cn(
-                "size-4",
-                query.isFetching && "animate-spin motion-reduce:animate-none",
-              )}
-              aria-hidden="true"
-            />
-            Muat ulang
-          </Button>
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void query.refetch()}
+              disabled={query.isFetching}
+            >
+              <RefreshCw
+                className={cn(
+                  "size-4",
+                  query.isFetching && "animate-spin motion-reduce:animate-none",
+                )}
+                aria-hidden="true"
+              />
+              Muat ulang
+            </Button>
+            <Button
+              type="button"
+              disabled={!data}
+              onClick={handleExportWeeklyMd}
+            >
+              <Download className="size-4" aria-hidden="true" />
+              Unduh Laporan (MD)
+            </Button>
+          </>
         }
       />
 
