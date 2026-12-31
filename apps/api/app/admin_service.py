@@ -21,12 +21,14 @@ from internsync_ai.preprocess.fetch_url import (
     _validate_url,
 )
 from internsync_ai.preprocess.pii import redact_pii
+from pydantic import ValidationError
 
 from app.config import Settings
 from app.db import SupabaseAdmin, SupabaseError
 from app.errors import ProblemError
 from app.extraction_service import ExtractionService
 from app.schemas.admin import (
+    OpportunityBulkImportRequest,
     OpportunityCreateRequest,
     OpportunityDomain,
     OpportunityDraftRequest,
@@ -1013,6 +1015,174 @@ class AdminService:
             "checked_at": datetime.now(UTC).isoformat(),
             "summary": summary,
             "results": results,
+        }
+
+    async def bulk_import_opportunities(
+        self,
+        payload: OpportunityBulkImportRequest,
+        *,
+        actor_id: uuid.UUID | None,
+    ) -> dict[str, Any]:
+        """Validate, detect duplicates, and optionally insert up to 100 catalog rows."""
+        db = self._require_admin_db()
+        try:
+            existing_rows = await db.select(
+                "opportunity_feed",
+                params={"select": "id,slug,title,company"},
+                limit=1000,
+            )
+        except SupabaseError as exc:
+            raise ProblemError(
+                503,
+                "internal_error",
+                "Service unavailable",
+                "Gagal memeriksa duplikat katalog lowongan.",
+            ) from exc
+
+        existing_keys: set[tuple[str, str]] = set()
+        existing_slugs: set[str] = set()
+        for existing in existing_rows:
+            comp = str(existing.get("company") or "").strip().lower()
+            tit = str(existing.get("title") or "").strip().lower()
+            if comp and tit:
+                existing_keys.add((comp, tit))
+            sl = str(existing.get("slug") or "").strip().lower()
+            if sl:
+                existing_slugs.add(sl)
+
+        batch_keys: set[tuple[str, str]] = set()
+        row_reports: list[dict[str, Any]] = []
+        to_insert: list[dict[str, Any]] = []
+
+        valid_count = 0
+        duplicate_count = 0
+        invalid_count = 0
+
+        for idx, raw_item in enumerate(payload.items, start=1):
+            raw_title = str(raw_item.get("title") or "").strip()
+            raw_company = str(raw_item.get("company") or "").strip()
+            try:
+                parsed = OpportunityCreateRequest.model_validate(raw_item)
+            except ValidationError as exc:
+                invalid_count += 1
+                first_err = exc.errors()[0] if exc.errors() else None
+                loc = (
+                    ".".join(str(p) for p in first_err.get("loc", ()))
+                    if first_err
+                    else "data"
+                )
+                msg = str(first_err.get("msg") or "Nilai tidak valid") if first_err else ""
+                row_reports.append(
+                    {
+                        "row_number": idx,
+                        "title": raw_title or "(Tanpa judul)",
+                        "company": raw_company or "(Tanpa perusahaan)",
+                        "status": "invalid",
+                        "reason": f"Bidang {loc}: {msg}"[:180],
+                    }
+                )
+                continue
+
+            dup_key = (parsed.company.lower(), parsed.title.lower())
+            if payload.skip_duplicates and dup_key in existing_keys:
+                duplicate_count += 1
+                row_reports.append(
+                    {
+                        "row_number": idx,
+                        "title": parsed.title,
+                        "company": parsed.company,
+                        "status": "duplicate",
+                        "reason": "Sudah ada di katalog (perusahaan & judul sama)",
+                    }
+                )
+                continue
+
+            if payload.skip_duplicates and dup_key in batch_keys:
+                duplicate_count += 1
+                row_reports.append(
+                    {
+                        "row_number": idx,
+                        "title": parsed.title,
+                        "company": parsed.company,
+                        "status": "duplicate",
+                        "reason": "Duplikat dengan baris sebelumnya dalam file",
+                    }
+                )
+                continue
+
+            batch_keys.add(dup_key)
+            base_slug = parsed.slug or _slugify(f"{parsed.company}-{parsed.title}")
+            slug = base_slug
+            if slug in existing_slugs:
+                slug = f"{base_slug[:70]}-{uuid.uuid4().hex[:6]}"
+            existing_slugs.add(slug)
+
+            valid_count += 1
+            to_insert.append(
+                {
+                    "slug": slug,
+                    "title": parsed.title,
+                    "company": parsed.company,
+                    "domain": parsed.domain,
+                    "location": parsed.location,
+                    "work_mode": parsed.work_mode,
+                    "program_type": parsed.program_type,
+                    "min_semester": parsed.min_semester,
+                    "min_gpa": parsed.min_gpa,
+                    "duration_months": parsed.duration_months,
+                    "majors": parsed.majors,
+                    "skills": parsed.skills,
+                    "required_documents": parsed.required_documents or ["cv"],
+                    "deadline": parsed.deadline.isoformat() if parsed.deadline else None,
+                    "source_platform": parsed.source_platform,
+                    "source_url": parsed.source_url,
+                    "source_type": parsed.source_type,
+                    "description": parsed.description,
+                    "is_active": parsed.is_active,
+                }
+            )
+            row_reports.append(
+                {
+                    "row_number": idx,
+                    "title": parsed.title,
+                    "company": parsed.company,
+                    "status": "valid",
+                    "reason": "Siap dipublikasikan",
+                }
+            )
+
+        inserted_count = 0
+        if not payload.dry_run and to_insert:
+            try:
+                inserted = await db.insert("opportunity_feed", to_insert)
+                inserted_count = len(inserted)
+            except SupabaseError as exc:
+                raise ProblemError(
+                    422,
+                    "validation_error",
+                    "Gagal menyimpan impor massal",
+                    "Sebagian data ditolak oleh basis data. Periksa ulang format kolomnya.",
+                ) from exc
+
+            await db.record_audit(
+                user_id=actor_id,
+                action="admin.opportunity.bulk_import",
+                meta={
+                    "total_rows": len(payload.items),
+                    "inserted_count": inserted_count,
+                    "skipped_duplicates": duplicate_count,
+                    "invalid_count": invalid_count,
+                },
+            )
+
+        return {
+            "dry_run": payload.dry_run,
+            "total_rows": len(payload.items),
+            "valid_count": valid_count,
+            "inserted_count": inserted_count,
+            "skipped_duplicates": duplicate_count,
+            "invalid_count": invalid_count,
+            "rows": row_reports,
         }
 
     async def draft_opportunity_from_text(

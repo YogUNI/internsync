@@ -4,7 +4,9 @@ import { isAdminUser } from "@/lib/auth/admin";
 
 import {
   archiveExpiredAdminOpportunities,
+  buildOpportunityCsvTemplate,
   buildSafeFeedbackCsv,
+  bulkImportAdminOpportunities,
   checkAdminOpportunityLinks,
   createAdminOpportunity,
   deleteAdminOpportunity,
@@ -18,6 +20,7 @@ import {
   formatIdInt,
   formatIdPercent,
   formatUsd,
+  parseOpportunityImportFile,
   purgeAdminExpiredCache,
   updateAdminOpportunity,
 } from "./admin";
@@ -132,6 +135,10 @@ describe("Admin API client wrappers", () => {
     await deleteAdminOpportunity("tok-admin", "opp-1");
     await archiveExpiredAdminOpportunities("tok-admin");
     await checkAdminOpportunityLinks("tok-admin", { limit: 20 });
+    await bulkImportAdminOpportunities("tok-admin", {
+      items: [{ title: "Intern", company: "PT Uji" }],
+      dry_run: true,
+    });
     await draftAdminOpportunityFromText("tok-admin", {
       text: "Dibuka lowongan magang backend developer Jakarta.",
     });
@@ -140,7 +147,7 @@ describe("Admin API client wrappers", () => {
     await fetchAdminOperations("tok-admin");
     await purgeAdminExpiredCache("tok-admin");
 
-    expect(spy).toHaveBeenCalledTimes(12);
+    expect(spy).toHaveBeenCalledTimes(13);
     for (const call of spy.mock.calls) {
       const init = (call as unknown as [string, RequestInit])[1];
       const headers = new Headers(init.headers);
@@ -151,10 +158,52 @@ describe("Admin API client wrappers", () => {
     expect(urls[0]).toMatch(/\/v1\/admin\/overview$/);
     expect(urls[1]).toContain("/v1/admin/opportunities?status=active&domain=teknologi&q=backend");
     expect(urls[6]).toMatch(/\/v1\/admin\/opportunities\/check-links$/);
-    expect(urls[7]).toMatch(/\/v1\/admin\/opportunities\/draft-from-text$/);
-    expect(urls[8]).toMatch(/\/v1\/admin\/ai-telemetry\?days=30$/);
-    expect(urls[9]).toContain("/v1/admin/feedback?target_type=assistant&helpful=false");
-    expect(urls[10]).toMatch(/\/v1\/admin\/operations$/);
-    expect(urls[11]).toMatch(/\/v1\/admin\/operations\/purge-cache$/);
+    expect(urls[7]).toMatch(/\/v1\/admin\/opportunities\/bulk-import$/);
+    expect(urls[8]).toMatch(/\/v1\/admin\/opportunities\/draft-from-text$/);
+    expect(urls[9]).toMatch(/\/v1\/admin\/ai-telemetry\?days=30$/);
+    expect(urls[10]).toContain("/v1/admin/feedback?target_type=assistant&helpful=false");
+    expect(urls[11]).toMatch(/\/v1\/admin\/operations$/);
+    expect(urls[12]).toMatch(/\/v1\/admin\/operations\/purge-cache$/);
+  });
+});
+
+describe("Bulk import CSV/JSON template and parser", () => {
+  it("generates a valid UTF-8 BOM CSV template that round-trips cleanly", () => {
+    const csv = buildOpportunityCsvTemplate();
+    expect(csv.startsWith("\uFEFFtitle,company,domain,")).toBe(true);
+    const parsed = parseOpportunityImportFile("template.csv", csv);
+    expect(parsed).toHaveLength(2);
+    expect(parsed[0].title).toBe("Data Analyst Intern");
+    expect(parsed[0].min_gpa).toBe(3.2);
+    expect(parsed[0].skills).toEqual(["SQL", "Python", "Excel", "Tableau"]);
+    expect(parsed[1].min_gpa).toBeNull();
+  });
+
+  it("parses Indonesian comma decimals, quoted commas, and JSON arrays", () => {
+    const csv = [
+      "title,company,domain,location,min_semester,min_gpa,skills,description",
+      '"Backend, Cloud Intern","PT Awan, Tbk",teknologi,Jakarta,5,"3,35","Go;Docker","Magang backend cloud 6 bulan."',
+    ].join("\n");
+    const csvRows = parseOpportunityImportFile("loker.csv", csv);
+    expect(csvRows[0].title).toBe("Backend, Cloud Intern");
+    expect(csvRows[0].company).toBe("PT Awan, Tbk");
+    expect(csvRows[0].min_gpa).toBe(3.35);
+    expect(csvRows[0].skills).toEqual(["Go", "Docker"]);
+
+    const jsonRows = parseOpportunityImportFile(
+      "loker.json",
+      JSON.stringify({
+        items: [
+          {
+            title: "QA Intern",
+            company: "PT Kualitas",
+            domain: "teknologi",
+            description: "Pengujian otomatis aplikasi web dan API.",
+          },
+        ],
+      }),
+    );
+    expect(jsonRows).toHaveLength(1);
+    expect(jsonRows[0].title).toBe("QA Intern");
   });
 });

@@ -799,3 +799,101 @@ def test_admin_check_opportunity_links_handles_statuses_and_blocks_ssrf() -> Non
         assert by_title["Timeout Intern"]["status"] == "unreachable"
         assert db.audit_logs[0]["action"] == "admin.opportunity.check_links"
         _assert_zero_pii_and_secrets(body)
+
+
+def test_admin_bulk_import_supports_dry_run_duplicate_detection_and_commit() -> None:
+    app, db, _ = _build_app()
+    batch = [
+        # 1. Valid brand-new listing
+        {
+            "title": "Product Manager Intern",
+            "company": "PT Produk Hebat",
+            "domain": "bisnis",
+            "location": "Jakarta Pusat",
+            "work_mode": "hybrid",
+            "program_type": "mandiri",
+            "min_semester": 5,
+            "min_gpa": 3.25,
+            "duration_months": 6,
+            "majors": ["Manajemen", "Teknik Industri"],
+            "skills": ["Product Discovery", "SQL"],
+            "required_documents": ["cv", "portofolio"],
+            "deadline": "2027-05-01",
+            "source_platform": "Portal Resmi",
+            "source_url": "https://produkhebat.id/karir/pm-intern",
+            "description": "Membantu riset pengguna dan roadmap fitur produk magang 6 bulan.",
+            "is_active": True,
+        },
+        # 2. Duplicate of existing DB row (OPP_ID_1: Frontend Intern @ PT Alpha)
+        {
+            "title": "frontend intern",
+            "company": "pt alpha",
+            "domain": "teknologi",
+            "location": "Jakarta",
+            "work_mode": "hybrid",
+            "program_type": "mandiri",
+            "description": "Duplikat dari data existing di katalog utama.",
+        },
+        # 3. Intra-batch duplicate of row #1
+        {
+            "title": "Product Manager Intern",
+            "company": "PT Produk Hebat",
+            "domain": "bisnis",
+            "location": "Jakarta Pusat",
+            "work_mode": "hybrid",
+            "program_type": "mandiri",
+            "description": "Duplikat intra-batch baris pertama pada file yang sama.",
+        },
+        # 4. Invalid row (min_gpa > 4.0)
+        {
+            "title": "Invalid GPA Intern",
+            "company": "PT Salah",
+            "domain": "teknologi",
+            "location": "Bandung",
+            "min_gpa": 4.9,
+            "description": "Lowongan dengan IPK tidak valid melebihi 4.0.",
+        },
+    ]
+
+    with TestClient(app) as client:
+        before_count = len(db.opportunities)
+
+        # Dry run must NOT persist anything or record audit_logs
+        dry = client.post(
+            "/v1/admin/opportunities/bulk-import",
+            headers=_admin_headers(),
+            json={"items": batch, "dry_run": True, "skip_duplicates": True},
+        )
+        assert dry.status_code == 200
+        dry_body = dry.json()
+        assert dry_body["dry_run"] is True
+        assert dry_body["total_rows"] == 4
+        assert dry_body["valid_count"] == 1
+        assert dry_body["inserted_count"] == 0
+        assert dry_body["skipped_duplicates"] == 2
+        assert dry_body["invalid_count"] == 1
+        assert [r["status"] for r in dry_body["rows"]] == [
+            "valid",
+            "duplicate",
+            "duplicate",
+            "invalid",
+        ]
+        assert len(db.opportunities) == before_count
+        _assert_zero_pii_and_secrets(dry_body)
+
+        # Real commit inserts ONLY the 1 valid row and logs audit
+        commit = client.post(
+            "/v1/admin/opportunities/bulk-import",
+            headers=_admin_headers(),
+            json={"items": batch, "dry_run": False, "skip_duplicates": True},
+        )
+        assert commit.status_code == 200
+        commit_body = commit.json()
+        assert commit_body["dry_run"] is False
+        assert commit_body["inserted_count"] == 1
+        assert commit_body["skipped_duplicates"] == 2
+        assert commit_body["invalid_count"] == 1
+        assert len(db.opportunities) == before_count + 1
+        assert db.audit_logs[0]["action"] == "admin.opportunity.bulk_import"
+        assert db.audit_logs[0]["meta"]["inserted_count"] == 1
+        _assert_zero_pii_and_secrets(commit_body)

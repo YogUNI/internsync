@@ -12,6 +12,7 @@ from app.deps import AdminUser
 from app.errors import ProblemError
 from app.ratelimit import limiter
 from app.schemas.admin import (
+    OpportunityBulkImportRequest,
     OpportunityCreateRequest,
     OpportunityDraftRequest,
     OpportunityLinkCheckRequest,
@@ -103,6 +104,19 @@ async def admin_check_opportunity_links(
 ) -> dict[str, Any]:
     """SSRF-safe health check on active catalog `source_url` links."""
     return await _service(request).check_opportunity_links(
+        payload, actor_id=admin.user_id
+    )
+
+
+@router.post("/opportunities/bulk-import")
+@limiter.limit("20/hour")
+async def admin_bulk_import_opportunities(
+    request: Request,
+    payload: OpportunityBulkImportRequest,
+    admin: AdminUser,
+) -> dict[str, Any]:
+    """Validate and bulk-insert up to 100 catalog rows with duplicate detection."""
+    return await _service(request).bulk_import_opportunities(
         payload, actor_id=admin.user_id
     )
 

@@ -144,10 +144,10 @@ Audit live dilakukan di Chrome (`1440x900` & `390x844`) dengan akun mahasiswa bi
   - DoD: Tombol **"Cek tautan"** menampilkan ringkasan (`Aktif / Mati / Anti-bot / Tidak terjangkau`), badge per baris/kartu, dan tombol **Arsipkan 1-klik** untuk tautan mati; lulus seluruh test, build, dan **commit & push**.
 
 ### Step 3 — Impor Massal Lowongan (CSV / JSON) + Deteksi Duplikat di `/admin/lowongan`
-- [ ] **Substep 3A — Backend `bulk-import` (`dry_run` + Duplicate Detector):**
+- [x] **Substep 3A — Backend `bulk-import` (`dry_run` + Duplicate Detector):**
   - File target: `apps/api/app/schemas/admin.py`, `apps/api/app/admin_service.py`, `apps/api/app/routers/admin.py`, `apps/api/tests/test_admin_api.py`.
   - DoD: `POST /v1/admin/opportunities/bulk-import` mendukung `dry_run: true/false`, deteksi duplikat `(company, title)` terhadap DB & intra-batch, maks 100 baris, audit log, dan unit test lengkap.
-- [ ] **Substep 3B — Modal Impor Massal & Unduh Templat CSV:**
+- [x] **Substep 3B — Modal Impor Massal & Unduh Templat CSV:**
   - File target: `apps/web/lib/api/admin.ts`, `apps/web/app/admin/lowongan/_components/bulk-import-dialog.tsx`, `opportunities-curator-client.tsx`, `apps/web/lib/api/admin.test.ts`.
   - DoD: Parser CSV/JSON lokal 0 dependensi baru, tombol unduh templat CSV aman, tabel pratinjau validasi sebelum simpan, toast hasil impor, lulus seluruh test, build, dan **commit & push**.
 
@@ -175,7 +175,7 @@ Audit live dilakukan di Chrome (`1440x900` & `390x844`) dengan akun mahasiswa bi
 | :--- | :--- | :--- | :--- | :--- |
 | Audit Live v1 & Penyusunan `docs/23` | Selesai | 2026-12-31 | — | Audit live Chrome `1440x900` & `390x844` seluruh 5 halaman `/admin/*` (100% HTTP 200, 0 console error, 0 PII), mendokumentasikan 8 temuan perbaikan + peta fitur production Gelombang 1 & 2 |
 | Step 1A & 1B — 8 Perbaikan + Budget Bar + Tutup `docs/21` | Selesai | 2026-12-31 | `f844e2a` | `_sanitize_location()` + budget fields di `admin_service.py`, 7 polesan UI (legend kelayakan vertikal, header 1 baris, label Indonesia domain & fitur AI, chip metadata feedback, `Belum ada` 0 sampel, alignment & mobile `390px`, debounce `300ms`, `id`/`name` form), `BudgetBurnBar` di `/admin` & `/admin/ai`, tutup `docs/21`, `ADR 0019`, & `CHANGELOG.md`; terverifikasi `ruff=0`, `mypy=0`, `test_admin_api` 10/10, `check:tokens=OK`, `eslint=0`, `tsc=0`, `next build` 28/28, & 100% PASS live Chrome `1440×900` & `390×844` |
-| Step 2A & 2B — Broken Link Checker (`/admin/lowongan`) | Selesai | 2026-12-31 | Pending commit | `POST /v1/admin/opportunities/check-links` (SSRF-safe per redirect hop, konkurensi `Semaphore(5)`, timeout `4,5s`, `HEAD`→`GET Range` fallback, 5 klasifikasi `ok/broken/restricted/unreachable/blocked`, tercatat ke `audit_logs`), UI banner ringkasan + badge per baris/kartu + Arsipkan 1-klik; `ruff=0`, `mypy=0`, `test_admin_api` 11/11, `check:tokens=OK`, `eslint=0`, `tsc=0`, `vitest` 8/8, `next build` 28/28, & uji live 20 tautan nyata di Chrome `1440×900` & `390×844` PASS |
-| Step 3A & 3B — Impor Massal CSV/JSON + Deteksi Duplikat | Belum | — | — | — |
+| Step 2A & 2B — Broken Link Checker (`/admin/lowongan`) | Selesai | 2026-12-31 | `da06e29` | `POST /v1/admin/opportunities/check-links` (SSRF-safe per redirect hop, konkurensi `Semaphore(5)`, timeout `4,5s`, `HEAD`→`GET Range` fallback, 5 klasifikasi `ok/broken/restricted/unreachable/blocked`, tercatat ke `audit_logs`), UI banner ringkasan + badge per baris/kartu + Arsipkan 1-klik; `ruff=0`, `mypy=0`, `test_admin_api` 11/11, `check:tokens=OK`, `eslint=0`, `tsc=0`, `vitest` 8/8, `next build` 28/28, & uji live 20 tautan nyata di Chrome `1440×900` & `390×844` PASS |
+| Step 3A & 3B — Impor Massal CSV/JSON + Deteksi Duplikat | Selesai | 2026-12-31 | Pending commit | `POST /v1/admin/opportunities/bulk-import` (validasi per baris, `dry_run`, deteksi duplikat DB & intra-batch, maks 100 baris, tercatat ke `audit_logs`), parser RFC-4180 CSV/JSON lokal + `buildOpportunityCsvTemplate()` (0 dependensi baru), modal `BulkImportDialog` dengan pratinjau validasi & perapian toolbar `/admin/lowongan`; `ruff=0`, `mypy=0`, `test_admin_api` 12/12, `check:tokens=OK`, `eslint=0`, `tsc=0`, `vitest` 10/10, `next build` 28/28, & QA live Chrome `1440×900` & `390×844` PASS |
 | Step 4A & 4B — Pengumuman Global + Retry Pengingat Gagal | Belum | — | — | — |
 | Step 5A & 5B — Roster Tim, Laporan Mingguan & Cakupan KB | Belum | — | — | — |

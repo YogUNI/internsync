@@ -193,6 +193,26 @@ export type AdminLinkCheckResponse = {
   results: OpportunityLinkCheckItem[];
 };
 
+export type BulkImportRowStatus = "valid" | "duplicate" | "invalid";
+
+export type BulkImportRowReport = {
+  row_number: number;
+  title: string;
+  company: string;
+  status: BulkImportRowStatus;
+  reason: string;
+};
+
+export type AdminBulkImportResponse = {
+  dry_run: boolean;
+  total_rows: number;
+  valid_count: number;
+  inserted_count: number;
+  skipped_duplicates: number;
+  invalid_count: number;
+  rows: BulkImportRowReport[];
+};
+
 export type AdminAiTelemetry = {
   days: number;
   generated_at: string;
@@ -475,6 +495,28 @@ export function checkAdminOpportunityLinks(
   );
 }
 
+export function bulkImportAdminOpportunities(
+  token: string,
+  payload: {
+    items: Record<string, unknown>[];
+    dry_run?: boolean;
+    skip_duplicates?: boolean;
+  },
+): Promise<AdminBulkImportResponse> {
+  return adminRequest<AdminBulkImportResponse>(
+    "/v1/admin/opportunities/bulk-import",
+    token,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        items: payload.items,
+        dry_run: payload.dry_run ?? false,
+        skip_duplicates: payload.skip_duplicates ?? true,
+      }),
+    },
+  );
+}
+
 export function draftAdminOpportunityFromText(
   token: string,
   payload: { text?: string; source_url?: string | null },
@@ -574,6 +616,251 @@ export function buildSafeFeedbackCsv(items: AdminFeedbackItem[]): string {
   ]);
   const lines = [header.join(","), ...rows.map((r) => r.join(","))];
   return `\uFEFF${lines.join("\n")}`;
+}
+
+/* ---------- Bulk Import CSV/JSON Template & Zero-Dep Parser ---------- */
+
+const OPPORTUNITY_CSV_HEADERS = [
+  "title",
+  "company",
+  "domain",
+  "location",
+  "work_mode",
+  "program_type",
+  "min_semester",
+  "min_gpa",
+  "duration_months",
+  "majors",
+  "skills",
+  "required_documents",
+  "deadline",
+  "source_platform",
+  "source_url",
+  "description",
+  "is_active",
+] as const;
+
+export function buildOpportunityCsvTemplate(): string {
+  const sampleRows = [
+    [
+      "Data Analyst Intern",
+      "PT Nusantara Analitika",
+      "data",
+      "Jakarta Selatan",
+      "hybrid",
+      "mandiri",
+      "5",
+      "3.20",
+      "6",
+      "Statistika;Informatika;Sistem Informasi",
+      "SQL;Python;Excel;Tableau",
+      "cv;transkrip",
+      "2027-06-30",
+      "Portal Resmi",
+      "https://example.com/karir/data-analyst-intern",
+      "Membantu analisis data bisnis mingguan dan membangun dashboard operasional tim.",
+      "true",
+    ],
+    [
+      "UI/UX Design Intern",
+      "Studio Kreasi Digital",
+      "desain",
+      "Bandung",
+      "remote",
+      "mandiri",
+      "4",
+      "",
+      "4",
+      "DKV;Desain Produk;Informatika",
+      "Figma;Wireframing;User Research",
+      "cv;portofolio",
+      "2027-07-15",
+      "Glints",
+      "https://example.com/karir/uiux-intern",
+      "Merancang wireframe, prototipe antarmuka, dan pengujian kegunaan bersama tim produk.",
+      "true",
+    ],
+  ];
+  const lines = [
+    OPPORTUNITY_CSV_HEADERS.join(","),
+    ...sampleRows.map((row) => row.map((cell) => escapeCsvCell(cell)).join(",")),
+  ];
+  return `\uFEFF${lines.join("\n")}`;
+}
+
+function parseRfc4180Csv(raw: string): string[][] {
+  const text = raw.replace(/^\uFEFF/, "");
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(field);
+      field = "";
+    } else if (ch === "\r" || ch === "\n") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(field);
+      field = "";
+      if (row.some((c) => c.trim() !== "")) {
+        rows.push(row);
+      }
+      row = [];
+    } else {
+      field += ch;
+    }
+  }
+  row.push(field);
+  if (row.some((c) => c.trim() !== "")) {
+    rows.push(row);
+  }
+  return rows;
+}
+
+function splitMultiCell(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    return raw.map((v) => String(v).trim()).filter(Boolean);
+  }
+  const text = String(raw ?? "").trim();
+  if (!text) return [];
+  const delimiter = text.includes(";") ? ";" : text.includes("|") ? "|" : ",";
+  return text
+    .split(delimiter)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function parseOptionalNumber(raw: unknown, integer = false): number | null {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw === "number") return Number.isFinite(raw) ? raw : null;
+  const cleaned = String(raw).trim().replace(",", ".");
+  if (!cleaned) return null;
+  const parsed = integer ? Number.parseInt(cleaned, 10) : Number.parseFloat(cleaned);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+function parseBoolFlag(raw: unknown, fallback = true): boolean {
+  if (typeof raw === "boolean") return raw;
+  const cleaned = String(raw ?? "").trim().toLowerCase();
+  if (!cleaned) return fallback;
+  if (["false", "0", "no", "tidak", "arsip"].includes(cleaned)) return false;
+  if (["true", "1", "yes", "ya", "aktif"].includes(cleaned)) return true;
+  return fallback;
+}
+
+function normalizeImportedRecord(raw: Record<string, unknown>): Record<string, unknown> {
+  const get = (key: string) => raw[key];
+  const minSem = parseOptionalNumber(get("min_semester"), true);
+  const minGpa = parseOptionalNumber(get("min_gpa"), false);
+  const dur = parseOptionalNumber(get("duration_months"), false);
+  const rawDeadline = String(get("deadline") ?? "").trim();
+  const rawUrl = String(get("source_url") ?? "").trim();
+  const docs = splitMultiCell(get("required_documents"));
+
+  return {
+    title: String(get("title") ?? "").trim(),
+    company: String(get("company") ?? "").trim(),
+    domain: String(get("domain") ?? "lainnya").trim().toLowerCase() || "lainnya",
+    location: String(get("location") ?? "Indonesia").trim() || "Indonesia",
+    work_mode:
+      String(get("work_mode") ?? "tidak_disebutkan").trim().toLowerCase() ||
+      "tidak_disebutkan",
+    program_type:
+      String(get("program_type") ?? "mandiri").trim().toLowerCase() || "mandiri",
+    min_semester: minSem,
+    min_gpa: minGpa,
+    duration_months: dur,
+    majors: splitMultiCell(get("majors")),
+    skills: splitMultiCell(get("skills")),
+    required_documents: docs.length > 0 ? docs : ["cv"],
+    deadline: rawDeadline || null,
+    source_platform:
+      String(get("source_platform") ?? "Portal Resmi").trim() || "Portal Resmi",
+    source_url: rawUrl || null,
+    source_type:
+      String(get("source_type") ?? "curated").trim().toLowerCase() || "curated",
+    description: String(get("description") ?? "").trim(),
+    is_active: parseBoolFlag(get("is_active"), true),
+  };
+}
+
+export function parseOpportunityImportFile(
+  filename: string,
+  content: string,
+): Record<string, unknown>[] {
+  const trimmed = content.replace(/^\uFEFF/, "").trim();
+  if (!trimmed) {
+    throw new Error("Berkas kosong. Isi minimal 1 baris data lowongan.");
+  }
+
+  const lowerName = filename.toLowerCase();
+  if (lowerName.endsWith(".json") || trimmed.startsWith("[") || trimmed.startsWith("{")) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      throw new Error("Format JSON tidak valid. Periksa tanda kutip dan koma.");
+    }
+    const list = Array.isArray(parsed)
+      ? parsed
+      : typeof parsed === "object" &&
+          parsed !== null &&
+          Array.isArray((parsed as { items?: unknown }).items)
+        ? (parsed as { items: unknown[] }).items
+        : null;
+    if (!list || list.length === 0) {
+      throw new Error("JSON harus berupa array lowongan atau objek dengan properti items.");
+    }
+    if (list.length > 100) {
+      throw new Error("Maksimal 100 baris lowongan dalam sekali impor.");
+    }
+    return list.map((entry) =>
+      normalizeImportedRecord(
+        typeof entry === "object" && entry !== null
+          ? (entry as Record<string, unknown>)
+          : {},
+      ),
+    );
+  }
+
+  const grid = parseRfc4180Csv(trimmed);
+  if (grid.length < 2) {
+    throw new Error("CSV harus memiliki baris header dan minimal 1 baris data.");
+  }
+  const headers = grid[0].map((h) => h.trim().toLowerCase());
+  if (!headers.includes("title") || !headers.includes("company")) {
+    throw new Error("Header CSV wajib memuat kolom title dan company.");
+  }
+  const dataRows = grid.slice(1);
+  if (dataRows.length > 100) {
+    throw new Error("Maksimal 100 baris lowongan dalam sekali impor.");
+  }
+
+  return dataRows.map((cells) => {
+    const obj: Record<string, unknown> = {};
+    headers.forEach((h, idx) => {
+      obj[h] = cells[idx] ?? "";
+    });
+    return normalizeImportedRecord(obj);
+  });
 }
 
 export function formatIdInt(value: number): string {

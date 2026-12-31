@@ -14,6 +14,7 @@ import {
   Search,
   ShieldAlert,
   Trash2,
+  Upload,
   X,
   XCircle,
 } from "lucide-react";
@@ -51,6 +52,7 @@ import { cn } from "@/lib/utils";
 import { AdminPageHeader } from "../../_components/admin-shell";
 import { useAdminToken } from "../../_components/use-admin-token";
 
+import { BulkImportDialog } from "./bulk-import-dialog";
 import {
   DOMAIN_OPTIONS,
   OpportunityFormSheet,
@@ -166,6 +168,7 @@ export function OpportunitiesCuratorClient() {
   }, [searchText]);
 
   const [formOpen, setFormOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [editingRow, setEditingRow] = useState<AdminOpportunityRow | null>(null);
   const [deletingRow, setDeletingRow] = useState<AdminOpportunityRow | null>(null);
   const [confirmArchiveExpired, setConfirmArchiveExpired] = useState(false);
@@ -287,27 +290,11 @@ export function OpportunitiesCuratorClient() {
             <Button
               type="button"
               variant="outline"
-              disabled={!token || counts.active === 0 || checkLinksMutation.isPending}
-              onClick={() => checkLinksMutation.mutate()}
+              disabled={!token}
+              onClick={() => setBulkOpen(true)}
             >
-              {checkLinksMutation.isPending ? (
-                <Loader2
-                  className="size-4 animate-spin motion-reduce:animate-none"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Link2 className="size-4" aria-hidden="true" />
-              )}
-              {checkLinksMutation.isPending ? "Memeriksa..." : "Cek tautan"}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!token || counts.expired === 0 || archiveExpiredMutation.isPending}
-              onClick={() => setConfirmArchiveExpired(true)}
-            >
-              <Archive className="size-4" aria-hidden="true" />
-              Arsipkan tenggat ({formatIdInt(counts.expired)})
+              <Upload className="size-4" aria-hidden="true" />
+              Impor massal
             </Button>
             <Button
               type="button"
@@ -434,41 +421,73 @@ export function OpportunitiesCuratorClient() {
         </section>
       ) : null}
 
-      {/* Status Tabs */}
-      <div
-        role="tablist"
-        aria-label="Filter status katalog"
-        className="flex flex-wrap gap-2"
-      >
-        {STATUS_TABS.map((tab) => {
-          const active = status === tab.id;
-          const count = counts[tab.id];
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setStatus(tab.id)}
-              className={cn(
-                "inline-flex min-h-11 items-center gap-2 rounded-xl border px-3.5 font-body text-sm font-semibold transition-colors",
-                active
-                  ? "border-navy bg-navy text-white"
-                  : "border-line bg-white text-navy hover:bg-cloud",
-              )}
-            >
-              <span>{tab.label}</span>
-              <span
+      {/* Status Tabs + Quick Maintenance Tools */}
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        <div
+          role="tablist"
+          aria-label="Filter status katalog"
+          className="flex flex-wrap gap-2"
+        >
+          {STATUS_TABS.map((tab) => {
+            const active = status === tab.id;
+            const count = counts[tab.id];
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setStatus(tab.id)}
                 className={cn(
-                  "rounded-pill px-2 py-0.5 font-mono text-xs tabular-nums",
-                  active ? "bg-white/15 text-sky" : "bg-cloud text-ink-muted",
+                  "inline-flex min-h-11 items-center gap-2 rounded-xl border px-3.5 font-body text-sm font-semibold transition-colors",
+                  active
+                    ? "border-navy bg-navy text-white"
+                    : "border-line bg-white text-navy hover:bg-cloud",
                 )}
               >
-                {formatIdInt(count)}
-              </span>
-            </button>
-          );
-        })}
+                <span>{tab.label}</span>
+                <span
+                  className={cn(
+                    "rounded-pill px-2 py-0.5 font-mono text-xs tabular-nums",
+                    active ? "bg-white/15 text-sky" : "bg-cloud text-ink-muted",
+                  )}
+                >
+                  {formatIdInt(count)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!token || counts.active === 0 || checkLinksMutation.isPending}
+            onClick={() => checkLinksMutation.mutate()}
+          >
+            {checkLinksMutation.isPending ? (
+              <Loader2
+                className="size-4 animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+            ) : (
+              <Link2 className="size-4" aria-hidden="true" />
+            )}
+            {checkLinksMutation.isPending ? "Memeriksa tautan..." : "Cek tautan aktif"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!token || counts.expired === 0 || archiveExpiredMutation.isPending}
+            onClick={() => setConfirmArchiveExpired(true)}
+          >
+            <Archive className="size-4" aria-hidden="true" />
+            Arsipkan tenggat ({formatIdInt(counts.expired)})
+          </Button>
+        </div>
       </div>
 
       {/* Filter Bar */}
@@ -820,15 +839,23 @@ export function OpportunitiesCuratorClient() {
         </>
       )}
 
-      {/* Create / Edit Modal */}
+      {/* Create / Edit Modal & Bulk Import Modal */}
       {token ? (
-        <OpportunityFormSheet
-          open={formOpen}
-          onOpenChange={setFormOpen}
-          token={token}
-          editing={editingRow}
-          onSaved={invalidateCatalog}
-        />
+        <>
+          <OpportunityFormSheet
+            open={formOpen}
+            onOpenChange={setFormOpen}
+            token={token}
+            editing={editingRow}
+            onSaved={invalidateCatalog}
+          />
+          <BulkImportDialog
+            open={bulkOpen}
+            onOpenChange={setBulkOpen}
+            token={token}
+            onImported={invalidateCatalog}
+          />
+        </>
       ) : null}
 
       {/* Confirm Delete Dialog */}

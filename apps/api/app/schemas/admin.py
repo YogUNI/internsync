@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import uuid
 from datetime import date
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import urlparse
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -177,3 +177,9 @@ class OpportunityDraftRequest(BaseModel):
 class OpportunityLinkCheckRequest(BaseModel):
     opportunity_ids: list[uuid.UUID] | None = Field(default=None, max_length=25)
     limit: int = Field(default=20, ge=1, le=25)
+
+
+class OpportunityBulkImportRequest(BaseModel):
+    items: list[dict[str, Any]] = Field(min_length=1, max_length=100)
+    dry_run: bool = False
+    skip_duplicates: bool = True
