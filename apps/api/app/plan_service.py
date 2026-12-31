@@ -102,6 +102,14 @@ class PlanService:
         if chosen not in JOB_TYPES:
             chosen = "tidak_jelas"
 
+        # Persist explicit job_type changes back to postings so refreshing /peta retains it.
+        if job_type is not None and chosen != posting.get("job_type"):
+            await self._admin.update(
+                "postings",
+                params={"id": f"eq.{posting_id}", "user_id": f"eq.{user_id}"},
+                values={"job_type": chosen},
+            )
+
         application = await self._ensure_application(
             posting_id, user_id, posting_deadline
         )
@@ -311,6 +319,21 @@ class PlanService:
             on_conflict="application_id,template_key",
         )
 
+    def _lead_time_map(self) -> dict[str, int]:
+        table = self._templates or load_templates()
+        mapping: dict[str, int] = {}
+        for tpl in table.common:
+            if tpl.lead_time_days is not None:
+                mapping[tpl.key] = tpl.lead_time_days
+        for items in table.by_job_type.values():
+            for tpl in items:
+                if tpl.lead_time_days is not None:
+                    mapping.setdefault(tpl.key, tpl.lead_time_days)
+        for key, tpl in table.gap_actions.items():
+            if tpl.lead_time_days is not None:
+                mapping[key] = tpl.lead_time_days
+        return mapping
+
     def _payload(
         self,
         application: dict[str, Any],
@@ -318,15 +341,22 @@ class PlanService:
         rows: list[dict[str, Any]],
     ) -> dict[str, Any]:
         today = date.today()
-        ordered = sorted(
-            rows,
-            key=lambda row: (
+        lead_times = self._lead_time_map()
+
+        def _row_sort_key(row: dict[str, Any]) -> tuple[bool, bool, str, int, int, str]:
+            key = str(row.get("template_key") or "")
+            lead = lead_times.get(key)
+            lead_rank = -lead if lead is not None else 1_000_000
+            return (
                 row.get("source") != "user",
                 not row.get("due_date"),
                 str(row.get("due_date") or "9999-12-31"),
+                lead_rank,
+                int(row.get("sort_order") or 0),
                 str(row.get("title") or ""),
-            ),
-        )
+            )
+
+        ordered = sorted(rows, key=_row_sort_key)
         return {
             "application_id": str(application["id"]),
             "posting_id": str(posting_id),

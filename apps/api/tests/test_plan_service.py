@@ -69,6 +69,7 @@ class FakeAdmin:
         self.inserted_applications = 0
         self.deletes: list[dict[str, str]] = []
         self.deleted_guides: list[dict[str, str]] = []
+        self.updates: list[tuple[str, dict[str, str], dict[str, Any]]] = []
 
     async def select_one(
         self, table: str, *, params: dict[str, str]
@@ -160,7 +161,10 @@ class FakeAdmin:
                 keep.append(row)
         self.tasks = keep
 
-    async def update(self, *_: Any, **__: Any) -> list[dict[str, Any]]:  # pragma: no cover
+    async def update(
+        self, table: str, *, params: dict[str, str], values: dict[str, Any]
+    ) -> list[dict[str, Any]]:
+        self.updates.append((table, params, values))
         return []
 
 
@@ -398,6 +402,60 @@ async def test_job_type_override_changes_the_templates() -> None:
     result = await service(admin).build(POSTING_ID, USER_ID, job_type="wajib_kuliah")
     keys = {task["template_key"] for task in result["tasks"]}
     assert {"surat_pengantar", "cek_ketentuan_kampus"} <= keys
+    assert any(
+        table == "postings" and values == {"job_type": "wajib_kuliah"}
+        for table, _params, values in admin.updates
+    )
+
+
+async def test_undated_existing_tasks_are_ordered_chronologically_not_alphabetically() -> None:
+    admin = FakeAdmin()
+    admin.applications[0]["deadline"] = None
+    # Simulate previously persisted rows with bad alphabetical sort_order
+    admin.tasks = [
+        {
+            "id": "1",
+            "application_id": str(APP_ID),
+            "user_id": str(USER_ID),
+            "title": "Kirim lamaran",
+            "description": None,
+            "due_date": None,
+            "status": "todo",
+            "source": "template",
+            "template_key": "kirim_lamaran",
+            "sort_order": 0,
+        },
+        {
+            "id": "2",
+            "application_id": str(APP_ID),
+            "user_id": str(USER_ID),
+            "title": "Rapikan CV",
+            "description": None,
+            "due_date": None,
+            "status": "todo",
+            "source": "template",
+            "template_key": "siapkan_cv",
+            "sort_order": 1,
+        },
+        {
+            "id": "3",
+            "application_id": str(APP_ID),
+            "user_id": str(USER_ID),
+            "title": "Cek ulang syarat lowongan",
+            "description": None,
+            "due_date": None,
+            "status": "todo",
+            "source": "template",
+            "template_key": "cek_syarat",
+            "sort_order": 2,
+        },
+    ]
+    result = await service(admin).build(POSTING_ID, USER_ID)
+    assert [t["template_key"] for t in result["tasks"]] == [
+        "cek_syarat",
+        "siapkan_cv",
+        "kirim_lamaran",
+    ]
 
 
 async def test_guide_extraction_is_applied_even_when_regenerate_is_false() -> None:

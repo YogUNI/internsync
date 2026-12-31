@@ -15,7 +15,7 @@ export function TaskItem({
   title: string;
   due: string;
   urgent?: boolean;
-  source: string;
+  source?: string | null;
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
 }) {
@@ -53,7 +53,9 @@ export function TaskItem({
               Mendesak
             </span>
           ) : null}
-          <span className="rounded-pill bg-cloud px-2 py-0.5">{source}</span>
+          {source ? (
+            <span className="rounded-pill bg-cloud px-2 py-0.5">{source}</span>
+          ) : null}
         </div>
       </div>
     </div>

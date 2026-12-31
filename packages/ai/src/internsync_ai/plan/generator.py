@@ -1,4 +1,4 @@
-"""Preparation-plan generator: templates + gaps + guide steps (docs/03 §6)."""
+"""Preparation-plan generator: templates + gaps + guide steps (docs/03 §6, docs/22 Step 3)."""
 
 from __future__ import annotations
 
@@ -43,6 +43,25 @@ def _from_template(
         sort_order=0,
         urgent=_is_urgent(due, today, urgent_within_days),
     )
+
+
+def _lead_time_index(
+    table: PlanTemplates,
+    job_type: str,
+    guide_steps: list[GuideStep] | None,
+) -> dict[str, int]:
+    """Map template_key -> lead_time_days so undated plans preserve workflow order."""
+    index: dict[str, int] = {}
+    for tpl in table.for_job_type(job_type):
+        if tpl.lead_time_days is not None:
+            index[tpl.key] = tpl.lead_time_days
+    for key, tpl in table.gap_actions.items():
+        if tpl.lead_time_days is not None:
+            index[key] = tpl.lead_time_days
+    for step in guide_steps or []:
+        if step.lead_time_days is not None:
+            index[f"guide:{step.key}"] = step.lead_time_days
+    return index
 
 
 def generate(
@@ -136,15 +155,23 @@ def generate(
     for key, task in kept.items():
         merged.setdefault(key, task)
 
-    ordered = sorted(
-        merged.values(),
-        key=lambda task: (
+    lead_times = _lead_time_index(table, posting.job_type, guide_steps)
+
+    def _sort_key(task: PlanTask) -> tuple[bool, bool, date, int, int, str]:
+        lead = lead_times.get(task.template_key or "")
+        # Larger lead_time_days runs earlier (e.g. cek_syarat 14 -> kirim_lamaran 1).
+        # Tasks without lead_time_days sort after known workflow steps.
+        lead_rank = -lead if lead is not None else 1_000_000
+        return (
             task.source != "user",
             task.due_date is None,
             task.due_date or date.max,
+            lead_rank,
+            task.sort_order,
             task.title,
-        ),
-    )
+        )
+
+    ordered = sorted(merged.values(), key=_sort_key)
     return [
         PlanTask(
             title=task.title,

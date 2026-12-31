@@ -48,13 +48,15 @@ const TASKS: PlanTask[] = [
 ];
 
 describe("PetaView (S4 Peta Persiapan)", () => {
-  it("renders Deep Navy header, countdown, progress, and hides Mendesak on done tasks", () => {
+  it("renders Deep Navy header, clickable stepper, reminder status, and hides Dari templat jargon", () => {
     render(
       <PetaView
         postingId="post-1"
+        extractionId="ext-77"
         title="PR Intern"
         company="PT Contoh Media Nusantara"
         deadline="2027-01-20"
+        remindersEnabled
         tasks={TASKS}
         today={TODAY}
         adding={false}
@@ -70,36 +72,50 @@ describe("PetaView (S4 Peta Persiapan)", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("PT Contoh Media Nusantara")).toBeInTheDocument();
     expect(
+      screen.getByRole("link", { name: /Lembar bedah/ }),
+    ).toHaveAttribute("href", "/hasil/ext-77");
+    expect(
+      screen.getByRole("link", { name: /Cek kelayakan/ }),
+    ).toHaveAttribute("href", "/kelayakan/post-1");
+    expect(
       screen.getByRole("link", { name: /Latihan wawancara untuk posisi ini/ }),
     ).toHaveAttribute("href", "/latihan?posting=post-1");
     expect(screen.getByText("H-26")).toBeInTheDocument();
     expect(screen.getByText("1 dari 3 selesai")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Pengingat email H-7, H-3, dan H-1 sebelum tenggat aktif/),
+    ).toBeInTheDocument();
 
-    // Mascot uses laptop while still in progress
+    // No "Dari templat" clutter on default template tasks
+    expect(screen.queryByText("Dari templat")).toBeNull();
+    expect(screen.getByText("Dari cek kelayakan")).toBeInTheDocument();
+    expect(screen.getByText("Dari panduan kampus")).toBeInTheDocument();
+
     expect(
       screen.getByTestId("peta-mascot").getAttribute("src"),
     ).toContain("laptop.webp");
 
-    // Completed task t-1 must NOT show Mendesak even though task.urgent=true
     const items = screen.getAllByTestId("plan-task");
     expect(items).toHaveLength(3);
     expect(within(items[0]).queryByText("Mendesak")).toBeNull();
-    // Unfinished urgent task t-3 DOES show Mendesak
     expect(within(items[2]).getByText("Mendesak")).toBeInTheDocument();
   });
 
-  it("swaps mascot to excited when 100% of tasks are done", () => {
+  it("swaps mascot to excited and shows 1-click stage button when 100% done", () => {
+    const onChangeAppStatus = vi.fn();
     render(
       <PetaView
         postingId="post-1"
         title="PR Intern"
         company={null}
         deadline="2027-01-20"
+        appStatus="preparing"
         tasks={TASKS.map((item) => ({ ...item, status: "done" }))}
         today={TODAY}
         adding={false}
         onToggle={vi.fn()}
         onChangeDue={vi.fn()}
+        onChangeAppStatus={onChangeAppStatus}
         onAddTask={vi.fn()}
         onOpenGuide={vi.fn()}
       />,
@@ -108,9 +124,16 @@ describe("PetaView (S4 Peta Persiapan)", () => {
     expect(
       screen.getByTestId("peta-mascot").getAttribute("src"),
     ).toContain("excited.webp");
+
+    const readyButtons = screen.getAllByRole("button", {
+      name: /Tandai Siap Melamar/,
+    });
+    expect(readyButtons.length).toBeGreaterThan(0);
+    fireEvent.click(readyButtons[0]);
+    expect(onChangeAppStatus).toHaveBeenCalledWith("ready");
   });
 
-  it("filters tasks and fires toggle, add task, and open guide callbacks", () => {
+  it("filters tasks with compact pills and fires toggle, add task, and open guide callbacks", () => {
     const onToggle = vi.fn();
     const onAddTask = vi.fn();
     const onOpenGuide = vi.fn();
@@ -134,7 +157,7 @@ describe("PetaView (S4 Peta Persiapan)", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Selesai/ }));
     expect(screen.getAllByTestId("plan-task")).toHaveLength(1);
 
-    fireEvent.click(screen.getByRole("button", { name: /^Belum selesai/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Belum/ }));
     expect(screen.getAllByTestId("plan-task")).toHaveLength(2);
 
     fireEvent.click(
@@ -156,16 +179,17 @@ describe("PetaView (S4 Peta Persiapan)", () => {
     expect(onOpenGuide).toHaveBeenCalledOnce();
   });
 
-  it("ignores stale urgent flag when due_date is far away and fires edit, delete, deadline, and jobType callbacks", () => {
+  it("requires confirmation before deleting a task or changing job type, and supports inline date chip", () => {
     const onEditTask = vi.fn();
     const onDeleteTask = vi.fn();
     const onUpdateDeadline = vi.fn();
     const onChangeJobType = vi.fn();
+    const onChangeDue = vi.fn();
 
     const staleTasks: PlanTask[] = [
       {
         ...TASKS[1],
-        urgent: true, // stale server flag even though due_date is 2027-01-08 (14 days from TODAY)
+        urgent: true,
       },
     ];
 
@@ -180,7 +204,7 @@ describe("PetaView (S4 Peta Persiapan)", () => {
         today={TODAY}
         adding={false}
         onToggle={vi.fn()}
-        onChangeDue={vi.fn()}
+        onChangeDue={onChangeDue}
         onEditTask={onEditTask}
         onDeleteTask={onDeleteTask}
         onUpdateDeadline={onUpdateDeadline}
@@ -191,6 +215,18 @@ describe("PetaView (S4 Peta Persiapan)", () => {
     );
 
     expect(screen.queryByText("Mendesak")).toBeNull();
+
+    // Click date chip to reveal inline date input
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Atur tanggal Susun portofolio tulisan (3 contoh)",
+      }),
+    );
+    fireEvent.change(
+      screen.getByLabelText("Tanggal Susun portofolio tulisan (3 contoh)"),
+      { target: { value: "2027-01-10" } },
+    );
+    expect(onChangeDue).toHaveBeenCalledWith(staleTasks[0], "2027-01-10");
 
     // Edit title inline
     fireEvent.click(
@@ -207,11 +243,16 @@ describe("PetaView (S4 Peta Persiapan)", () => {
       "Susun portofolio PDF (5 contoh)",
     );
 
-    // Delete task
+    // Delete task opens confirmation dialog first
     fireEvent.click(
       screen.getByRole("button", {
         name: "Hapus tugas Susun portofolio tulisan (3 contoh)",
       }),
+    );
+    expect(onDeleteTask).not.toHaveBeenCalled();
+    const deleteDialog = screen.getByTestId("delete-task-dialog");
+    fireEvent.click(
+      within(deleteDialog).getByRole("button", { name: "Ya, hapus tugas" }),
     );
     expect(onDeleteTask).toHaveBeenCalledWith(staleTasks[0]);
 
@@ -222,14 +263,19 @@ describe("PetaView (S4 Peta Persiapan)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
     expect(onUpdateDeadline).toHaveBeenCalledWith("2027-02-01");
 
-    // Change job type
+    // Change job type opens confirmation dialog first
     fireEvent.change(screen.getByLabelText("Jalur magang"), {
       target: { value: "wajib_kuliah" },
     });
+    expect(onChangeJobType).not.toHaveBeenCalled();
+    const jobDialog = screen.getByTestId("change-jobtype-dialog");
+    fireEvent.click(
+      within(jobDialog).getByRole("button", { name: "Ya, ganti jalur" }),
+    );
     expect(onChangeJobType).toHaveBeenCalledWith("wajib_kuliah");
   });
 
-  it("supports .ics calendar export button and personal application notes card", () => {
+  it("supports Simpan ke Kalender button (no .ics jargon) and personal application notes", () => {
     const onExportIcs = vi.fn();
     const onSaveNotes = vi.fn();
 
@@ -253,7 +299,7 @@ describe("PetaView (S4 Peta Persiapan)", () => {
     );
 
     const exportButton = screen.getByRole("button", {
-      name: /Tambahkan ke Kalender \(\.ics\)/,
+      name: /Simpan ke Kalender/,
     });
     expect(exportButton).toBeEnabled();
     fireEvent.click(exportButton);
@@ -263,12 +309,10 @@ describe("PetaView (S4 Peta Persiapan)", () => {
       name: "Simpan catatan",
     });
     expect(saveNotesButton).toBeDisabled();
-    expect(screen.getByText("Tersimpan")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Catatan pribadi lamaran"), {
       target: { value: "Portal: karir.contoh.co.id | HR: Bu Dina" },
     });
-    expect(screen.getByText("Belum disimpan")).toBeInTheDocument();
     expect(saveNotesButton).toBeEnabled();
     fireEvent.click(saveNotesButton);
     expect(onSaveNotes).toHaveBeenCalledWith(
@@ -276,29 +320,34 @@ describe("PetaView (S4 Peta Persiapan)", () => {
     );
   });
 
-  it("disables .ics export when no deadline and no unfinished dated tasks exist", () => {
+  it("shows compact inline deadline setter banner when deadline and dated tasks are missing", () => {
+    const onUpdateDeadline = vi.fn();
     render(
       <PetaView
         postingId="post-1"
         title="PR Intern"
         company={null}
         deadline={null}
-        tasks={[{ ...TASKS[0], status: "done" }]}
+        tasks={[{ ...TASKS[0], due_date: null, status: "todo" }]}
         today={TODAY}
         adding={false}
         onToggle={vi.fn()}
         onChangeDue={vi.fn()}
+        onUpdateDeadline={onUpdateDeadline}
         onAddTask={vi.fn()}
         onOpenGuide={vi.fn()}
         onExportIcs={vi.fn()}
       />,
     );
 
-    expect(
-      screen.getByRole("button", { name: /Tambahkan ke Kalender \(\.ics\)/ }),
-    ).toBeDisabled();
-    expect(
-      screen.getByText(/Isi tenggat atau tanggal tugas dulu/i),
-    ).toBeInTheDocument();
+    const banner = screen.getByTestId("inline-deadline-banner");
+    expect(banner).toBeInTheDocument();
+    fireEvent.change(within(banner).getByLabelText("Atur tenggat lamaran"), {
+      target: { value: "2027-03-15" },
+    });
+    fireEvent.click(
+      within(banner).getByRole("button", { name: "Simpan tenggat" }),
+    );
+    expect(onUpdateDeadline).toHaveBeenCalledWith("2027-03-15");
   });
 });

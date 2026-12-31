@@ -69,6 +69,22 @@ export function sourceLabel(source: string): string {
   return SOURCE_LABEL[source] ?? source;
 }
 
+/** Student-friendly badge: hides internal "Dari templat" clutter on default tasks. */
+export function visibleSourceBadge(source: string): string | null {
+  switch (source) {
+    case "template":
+      return null;
+    case "gap":
+      return "Dari cek kelayakan";
+    case "guide":
+      return "Dari panduan kampus";
+    case "user":
+      return "Tugas pribadimu";
+    default:
+      return null;
+  }
+}
+
 function labelFor(date: Date, tasks: PlanTask[]): string {
   const sameDay = tasks.filter((task) => {
     const due = parseISODate(task.due_date ?? null);

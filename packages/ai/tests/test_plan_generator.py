@@ -51,9 +51,9 @@ def test_due_date_is_deadline_minus_lead_time() -> None:
     assert cv.title == "Susun CV"
 
 
-def test_no_deadline_means_no_due_date() -> None:
+def test_no_deadline_means_no_due_date_but_preserves_logical_workflow_order() -> None:
     plan = generate(
-        posting=PlanPosting(deadline=None),
+        posting=PlanPosting(deadline=None, job_type="tidak_jelas"),
         eligibility=None,
         templates=load_templates(),
         today=TODAY,
@@ -61,6 +61,14 @@ def test_no_deadline_means_no_due_date() -> None:
     assert plan
     assert all(task.due_date is None for task in plan)
     assert all(task.urgent is False for task in plan)
+    # Even without a deadline, "Kirim lamaran" must stay last, never #2 alphabetically.
+    assert [task.template_key for task in plan] == [
+        "cek_syarat",
+        "perbarui_profil",
+        "siapkan_cv",
+        "surat_lamaran",
+        "kirim_lamaran",
+    ]
 
 
 def test_common_tasks_always_present_and_ordered_by_due_date() -> None:

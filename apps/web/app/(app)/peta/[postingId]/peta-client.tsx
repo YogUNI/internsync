@@ -25,6 +25,11 @@ import {
   type PlanTask,
 } from "@/lib/api/client";
 import { problemMessage } from "@/lib/api/problem";
+import {
+  canMove,
+  statusLabel,
+  type ApplicationStatus,
+} from "@/lib/applications/status";
 import { useAccessToken } from "@/lib/auth/use-access-token";
 import { downloadPlanIcs } from "@/lib/plan/ics";
 import { isUrgent } from "@/lib/plan/view";
@@ -46,7 +51,17 @@ export function PetaClient({ postingId }: { postingId: string }) {
     company: string | null;
     deadline: string | null;
     jobType: string;
-  }>({ title: null, company: null, deadline: null, jobType: "tidak_jelas" });
+    extractionId: string | null;
+  }>({
+    title: null,
+    company: null,
+    deadline: null,
+    jobType: "tidak_jelas",
+    extractionId: null,
+  });
+  const [appStatus, setAppStatus] = useState<ApplicationStatus>("preparing");
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [remindersEnabled, setRemindersEnabled] = useState<boolean | null>(null);
   const [adding, setAdding] = useState(false);
   const [updatingSettings, setUpdatingSettings] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -68,7 +83,8 @@ export function PetaClient({ postingId }: { postingId: string }) {
     queryFn: ({ signal }) => buildPlan(postingId, {}, token as string, signal),
     enabled: ready && Boolean(token),
     retry: false,
-    staleTime: 0,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
   });
 
   useEffect(() => {
@@ -77,7 +93,7 @@ export function PetaClient({ postingId }: { postingId: string }) {
     const supabase = createClient();
     void supabase
       .from("postings")
-      .select("title, company, deadline, job_type")
+      .select("title, company, deadline, job_type, extraction_id")
       .eq("id", postingId)
       .maybeSingle()
       .then(({ data }) => {
@@ -87,9 +103,24 @@ export function PetaClient({ postingId }: { postingId: string }) {
             company: data.company ?? null,
             deadline: data.deadline ?? null,
             jobType: data.job_type ?? "tidak_jelas",
+            extractionId: data.extraction_id ?? null,
           });
         }
       });
+
+    void supabase
+      .from("consents")
+      .select("granted")
+      .eq("purpose", "reminders")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!cancelled) {
+          setRemindersEnabled(Boolean(data?.granted));
+        }
+      });
+
     return () => {
       cancelled = true;
     };
@@ -105,12 +136,15 @@ export function PetaClient({ postingId }: { postingId: string }) {
     const supabase = createClient();
     void supabase
       .from("applications")
-      .select("notes")
+      .select("notes, status")
       .eq("id", plan.application_id)
       .maybeSingle()
       .then(({ data }) => {
-        if (!cancelled) {
-          setNotes(data?.notes ?? "");
+        if (!cancelled && data) {
+          setNotes(data.notes ?? "");
+          if (data.status) {
+            setAppStatus(data.status as ApplicationStatus);
+          }
         }
       });
     return () => {
@@ -164,6 +198,40 @@ export function PetaClient({ postingId }: { postingId: string }) {
       void query.refetch();
     },
   });
+
+  async function changeApplicationStatus(
+    targetStatus: ApplicationStatus,
+    isUndo = false,
+  ) {
+    if (!plan || updatingStatus) return;
+    const fromStatus = appStatus;
+    if (!canMove(fromStatus, targetStatus)) return;
+    setUpdatingStatus(true);
+    setAppStatus(targetStatus);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("applications")
+        .update({ status: targetStatus })
+        .eq("id", plan.application_id);
+      if (error) throw error;
+      void queryClient.invalidateQueries({ queryKey: ["applications"] });
+      const canUndo = !isUndo && canMove(targetStatus, fromStatus);
+      show(`Status lamaran diperbarui ke ${statusLabel(targetStatus)}.`, {
+        action: canUndo
+          ? {
+              label: "Urungkan",
+              onClick: () => void changeApplicationStatus(fromStatus, true),
+            }
+          : undefined,
+      });
+    } catch {
+      setAppStatus(fromStatus);
+      show("Status lamaran belum berubah. Coba lagi, ya.");
+    } finally {
+      setUpdatingStatus(false);
+    }
+  }
 
   async function addTask(titleText: string, dueDate: string) {
     if (!titleText || !plan) return;
@@ -232,6 +300,7 @@ export function PetaClient({ postingId }: { postingId: string }) {
         return { ...next, urgent: isUrgent(next, today) };
       }),
     );
+    show(value ? "Tanggal tugas diperbarui." : "Tanggal tugas dikosongkan.");
   }
 
   async function editTask(task: PlanTask, nextTitle: string) {
@@ -263,7 +332,7 @@ export function PetaClient({ postingId }: { postingId: string }) {
     }
     setTasks((current) => current.filter((item) => item.id !== task.id));
     void queryClient.invalidateQueries({ queryKey: ["applications"] });
-    show("Tugas dihapus.");
+    show(`Tugas “${task.title}” dihapus.`);
   }
 
   async function updateDeadline(nextDeadline: string) {
@@ -308,7 +377,7 @@ export function PetaClient({ postingId }: { postingId: string }) {
       setPostingMeta((current) => ({ ...current, jobType: nextJobType }));
       queryClient.setQueryData<Plan>(["plan", postingId, token], rebuilt);
       void queryClient.invalidateQueries({ queryKey: ["applications"] });
-      show("Jalur magang diperbarui.");
+      show("Jalur magang dan daftar tugas bawaan diperbarui.");
     } catch (error) {
       show(problemMessage(error));
     } finally {
@@ -349,11 +418,11 @@ export function PetaClient({ postingId }: { postingId: string }) {
       tasks,
     });
     if (!exported) {
-      show("Belum ada tenggat atau tugas bertanggal untuk diekspor.");
+      show("Belum ada tenggat atau tugas bertanggal untuk disimpan ke kalender.");
       return;
     }
     show(
-      `Kalender diunduh (${exported.eventCount} agenda). Buka berkas .ics untuk masuk ke kalendermu.`,
+      `Jadwal kalender diunduh (${exported.eventCount} agenda). Buka berkasnya untuk memasukkan ke kalender HP atau laptopmu.`,
     );
   }
 
@@ -379,12 +448,12 @@ export function PetaClient({ postingId }: { postingId: string }) {
         if (extracted.length > MAX_GUIDE_CHARS) {
           setGuideText(extracted.slice(0, MAX_GUIDE_CHARS));
           setPdfNotice(
-            `PDF "${file.name}" terbaca lokal. Teks dipotong ke ${MAX_GUIDE_CHARS.toLocaleString("id-ID")} karakter pertama; cek atau sunting sebelum tekan Baca panduan.`,
+            `PDF "${file.name}" terbaca di perangkatmu. Teks diringkas ke ${MAX_GUIDE_CHARS.toLocaleString("id-ID")} karakter pertama; cek lalu tekan Baca panduan.`,
           );
         } else {
           setGuideText(extracted);
           setPdfNotice(
-            `PDF "${file.name}" terbaca lokal di browser (${extracted.length.toLocaleString("id-ID")} karakter). Cek teks di bawah lalu tekan Baca panduan.`,
+            `PDF "${file.name}" terbaca di perangkatmu (${extracted.length.toLocaleString("id-ID")} karakter). Cek teks di bawah lalu tekan Baca panduan.`,
           );
         }
       } catch (error) {
@@ -486,7 +555,7 @@ export function PetaClient({ postingId }: { postingId: string }) {
         title="Belum bisa membuka peta"
         description={problemMessage(query.error)}
         action={
-          <Button type="button" variant="outline" onClick={() => query.refetch()}>
+          <Button type="button" variant="outline" onClick={() => void query.refetch()}>
             Coba lagi
           </Button>
         }
@@ -500,10 +569,14 @@ export function PetaClient({ postingId }: { postingId: string }) {
     <>
       <PetaView
         postingId={postingId}
+        extractionId={postingMeta.extractionId}
         title={postingMeta.title}
         company={postingMeta.company}
         deadline={plan.deadline ?? postingMeta.deadline ?? null}
         jobType={postingMeta.jobType}
+        appStatus={appStatus}
+        updatingStatus={updatingStatus}
+        remindersEnabled={remindersEnabled}
         tasks={tasks}
         today={today}
         adding={adding}
@@ -516,6 +589,7 @@ export function PetaClient({ postingId }: { postingId: string }) {
         onDeleteTask={(task) => void deleteTask(task)}
         onUpdateDeadline={(nextDeadline) => void updateDeadline(nextDeadline)}
         onChangeJobType={(nextJobType) => void changeJobType(nextJobType)}
+        onChangeAppStatus={(nextStatus) => void changeApplicationStatus(nextStatus)}
         onAddTask={(titleText, dueDate) => void addTask(titleText, dueDate)}
         onOpenGuide={() => {
           setGuideError(null);
@@ -531,9 +605,9 @@ export function PetaClient({ postingId }: { postingId: string }) {
           <DialogHeader>
             <DialogTitle>Panduan magang kampus</DialogTitle>
             <DialogDescription>
-              Unggah PDF panduan (dibaca 100% lokal di browsermu) atau tempel
-              teksnya langsung. Teks panduan tidak disimpan; hanya langkah yang
-              kamu pilih yang masuk sebagai tugas.
+              Unggah PDF panduan (diproses langsung di perangkatmu tanpa
+              diunggah ke server) atau tempel teksnya langsung. Hanya langkah
+              yang kamu pilih yang masuk sebagai tugas.
             </DialogDescription>
           </DialogHeader>
 
@@ -543,10 +617,10 @@ export function PetaClient({ postingId }: { postingId: string }) {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-head text-sm font-semibold text-navy">
-                      Baca dari berkas PDF (lokal di browser)
+                      Baca dari berkas PDF (di perangkatmu)
                     </p>
                     <p className="font-body text-xs text-ink-muted">
-                      Maks 10 MB, 25 halaman pertama. File PDF tidak diunggah ke
+                      Maks 10 MB, 25 halaman pertama. File PDF tidak dikirim ke
                       server.
                     </p>
                   </div>
@@ -561,27 +635,29 @@ export function PetaClient({ postingId }: { postingId: string }) {
                     />
                     <label
                       htmlFor="guide-pdf-upload"
-                      className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill border border-line-strong bg-white px-4 font-body text-xs font-semibold text-navy transition-colors hover:border-action hover:text-action peer-focus-visible:ring-2 peer-focus-visible:ring-action peer-focus-visible:ring-offset-2 peer-disabled:pointer-events-none peer-disabled:opacity-50"
+                      className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-pill border border-line-strong bg-white px-4 font-body text-xs font-semibold text-navy transition-colors hover:border-action hover:text-action peer-focus-visible:shadow-focus peer-disabled:cursor-not-allowed peer-disabled:opacity-60"
                     >
                       {readingPdf ? (
-                        <Loader2
-                          className="size-4 animate-spin text-action"
-                          aria-hidden="true"
-                        />
+                        <>
+                          <Loader2
+                            className="size-3.5 animate-spin"
+                            aria-hidden="true"
+                          />
+                          Membaca PDF…
+                        </>
                       ) : (
-                        <FileUp
-                          className="size-4 text-action"
-                          aria-hidden="true"
-                        />
+                        <>
+                          <FileUp className="size-3.5" aria-hidden="true" />
+                          Pilih PDF panduan
+                        </>
                       )}
-                      {readingPdf ? "Membaca PDF…" : "Pilih PDF panduan"}
                     </label>
                   </div>
                 </div>
                 {pdfNotice ? (
                   <p
                     role="status"
-                    className="rounded-xl bg-ok-bg px-3 py-2 font-body text-xs text-ok"
+                    className="rounded-xl border border-ok/30 bg-ok-bg px-3 py-2 font-body text-xs text-ok"
                   >
                     {pdfNotice}
                   </p>
@@ -589,24 +665,33 @@ export function PetaClient({ postingId }: { postingId: string }) {
               </div>
 
               <PasteBox
+                label="Teks panduan magang"
                 value={guideText}
                 onChange={setGuideText}
+                placeholder="Tempel alur pengajuan surat pengantar, syarat SKS, atau langkah pendaftaran dari panduan kampusmu…"
                 maxLength={MAX_GUIDE_CHARS}
-                placeholder="Atau tempel teks panduan magang kampusmu di sini…"
-                label="Teks panduan"
-                id="guide-paste"
               />
               {guideError ? (
-                <p role="alert" className="font-body text-sm text-danger">
+                <p
+                  role="alert"
+                  className="rounded-xl border border-danger/30 bg-danger-bg px-3 py-2 font-body text-xs text-danger"
+                >
                   {guideError}
                 </p>
               ) : null}
-              <DialogFooter>
+              <DialogFooter className="gap-2">
                 <Button
                   type="button"
+                  variant="outline"
+                  onClick={() => setGuideOpen(false)}
+                >
+                  Batal
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={!guideText.trim() || readingGuide || readingPdf}
                   onClick={() => void readGuide()}
-                  disabled={readingGuide || readingPdf || !guideText.trim()}
-                  className="rounded-pill"
                 >
                   {readingGuide ? "Membaca panduan…" : "Baca panduan"}
                 </Button>
@@ -614,47 +699,54 @@ export function PetaClient({ postingId }: { postingId: string }) {
             </>
           ) : (
             <>
-              <p className="font-body text-sm text-ink">
-                Pilih langkah yang mau masuk ke peta:
+              <p className="font-body text-xs text-ink-muted">
+                Centang langkah dari panduan kampus yang ingin kamu masukkan ke
+                daftar tugas persiapan:
               </p>
               <ul className="flex flex-col gap-2">
-                {guideSteps.map((step, index) => (
-                  <li key={index}>
-                    <label
-                      htmlFor={`guide-step-${index}`}
-                      className="flex min-h-11 cursor-pointer items-start gap-3 rounded-sm border border-line bg-cloud/40 px-3 py-2.5 transition-colors hover:bg-cloud"
-                    >
-                      <input
-                        id={`guide-step-${index}`}
-                        type="checkbox"
-                        className="mt-1 size-4 shrink-0"
-                        checked={chosen.includes(index)}
-                        onChange={(event) =>
-                          setChosen((current) =>
-                            event.target.checked
-                              ? [...current, index]
-                              : current.filter((item) => item !== index),
-                          )
-                        }
-                      />
-                      <span className="font-body text-sm text-ink">
-                        {step.title}
-                        {step.description ? (
-                          <span className="block text-xs text-ink-muted">
-                            {step.description}
-                          </span>
-                        ) : null}
-                      </span>
-                    </label>
-                  </li>
-                ))}
+                {guideSteps.map((step, index) => {
+                  const selected = chosen.includes(index);
+                  return (
+                    <li key={`${step.title}-${index}`}>
+                      <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-line bg-white p-3 transition-colors hover:border-line-strong">
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          onChange={(event) => {
+                            if (event.target.checked) {
+                              setChosen((current) => [...current, index]);
+                            } else {
+                              setChosen((current) =>
+                                current.filter((item) => item !== index),
+                              );
+                            }
+                          }}
+                          className="mt-1 size-4 shrink-0 accent-action"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="font-body text-sm font-medium text-navy">
+                            {step.title}
+                          </p>
+                          {step.description ? (
+                            <p className="mt-0.5 font-body text-xs text-ink-muted">
+                              {step.description}
+                            </p>
+                          ) : null}
+                        </div>
+                      </label>
+                    </li>
+                  );
+                })}
               </ul>
               {guideError ? (
-                <p role="alert" className="font-body text-sm text-danger">
+                <p
+                  role="alert"
+                  className="rounded-xl border border-danger/30 bg-danger-bg px-3 py-2 font-body text-xs text-danger"
+                >
                   {guideError}
                 </p>
               ) : null}
-              <DialogFooter>
+              <DialogFooter className="gap-2">
                 <Button
                   type="button"
                   variant="outline"
@@ -663,14 +755,17 @@ export function PetaClient({ postingId }: { postingId: string }) {
                     setGuideId(null);
                   }}
                 >
-                  Tempel ulang
+                  Kembali
                 </Button>
                 <Button
                   type="button"
-                  onClick={() => applyGuide.mutate()}
+                  variant="primary"
                   disabled={chosen.length === 0 || applyGuide.isPending}
+                  onClick={() => applyGuide.mutate()}
                 >
-                  {applyGuide.isPending ? "Menambahkan…" : "Tambahkan ke peta"}
+                  {applyGuide.isPending
+                    ? "Menambahkan…"
+                    : `Tambahkan ${chosen.length} langkah`}
                 </Button>
               </DialogFooter>
             </>
