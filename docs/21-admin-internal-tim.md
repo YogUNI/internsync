@@ -397,10 +397,10 @@ Desktop (1440px):
   - DoD: `/v1/admin/overview` mengembalikan KPI nyata, `runtime_health`, `funnel`, `eligibility_distribution`, `portfolio_adoption`; unit test membuktikan `401` (tanpa token), `403` (mahasiswa biasa & guest), `200` (admin), dan **0 field PII / secret**.
 
 ### Step 2 — API Kurator Lowongan, Telemetri AI, Umpan Balik & Operasi
-- [ ] **Substep 2A — CRUD `/v1/admin/opportunities` + `draft-from-text` + `archive-expired`:**
+- [x] **Substep 2A — CRUD `/v1/admin/opportunities` + `draft-from-text` + `archive-expired`:**
   - File target: `apps/api/app/admin_service.py`, `apps/api/app/routers/admin.py`, `apps/api/tests/test_admin_api.py`.
   - DoD: Validasi Pydantic 100% sesuai `CHECK` constraint DB, slug unik, SSRF-safe `draft-from-text` memakai `ExtractionService` tanpa membuat baris `postings`, mutasi tercatat di `audit_logs`, seluruh test lulus.
-- [ ] **Substep 2B — Endpoints `/v1/admin/ai-telemetry`, `/v1/admin/feedback`, & `/v1/admin/operations`:**
+- [x] **Substep 2B — Endpoints `/v1/admin/ai-telemetry`, `/v1/admin/feedback`, & `/v1/admin/operations`:**
   - File target: `apps/api/app/admin_service.py`, `apps/api/app/routers/admin.py`, `apps/api/tests/test_admin_api.py`.
   - DoD: Tren 14 hari lengkap tanpa tanggal bolong, `p95` latensi, peta koreksi 17 bidang, loader aman `eval/reports/*.json`, redaksi PII `feedback.note` & `reminders.error`, `purge-cache`, lulus `ruff`, `mypy`, `pytest` + Zero-PII recursive leak scanner di semua endpoint.
 
@@ -437,8 +437,8 @@ Desktop (1440px):
 | Blueprint Lengkap & ADR 0019 | Selesai | 2026-12-31 | Audit skema SQL, `db.py`, `deps.py`, `llm_spent_today_usd()`, & `eval/reports/*.json`; menyusun `docs/21-admin-internal-tim.md` lintas 5 lapisan + `docs/adr/0019-panel-admin-internal-tim-zero-pii.md` |
 | 1A — SQL RPC, `is_admin` & CLI | Selesai | 2026-12-31 | Migrasi `20261231150000_admin_zero_pii_metrics.sql` (3 RPC `SECURITY DEFINER` `service_role`-only, diterapkan & diverifikasi langsung di Supabase DB), `Principal.is_admin` & `require_admin_user` di `deps.py`, GoTrue Admin helper di `db.py`, & CLI `apps/api/scripts/set_admin_role.py` (`--grant`/`--revoke`/`--list`) |
 | 1B — `/v1/admin/overview` & Zero-PII | Selesai | 2026-12-31 | `AdminService` + `GET /v1/admin/overview` terpasang di `main.py` & `routers/__init__.py`, plus `test_admin_api.py` (uji `401`, `403` termasuk spoof `user_metadata`, `200`, & pemindai rekursif Zero-PII/Zero-Secret); `ruff`, `mypy`, & full `apps/api` pytest lulus |
-| 2A — `/v1/admin/opportunities` + Draft | Belum | — | — |
-| 2B — AI Telemetry, Feedback & Ops | Belum | — | — |
+| 2A — `/v1/admin/opportunities` + Draft | Selesai | 2026-12-31 | Skema Pydantic ketat `schemas/admin.py` (cek URL/GPA/semester/domain), CRUD lengkap + `archive-expired` + stateless `draft-from-text` (wiring `ExtractionService` `save=False` + inferensi domain) & pencatatan otomatis `audit_logs` |
+| 2B — AI Telemetry, Feedback & Ops | Selesai | 2026-12-31 | `GET /v1/admin/ai-telemetry` (SQL RPC + loader `eval/reports/*.json`), `GET /v1/admin/feedback` (`redact_pii` pada `note`), `GET /v1/admin/operations` (`redact_pii` pada `reminders.error` + 50 `audit_logs`), & `POST /v1/admin/operations/purge-cache`; `ruff=0`, `mypy` (47 file)=0, `test_admin_api.py` 10/10 & full `apps/api` `213 passed` + Zero-PII scanner lulus |
 | 3A — Guard, `AdminShell` & API Web | Belum | — | — |
 | 3B — Halaman `/admin` Ikhtisar & SVG | Belum | — | — |
 | 3C — Halaman `/admin/lowongan` | Belum | — | — |

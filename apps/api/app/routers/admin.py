@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 
 from app.admin_service import AdminService
 from app.deps import AdminUser
 from app.errors import ProblemError
 from app.ratelimit import limiter
+from app.schemas.admin import (
+    OpportunityCreateRequest,
+    OpportunityDraftRequest,
+    OpportunityUpdateRequest,
+)
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -31,3 +37,124 @@ def _service(request: Request) -> AdminService:
 async def admin_overview(request: Request, _admin: AdminUser) -> dict[str, Any]:
     """Aggregated Zero-PII KPIs, runtime health, activity funnel & adoption metrics."""
     return await _service(request).overview()
+
+
+@router.get("/opportunities")
+@limiter.limit("120/minute")
+async def admin_list_opportunities(
+    request: Request,
+    _admin: AdminUser,
+    status: str = Query(default="all", pattern="^(all|active|expired|archived)$"),
+    domain: str | None = Query(default=None),
+    work_mode: str | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=120),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> dict[str, Any]:
+    return await _service(request).list_opportunities(
+        status=status,
+        domain=domain,
+        work_mode=work_mode,
+        q=q,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.post("/opportunities", status_code=201)
+@limiter.limit("60/minute")
+async def admin_create_opportunity(
+    request: Request,
+    payload: OpportunityCreateRequest,
+    admin: AdminUser,
+) -> dict[str, Any]:
+    return await _service(request).create_opportunity(payload, actor_id=admin.user_id)
+
+
+@router.post("/opportunities/draft-from-text")
+@limiter.limit("30/hour")
+async def admin_draft_opportunity_from_text(
+    request: Request,
+    payload: OpportunityDraftRequest,
+    _admin: AdminUser,
+) -> dict[str, Any]:
+    """Stateless extraction helper to prefill curated opportunity form."""
+    return await _service(request).draft_opportunity_from_text(payload)
+
+
+@router.post("/opportunities/archive-expired")
+@limiter.limit("30/minute")
+async def admin_archive_expired_opportunities(
+    request: Request,
+    admin: AdminUser,
+) -> dict[str, Any]:
+    return await _service(request).archive_expired_opportunities(
+        actor_id=admin.user_id
+    )
+
+
+@router.patch("/opportunities/{opportunity_id}")
+@limiter.limit("60/minute")
+async def admin_update_opportunity(
+    request: Request,
+    opportunity_id: uuid.UUID,
+    payload: OpportunityUpdateRequest,
+    admin: AdminUser,
+) -> dict[str, Any]:
+    return await _service(request).update_opportunity(
+        opportunity_id, payload, actor_id=admin.user_id
+    )
+
+
+@router.delete("/opportunities/{opportunity_id}")
+@limiter.limit("30/minute")
+async def admin_delete_opportunity(
+    request: Request,
+    opportunity_id: uuid.UUID,
+    admin: AdminUser,
+) -> dict[str, Any]:
+    return await _service(request).delete_opportunity(
+        opportunity_id, actor_id=admin.user_id
+    )
+
+
+@router.get("/ai-telemetry")
+@limiter.limit("120/minute")
+async def admin_ai_telemetry(
+    request: Request,
+    _admin: AdminUser,
+    days: int = Query(default=14, ge=1, le=90),
+) -> dict[str, Any]:
+    return await _service(request).ai_telemetry(days=days)
+
+
+@router.get("/feedback")
+@limiter.limit("120/minute")
+async def admin_list_feedback(
+    request: Request,
+    _admin: AdminUser,
+    target_type: str = Query(
+        default="all", pattern="^(all|assistant|extraction|eligibility|practice)$"
+    ),
+    helpful: str = Query(default="all", pattern="^(all|true|false)$"),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> dict[str, Any]:
+    return await _service(request).list_feedback(
+        target_type=target_type,
+        helpful=helpful,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get("/operations")
+@limiter.limit("120/minute")
+async def admin_operations(request: Request, _admin: AdminUser) -> dict[str, Any]:
+    return await _service(request).operations()
+
+
+@router.post("/operations/purge-cache")
+@limiter.limit("30/minute")
+async def admin_purge_cache(request: Request, admin: AdminUser) -> dict[str, Any]:
+    return await _service(request).purge_expired_cache(actor_id=admin.user_id)

@@ -87,6 +87,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         ner_model=ner,
         assistant_router=assistant_router,
         llm_client=client,
+        extraction_service=app.state.extraction_service,
     )
     app.state.admin = admin
     app.state.idempotency_store = IdempotencyStore()

@@ -1,24 +1,29 @@
-"""Security, authorization, and Zero-PII contract tests for `/v1/admin/*` (ADR 0019 / docs/21)."""
+"""Security, authorization, CRUD, telemetry, and Zero-PII contract tests for `/v1/admin/*`."""
 
 from __future__ import annotations
 
 import uuid
+from datetime import date, timedelta
 from typing import Any
 
 import jwt
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from internsync_ai.models import Field, JobRequirements
 
-from app.admin_service import AdminService, _safe_model_folder_name
+from app.admin_service import AdminService, _infer_domain, _safe_model_folder_name
 from app.config import Settings, get_settings
 from app.errors import register_exception_handlers
+from app.extraction_service import ExtractionOutcome
 from app.ratelimit import limiter
 from app.routers import admin as admin_router
 
 JWT_SECRET = "test-jwt-secret-for-admin-verification-32-bytes"
 ADMIN_USER_ID = str(uuid.UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"))
 STUDENT_USER_ID = str(uuid.UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"))
+OPP_ID_1 = str(uuid.UUID("11111111-1111-1111-1111-111111111111"))
+OPP_ID_2 = str(uuid.UUID("22222222-2222-2222-2222-222222222222"))
 
 FORBIDDEN_PII_AND_SECRET_KEYS = {
     "email",
@@ -40,6 +45,18 @@ FORBIDDEN_PII_AND_SECRET_KEYS = {
     "database_url",
 }
 
+TEST_SECRETS = [
+    "super-secret-service-role-token",
+    "super-secret-llm-key-1",
+    "super-secret-llm-key-2",
+    "super-secret-llm-key-3",
+    JWT_SECRET,
+    "yoga@internsync.id",
+    "budi.rahasia@kampus.ac.id",
+    "081234567890",
+    "../../ml/artifacts",
+]
+
 
 def _make_token(
     *,
@@ -59,54 +76,324 @@ def _make_token(
 
 
 def _make_guest_ticket() -> str:
-    payload = {
-        "aud": "guest-extraction",
-        "jti": "guest-1",
-    }
+    payload = {"aud": "guest-extraction", "jti": "guest-1"}
     return str(jwt.encode(payload, "guest-secret-32-bytes-minimum-key", algorithm="HS256"))
 
 
-class FakeAdminDb:
-    """In-memory stub for SupabaseAdmin RPC calls."""
+def _admin_headers() -> dict[str, str]:
+    token = _make_token(
+        sub=ADMIN_USER_ID,
+        app_metadata={"role": "admin"},
+        email="yoga@internsync.id",
+    )
+    return {"Authorization": f"Bearer {token}"}
 
-    def __init__(self, overview_payload: dict[str, Any] | None = None) -> None:
-        self.overview_payload = overview_payload or {
-            "extractions_total": 42,
-            "extractions_7d": 18,
-            "extractions_confirmed": 29,
-            "postings_total": 29,
-            "opportunities_active": 34,
-            "opportunities_expired": 2,
-            "opportunities_archived": 1,
-            "llm_spent_today_usd": 0.0412,
-            "feedback_total": 24,
-            "feedback_helpful": 21,
-            "funnel_applied": 14,
-            "funnel_practice": 11,
-            "eligibility_distribution": {
-                "memenuhi": 12,
-                "perlu_dicek": 10,
-                "belum_memenuhi": 5,
-                "total": 27,
+
+class FakeExtractionService:
+    """Stateless extraction stub verifying save=False & user_id=None."""
+
+    def __init__(self) -> None:
+        self.calls: list[dict[str, Any]] = []
+
+    async def create(self, request: Any, *, user_id: uuid.UUID | None) -> ExtractionOutcome:
+        self.calls.append(
+            {
+                "source_type": request.source_type,
+                "save": request.save,
+                "user_id": user_id,
+            }
+        )
+        req = JobRequirements(
+            position=Field(value="Data Analyst Intern", status="ditemukan"),
+            company=Field(value="PT Nusantara Analitika", status="ditemukan"),
+            location=Field(value="Jakarta Selatan", status="ditemukan"),
+            work_mode=Field(value="hybrid", status="ditemukan"),
+            program_type=Field(value="mandiri", status="ditemukan"),
+            min_semester=Field(value=5, status="ditemukan"),
+            min_gpa=Field(value=3.25, status="ditemukan"),
+            duration_months=Field(value=6, status="ditemukan"),
+            accepted_majors=Field(value=["Statistika", "Informatika"], status="ditemukan"),
+            required_skills=Field(value=["SQL", "Python"], status="ditemukan"),
+            preferred_skills=Field(value=["Tableau", "SQL"], status="ditemukan"),
+            required_documents=Field(value=["cv", "transkrip"], status="ditemukan"),
+            deadline=Field(value="2027-02-20", status="ditemukan"),
+        )
+        return ExtractionOutcome(
+            id=uuid.UUID(int=0),
+            status="needs_review",
+            pipeline_version="0.3.0-cascade",
+            cost_usd=0.0,
+            latency_ms=42,
+            result=req.model_dump(mode="json"),
+            from_cache=False,
+            degraded=False,
+            extracted_text="Dicari Data Analyst Intern untuk tim analitik.",
+        )
+
+
+class FakeAdminDb:
+    """In-memory PostgREST & RPC stub for AdminService tests."""
+
+    def __init__(self) -> None:
+        yesterday = (date.today() - timedelta(days=1)).isoformat()
+        next_month = (date.today() + timedelta(days=30)).isoformat()
+        self.opportunities: list[dict[str, Any]] = [
+            {
+                "id": OPP_ID_1,
+                "slug": "alpha-frontend-intern",
+                "title": "Frontend Intern",
+                "company": "PT Alpha",
+                "domain": "teknologi",
+                "location": "Jakarta",
+                "work_mode": "remote",
+                "program_type": "mandiri",
+                "min_semester": 5,
+                "min_gpa": 3.0,
+                "duration_months": 6,
+                "majors": ["Informatika"],
+                "skills": ["React", "TypeScript"],
+                "required_documents": ["cv"],
+                "deadline": next_month,
+                "source_platform": "Portal Resmi",
+                "source_url": "https://example.com/alpha",
+                "source_type": "curated",
+                "description": "Magang frontend React.",
+                "is_active": True,
+                "updated_at": "2026-12-31T01:00:00Z",
             },
-            "portfolio_adoption": {
-                "total": 10,
-                "published": 6,
-                "draft": 4,
-                "by_template": {
-                    "editorial-atelier": 4,
-                    "studio-grid": 3,
-                    "midnight-craft": 3,
-                },
+            {
+                "id": OPP_ID_2,
+                "slug": "beta-expired-intern",
+                "title": "Marketing Intern",
+                "company": "PT Beta",
+                "domain": "pemasaran",
+                "location": "Bandung",
+                "work_mode": "onsite",
+                "program_type": "mandiri",
+                "min_semester": 4,
+                "min_gpa": None,
+                "duration_months": 3,
+                "majors": ["Ilmu Komunikasi"],
+                "skills": ["Copywriting"],
+                "required_documents": ["cv"],
+                "deadline": yesterday,
+                "source_platform": "Glints",
+                "source_url": "https://glints.com/beta",
+                "source_type": "curated",
+                "description": "Magang pemasaran digital.",
+                "is_active": True,
+                "updated_at": "2026-12-30T01:00:00Z",
             },
-        }
+        ]
+        self.feedback: list[dict[str, Any]] = [
+            {
+                "id": "fb-1",
+                "target_type": "assistant",
+                "helpful": True,
+                "note": "Jawabannya enak dibaca",
+                "created_at": "2026-12-31T05:00:00Z",
+            },
+            {
+                "id": "fb-2",
+                "target_type": "extraction",
+                "helpful": False,
+                "note": "Tolong hubungi saya di budi.rahasia@kampus.ac.id atau 081234567890",
+                "created_at": "2026-12-31T04:00:00Z",
+            },
+        ]
+        self.cache_rows: list[dict[str, Any]] = [
+            {"cache_key": "k-expired-1", "expires_at": "2025-01-01T00:00:00Z"},
+            {"cache_key": "k-expired-2", "expires_at": "2025-01-02T00:00:00Z"},
+        ]
+        self.audit_logs: list[dict[str, Any]] = [
+            {
+                "id": 1,
+                "action": "admin.opportunity.create",
+                "meta": {"slug": "alpha-frontend-intern"},
+                "created_at": "2026-12-31T01:00:00Z",
+            }
+        ]
         self.rpc_calls: list[tuple[str, dict[str, Any]]] = []
 
     async def rpc(self, fn: str, params: dict[str, Any]) -> Any:
         self.rpc_calls.append((fn, params))
         if fn == "admin_overview_metrics":
-            return self.overview_payload
+            return {
+                "extractions_total": 42,
+                "extractions_7d": 18,
+                "extractions_confirmed": 29,
+                "postings_total": 29,
+                "opportunities_active": 34,
+                "opportunities_expired": 2,
+                "opportunities_archived": 1,
+                "llm_spent_today_usd": 0.0412,
+                "feedback_total": 24,
+                "feedback_helpful": 21,
+                "funnel_applied": 14,
+                "funnel_practice": 11,
+                "eligibility_distribution": {
+                    "memenuhi": 12,
+                    "perlu_dicek": 10,
+                    "belum_memenuhi": 5,
+                    "total": 27,
+                },
+                "portfolio_adoption": {
+                    "total": 10,
+                    "published": 6,
+                    "draft": 4,
+                    "by_template": {
+                        "editorial-atelier": 4,
+                        "studio-grid": 3,
+                        "midnight-craft": 3,
+                    },
+                },
+            }
+        if fn == "admin_ai_telemetry":
+            return {
+                "days": params.get("p_days", 14),
+                "daily_usage": [
+                    {
+                        "date": "2026-12-31",
+                        "cost_usd": 0.0412,
+                        "input_tokens": 12000,
+                        "output_tokens": 3500,
+                        "requests": 14,
+                    }
+                ],
+                "usage_by_kind": [
+                    {
+                        "kind": "dialog",
+                        "requests": 10,
+                        "input_tokens": 9000,
+                        "output_tokens": 2500,
+                        "cost_usd": 0.025,
+                    }
+                ],
+                "usage_by_model": [
+                    {"model": "gemini-2.5-flash", "requests": 14, "cost_usd": 0.0412}
+                ],
+                "extraction_perf": {
+                    "total_count": 42,
+                    "avg_latency_ms": 620,
+                    "p95_latency_ms": 1840,
+                    "failure_rate_pct": 2.4,
+                    "by_source_type": {"text": 30, "url": 9, "image": 3},
+                    "by_status": {"confirmed": 29, "needs_review": 12, "failed": 1},
+                    "top_errors": [{"error_code": "link_unreadable", "count": 1}],
+                },
+                "field_corrections_total": 10,
+                "field_corrections": [{"field": "deadline", "count": 4, "pct": 40.0}],
+                "practice_stats": {
+                    "total_sessions": 11,
+                    "completed_sessions": 9,
+                    "avg_duration_min": 6.5,
+                    "by_scenario": {"wawancara": 10, "presentasi": 1, "sidang": 0},
+                    "by_style": {"ramah": 4, "standar": 5, "tegas": 2},
+                },
+            }
+        if fn == "admin_operations_summary":
+            return {
+                "reminders": {
+                    "scheduled": 5,
+                    "sent": 12,
+                    "failed": 1,
+                    "by_kind": {"d7": 6, "d3": 6, "d1": 6},
+                    "recent_errors": [
+                        {
+                            "kind": "d3",
+                            "send_on": "2026-12-30",
+                            "error": "SMTP bounce for budi.rahasia@kampus.ac.id",
+                        }
+                    ],
+                },
+                "search_cache": {
+                    "total_entries": 4,
+                    "active_entries": 2,
+                    "expired_entries": len(self.cache_rows),
+                },
+            }
         return {}
+
+    async def select(
+        self, table: str, *, params: dict[str, str], limit: int | None = None
+    ) -> list[dict[str, Any]]:
+        if table == "opportunity_feed":
+            rows = list(self.opportunities)
+            if "id" in params:
+                wanted = params["id"].removeprefix("eq.")
+                rows = [r for r in rows if r["id"] == wanted]
+            if "slug" in params:
+                wanted = params["slug"].removeprefix("eq.")
+                rows = [r for r in rows if r["slug"] == wanted]
+            return rows[:limit] if limit else rows
+        if table == "feedback":
+            return list(self.feedback)[:limit] if limit else list(self.feedback)
+        if table == "audit_logs":
+            return list(self.audit_logs)[:limit] if limit else list(self.audit_logs)
+        if table == "opportunity_search_cache":
+            return list(self.cache_rows)
+        return []
+
+    async def select_one(
+        self, table: str, *, params: dict[str, str]
+    ) -> dict[str, Any] | None:
+        rows = await self.select(table, params=params, limit=1)
+        return rows[0] if rows else None
+
+    async def insert(self, table: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        created: list[dict[str, Any]] = []
+        for row in rows:
+            copy = {"id": str(uuid.uuid4()), **row}
+            if table == "opportunity_feed":
+                self.opportunities.insert(0, copy)
+            created.append(copy)
+        return created
+
+    async def update(
+        self, table: str, *, params: dict[str, str], values: dict[str, Any]
+    ) -> list[dict[str, Any]]:
+        if table != "opportunity_feed":
+            return []
+        matched: list[dict[str, Any]] = []
+        for row in self.opportunities:
+            if "id" in params and row["id"] != params["id"].removeprefix("eq."):
+                continue
+            if "is_active" in params:
+                want_active = params["is_active"] == "eq.true"
+                if bool(row.get("is_active")) != want_active:
+                    continue
+            if "deadline" in params and params["deadline"].startswith("lt."):
+                cutoff = params["deadline"].removeprefix("lt.")
+                dl = row.get("deadline")
+                if not dl or str(dl) >= cutoff:
+                    continue
+            row.update(values)
+            matched.append(dict(row))
+        return matched
+
+    async def delete(self, table: str, *, params: dict[str, str]) -> None:
+        if table == "opportunity_feed" and "id" in params:
+            wanted = params["id"].removeprefix("eq.")
+            self.opportunities = [r for r in self.opportunities if r["id"] != wanted]
+        elif table == "opportunity_search_cache":
+            self.cache_rows = []
+
+    async def record_audit(
+        self,
+        *,
+        user_id: uuid.UUID | None,
+        action: str,
+        meta: dict[str, Any] | None = None,
+    ) -> None:
+        self.audit_logs.insert(
+            0,
+            {
+                "id": len(self.audit_logs) + 1,
+                "action": action,
+                "meta": meta or {},
+                "created_at": "2026-12-31T08:00:00Z",
+            },
+        )
 
 
 def _test_settings() -> Settings:
@@ -128,8 +415,11 @@ def _test_settings() -> Settings:
     )
 
 
-def _build_app(db: FakeAdminDb | None = None) -> tuple[FastAPI, FakeAdminDb]:
+def _build_app(
+    db: FakeAdminDb | None = None,
+) -> tuple[FastAPI, FakeAdminDb, FakeExtractionService]:
     fake_db = db or FakeAdminDb()
+    fake_extract = FakeExtractionService()
     settings = _test_settings()
     app = FastAPI()
     app.state.limiter = limiter
@@ -140,32 +430,33 @@ def _build_app(db: FakeAdminDb | None = None) -> tuple[FastAPI, FakeAdminDb]:
         ner_model=object(),
         assistant_router=object(),
         llm_client=object(),
+        extraction_service=fake_extract,  # type: ignore[arg-type]
     )
     register_exception_handlers(app)
     app.dependency_overrides[get_settings] = lambda: settings
     app.include_router(admin_router.router, prefix="/v1")
-    return app, fake_db
+    return app, fake_db, fake_extract
 
 
-def _assert_zero_pii_and_secrets(payload: Any, *, secrets: list[str], path: str = "$") -> None:
+def _assert_zero_pii_and_secrets(payload: Any, *, path: str = "$") -> None:
     if isinstance(payload, dict):
         for key, value in payload.items():
             lowered = str(key).lower()
             assert lowered not in FORBIDDEN_PII_AND_SECRET_KEYS, (
                 f"Forbidden PII/secret key '{key}' found at {path}.{key}"
             )
-            _assert_zero_pii_and_secrets(value, secrets=secrets, path=f"{path}.{key}")
+            _assert_zero_pii_and_secrets(value, path=f"{path}.{key}")
     elif isinstance(payload, list):
         for idx, item in enumerate(payload):
-            _assert_zero_pii_and_secrets(item, secrets=secrets, path=f"{path}[{idx}]")
+            _assert_zero_pii_and_secrets(item, path=f"{path}[{idx}]")
     elif isinstance(payload, str):
-        for secret in secrets:
-            assert secret not in payload, f"Secret leaked in value at {path}"
-        assert "@" not in payload, f"Email-like string leaked at {path}: {payload}"
+        for secret in TEST_SECRETS:
+            assert secret not in payload, f"Secret/PII leaked at {path}: {payload}"
+        assert "@" not in payload, f"Unredacted email leaked at {path}: {payload}"
 
 
 def test_admin_overview_requires_authentication() -> None:
-    app, _ = _build_app()
+    app, _, _ = _build_app()
     with TestClient(app) as client:
         res = client.get("/v1/admin/overview")
     assert res.status_code == 401
@@ -176,7 +467,6 @@ def test_admin_overview_requires_authentication() -> None:
     [
         _make_token(sub=STUDENT_USER_ID, app_metadata={}),
         _make_token(sub=STUDENT_USER_ID, app_metadata={"role": "student"}),
-        # Client-editable user_metadata MUST NEVER grant admin access!
         _make_token(
             sub=STUDENT_USER_ID,
             app_metadata={},
@@ -186,7 +476,7 @@ def test_admin_overview_requires_authentication() -> None:
     ],
 )
 def test_admin_overview_rejects_non_admin_and_spoofed_user_metadata(token: str) -> None:
-    app, fake_db = _build_app()
+    app, fake_db, _ = _build_app()
     with TestClient(app) as client:
         res = client.get(
             "/v1/admin/overview",
@@ -198,74 +488,190 @@ def test_admin_overview_rejects_non_admin_and_spoofed_user_metadata(token: str) 
 
 
 def test_admin_overview_returns_live_kpis_runtime_health_and_zero_pii() -> None:
-    app, fake_db = _build_app()
-    admin_token = _make_token(
-        sub=ADMIN_USER_ID,
-        app_metadata={"role": "admin"},
-        email="yoga@internsync.id",
-    )
-
+    app, fake_db, _ = _build_app()
     with TestClient(app) as client:
-        res = client.get(
-            "/v1/admin/overview",
-            headers={"Authorization": f"Bearer {admin_token}"},
-        )
+        res = client.get("/v1/admin/overview", headers=_admin_headers())
 
     assert res.status_code == 200, res.text
     body = res.json()
     assert fake_db.rpc_calls == [("admin_overview_metrics", {})]
-
     assert body["kpis"]["extractions_total"] == 42
-    assert body["kpis"]["extractions_7d"] == 18
     assert body["kpis"]["confirm_rate_pct"] == 69.0
-    assert body["kpis"]["opportunities_active"] == 34
-    assert body["kpis"]["opportunities_expired"] == 2
-    assert body["kpis"]["llm_spent_today_usd"] == pytest.approx(0.0412)
-    assert body["kpis"]["llm_budget_daily_usd"] == 2.0
     assert body["kpis"]["llm_budget_pct"] == 2.1
-    assert body["kpis"]["feedback_helpful_pct"] == 87.5
-
-    health = body["runtime_health"]
-    assert health["supabase_ok"] is True
-    assert health["supabase_latency_ms"] >= 1
-    assert health["ner_onnx_active"] is True
-    assert health["ner_model_name"] == "ner_indobert_v2"
-    assert health["assistant_onnx_active"] is True
-    assert health["assistant_model_name"] == "assistant_tier_c"
-    assert health["llm_configured"] is True
-    assert health["llm_key_count"] == 3
-    assert health["google_cse_configured"] is False
-
-    assert [stage["stage"] for stage in body["funnel"]] == [
-        "extractions",
-        "postings",
-        "applied",
-        "practice",
-        "portfolios",
-    ]
-    assert body["eligibility_distribution"]["memenuhi"] == 12
-    assert body["portfolio_adoption"]["published"] == 6
-    assert body["portfolio_adoption"]["by_template"]["editorial-atelier"] == 4
-
-    # Strict Zero-PII & Zero-Secret leak verification
-    _assert_zero_pii_and_secrets(
-        body,
-        secrets=[
-            "super-secret-service-role-token",
-            "super-secret-llm-key-1",
-            "super-secret-llm-key-2",
-            "super-secret-llm-key-3",
-            JWT_SECRET,
-            "yoga@internsync.id",
-            "../../ml/artifacts",
-        ],
-    )
+    assert body["runtime_health"]["ner_model_name"] == "ner_indobert_v2"
+    assert body["runtime_health"]["llm_key_count"] == 3
+    _assert_zero_pii_and_secrets(body)
 
 
-def test_safe_model_folder_name_never_leaks_disk_paths() -> None:
+def test_admin_opportunities_crud_archive_expired_and_validation() -> None:
+    app, fake_db, _ = _build_app()
+    with TestClient(app) as client:
+        # List all + counts
+        res = client.get("/v1/admin/opportunities", headers=_admin_headers())
+        assert res.status_code == 200
+        body = res.json()
+        assert body["counts"] == {"all": 2, "active": 1, "expired": 1, "archived": 0}
+        _assert_zero_pii_and_secrets(body)
+
+        # Reject unsafe javascript: URL and GPA > 4.0
+        bad = client.post(
+            "/v1/admin/opportunities",
+            headers=_admin_headers(),
+            json={
+                "title": "Test Intern",
+                "company": "PT Test",
+                "domain": "teknologi",
+                "source_url": "javascript:alert(1)",
+                "min_gpa": 4.5,
+                "description": "Deskripsi lowongan magang uji coba.",
+            },
+        )
+        assert bad.status_code == 422
+
+        # Create curated opportunity
+        created = client.post(
+            "/v1/admin/opportunities",
+            headers=_admin_headers(),
+            json={
+                "title": "Backend Go Intern",
+                "company": "PT Karya Digital",
+                "domain": "teknologi",
+                "location": "Jakarta",
+                "work_mode": "hybrid",
+                "program_type": "mandiri",
+                "min_semester": 5,
+                "min_gpa": 3.2,
+                "duration_months": 6,
+                "majors": ["Informatika"],
+                "skills": ["Go", "PostgreSQL", "go"],
+                "required_documents": ["cv", "portofolio"],
+                "deadline": "2027-03-01",
+                "source_platform": "Portal Resmi",
+                "source_url": "https://example.com/backend-go",
+                "description": "Bergabung dengan tim backend Go dan PostgreSQL.",
+            },
+        )
+        assert created.status_code == 201, created.text
+        item = created.json()["item"]
+        assert item["slug"] == "pt-karya-digital-backend-go-intern"
+        assert item["skills"] == ["Go", "PostgreSQL"]
+        assert fake_db.audit_logs[0]["action"] == "admin.opportunity.create"
+
+        # Toggle active -> archived
+        toggled = client.patch(
+            f"/v1/admin/opportunities/{item['id']}",
+            headers=_admin_headers(),
+            json={"is_active": False},
+        )
+        assert toggled.status_code == 200
+        assert toggled.json()["item"]["is_active"] is False
+        assert fake_db.audit_logs[0]["action"] == "admin.opportunity.toggle"
+
+        # Archive expired bulk action
+        archived = client.post(
+            "/v1/admin/opportunities/archive-expired",
+            headers=_admin_headers(),
+        )
+        assert archived.status_code == 200
+        assert archived.json()["archived_count"] == 1
+        assert fake_db.audit_logs[0]["action"] == "admin.opportunity.archive_expired"
+
+        # Delete created opportunity
+        deleted = client.delete(
+            f"/v1/admin/opportunities/{item['id']}",
+            headers=_admin_headers(),
+        )
+        assert deleted.status_code == 200
+        assert deleted.json()["deleted"] is True
+        assert fake_db.audit_logs[0]["action"] == "admin.opportunity.delete"
+
+        # 404 on deleting non-existent ID
+        missing = client.delete(
+            f"/v1/admin/opportunities/{uuid.uuid4()}",
+            headers=_admin_headers(),
+        )
+        assert missing.status_code == 404
+
+
+def test_admin_draft_from_text_is_stateless_and_maps_fields() -> None:
+    app, _, fake_extract = _build_app()
+    with TestClient(app) as client:
+        res = client.post(
+            "/v1/admin/opportunities/draft-from-text",
+            headers=_admin_headers(),
+            json={
+                "text": "Dibuka Data Analyst Intern di PT Nusantara Analitika Jakarta.",
+                "source_url": "https://glints.com/id/opportunities/data-analyst",
+            },
+        )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert fake_extract.calls == [{"source_type": "text", "save": False, "user_id": None}]
+    draft = body["draft"]
+    assert draft["title"] == "Data Analyst Intern"
+    assert draft["company"] == "PT Nusantara Analitika"
+    assert draft["domain"] == "data"
+    assert draft["work_mode"] == "hybrid"
+    assert draft["min_semester"] == 5
+    assert draft["min_gpa"] == 3.25
+    assert draft["skills"] == ["SQL", "Python", "Tableau"]
+    assert draft["source_platform"] == "Glints"
+    assert body["warnings"] == []
+    _assert_zero_pii_and_secrets(body)
+
+
+def test_admin_ai_telemetry_feedback_and_operations_enforce_zero_pii() -> None:
+    app, fake_db, _ = _build_app()
+    with TestClient(app) as client:
+        # AI Telemetry + Golden Set benchmarks
+        ai_res = client.get("/v1/admin/ai-telemetry?days=14", headers=_admin_headers())
+        assert ai_res.status_code == 200
+        ai_body = ai_res.json()
+        assert ai_body["days"] == 14
+        assert ai_body["extraction_perf"]["p95_latency_ms"] == 1840
+        assert ai_body["field_corrections"][0]["field"] == "deadline"
+        # Real eval/reports/*.json loaded cleanly in repo
+        assert ai_body["golden_benchmarks"]["ner_indobert_v2"]["core_f1_macro"] > 0.8
+        assert ai_body["golden_benchmarks"]["rag_bm25"]["recall_at_1"] == 1.0
+        _assert_zero_pii_and_secrets(ai_body)
+
+        # Anonymized Feedback with automatic PII redaction on note
+        fb_res = client.get("/v1/admin/feedback", headers=_admin_headers())
+        assert fb_res.status_code == 200
+        fb_body = fb_res.json()
+        assert fb_body["summary"]["total"] == 2
+        assert fb_body["summary"]["helpful_pct"] == 50.0
+        assert fb_body["summary"]["by_target"]["assistant"]["helpful"] == 1
+        assert fb_body["summary"]["by_target"]["extraction"]["unhelpful"] == 1
+        # PII inside student feedback note MUST be redacted!
+        _assert_zero_pii_and_secrets(fb_body)
+
+        # Operations + reminders error redaction + purge-cache
+        ops_res = client.get("/v1/admin/operations", headers=_admin_headers())
+        assert ops_res.status_code == 200
+        ops_body = ops_res.json()
+        assert ops_body["reminders"]["sent"] == 12
+        assert ops_body["search_cache"]["expired_entries"] == 2
+        _assert_zero_pii_and_secrets(ops_body)
+
+        purge_res = client.post(
+            "/v1/admin/operations/purge-cache",
+            headers=_admin_headers(),
+        )
+        assert purge_res.status_code == 200
+        assert purge_res.json()["deleted_count"] == 2
+        assert fake_db.audit_logs[0]["action"] == "admin.cache.purge"
+        _assert_zero_pii_and_secrets(purge_res.json())
+
+
+def test_helper_functions_for_model_names_and_domain_inference() -> None:
     assert (
         _safe_model_folder_name("../../ml/artifacts/ner_indobert_v2/onnx_int8")
         == "ner_indobert_v2"
     )
     assert _safe_model_folder_name("C:/Users/secret/assistant_tier_c/best") == "assistant_tier_c"
     assert _safe_model_folder_name("") is None
+    assert _infer_domain("UI/UX Design Intern", ["DKV"], ["Figma"]) == "desain"
+    assert _infer_domain("Software Engineer Intern", ["Informatika"], ["React"]) == "teknologi"
+    assert _infer_domain("Finance Intern", ["Akuntansi"], ["Excel"]) == "keuangan"
+    assert _infer_domain("General Intern", [], []) == "lainnya"

@@ -2,14 +2,156 @@
 
 from __future__ import annotations
 
+import json
 import pathlib
+import re
 import time
-from datetime import UTC, datetime
+import uuid
+from datetime import UTC, date, datetime
 from typing import Any
+from urllib.parse import urlparse
+
+from internsync_ai.preprocess.pii import redact_pii
 
 from app.config import Settings
 from app.db import SupabaseAdmin, SupabaseError
 from app.errors import ProblemError
+from app.extraction_service import ExtractionService
+from app.schemas.admin import (
+    OpportunityCreateRequest,
+    OpportunityDomain,
+    OpportunityDraftRequest,
+    OpportunityUpdateRequest,
+)
+from app.schemas.extraction import ExtractionRequest
+
+_SLUG_CLEAN_RE = re.compile(r"[^a-z0-9]+")
+
+_DOMAIN_KEYWORDS: tuple[tuple[OpportunityDomain, tuple[str, ...]], ...] = (
+    (
+        "data",
+        (
+            "data analyst",
+            "data scientist",
+            "data engineer",
+            "machine learning",
+            "business intelligence",
+            "analytics",
+            "sql",
+            "tableau",
+            "power bi",
+            "statistika",
+        ),
+    ),
+    (
+        "desain",
+        (
+            "ui/ux",
+            "ui ux",
+            "product design",
+            "graphic design",
+            "desain grafis",
+            "visual design",
+            "figma",
+            "dkv",
+            "ilustrator",
+            "video editor",
+        ),
+    ),
+    (
+        "teknologi",
+        (
+            "software",
+            "backend",
+            "frontend",
+            "full stack",
+            "fullstack",
+            "mobile",
+            "android",
+            "ios",
+            "devops",
+            "cloud",
+            "cyber",
+            "qa engineer",
+            "web developer",
+            "informatika",
+            "it intern",
+            "system development",
+        ),
+    ),
+    (
+        "pemasaran",
+        (
+            "marketing",
+            "social media",
+            "content writer",
+            "copywriter",
+            "brand",
+            "seo",
+            "digital ads",
+            "public relations",
+            "komunikasi",
+        ),
+    ),
+    (
+        "keuangan",
+        (
+            "finance",
+            "accounting",
+            "akuntansi",
+            "audit",
+            "tax",
+            "pajak",
+            "treasury",
+            "investment",
+            "perbankan",
+        ),
+    ),
+    (
+        "sdm",
+        (
+            "human resource",
+            "hr intern",
+            "people",
+            "talent acquisition",
+            "recruiter",
+            "psikologi",
+        ),
+    ),
+    (
+        "hukum",
+        ("legal", "hukum", "compliance", "paralegal", "corporate secretary"),
+    ),
+    (
+        "teknik",
+        (
+            "teknik sipil",
+            "teknik mesin",
+            "teknik elektro",
+            "teknik industri",
+            "supply chain",
+            "manufacturing",
+            "quality control",
+            "k3",
+        ),
+    ),
+    (
+        "bisnis",
+        (
+            "business development",
+            "product manager",
+            "project manager",
+            "operations",
+            "strategy",
+            "consulting",
+            "manajemen",
+        ),
+    ),
+)
+
+_ALLOWED_WORK_MODES = {"remote", "hybrid", "onsite", "tidak_disebutkan"}
+_ALLOWED_PROGRAM_TYPES = {"mandiri", "wajib_kuliah", "program_resmi", "tidak_jelas"}
+_FEEDBACK_TARGETS = ("assistant", "extraction", "eligibility", "practice")
 
 
 def _safe_model_folder_name(raw_path: str) -> str | None:
@@ -24,6 +166,131 @@ def _safe_model_folder_name(raw_path: str) -> str | None:
     return name or None
 
 
+def _slugify(text: str) -> str:
+    slug = _SLUG_CLEAN_RE.sub("-", text.lower()).strip("-")
+    slug = re.sub(r"-{2,}", "-", slug)
+    return slug[:80] or "lowongan-magang"
+
+
+def _infer_domain(title: str, majors: list[str], skills: list[str]) -> OpportunityDomain:
+    blob = " ".join([title, *majors, *skills]).lower()
+    for domain, keywords in _DOMAIN_KEYWORDS:
+        if any(kw in blob for kw in keywords):
+            return domain
+    return "lainnya"
+
+
+def _field_value(result: dict[str, Any], key: str) -> Any:
+    entry = result.get(key)
+    if not isinstance(entry, dict):
+        return None
+    if entry.get("status") == "tidak_disebutkan":
+        return None
+    return entry.get("value")
+
+
+def _eval_reports_dir() -> pathlib.Path:
+    # apps/api/app/admin_service.py -> repo root -> eval/reports
+    return pathlib.Path(__file__).resolve().parents[3] / "eval" / "reports"
+
+
+def _read_json_safe(path: pathlib.Path) -> dict[str, Any] | None:
+    try:
+        if not path.is_file():
+            return None
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+        return loaded if isinstance(loaded, dict) else None
+    except Exception:
+        return None
+
+
+def _load_golden_benchmarks(reports_dir: pathlib.Path | None = None) -> dict[str, Any]:
+    """Load verified Golden Set JSON metrics fail-safely (returns None per card if missing)."""
+    base = reports_dir or _eval_reports_dir()
+
+    ner_raw = _read_json_safe(base / "ner-indobert-v2.json")
+    ner_card = (
+        {
+            "pipeline_version": str(ner_raw.get("pipeline_version") or "ner-indobert-v2"),
+            "core_f1_macro": float(ner_raw.get("core_f1_macro") or 0.0),
+            "overall_f1_macro": float(ner_raw.get("overall_f1_macro") or 0.0),
+            "hallucination_rate": float(ner_raw.get("hallucination_rate") or 0.0),
+            "false_fill_rate": float(ner_raw.get("false_fill_rate") or 0.0),
+            "latency_p50_ms": float(ner_raw.get("latency_p50_ms") or 0.0),
+            "latency_p95_ms": float(ner_raw.get("latency_p95_ms") or 0.0),
+            "example_count": int(ner_raw.get("example_count") or 0),
+            "generated_at": ner_raw.get("generated_at"),
+        }
+        if ner_raw
+        else None
+    )
+
+    asst_raw = _read_json_safe(base / "assistant-tier-c-v2-model-card.json")
+    held_out = (
+        asst_raw.get("held_out_test_metrics")
+        if isinstance(asst_raw, dict)
+        and isinstance(asst_raw.get("held_out_test_metrics"), dict)
+        else None
+    )
+    assistant_card = (
+        {
+            "model_name": str(asst_raw.get("model_name") or "indobertweet-tier-c"),
+            "intent_accuracy": float(held_out.get("intent_accuracy") or 0.0),
+            "intent_macro_f1": float(held_out.get("intent_macro_f1") or 0.0),
+            "slot_f1": float(held_out.get("slot_f1") or 0.0),
+            "oos_false_trigger_rate": float(
+                held_out.get("oos_false_trigger_rate") or 0.0
+            ),
+            "ece": float(held_out.get("ece") or 0.0),
+            "latency_p50_ms": float(held_out.get("latency_p50_ms") or 0.0),
+            "total": int(held_out.get("total") or 0),
+            "generated_at": asst_raw.get("generated_at"),
+        }
+        if asst_raw and held_out
+        else None
+    )
+
+    rag_raw = _read_json_safe(base / "rag-bm25-baseline.json")
+    rag_card = (
+        {
+            "recall_at_1": float(rag_raw.get("recall_at_1") or 0.0),
+            "recall_at_3": float(rag_raw.get("recall_at_3") or 0.0),
+            "mrr_at_3": float(rag_raw.get("mrr_at_3") or 0.0),
+            "latency_p95_ms": float(rag_raw.get("latency_p95_ms") or 0.0),
+            "kb_chunk_count": int(rag_raw.get("kb_chunk_count") or 0),
+            "total_queries": int(rag_raw.get("total_queries") or 0),
+            "generated_at": rag_raw.get("generated_at"),
+        }
+        if rag_raw
+        else None
+    )
+
+    return {
+        "ner_indobert_v2": ner_card,
+        "assistant_tier_c": assistant_card,
+        "rag_bm25": rag_card,
+    }
+
+
+def _platform_from_url(url: str | None) -> str:
+    if not url:
+        return "Portal Resmi"
+    host = (urlparse(url).netloc or "").lower().removeprefix("www.")
+    if "linkedin" in host:
+        return "LinkedIn"
+    if "glints" in host:
+        return "Glints"
+    if "dealls" in host:
+        return "Dealls"
+    if "kalibrr" in host:
+        return "Kalibrr"
+    if "kemnaker" in host:
+        return "Karirhub Kemnaker"
+    if "instagram" in host:
+        return "Instagram"
+    return host[:60] if host else "Portal Resmi"
+
+
 class AdminService:
     """Aggregated Zero-PII telemetry & catalog curation service for internal team admins."""
 
@@ -35,12 +302,16 @@ class AdminService:
         ner_model: object | None = None,
         assistant_router: object | None = None,
         llm_client: object | None = None,
+        extraction_service: ExtractionService | None = None,
+        reports_dir: pathlib.Path | None = None,
     ) -> None:
         self._settings = settings
         self._admin = admin
         self._ner_model = ner_model
         self._assistant_router = assistant_router
         self._llm_client = llm_client
+        self._extraction_service = extraction_service
+        self._reports_dir = reports_dir
 
     def _require_admin_db(self) -> SupabaseAdmin:
         if self._admin is None:
@@ -75,6 +346,8 @@ class AdminService:
                 s.google_cse_api_key.strip() and s.google_cse_cx.strip()
             ),
         }
+
+    # ----------------------------------------------------------------- Overview
 
     async def overview(self) -> dict[str, Any]:
         """Return live aggregated KPIs, runtime health, funnel, eligibility & portfolio stats."""
@@ -187,3 +460,619 @@ class AdminService:
             "eligibility_distribution": eligibility_distribution,
             "portfolio_adoption": portfolio_adoption,
         }
+
+    # ------------------------------------------------------- Opportunities CRUD
+
+    async def list_opportunities(
+        self,
+        *,
+        status: str = "all",
+        domain: str | None = None,
+        work_mode: str | None = None,
+        q: str | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        db = self._require_admin_db()
+        try:
+            rows = await db.select(
+                "opportunity_feed",
+                params={"order": "updated_at.desc"},
+                limit=500,
+            )
+        except SupabaseError as exc:
+            raise ProblemError(
+                503,
+                "internal_error",
+                "Service unavailable",
+                "Gagal memuat katalog lowongan.",
+            ) from exc
+
+        today = date.today()
+        active_count = 0
+        expired_count = 0
+        archived_count = 0
+        enriched: list[dict[str, Any]] = []
+
+        for row in rows:
+            is_active = bool(row.get("is_active", True))
+            raw_deadline = row.get("deadline")
+            parsed_deadline: date | None = None
+            if isinstance(raw_deadline, str) and raw_deadline.strip():
+                try:
+                    parsed_deadline = date.fromisoformat(raw_deadline[:10])
+                except ValueError:
+                    parsed_deadline = None
+
+            is_expired = is_active and parsed_deadline is not None and parsed_deadline < today
+            if not is_active:
+                archived_count += 1
+            elif is_expired:
+                expired_count += 1
+            else:
+                active_count += 1
+
+            enriched.append({**row, "is_expired": is_expired})
+
+        filtered = enriched
+        if status == "active":
+            filtered = [r for r in filtered if r.get("is_active") and not r.get("is_expired")]
+        elif status == "expired":
+            filtered = [r for r in filtered if r.get("is_expired")]
+        elif status == "archived":
+            filtered = [r for r in filtered if not r.get("is_active")]
+
+        if domain and domain != "all":
+            filtered = [r for r in filtered if str(r.get("domain") or "") == domain]
+
+        if work_mode and work_mode != "all":
+            filtered = [r for r in filtered if str(r.get("work_mode") or "") == work_mode]
+
+        if q and q.strip():
+            needle = q.strip().lower()
+            filtered = [
+                r
+                for r in filtered
+                if needle in str(r.get("title") or "").lower()
+                or needle in str(r.get("company") or "").lower()
+                or needle in str(r.get("location") or "").lower()
+                or any(needle in str(s).lower() for s in (r.get("skills") or []))
+            ]
+
+        total = len(filtered)
+        safe_limit = max(1, min(limit, 100))
+        safe_offset = max(0, offset)
+        page_items = filtered[safe_offset : safe_offset + safe_limit]
+
+        return {
+            "items": page_items,
+            "total": total,
+            "counts": {
+                "all": len(enriched),
+                "active": active_count,
+                "expired": expired_count,
+                "archived": archived_count,
+            },
+        }
+
+    async def create_opportunity(
+        self, payload: OpportunityCreateRequest, *, actor_id: uuid.UUID | None
+    ) -> dict[str, Any]:
+        db = self._require_admin_db()
+        base_slug = payload.slug or _slugify(f"{payload.company}-{payload.title}")
+        slug = base_slug
+
+        existing = await db.select_one("opportunity_feed", params={"slug": f"eq.{slug}"})
+        if existing is not None:
+            slug = f"{base_slug[:70]}-{uuid.uuid4().hex[:6]}"
+
+        row = {
+            "slug": slug,
+            "title": payload.title,
+            "company": payload.company,
+            "domain": payload.domain,
+            "location": payload.location,
+            "work_mode": payload.work_mode,
+            "program_type": payload.program_type,
+            "min_semester": payload.min_semester,
+            "min_gpa": payload.min_gpa,
+            "duration_months": payload.duration_months,
+            "majors": payload.majors,
+            "skills": payload.skills,
+            "required_documents": payload.required_documents or ["cv"],
+            "deadline": payload.deadline.isoformat() if payload.deadline else None,
+            "source_platform": payload.source_platform,
+            "source_url": payload.source_url,
+            "source_type": payload.source_type,
+            "description": payload.description,
+            "is_active": payload.is_active,
+        }
+
+        try:
+            inserted = await db.insert("opportunity_feed", [row])
+        except SupabaseError as exc:
+            raise ProblemError(
+                422,
+                "validation_error",
+                "Gagal menyimpan lowongan",
+                "Pastikan slug unik dan semua bidang sesuai ketentuan.",
+            ) from exc
+
+        created = inserted[0] if inserted else row
+        await db.record_audit(
+            user_id=actor_id,
+            action="admin.opportunity.create",
+            meta={
+                "opportunity_id": str(created.get("id") or ""),
+                "slug": slug,
+                "domain": payload.domain,
+                "work_mode": payload.work_mode,
+            },
+        )
+        return {"item": created}
+
+    async def update_opportunity(
+        self,
+        opportunity_id: uuid.UUID,
+        payload: OpportunityUpdateRequest,
+        *,
+        actor_id: uuid.UUID | None,
+    ) -> dict[str, Any]:
+        db = self._require_admin_db()
+        updates = payload.model_dump(exclude_unset=True)
+        if not updates:
+            raise ProblemError(
+                422,
+                "validation_error",
+                "Tidak ada perubahan",
+                "Kirim minimal satu bidang yang ingin diperbarui.",
+            )
+        if "deadline" in updates and isinstance(updates["deadline"], date):
+            updates["deadline"] = updates["deadline"].isoformat()
+
+        try:
+            updated = await db.update(
+                "opportunity_feed",
+                params={"id": f"eq.{opportunity_id}"},
+                values=updates,
+            )
+        except SupabaseError as exc:
+            raise ProblemError(
+                422,
+                "validation_error",
+                "Gagal memperbarui lowongan",
+                "Periksa kembali nilai bidang yang dimasukkan.",
+            ) from exc
+
+        if not updated:
+            raise ProblemError(
+                404,
+                "not_found",
+                "Lowongan tidak ditemukan",
+                "Data lowongan tidak ditemukan di katalog.",
+            )
+
+        item = updated[0]
+        is_toggle_only = list(updates.keys()) == ["is_active"]
+        await db.record_audit(
+            user_id=actor_id,
+            action="admin.opportunity.toggle" if is_toggle_only else "admin.opportunity.update",
+            meta={
+                "opportunity_id": str(opportunity_id),
+                "slug": str(item.get("slug") or ""),
+                **(
+                    {"is_active": bool(updates["is_active"])}
+                    if is_toggle_only
+                    else {"changed_fields": sorted(updates.keys())}
+                ),
+            },
+        )
+        return {"item": item}
+
+    async def delete_opportunity(
+        self, opportunity_id: uuid.UUID, *, actor_id: uuid.UUID | None
+    ) -> dict[str, Any]:
+        db = self._require_admin_db()
+        existing = await db.select_one(
+            "opportunity_feed",
+            params={"id": f"eq.{opportunity_id}", "select": "id,slug"},
+        )
+        if existing is None:
+            raise ProblemError(
+                404,
+                "not_found",
+                "Lowongan tidak ditemukan",
+                "Data lowongan tidak ditemukan di katalog.",
+            )
+        try:
+            await db.delete("opportunity_feed", params={"id": f"eq.{opportunity_id}"})
+        except SupabaseError as exc:
+            raise ProblemError(
+                503,
+                "internal_error",
+                "Service unavailable",
+                "Gagal menghapus lowongan dari katalog.",
+            ) from exc
+
+        await db.record_audit(
+            user_id=actor_id,
+            action="admin.opportunity.delete",
+            meta={
+                "opportunity_id": str(opportunity_id),
+                "slug": str(existing.get("slug") or ""),
+            },
+        )
+        return {"deleted": True, "id": str(opportunity_id)}
+
+    async def archive_expired_opportunities(
+        self, *, actor_id: uuid.UUID | None
+    ) -> dict[str, Any]:
+        db = self._require_admin_db()
+        today_iso = date.today().isoformat()
+        try:
+            updated = await db.update(
+                "opportunity_feed",
+                params={"is_active": "eq.true", "deadline": f"lt.{today_iso}"},
+                values={"is_active": False},
+            )
+        except SupabaseError as exc:
+            raise ProblemError(
+                503,
+                "internal_error",
+                "Service unavailable",
+                "Gagal mengarsipkan lowongan yang melewati tenggat.",
+            ) from exc
+
+        archived_count = len(updated)
+        await db.record_audit(
+            user_id=actor_id,
+            action="admin.opportunity.archive_expired",
+            meta={"archived_count": archived_count},
+        )
+        return {"archived_count": archived_count}
+
+    async def draft_opportunity_from_text(
+        self, payload: OpportunityDraftRequest
+    ) -> dict[str, Any]:
+        """Run stateless extraction pipeline to prefill opportunity form without persisting rows."""
+        if self._extraction_service is None:
+            raise ProblemError(
+                503,
+                "internal_error",
+                "Service unavailable",
+                "Engine ekstraksi belum siap.",
+            )
+
+        use_url = bool(payload.source_url and not payload.text.strip())
+        req = ExtractionRequest(
+            source_type="url" if use_url else "text",
+            text=payload.text.strip(),
+            url=payload.source_url if use_url else None,
+            doc_kind="lowongan",
+            save=False,
+        )
+        outcome = await self._extraction_service.create(req, user_id=None)
+        res = outcome.result
+
+        title = str(_field_value(res, "position") or "").strip()
+        company = str(_field_value(res, "company") or "").strip()
+        location = str(_field_value(res, "location") or "Indonesia").strip() or "Indonesia"
+
+        raw_mode = str(_field_value(res, "work_mode") or "tidak_disebutkan").strip().lower()
+        work_mode = raw_mode if raw_mode in _ALLOWED_WORK_MODES else "tidak_disebutkan"
+
+        raw_type = str(_field_value(res, "program_type") or "mandiri").strip().lower()
+        program_type = raw_type if raw_type in _ALLOWED_PROGRAM_TYPES else "mandiri"
+
+        raw_sem = _field_value(res, "min_semester")
+        min_semester = (
+            int(raw_sem)
+            if isinstance(raw_sem, (int, float)) and 1 <= int(raw_sem) <= 14
+            else None
+        )
+
+        raw_gpa = _field_value(res, "min_gpa")
+        min_gpa = (
+            round(float(raw_gpa), 2)
+            if isinstance(raw_gpa, (int, float)) and 0.0 <= float(raw_gpa) <= 4.0
+            else None
+        )
+
+        raw_dur = _field_value(res, "duration_months")
+        duration_months = (
+            round(float(raw_dur), 1)
+            if isinstance(raw_dur, (int, float)) and 0 < float(raw_dur) <= 24
+            else None
+        )
+
+        majors_raw = _field_value(res, "accepted_majors")
+        majors = (
+            [str(m).strip() for m in majors_raw if str(m).strip()][:12]
+            if isinstance(majors_raw, list)
+            else []
+        )
+
+        skills_combined: list[str] = []
+        seen_skills: set[str] = set()
+        for field_key in ("required_skills", "preferred_skills"):
+            vals = _field_value(res, field_key)
+            if isinstance(vals, list):
+                for item in vals:
+                    cleaned = str(item).strip()
+                    if cleaned and cleaned.lower() not in seen_skills:
+                        seen_skills.add(cleaned.lower())
+                        skills_combined.append(cleaned)
+                    if len(skills_combined) >= 12:
+                        break
+
+        docs_raw = _field_value(res, "required_documents")
+        required_documents = (
+            [str(d).strip() for d in docs_raw if str(d).strip()][:10]
+            if isinstance(docs_raw, list) and docs_raw
+            else ["cv"]
+        )
+
+        raw_deadline = _field_value(res, "deadline")
+        deadline_iso: str | None = None
+        if isinstance(raw_deadline, str) and len(raw_deadline) >= 10:
+            try:
+                deadline_iso = date.fromisoformat(raw_deadline[:10]).isoformat()
+            except ValueError:
+                deadline_iso = None
+
+        source_snippet = (
+            outcome.extracted_text or payload.text.strip() or ""
+        ).strip()[:1200]
+        domain = _infer_domain(title, majors, skills_combined)
+
+        warnings: list[str] = []
+        if not title:
+            warnings.append("Judul posisi belum terbaca otomatis. Silakan isi manual.")
+        if not company:
+            warnings.append("Nama perusahaan belum terbaca otomatis. Silakan isi manual.")
+        if outcome.degraded:
+            warnings.append(
+                "Kuota LLM harian sedang penuh; draf dibaca memakai aturan lokal & NER."
+            )
+
+        return {
+            "draft": {
+                "title": title,
+                "company": company,
+                "domain": domain,
+                "location": location,
+                "work_mode": work_mode,
+                "program_type": program_type,
+                "min_semester": min_semester,
+                "min_gpa": min_gpa,
+                "duration_months": duration_months,
+                "majors": majors,
+                "skills": skills_combined,
+                "required_documents": required_documents,
+                "deadline": deadline_iso,
+                "source_platform": _platform_from_url(payload.source_url),
+                "source_url": payload.source_url,
+                "source_type": "curated",
+                "description": source_snippet,
+                "is_active": True,
+            },
+            "pipeline_version": outcome.pipeline_version,
+            "warnings": warnings,
+        }
+
+    # ------------------------------------------------------------ AI Telemetry
+
+    async def ai_telemetry(self, *, days: int = 14) -> dict[str, Any]:
+        db = self._require_admin_db()
+        clamped_days = max(1, min(days, 90))
+        try:
+            raw = await db.rpc("admin_ai_telemetry", {"p_days": clamped_days})
+        except SupabaseError as exc:
+            raise ProblemError(
+                503,
+                "internal_error",
+                "Service unavailable",
+                "Gagal memuat telemetri AI.",
+            ) from exc
+
+        data = dict(raw) if isinstance(raw, dict) else {}
+        data["days"] = int(data.get("days") or clamped_days)
+        data["generated_at"] = datetime.now(UTC).isoformat()
+        data["golden_benchmarks"] = _load_golden_benchmarks(self._reports_dir)
+        return data
+
+    # -------------------------------------------------------- Anonymized Feedback
+
+    async def list_feedback(
+        self,
+        *,
+        target_type: str = "all",
+        helpful: str = "all",
+        limit: int = 50,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        db = self._require_admin_db()
+        try:
+            # Never select user_id or target_id — strictly Zero-PII
+            rows = await db.select(
+                "feedback",
+                params={
+                    "select": "id,target_type,helpful,note,created_at",
+                    "order": "created_at.desc",
+                },
+                limit=500,
+            )
+        except SupabaseError as exc:
+            raise ProblemError(
+                503,
+                "internal_error",
+                "Service unavailable",
+                "Gagal memuat umpan balik anonim.",
+            ) from exc
+
+        by_target: dict[str, dict[str, Any]] = {
+            t: {"total": 0, "helpful": 0, "unhelpful": 0, "helpful_pct": 0.0}
+            for t in _FEEDBACK_TARGETS
+        }
+        total_all = 0
+        helpful_all = 0
+
+        for row in rows:
+            t = str(row.get("target_type") or "")
+            is_ok = bool(row.get("helpful"))
+            total_all += 1
+            if is_ok:
+                helpful_all += 1
+            if t in by_target:
+                by_target[t]["total"] += 1
+                if is_ok:
+                    by_target[t]["helpful"] += 1
+                else:
+                    by_target[t]["unhelpful"] += 1
+
+        for stats in by_target.values():
+            t_count = stats["total"]
+            stats["helpful_pct"] = (
+                round((stats["helpful"] / t_count) * 100, 1) if t_count > 0 else 0.0
+            )
+
+        filtered = rows
+        if target_type in _FEEDBACK_TARGETS:
+            filtered = [r for r in filtered if str(r.get("target_type") or "") == target_type]
+        if helpful == "true":
+            filtered = [r for r in filtered if bool(r.get("helpful"))]
+        elif helpful == "false":
+            filtered = [r for r in filtered if not bool(r.get("helpful"))]
+
+        safe_limit = max(1, min(limit, 100))
+        safe_offset = max(0, offset)
+        page_rows = filtered[safe_offset : safe_offset + safe_limit]
+
+        items = [
+            {
+                "id": str(row.get("id") or ""),
+                "target_type": str(row.get("target_type") or ""),
+                "helpful": bool(row.get("helpful")),
+                "note": redact_pii(str(row["note"])) if row.get("note") else None,
+                "created_at": row.get("created_at"),
+            }
+            for row in page_rows
+        ]
+
+        return {
+            "summary": {
+                "total": total_all,
+                "helpful": helpful_all,
+                "unhelpful": total_all - helpful_all,
+                "helpful_pct": (
+                    round((helpful_all / total_all) * 100, 1) if total_all > 0 else 0.0
+                ),
+                "by_target": by_target,
+            },
+            "items": items,
+            "total": len(filtered),
+        }
+
+    # ------------------------------------------------- Operations & Audit Logs
+
+    async def operations(self) -> dict[str, Any]:
+        db = self._require_admin_db()
+        try:
+            ops_raw = await db.rpc("admin_operations_summary", {})
+            audit_rows = await db.select(
+                "audit_logs",
+                params={
+                    "select": "id,action,meta,created_at",
+                    "order": "created_at.desc",
+                },
+                limit=50,
+            )
+        except SupabaseError as exc:
+            raise ProblemError(
+                503,
+                "internal_error",
+                "Service unavailable",
+                "Gagal memuat data operasional dan log audit.",
+            ) from exc
+
+        ops = dict(ops_raw) if isinstance(ops_raw, dict) else {}
+        rem_raw = ops.get("reminders")
+        rem = dict(rem_raw) if isinstance(rem_raw, dict) else {}
+        raw_errors = rem.get("recent_errors")
+        clean_errors: list[dict[str, Any]] = []
+        if isinstance(raw_errors, list):
+            for err in raw_errors:
+                if not isinstance(err, dict):
+                    continue
+                msg = redact_pii(str(err.get("error") or ""))[:160]
+                clean_errors.append(
+                    {
+                        "kind": str(err.get("kind") or ""),
+                        "send_on": str(err.get("send_on") or ""),
+                        "error": msg,
+                    }
+                )
+        rem["recent_errors"] = clean_errors
+
+        audit_logs: list[dict[str, Any]] = [
+            {
+                "id": row.get("id"),
+                "action": str(row.get("action") or ""),
+                "meta": row.get("meta") if isinstance(row.get("meta"), dict) else {},
+                "created_at": row.get("created_at"),
+            }
+            for row in audit_rows
+        ]
+
+        return {
+            "generated_at": datetime.now(UTC).isoformat(),
+            "reminders": {
+                "scheduled": int(rem.get("scheduled") or 0),
+                "sent": int(rem.get("sent") or 0),
+                "failed": int(rem.get("failed") or 0),
+                "by_kind": (
+                    rem.get("by_kind")
+                    if isinstance(rem.get("by_kind"), dict)
+                    else {"d7": 0, "d3": 0, "d1": 0}
+                ),
+                "recent_errors": clean_errors,
+            },
+            "search_cache": (
+                ops.get("search_cache")
+                if isinstance(ops.get("search_cache"), dict)
+                else {"total_entries": 0, "active_entries": 0, "expired_entries": 0}
+            ),
+            "audit_logs": audit_logs,
+        }
+
+    async def purge_expired_cache(
+        self, *, actor_id: uuid.UUID | None
+    ) -> dict[str, Any]:
+        db = self._require_admin_db()
+        now_iso = datetime.now(UTC).isoformat()
+        try:
+            expired = await db.select(
+                "opportunity_search_cache",
+                params={"select": "cache_key", "expires_at": f"lte.{now_iso}"},
+                limit=500,
+            )
+            deleted_count = len(expired)
+            if deleted_count > 0:
+                await db.delete(
+                    "opportunity_search_cache",
+                    params={"expires_at": f"lte.{now_iso}"},
+                )
+        except SupabaseError as exc:
+            raise ProblemError(
+                503,
+                "internal_error",
+                "Service unavailable",
+                "Gagal membersihkan cache pencarian kedaluwarsa.",
+            ) from exc
+
+        await db.record_audit(
+            user_id=actor_id,
+            action="admin.cache.purge",
+            meta={"deleted_count": deleted_count},
+        )
+        return {"deleted_count": deleted_count}
