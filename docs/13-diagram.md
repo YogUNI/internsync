@@ -195,13 +195,16 @@ stateDiagram-v2
   ready --> applied
   applied --> interview
   interview --> result
-  saved --> withdrawn
-  preparing --> withdrawn
-  ready --> withdrawn
-  applied --> withdrawn
-  interview --> withdrawn
-  result --> [*]
-  withdrawn --> [*]
+  saved --> applied: langsung melamar
+  preparing --> applied: langsung melamar
+  interview --> applied: koreksi tahap
+  result --> interview: koreksi salah klik
+  saved --> withdrawn: arsipkan
+  preparing --> withdrawn: arsipkan
+  ready --> withdrawn: arsipkan
+  applied --> withdrawn: tarik lamaran
+  interview --> withdrawn: tarik lamaran
+  withdrawn --> saved: pulihkan
 ```
 
 ### D11 — ERD

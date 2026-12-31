@@ -18,6 +18,7 @@ import { BoardList } from "@/components/domain/board-list";
 import { ToastProvider } from "@/components/ui/toast";
 
 const mockDeleteEq = vi.fn();
+const mockUpdateEq = vi.fn();
 
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({
@@ -26,7 +27,7 @@ vi.mock("@/lib/supabase/client", () => ({
         eq: mockDeleteEq,
       }),
       update: () => ({
-        eq: vi.fn().mockResolvedValue({ error: null }),
+        eq: mockUpdateEq,
       }),
     }),
   }),
@@ -37,12 +38,15 @@ import { PapanClient } from "./papan-client";
 afterEach(() => {
   cleanup();
   mockDeleteEq.mockReset();
+  mockUpdateEq.mockReset();
+  mockUpdateEq.mockResolvedValue({ error: null });
 });
 
 function makeCard(overrides: Partial<BoardCard> = {}): BoardCard {
   return {
     id: "app-1",
     postingId: "post-1",
+    extractionId: "ext-1",
     title: "PR Intern",
     company: "PT Contoh Media Nusantara",
     deadline: "2027-01-20",
@@ -54,7 +58,7 @@ function makeCard(overrides: Partial<BoardCard> = {}): BoardCard {
 }
 
 describe("PapanClient (S5 Papan Lamaran)", () => {
-  it("renders mascot empty state when there are no applications", () => {
+  it("renders mascot empty state with links to /bedah and /lowongan", () => {
     render(
       <ToastProvider>
         <PapanClient initial={[]} />
@@ -66,11 +70,14 @@ describe("PapanClient (S5 Papan Lamaran)", () => {
       screen.getByTestId("papan-empty-mascot").getAttribute("src"),
     ).toContain("curious.webp");
     expect(
-      screen.getByRole("link", { name: /Tempel lowongan pertamamu/ }),
-    ).toHaveAttribute("href", "/beranda");
+      screen.getByRole("link", { name: /Bedah lowongan pertamamu/ }),
+    ).toHaveAttribute("href", "/bedah");
+    expect(
+      screen.getByRole("link", { name: /Jelajahi Eksplor Magang/ }),
+    ).toHaveAttribute("href", "/lowongan");
   });
 
-  it("shows pipeline telemetry and filters active cards by search query", () => {
+  it("shows pipeline telemetry, routes CTA to /bedah, and filters active cards by search query", () => {
     const cards: BoardCard[] = [
       makeCard({ id: "a1", title: "PR Intern", company: "PT Contoh Media Nusantara", status: "preparing" }),
       makeCard({ id: "a2", title: "Content Writer Intern", company: "Pustaka Nusantara", status: "saved" }),
@@ -86,20 +93,67 @@ describe("PapanClient (S5 Papan Lamaran)", () => {
 
     expect(screen.getByTestId("papan-active-count")).toHaveTextContent("3");
     expect(
-      screen.getByRole("heading", { level: 2, name: "Ditarik" }),
+      screen.getByRole("link", { name: /Bedah lowongan baru/ }),
+    ).toHaveAttribute("href", "/bedah");
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Diarsipkan & ditarik" }),
     ).toBeInTheDocument();
 
     const search = screen.getByLabelText("Cari lamaran");
+    expect(search).toHaveAttribute("id", "papan-search");
+    expect(search).toHaveAttribute("name", "q");
     fireEvent.change(search, { target: { value: "Pustaka" } });
 
-    // Both KanbanBoard and BoardList mount in jsdom; verify only matching card appears in active boards
     const titles = screen.getAllByText("Content Writer Intern");
     expect(titles.length).toBeGreaterThan(0);
     expect(screen.queryByText("PR Intern")).toBeNull();
   });
 
+  it("switches between Papan (Kanban) and Daftar (List) modes on desktop", () => {
+    const cards: BoardCard[] = [
+      makeCard({ id: "a1", title: "PR Intern", status: "preparing" }),
+    ];
+
+    render(
+      <ToastProvider>
+        <PapanClient initial={cards} />
+      </ToastProvider>,
+    );
+
+    expect(screen.getByTestId("kanban-board")).toBeInTheDocument();
+    const toggle = screen.getByTestId("papan-view-toggle");
+    fireEvent.click(within(toggle).getByRole("button", { name: /Daftar/ }));
+    expect(screen.queryByTestId("kanban-board")).toBeNull();
+  });
+
+  it("shows 1-click Urungkan undo action in toast after moving a card", async () => {
+    mockUpdateEq.mockResolvedValue({ error: null });
+    const cards: BoardCard[] = [
+      makeCard({ id: "a1", title: "PR Intern", status: "preparing" }),
+    ];
+
+    render(
+      <ToastProvider>
+        <PapanClient initial={cards} />
+      </ToastProvider>,
+    );
+
+    const kanban = screen.getByTestId("kanban-board");
+    fireEvent.click(within(kanban).getByRole("button", { name: /Lanjut: Siap/ }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Dipindah ke Siap.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Urungkan" })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Urungkan" }));
+    await waitFor(() => {
+      expect(screen.getByText("Dipindah ke Persiapan.")).toBeInTheDocument();
+    });
+  });
+
   it("parses deadlineNote in local timezone without UTC drift", () => {
-    const today = new Date(2026, 11, 25, 23, 30); // 25 Des 2026 23:30 lokal
+    const today = new Date(2026, 11, 25, 23, 30);
     expect(deadlineNote("2026-12-25", today)).toEqual({
       text: "Tenggat hari ini",
       warn: true,
@@ -127,7 +181,6 @@ describe("PapanClient (S5 Papan Lamaran)", () => {
     expect(screen.getByText("Content Writer")).toBeInTheDocument();
     expect(screen.queryByText("PR Intern")).toBeNull();
 
-    // Card a2 moves from saved -> preparing; no saved cards remain
     const updated: BoardCard[] = [
       makeCard({ id: "a1", title: "PR Intern", status: "preparing" }),
       makeCard({ id: "a2", title: "Content Writer", status: "preparing" }),
@@ -160,13 +213,12 @@ describe("PapanClient (S5 Papan Lamaran)", () => {
     expect(sortBtn).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("deletes an application via confirmation dialog and rolls back when Supabase fails (MAT-10)", async () => {
+  it("deletes an application via overflow menu + confirmation dialog and rolls back when Supabase fails (MAT-10)", async () => {
     const cards: BoardCard[] = [
       makeCard({ id: "a1", title: "PR Intern", status: "preparing" }),
       makeCard({ id: "a2", title: "Backend Intern", status: "saved" }),
     ];
 
-    // 1. Failure path -> optimistic remove then rollback
     mockDeleteEq.mockResolvedValueOnce({ error: { message: "RLS fail" } });
     render(
       <ToastProvider>
@@ -174,12 +226,20 @@ describe("PapanClient (S5 Papan Lamaran)", () => {
       </ToastProvider>,
     );
 
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Hapus lamaran PR Intern" })[0],
-    );
+    const openDeleteFromMenu = () => {
+      const kanban = screen.getByTestId("kanban-board");
+      fireEvent.click(
+        within(kanban).getByRole("button", { name: "Opsi lain untuk PR Intern" }),
+      );
+      fireEvent.click(
+        screen.getByRole("menuitem", { name: "Hapus lamaran PR Intern" }),
+      );
+    };
+
+    // 1. Failure path -> optimistic remove then rollback
+    openDeleteFromMenu();
     const dialog = screen.getByTestId("delete-application-dialog");
     expect(dialog).toBeInTheDocument();
-
     fireEvent.click(within(dialog).getByRole("button", { name: "Ya, hapus lamaran" }));
 
     await waitFor(() => {
@@ -189,9 +249,7 @@ describe("PapanClient (S5 Papan Lamaran)", () => {
 
     // 2. Success path -> removes card permanently
     mockDeleteEq.mockResolvedValueOnce({ error: null });
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Hapus lamaran PR Intern" })[0],
-    );
+    openDeleteFromMenu();
     const dialog2 = screen.getByTestId("delete-application-dialog");
     fireEvent.click(
       within(dialog2).getByRole("button", { name: "Ya, hapus lamaran" }),
@@ -258,7 +316,11 @@ describe("PapanClient (S5 Papan Lamaran)", () => {
       </ToastProvider>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Bandingkan \(maks 3\)/ }));
+    const compareBtn = screen.getByRole("button", {
+      name: /Bandingkan \(maks 3\)/,
+    });
+    fireEvent.click(compareBtn);
+    expect(compareBtn).toHaveClass("bg-action", "text-white");
     expect(screen.getByTestId("compare-bar")).toBeInTheDocument();
 
     const kanban = screen.getByTestId("kanban-board");
@@ -271,11 +333,9 @@ describe("PapanClient (S5 Papan Lamaran)", () => {
       });
     };
 
-    // Pick 3 specific cards
     fireEvent.click(pickByTitle("Frontend Intern"));
     fireEvent.click(pickByTitle("Backend Intern"));
     fireEvent.click(pickByTitle("Data Intern"));
-    // 4th pick should be rejected cleanly by max-3 cap
     fireEvent.click(pickByTitle("QA Intern"));
 
     expect(

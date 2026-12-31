@@ -4,7 +4,9 @@ import {
   AlertTriangle,
   ArrowUpDown,
   Columns3,
+  Compass,
   LayoutGrid,
+  List,
   Plus,
   Search,
   Trash2,
@@ -65,11 +67,14 @@ type PipelineStats = {
   urgent: number;
 };
 
+type DesktopViewMode = "kanban" | "list";
+
 export function PapanClient({ initial }: { initial: BoardCard[] }) {
   const [cards, setCards] = useState(initial);
   const [query, setQuery] = useState("");
   const [urgentOnly, setUrgentOnly] = useState(false);
   const [sortByDeadline, setSortByDeadline] = useState(false);
+  const [desktopView, setDesktopView] = useState<DesktopViewMode>("kanban");
   const [compareMode, setCompareMode] = useState(false);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
@@ -139,14 +144,13 @@ export function PapanClient({ initial }: { initial: BoardCard[] }) {
     id: string,
     to: ApplicationStatus,
     from: ApplicationStatus,
+    isUndo = false,
   ) {
     if (!canMove(from, to)) {
       show(
         to === "withdrawn"
-          ? "Lamaran dengan hasil sudah tidak bisa ditarik."
-          : `Status hanya bisa maju satu langkah (${statusLabel(from)} → ${statusLabel(
-              to,
-            )} tidak sah).`,
+          ? "Lamaran yang sudah ada hasilnya tidak perlu ditarik."
+          : `Tahap ${statusLabel(from)} belum bisa dipindah ke ${statusLabel(to)}.`,
       );
       return;
     }
@@ -167,7 +171,16 @@ export function PapanClient({ initial }: { initial: BoardCard[] }) {
       show("Status belum berubah. Coba lagi, ya.");
       return;
     }
-    show(`Dipindah ke ${statusLabel(to)}.`);
+
+    const canUndoMove = !isUndo && canMove(to, from);
+    show(`Dipindah ke ${statusLabel(to)}.`, {
+      action: canUndoMove
+        ? {
+            label: "Urungkan",
+            onClick: () => void move(id, from, to, true),
+          }
+        : undefined,
+    });
   }
 
   function handleToggleCompare(id: string) {
@@ -211,7 +224,7 @@ export function PapanClient({ initial }: { initial: BoardCard[] }) {
 
   if (cards.length === 0) {
     return (
-      <section className="flex flex-col gap-6 pb-12">
+      <section className="flex flex-col gap-6 pb-28 lg:pb-24">
         <PapanHeader activeCount={0} stats={stats} />
         <div className="mx-auto flex max-w-lg flex-col items-center gap-5 rounded-[28px] border border-line bg-white p-8 text-center shadow-card sm:p-10">
           <Mascot
@@ -227,17 +240,25 @@ export function PapanClient({ initial }: { initial: BoardCard[] }) {
               Papanmu masih kosong
             </h2>
             <p className="font-body text-sm leading-relaxed text-ink-muted">
-              Tempel lowongan pertamamu di beranda. Setelah kamu konfirmasi
-              hasil bedahnya, lamaran otomatis muncul di sini sebagai kartu
-              yang mudah dipantau.
+              Mulai dengan membedah lowongan magang yang kamu temukan atau cari
+              langsung dari katalog Eksplor Magang. Setelah dikonfirmasi,
+              kartunya otomatis muncul di sini.
             </p>
           </div>
-          <Button asChild variant="primary" className="rounded-pill px-6">
-            <Link href="/beranda">
-              <Plus className="size-4" aria-hidden="true" />
-              Tempel lowongan pertamamu
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <Button asChild variant="primary" className="rounded-pill px-6">
+              <Link href="/bedah">
+                <Plus className="size-4" aria-hidden="true" />
+                Bedah lowongan pertamamu
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="rounded-pill px-5">
+              <Link href="/lowongan">
+                <Compass className="size-4" aria-hidden="true" />
+                Jelajahi Eksplor Magang
+              </Link>
+            </Button>
+          </div>
         </div>
       </section>
     );
@@ -246,17 +267,19 @@ export function PapanClient({ initial }: { initial: BoardCard[] }) {
   const hasActiveFilter = Boolean(query || urgentOnly || sortByDeadline);
 
   return (
-    <section className="flex flex-col gap-5 pb-12">
+    <section className="flex flex-col gap-5 pb-28 lg:pb-24">
       <PapanHeader activeCount={active.length} stats={stats} />
 
-      {/* Sculpted floating search & quick-filter pill toolbar */}
+      {/* Search, filter, compare & desktop view switcher toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-line bg-white/95 p-2 shadow-card sm:rounded-pill sm:px-3 sm:py-2">
-        <div className="relative min-w-56 flex-1">
+        <div className="relative min-w-52 flex-1">
           <Search
             className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted"
             aria-hidden="true"
           />
           <Input
+            id="papan-search"
+            name="q"
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -274,7 +297,7 @@ export function PapanClient({ initial }: { initial: BoardCard[] }) {
             className={cn(
               "inline-flex min-h-11 items-center gap-1.5 rounded-pill border px-3.5 font-body text-xs font-semibold transition-colors",
               sortByDeadline
-                ? "border-navy bg-navy text-white"
+                ? "border-navy bg-navy text-white hover:bg-navy-2"
                 : "border-line bg-white text-ink-muted hover:border-line-strong hover:text-navy",
             )}
           >
@@ -320,13 +343,50 @@ export function PapanClient({ initial }: { initial: BoardCard[] }) {
             className={cn(
               "inline-flex min-h-11 items-center gap-1.5 rounded-pill border px-3.5 font-body text-xs font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50",
               compareMode
-                ? "border-action bg-action text-white"
+                ? "border-action bg-action text-white hover:bg-action-hover hover:text-white"
                 : "border-line bg-white text-ink-muted hover:border-line-strong hover:text-navy",
             )}
           >
-            <Columns3 className="size-3.5" aria-hidden="true" />
+            <Columns3 className="size-3.5 shrink-0" aria-hidden="true" />
             Bandingkan (maks {MAX_COMPARE})
           </button>
+
+          {/* Desktop View Mode Toggle: Papan (Kanban) vs Daftar (List) */}
+          <div
+            role="group"
+            aria-label="Mode tampilan papan"
+            data-testid="papan-view-toggle"
+            className="hidden items-center rounded-pill border border-line bg-cloud/55 p-0.5 md:inline-flex"
+          >
+            <button
+              type="button"
+              aria-pressed={desktopView === "kanban"}
+              onClick={() => setDesktopView("kanban")}
+              className={cn(
+                "inline-flex min-h-10 items-center gap-1.5 rounded-pill px-3 font-body text-xs font-semibold transition-colors",
+                desktopView === "kanban"
+                  ? "bg-navy text-white"
+                  : "text-ink-muted hover:text-navy",
+              )}
+            >
+              <LayoutGrid className="size-3.5" aria-hidden="true" />
+              Papan
+            </button>
+            <button
+              type="button"
+              aria-pressed={desktopView === "list"}
+              onClick={() => setDesktopView("list")}
+              className={cn(
+                "inline-flex min-h-10 items-center gap-1.5 rounded-pill px-3 font-body text-xs font-semibold transition-colors",
+                desktopView === "list"
+                  ? "bg-navy text-white"
+                  : "text-ink-muted hover:text-navy",
+              )}
+            >
+              <List className="size-3.5" aria-hidden="true" />
+              Daftar
+            </button>
+          </div>
 
           {hasActiveFilter ? (
             <Button
@@ -368,7 +428,10 @@ export function PapanClient({ initial }: { initial: BoardCard[] }) {
                     className="inline-flex min-h-11 items-center gap-1.5 rounded-pill bg-cloud px-3.5 font-body text-xs font-medium text-navy transition-colors hover:bg-line"
                   >
                     <span className="max-w-44 truncate">{card.title}</span>
-                    <X className="size-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
+                    <X
+                      className="size-3.5 shrink-0 text-ink-muted"
+                      aria-hidden="true"
+                    />
                   </button>
                 ))}
               </div>
@@ -429,14 +492,26 @@ export function PapanClient({ initial }: { initial: BoardCard[] }) {
       ) : (
         <>
           <div className="hidden md:block">
-            <KanbanBoard
-              cards={filteredActive}
-              onMove={(id, to, from) => void move(id, to, from)}
-              onDelete={(card) => setDeleteTarget(card)}
-              compareMode={compareMode}
-              compareIds={compareIds}
-              onToggleCompare={handleToggleCompare}
-            />
+            {desktopView === "kanban" ? (
+              <KanbanBoard
+                cards={filteredActive}
+                onMove={(id, to, from) => void move(id, to, from)}
+                onDelete={(card) => setDeleteTarget(card)}
+                compareMode={compareMode}
+                compareIds={compareIds}
+                onToggleCompare={handleToggleCompare}
+              />
+            ) : (
+              <BoardList
+                cards={filteredActive}
+                onMove={(id, to, from) => void move(id, to, from)}
+                onDelete={(card) => setDeleteTarget(card)}
+                compareMode={compareMode}
+                compareIds={compareIds}
+                onToggleCompare={handleToggleCompare}
+                gridLayout
+              />
+            )}
           </div>
           <div className="md:hidden">
             <BoardList
@@ -453,17 +528,17 @@ export function PapanClient({ initial }: { initial: BoardCard[] }) {
 
       {withdrawn.length > 0 ? (
         <div className="flex flex-col gap-3.5 rounded-[24px] border border-dashed border-line-strong bg-white/85 p-5 shadow-card">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <h2 className="font-head text-base font-semibold text-navy">
-                Ditarik
+                Diarsipkan & ditarik
               </h2>
               <span className="rounded-pill bg-cloud px-2.5 py-0.5 font-mono text-xs font-medium text-ink-muted">
                 {withdrawn.length}
               </span>
             </div>
             <span className="font-body text-xs text-ink-muted">
-              Arsip lamaran yang dibatalkan
+              Bisa dipulihkan kembali ke Tersimpan kapan saja
             </span>
           </div>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -567,18 +642,19 @@ function PapanHeader({
   }
 
   const totalAppliedOrBeyond = stats.applied + stats.interview + stats.result;
+  const appliedPct =
+    activeCount > 0
+      ? Math.round((totalAppliedOrBeyond / activeCount) * 100)
+      : 0;
+
+  // Honest progress segments: only count applications that have actually been submitted or beyond.
   const segments =
     activeCount > 0
       ? [
           {
-            key: "prep",
-            pct: (stats.preparing / activeCount) * 100,
-            tone: "bg-sky",
-          },
-          {
             key: "applied",
             pct: (stats.applied / activeCount) * 100,
-            tone: "bg-action",
+            tone: "bg-sky",
           },
           {
             key: "interview",
@@ -602,9 +678,8 @@ function PapanHeader({
       }
       onMouseMove={handleMouseMove}
       onMouseLeave={() => setPointerActive(false)}
-      className="relative overflow-hidden rounded-[28px] bg-navy p-6 text-white shadow-float sm:rounded-[32px] sm:p-8"
+      className="relative overflow-hidden rounded-[24px] bg-navy p-5 text-white shadow-float sm:rounded-[28px] sm:p-7"
     >
-      {/* Static ambient sky glow matching Landing & /hasil */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
@@ -624,74 +699,81 @@ function PapanHeader({
         />
       ) : null}
 
-      <div className="relative z-10 grid gap-6 lg:grid-cols-[1fr_auto] lg:items-center">
-        <div className="flex min-w-0 flex-col gap-2.5">
+      <div className="relative z-10 grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
+        <div className="flex min-w-0 flex-col gap-2">
           <p className="inline-flex w-fit items-center gap-2 font-mono text-xs tracking-wide text-sky">
             <LayoutGrid className="size-3.5 shrink-0" aria-hidden="true" />
             Papan lamaran · 6 tahap
           </p>
-          <h1 className="font-head text-2xl font-bold leading-[1.12] tracking-tight text-white sm:text-4xl">
+          <h1 className="font-head text-2xl font-bold leading-[1.12] tracking-tight text-white sm:text-3xl">
             Papan lamaran
           </h1>
-          <p className="max-w-xl font-body text-sm leading-relaxed text-cloud sm:text-base">
-            Seret kartu ke kolom berikutnya atau pakai tombol “Pindahkan ke…”.
-            Status maju satu langkah demi langkah dan bisa ditarik sebelum hasil
-            keluar.
+          <p className="max-w-xl font-body text-sm leading-relaxed text-cloud">
+            <span className="hidden md:inline">
+              Seret kartu ke kolom lain atau pakai tombol tahap di kartu. Kamu
+              bisa langsung maju ke tahap yang sesuai atau mengoreksi kapan
+              saja.
+            </span>
+            <span className="md:hidden">
+              Ketuk tombol tahap pada kartu untuk memperbarui progres lamaranmu
+              dengan cepat.
+            </span>
           </p>
-          <div className="pt-1.5">
+          <div className="pt-1">
             <Link
-              href="/beranda"
+              href="/bedah"
               className="inline-flex min-h-11 items-center gap-1.5 rounded-pill bg-sky px-5 font-body text-sm font-semibold text-navy shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:bg-cloud active:translate-y-0"
             >
               <Plus className="size-4" aria-hidden="true" />
-              Tempel lowongan baru
+              Bedah lowongan baru
             </Link>
           </div>
         </div>
 
-        {/* Sculpted pipeline heartbeat card with confident mascot & mini distribution bar */}
-        <div className="flex items-center gap-4 rounded-2xl border border-white/15 bg-navy-2/85 p-4 sm:min-w-80">
+        {/* Honest pipeline telemetry card */}
+        <div className="flex items-center gap-4 rounded-2xl border border-white/15 bg-navy-2/85 p-3.5 sm:min-w-80 sm:p-4">
           <Mascot
             pose="confident"
             alt="Maskot INTERNSYNC memantau progres papan lamaran"
             size={80}
             priority
-            className="w-16 shrink-0 sm:w-20"
+            className="hidden w-16 shrink-0 sm:block sm:w-20"
           />
           <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <div className="flex items-baseline gap-2">
-              <span
-                data-testid="papan-active-count"
-                className="font-head text-3xl font-bold text-white"
-              >
-                {activeCount}
-              </span>
-              <span className="font-body text-xs text-cloud">
-                lamaran aktif
+            <div className="flex items-baseline justify-between gap-2">
+              <div className="flex items-baseline gap-2">
+                <span
+                  data-testid="papan-active-count"
+                  className="font-head text-2xl font-bold tabular-nums text-white sm:text-3xl"
+                >
+                  {activeCount}
+                </span>
+                <span className="font-body text-xs text-cloud">
+                  lamaran aktif
+                </span>
+              </div>
+              <span className="font-mono text-xs tabular-nums text-sky">
+                {appliedPct}% dilamar
               </span>
             </div>
 
-            {/* Proportional 6-stage distribution bar */}
             <div
               aria-hidden="true"
-              className="flex h-2 w-full overflow-hidden rounded-pill bg-navy"
+              className="flex h-2 w-full overflow-hidden rounded-pill bg-white/12"
             >
-              {segments.length > 0 ? (
-                segments.map((seg) => (
-                  <span
-                    key={seg.key}
-                    style={{ width: `${seg.pct}%` }}
-                    className={cn("h-full transition-all duration-300", seg.tone)}
-                  />
-                ))
-              ) : (
-                <span className="h-full w-full bg-white/10" />
-              )}
+              {segments.map((seg) => (
+                <span
+                  key={seg.key}
+                  style={{ width: `${seg.pct}%` }}
+                  className={cn("h-full transition-all duration-300", seg.tone)}
+                />
+              ))}
             </div>
 
             <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-xs text-sky">
               <span>{stats.preparing} disiapkan</span>
               <span>{totalAppliedOrBeyond} dilamar</span>
+              {stats.interview > 0 ? <span>{stats.interview} wawancara</span> : null}
             </div>
             {stats.urgent > 0 ? (
               <p className="font-mono text-xs text-cloud">

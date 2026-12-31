@@ -1365,7 +1365,7 @@ export async function executeAssistantIntent(
 
     const steps: ExecutedStep[] = [
       { id: "understand", label: "Memahami target status lamaran", status: "done" },
-      { id: "validate", label: "Memeriksa aturan perpindahan 1 langkah", status: "running" },
+      { id: "validate", label: "Memeriksa tahap tujuan lamaran", status: "running" },
       { id: "move", label: "Memperbarui status di Papan Lamaran", status: "pending" },
     ];
     emitSteps(steps, ctx.onStepUpdate);
@@ -1413,13 +1413,15 @@ export async function executeAssistantIntent(
     const currentStatus = target.status as ApplicationStatus;
     if (!canMove(currentStatus, targetStatus)) {
       const nextValid = allowedMoves(currentStatus).map((s) => statusLabel(s));
-      steps[1] = { ...steps[1], status: "error", detail: "Tidak sesuai aturan 1 langkah" };
+      steps[1] = { ...steps[1], status: "error", detail: "Perpindahan tahap tidak tersedia" };
       return {
         ok: false,
         reply:
-          nextValid.length > 0
-            ? `Lamaran "${target.title}" saat ini di tahap ${statusLabel(currentStatus)} dan tidak bisa langsung ke ${statusLabel(targetStatus)}. Tahap sah berikutnya: ${nextValid.join(" atau ")}.`
-            : `Lamaran "${target.title}" sudah berada di tahap akhir (${statusLabel(currentStatus)}) dan tidak bisa dipindahkan lagi.`,
+          currentStatus === targetStatus
+            ? `Lamaran "${target.title}" sudah berada di tahap ${statusLabel(currentStatus)}.`
+            : nextValid.length > 0
+              ? `Lamaran "${target.title}" saat ini di tahap ${statusLabel(currentStatus)} dan belum bisa dipindah ke ${statusLabel(targetStatus)}. Pilihan yang tersedia: ${nextValid.join(" atau ")}.`
+              : `Lamaran "${target.title}" sudah berada di tahap akhir (${statusLabel(currentStatus)}) dan tidak bisa dipindahkan lagi.`,
         chips: [`Saat ini: ${statusLabel(currentStatus)}`],
         steps,
         targetLink: { label: "Buka Papan Lamaran", href: "/papan" },
@@ -1433,8 +1435,8 @@ export async function executeAssistantIntent(
       emitSteps(steps, ctx.onStepUpdate);
       return {
         ok: true,
-        reply: `Menarik lamaran "${target.title}" bersifat final dan tidak bisa dibalikkan. Yakin ingin memindahkannya ke Ditarik?`,
-        chips: [`${statusLabel(currentStatus)} -> Ditarik`],
+        reply: `Memindahkan "${target.title}" ke arsip / ditarik akan menghentikan pengingat tenggatnya (masih bisa dipulihkan ke Tersimpan). Yakin ingin melanjutkan?`,
+        chips: [`${statusLabel(currentStatus)} -> Diarsipkan`],
         steps,
         confirmation: {
           intent: "move_application",

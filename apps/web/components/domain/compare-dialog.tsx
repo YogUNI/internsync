@@ -60,8 +60,8 @@ export function CompareDialog({
             Bandingkan {cards.length} lamaran
           </DialogTitle>
           <DialogDescription>
-            Perbandingan dihitung langsung dari syarat lowongan, hasil kelayakan
-            terakhirmu, dan progres tugas tanpa tebakan AI.
+            Bandingkan syarat lowongan, status kelayakan terakhirmu, tenggat,
+            dan progres tugas secara berdampingan.
           </DialogDescription>
         </DialogHeader>
 
@@ -190,16 +190,18 @@ export function CompareDialog({
                         <p className="font-body text-sm font-medium text-navy">
                           {due.dateText}
                         </p>
-                        <p
-                          className={cn(
-                            "mt-0.5 font-mono text-xs",
-                            due.warn
-                              ? "font-semibold text-warn"
-                              : "text-ink-muted",
-                          )}
-                        >
-                          {due.relativeText}
-                        </p>
+                        {due.relativeText ? (
+                          <p
+                            className={cn(
+                              "mt-0.5 font-mono text-xs",
+                              due.warn
+                                ? "font-semibold text-warn"
+                                : "text-ink-muted",
+                            )}
+                          >
+                            {due.relativeText}
+                          </p>
+                        ) : null}
                       </td>
                     );
                   })}

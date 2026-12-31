@@ -3,10 +3,10 @@
 import {
   ArrowLeft,
   Calendar,
-  Check,
   ChevronRight,
-  FileSearch,
+  Compass,
   Mic,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   UserCog,
@@ -14,6 +14,7 @@ import {
 import Link from "next/link";
 
 import { Mascot, type MascotPose } from "@/components/brand/mascot";
+import { ApplicationStepper } from "@/components/domain/application-stepper";
 import { CriterionRow } from "@/components/domain/criterion-row";
 import { EligibilityBanner } from "@/components/domain/eligibility-banner";
 import {
@@ -37,8 +38,8 @@ import { cn } from "@/lib/utils";
 const STATUS_LABEL = {
   pass: "Terpenuhi",
   fail: "Belum terpenuhi",
-  unknown: "Belum bisa dicek",
-  not_applicable: "Tidak berlaku",
+  unknown: "Perlu dilengkapi",
+  not_applicable: "Tidak disyaratkan",
 } as const;
 
 export type PostingMeta = {
@@ -54,31 +55,39 @@ export function EligibilityLedger({
   posting,
   onRecheck,
   rechecking = false,
+  justRechecked = false,
 }: {
   run: EligibilityRun;
   postingId: string;
   posting?: PostingMeta | null;
   onRecheck?: () => void;
   rechecking?: boolean;
+  justRechecked?: boolean;
 }) {
   const summary = banner(run);
   const criteria = criteriaView(run, postingId);
   const skills = skillRows(run);
-  const applicableCriteria = criteria.filter(
-    (item) => item.status !== "not_applicable",
-  );
-  const passCount = applicableCriteria.filter(
+
+  const evaluatedCriteria = criteria.filter((item) => !item.isUnstated);
+  const unstatedCriteria = criteria.filter((item) => item.isUnstated);
+
+  const passCount = evaluatedCriteria.filter(
     (item) => item.status === "pass",
   ).length;
-  const failCount = applicableCriteria.filter(
+  const failCount = evaluatedCriteria.filter(
     (item) => item.status === "fail",
   ).length;
-  const unknownCount = applicableCriteria.filter(
+  const unknownCount = evaluatedCriteria.filter(
     (item) => item.status === "unknown",
   ).length;
-  const passPct = applicableCriteria.length
-    ? Math.round((passCount / applicableCriteria.length) * 100)
-    : 0;
+  const hasProfileBlocker = evaluatedCriteria.some(
+    (item) => item.isProfileBlocker,
+  );
+
+  const evaluatedTotal = evaluatedCriteria.length;
+  const passPct = evaluatedTotal
+    ? Math.round((passCount / evaluatedTotal) * 100)
+    : 100;
   const skillPct = skillScorePercent(run.skill_score);
 
   const isEligible = run.overall === "layak";
@@ -100,88 +109,85 @@ export function EligibilityLedger({
     : null;
 
   const nextStepCopy = isEligible
-    ? "Semua syarat wajib sudah aman. Lanjut ke peta persiapan untuk mengatur jadwal kirim sebelum tenggat."
-    : failCount > 0
-      ? "Masih ada syarat yang belum terpenuhi. Peta persiapan akan menyusun langkah konkret untuk menutup kekuranganmu."
-      : "Beberapa syarat masih perlu dicek ulang. Lengkapi profilmu atau lanjut susun peta persiapan.";
+    ? "Semua syarat wajib yang tercantum sudah aman. Lanjut ke peta persiapan untuk mengatur jadwal kirim sebelum tenggat."
+    : hasProfileBlocker
+      ? "Ada syarat utama (seperti semester, jurusan, atau IPK) yang belum cocok untuk periode ini. Kamu bisa mencari lowongan lain yang langsung pas dengan profilmu, atau tetap menyusun peta persiapan sebagai referensi."
+      : failCount > 0
+        ? "Masih ada berkas atau syarat yang perlu disiapkan. Peta persiapan akan menyusun langkah konkret agar kamu cepat siap melamar."
+        : "Beberapa data profilmu masih kosong untuk dicek. Lengkapi profilmu atau lanjut susun peta persiapan.";
+
+  const primaryCta = hasProfileBlocker
+    ? {
+        href: "/lowongan",
+        label: "Cari lowongan yang cocok",
+        Icon: Compass,
+      }
+    : {
+        href: `/peta/${postingId}`,
+        label: "Lihat peta persiapan",
+        Icon: ChevronRight,
+      };
 
   return (
     <section
-      className="flex flex-col gap-5 pb-12"
+      className="flex flex-col gap-5"
       data-testid="eligibility-ledger"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
+      {/* Compact single-row top navigation + clickable 3-step stepper */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2">
           <Link
             href="/papan"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-sm font-body text-sm font-medium text-ink-muted transition-colors hover:text-navy"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-pill px-2.5 font-body text-sm font-medium text-ink-muted transition-colors hover:bg-white hover:text-navy"
           >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            Papan lamaran
+            <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
+            <span>Papan</span>
           </Link>
-          {posting?.extractionId ? (
-            <Link
-              href={`/hasil/${posting.extractionId}`}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-sm px-2 font-body text-sm font-medium text-action transition-colors hover:bg-white"
-            >
-              <FileSearch className="size-4" aria-hidden="true" />
-              Lihat lembar bedah
-            </Link>
-          ) : null}
+
           {onRecheck ? (
             <button
               type="button"
               onClick={onRecheck}
               disabled={rechecking}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-sm border border-line bg-white px-3 font-body text-sm font-medium text-navy transition-colors hover:border-line-strong hover:bg-cloud disabled:opacity-60"
+              title="Periksa ulang kecocokan setelah mengubah profil"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-line bg-white px-3.5 font-body text-xs font-semibold text-navy transition-colors hover:border-line-strong hover:bg-cloud disabled:opacity-60"
             >
-              {rechecking ? "Memeriksa…" : "Periksa ulang"}
+              <RefreshCw
+                className={cn(
+                  "size-3.5 shrink-0 text-action",
+                  rechecking && "motion-safe:animate-spin",
+                )}
+                aria-hidden="true"
+              />
+              <span>
+                {rechecking
+                  ? "Memeriksa…"
+                  : justRechecked
+                    ? "Baru diperiksa"
+                    : "Periksa ulang"}
+              </span>
             </button>
           ) : null}
         </div>
 
-        <ol
-          aria-label="Tahap persiapan lamaran"
-          className="hidden items-center gap-2 font-body text-xs sm:flex"
-        >
-          <li className="inline-flex items-center gap-1.5 rounded-pill border border-ok/30 bg-ok-bg px-3 py-1.5 font-semibold text-ok">
-            <Check className="size-3.5" aria-hidden="true" />
-            Lembar bedah
-          </li>
-          <li className="text-ink-muted" aria-hidden="true">
-            →
-          </li>
-          <li
-            aria-current="step"
-            className="inline-flex items-center gap-1.5 rounded-pill bg-navy px-3 py-1.5 font-semibold text-white"
-          >
-            <span className="font-mono text-sky">2</span>
-            Cek kelayakan
-          </li>
-          <li className="text-ink-muted" aria-hidden="true">
-            →
-          </li>
-          <li className="inline-flex items-center gap-1.5 rounded-pill border border-line bg-white px-3 py-1.5 text-ink-muted">
-            <span className="font-mono">3</span>
-            Peta persiapan
-          </li>
-        </ol>
-
-        <span className="rounded-pill bg-navy px-3 py-1 font-mono text-xs text-sky sm:hidden">
-          Langkah 2 dari 3
-        </span>
+        <ApplicationStepper
+          current="kelayakan"
+          postingId={postingId}
+          extractionId={posting?.extractionId}
+        />
       </div>
 
-      <header className="relative overflow-hidden rounded-[32px] bg-navy p-6 text-white shadow-card sm:p-8">
+      {/* Hero summary */}
+      <header className="relative overflow-hidden rounded-[28px] bg-navy p-5 text-white shadow-card sm:rounded-[32px] sm:p-8">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-sky/12 blur-3xl"
+          className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-sky/12 blur-3xl"
         />
         <div className="relative grid gap-5 lg:grid-cols-[1fr_auto] lg:items-center">
           <div className="flex min-w-0 flex-col gap-2">
             <p className="inline-flex w-fit items-center gap-1.5 rounded-pill border border-white/15 bg-navy-2/80 px-3 py-1 font-mono text-xs tracking-wide text-sky">
               <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
-              Diperiksa aturan pasti · tanpa tebakan AI
+              Hasil pencocokan profil dengan syarat lowongan
             </p>
             <h1 className="font-head text-2xl font-bold leading-tight tracking-tight break-words text-white sm:text-3xl">
               {headline}
@@ -213,13 +219,22 @@ export function EligibilityLedger({
             />
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="font-head text-lg text-white">
-                  {passCount} / {criteria.length}
+                <span
+                  data-testid="eligibility-score-ratio"
+                  className="font-head text-lg tabular-nums text-white"
+                >
+                  {evaluatedTotal > 0
+                    ? `${passCount} / ${evaluatedTotal}`
+                    : "Aman"}
                 </span>
-                <span className="font-mono text-xs text-sky">{passPct}%</span>
+                <span className="font-mono text-xs tabular-nums text-sky">
+                  {passPct}%
+                </span>
               </div>
               <p className="font-body text-xs text-cloud">
-                syarat wajib terpenuhi
+                {evaluatedTotal > 0
+                  ? "syarat yang diminta terpenuhi"
+                  : "tidak ada syarat mutlak khusus"}
               </p>
               <div
                 className="h-1.5 w-full overflow-hidden rounded-pill bg-navy"
@@ -231,8 +246,13 @@ export function EligibilityLedger({
                 />
               </div>
               <div className="flex flex-wrap gap-x-3 gap-y-0.5 pt-0.5 font-mono text-xs text-cloud">
-                <span>{failCount} belum</span>
-                <span>{unknownCount} perlu dicek</span>
+                {failCount > 0 ? <span>{failCount} belum cocok</span> : null}
+                {unknownCount > 0 ? (
+                  <span>{unknownCount} profil belum diisi</span>
+                ) : null}
+                {unstatedCriteria.length > 0 ? (
+                  <span>{unstatedCriteria.length} tidak disyaratkan</span>
+                ) : null}
               </div>
             </div>
           </div>
@@ -245,33 +265,53 @@ export function EligibilityLedger({
         description={summary.description}
       />
 
+      {/* Mobile quick primary CTA so phone users don't scroll 3,500px to continue */}
+      <div className="flex flex-col gap-2 lg:hidden">
+        <Link
+          href={primaryCta.href}
+          prefetch={false}
+          className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-pill bg-action px-5 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
+        >
+          {primaryCta.label}
+          <primaryCta.Icon className="size-4" aria-hidden="true" />
+        </Link>
+        {hasProfileBlocker ? (
+          <Link
+            href={`/peta/${postingId}`}
+            prefetch={false}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-pill border border-line bg-white px-5 font-body text-sm font-semibold text-navy transition-colors hover:bg-cloud"
+          >
+            Tetap lihat peta persiapan
+            <ChevronRight className="size-4" aria-hidden="true" />
+          </Link>
+        ) : null}
+      </div>
+
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_360px]">
         <div className="flex min-w-0 flex-col gap-5">
           <div className="rounded-[24px] border border-line bg-white p-5 shadow-card sm:p-6">
             <div className="mb-3 flex flex-col gap-2 border-b border-line pb-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="font-head text-base text-navy">
-                  Rincian syarat mutlak
+                <h2 className="font-head text-base font-bold text-navy">
+                  Rincian syarat wajib
                 </h2>
                 <p className="font-body text-sm font-medium text-ink-muted">
-                  {passCount} dari {criteria.length} syarat terpenuhi
+                  {evaluatedTotal > 0
+                    ? `${passCount} dari ${evaluatedTotal} syarat terpenuhi`
+                    : "Tidak ada syarat mutlak khusus"}
                 </p>
               </div>
               <Progress
-                value={criteria.length ? (passCount / criteria.length) * 100 : 0}
+                value={passPct}
                 aria-label="Syarat terpenuhi"
               />
             </div>
 
-            {criteria.map((item) => (
+            {evaluatedCriteria.map((item) => (
               <div key={item.key} data-status={item.status}>
                 <CriterionRow
                   tone={item.tone}
-                  title={
-                    item.status === "not_applicable"
-                      ? `${item.title} · ${STATUS_LABEL.not_applicable}`
-                      : item.title
-                  }
+                  title={item.title}
                   statusLabel={STATUS_LABEL[item.status]}
                   reason={item.reason}
                   requirement={item.requirement || undefined}
@@ -280,8 +320,24 @@ export function EligibilityLedger({
                 />
               </div>
             ))}
+
+            {unstatedCriteria.length > 0 ? (
+              <div className="mt-2 border-t border-dashed border-line pt-2">
+                {unstatedCriteria.map((item) => (
+                  <div key={item.key} data-status={item.status}>
+                    <CriterionRow
+                      tone="neutral"
+                      title={item.title}
+                      statusLabel="Tidak disyaratkan"
+                      reason={item.reason}
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </div>
 
+          {/* Human-friendly explanation accordion (no engine version codes or horizontal scroll on mobile) */}
           <div className="rounded-[24px] border border-line bg-white px-5 py-1 shadow-card sm:px-6">
             <Accordion type="single" collapsible>
               <AccordionItem value="how" className="border-b-0">
@@ -289,14 +345,15 @@ export function EligibilityLedger({
                 <AccordionContent>
                   <div className="flex flex-col gap-4 pt-1">
                     <p className="max-w-prose font-body text-sm text-ink-muted">
-                      Syarat wajib diperiksa satu per satu oleh program, bukan
-                      dikira-kira. Skor keterampilan di bawah hanya untuk
-                      melihat kedekatan, bukan penentu kelayakan.
+                      Setiap syarat wajib dibandingkan langsung dengan profilmu.
+                      Syarat yang tidak disebut lowongan tidak mengurangi
+                      penilaianmu. Skor keterampilan di bawah hanya penunjuk
+                      kedekatan, bukan penentu lolos mutlak.
                     </p>
 
                     <div className="flex flex-col gap-2">
                       <p className="font-mono text-xs uppercase tracking-wide text-ink-muted">
-                        Syarat yang dibaca
+                        Ringkasan syarat yang dibaca
                       </p>
                       <ul className="flex flex-col gap-1.5">
                         {criteria.map((item) => (
@@ -306,10 +363,12 @@ export function EligibilityLedger({
                           >
                             <span className="font-semibold">{item.title}</span>
                             {": "}
-                            {STATUS_LABEL[item.status]}
+                            {item.isUnstated
+                              ? "Tidak disyaratkan"
+                              : STATUS_LABEL[item.status]}
                             {item.requirement ? ` · ${item.requirement}` : ""}
                             {item.profileValue
-                              ? ` · punyamu ${item.profileValue}`
+                              ? ` · profilmu ${item.profileValue}`
                               : ""}
                           </li>
                         ))}
@@ -317,14 +376,41 @@ export function EligibilityLedger({
                     </div>
 
                     {skills.length > 0 ? (
-                      <div className="flex flex-col gap-2">
+                      <div className="flex flex-col gap-2.5">
                         <p className="font-mono text-xs uppercase tracking-wide text-ink-muted">
                           Skor keterampilan · {skillPct}%
                         </p>
-                        <div className="overflow-x-auto">
-                          <table className="w-full min-w-80 border-collapse font-body text-sm">
+
+                        {/* Mobile stacked mini-cards (0 horizontal overflow on 390px) */}
+                        <ul className="flex flex-col gap-2 sm:hidden">
+                          {skills.map((item) => (
+                            <li
+                              key={item.skill}
+                              className="flex flex-col gap-1.5 rounded-xl border border-line bg-cloud/35 p-3"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-body text-sm font-semibold text-navy">
+                                  {item.skill}
+                                </span>
+                                <span className="font-mono text-xs font-semibold tabular-nums text-navy">
+                                  {matchPercent(item.match)}%
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+                                <span className="rounded-pill bg-white px-2.5 py-0.5 font-medium text-navy">
+                                  {item.priorityLabel}
+                                </span>
+                                <span>{item.viaLabel || item.via}</span>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+
+                        {/* Desktop clean table */}
+                        <div className="hidden sm:block">
+                          <table className="w-full border-collapse font-body text-sm">
                             <caption className="sr-only">
-                              Bobot dan kecocokan tiap keterampilan
+                              Prioritas dan kecocokan tiap keterampilan
                             </caption>
                             <thead>
                               <tr className="text-left text-ink-muted">
@@ -338,7 +424,7 @@ export function EligibilityLedger({
                                   scope="col"
                                   className="py-1.5 pr-3 font-medium"
                                 >
-                                  Bobot
+                                  Prioritas
                                 </th>
                                 <th
                                   scope="col"
@@ -347,7 +433,7 @@ export function EligibilityLedger({
                                   Kecocokan
                                 </th>
                                 <th scope="col" className="py-1.5 font-medium">
-                                  Cara cocok
+                                  Keterangan
                                 </th>
                               </tr>
                             </thead>
@@ -360,10 +446,10 @@ export function EligibilityLedger({
                                   <td className="py-2 pr-3 font-medium text-ink">
                                     {item.skill}
                                   </td>
-                                  <td className="py-2 pr-3 font-mono text-ink-muted">
-                                    {item.weight.toFixed(2).replace(".", ",")}
+                                  <td className="py-2 pr-3 text-xs font-medium text-navy">
+                                    {item.priorityLabel}
                                   </td>
-                                  <td className="py-2 pr-3 font-mono text-ink-muted">
+                                  <td className="py-2 pr-3 font-mono tabular-nums text-ink-muted">
                                     {matchPercent(item.match)}%
                                   </td>
                                   <td className="py-2 text-ink-muted">
@@ -375,8 +461,8 @@ export function EligibilityLedger({
                           </table>
                         </div>
                         <p className="font-body text-xs text-ink-muted">
-                          Skor = jumlah (bobot × kecocokan) dibagi jumlah bobot.
-                          Versi mesin {run.engine_version}.
+                          Skill utama memiliki porsi lebih besar dibanding skill
+                          pendukung dalam perhitungan persentase ini.
                         </p>
                       </div>
                     ) : (
@@ -396,7 +482,7 @@ export function EligibilityLedger({
           </div>
         </div>
 
-        <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-8">
           <div
             data-testid="skill-readiness-card"
             className="flex flex-col gap-3 rounded-[24px] border border-line bg-white p-5 shadow-card"
@@ -407,12 +493,12 @@ export function EligibilityLedger({
                   className="size-4 shrink-0 text-blue"
                   aria-hidden="true"
                 />
-                <h2 className="font-head text-base text-navy">
+                <h2 className="font-head text-base font-bold text-navy">
                   Kecocokan keterampilan
                 </h2>
               </div>
               {skills.length > 0 ? (
-                <span className="font-head text-xl text-navy">
+                <span className="font-head text-xl tabular-nums text-navy">
                   {skillPct}%
                 </span>
               ) : (
@@ -464,7 +550,10 @@ export function EligibilityLedger({
                     className="inline-flex min-h-11 items-center justify-between rounded-xl border border-line bg-cloud/40 px-3.5 font-body text-xs font-semibold text-action transition-colors hover:border-action/40 hover:bg-cloud"
                   >
                     Sudah punya skill ini? Tambahkan di profil
-                    <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+                    <ChevronRight
+                      className="size-4 shrink-0"
+                      aria-hidden="true"
+                    />
                   </Link>
                 ) : null}
               </>
@@ -486,13 +575,23 @@ export function EligibilityLedger({
 
             <div className="flex flex-col gap-2 pt-1">
               <Link
-                href={`/peta/${postingId}`}
+                href={primaryCta.href}
                 prefetch={false}
                 className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-pill bg-action px-4 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
               >
-                Lihat peta persiapan
-                <ChevronRight className="size-4" aria-hidden="true" />
+                {primaryCta.label}
+                <primaryCta.Icon className="size-4" aria-hidden="true" />
               </Link>
+              {hasProfileBlocker ? (
+                <Link
+                  href={`/peta/${postingId}`}
+                  prefetch={false}
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-pill border border-line bg-white px-4 font-body text-sm font-semibold text-navy transition-colors hover:bg-cloud"
+                >
+                  Tetap lihat peta persiapan
+                  <ChevronRight className="size-4" aria-hidden="true" />
+                </Link>
+              ) : null}
               <Link
                 href={`/latihan?posting=${postingId}`}
                 className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-pill border border-line bg-white px-4 font-body text-sm font-semibold text-navy transition-colors hover:border-action hover:text-action"

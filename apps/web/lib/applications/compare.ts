@@ -159,6 +159,7 @@ export function formatEligibilitySummary(
     case "belum_layak":
       return { label: "Belum memenuhi", tone: "danger" };
     case "perlu_dicek":
+    case "perlu_verifikasi":
       return { label: "Perlu dicek", tone: "warn" };
     default:
       return { label: "Belum dicek", tone: "neutral" };
@@ -183,9 +184,16 @@ export function formatDeadlineSummary(
   deadline: string | null,
   today: Date,
 ): { dateText: string; relativeText: string; warn: boolean } {
+  if (!deadline) {
+    return {
+      dateText: "Tenggat belum disebutkan",
+      relativeText: "",
+      warn: false,
+    };
+  }
   const note = deadlineNote(deadline, today);
   return {
-    dateText: deadline ? formatIndonesianDate(deadline) : "Tidak disebutkan",
+    dateText: formatIndonesianDate(deadline),
     relativeText: note.text,
     warn: note.warn,
   };

@@ -68,7 +68,10 @@ describe("ApplicationCard", () => {
     expect(onToggleCompare).toHaveBeenCalledOnce();
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Hapus lamaran Frontend Intern" }),
+      screen.getByRole("button", { name: "Opsi lain untuk Frontend Intern" }),
+    );
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: "Hapus lamaran Frontend Intern" }),
     );
     expect(onDelete).toHaveBeenCalledOnce();
   });

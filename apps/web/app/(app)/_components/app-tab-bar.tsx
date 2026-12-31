@@ -8,18 +8,18 @@ import { cn } from "@/lib/utils";
 
 const tabs = [
   { href: "/beranda", label: "Beranda", Icon: Home, prefixes: ["/beranda"] },
-  {
-    href: "/bedah",
-    label: "Bedah",
-    Icon: FileSearch,
-    prefixes: ["/bedah", "/hasil", "/kelayakan"],
-  },
-  {
-    href: "/papan",
-    label: "Papan",
-    Icon: LayoutGrid,
-    prefixes: ["/papan", "/peta"],
-  },
+      {
+        href: "/bedah",
+        label: "Bedah",
+        Icon: FileSearch,
+        prefixes: ["/bedah", "/hasil"],
+      },
+      {
+        href: "/papan",
+        label: "Papan",
+        Icon: LayoutGrid,
+        prefixes: ["/papan", "/kelayakan", "/peta"],
+      },
   { href: "/latihan", label: "Latihan", Icon: Mic, prefixes: ["/latihan"] },
 ] as const;
 

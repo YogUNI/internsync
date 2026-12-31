@@ -24,6 +24,7 @@ type Row = {
     company: string | null;
     deadline: string | null;
     requirements: unknown;
+    extraction_id: string | null;
   } | null;
   tasks: { status: string }[] | null;
 };
@@ -43,6 +44,7 @@ function toCard(
   return {
     id: row.id,
     postingId: row.posting_id,
+    extractionId: row.postings?.extraction_id ?? null,
     title: row.postings?.title ?? "Lowongan",
     company: row.postings?.company ?? null,
     deadline: row.deadline ?? row.postings?.deadline ?? null,
@@ -65,7 +67,7 @@ async function PapanContent() {
   const { data } = await supabase
     .from("applications")
     .select(
-      "id, status, deadline, notes, posting_id, postings(title, company, deadline, requirements), tasks(status)",
+      "id, status, deadline, notes, posting_id, postings(title, company, deadline, requirements, extraction_id), tasks(status)",
     )
     .order("updated_at", { ascending: false });
 

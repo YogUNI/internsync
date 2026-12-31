@@ -82,7 +82,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
         href: "/bedah",
         label: "Bedah Lowongan",
         Icon: FileSearch,
-        prefixes: ["/bedah", "/hasil", "/kelayakan"],
+        prefixes: ["/bedah", "/hasil"],
       },
       {
         href: "/portofolio",
@@ -100,7 +100,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
         href: "/papan",
         label: "Papan Lamaran",
         Icon: LayoutGrid,
-        prefixes: ["/papan", "/peta"],
+        prefixes: ["/papan", "/kelayakan", "/peta"],
       },
       {
         href: "/latihan",

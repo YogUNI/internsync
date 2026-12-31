@@ -944,6 +944,8 @@ export function AssistantShell() {
               alt=""
               width={32}
               height={32}
+              loading="eager"
+              priority
               className="size-8 object-contain"
             />
             <span className="absolute right-0 bottom-0 flex size-2.5" aria-hidden="true">

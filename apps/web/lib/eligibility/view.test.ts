@@ -9,6 +9,7 @@ import {
   formatNumber,
   matchPercent,
   profileIsEmpty,
+  skillPriorityLabel,
   skillRows,
   skillScorePercent,
   toneForStatus,
@@ -68,20 +69,23 @@ function run(overrides: Partial<EligibilityRun> = {}): EligibilityRun {
 }
 
 describe("eligibility view helpers", () => {
-  it("maps every status to a tone", () => {
+  it("maps every status to a tone and treats requirement_not_stated as neutral", () => {
     expect(toneForStatus("pass")).toBe("ok");
     expect(toneForStatus("fail")).toBe("danger");
     expect(toneForStatus("unknown")).toBe("warn");
+    expect(toneForStatus("unknown", "requirement_not_stated")).toBe("neutral");
     expect(toneForStatus("not_applicable")).toBe("neutral");
   });
 
-  it("turns codes into Indonesian labels, reasons and actions", () => {
-    const [semester, portfolio] = criteriaView(run(), "posting-1");
+  it("turns codes into Indonesian labels, reasons, blocker flags and actions", () => {
+    const [semester, portfolio, , major] = criteriaView(run(), "posting-1");
     expect(semester.title).toBe("Semester minimum");
     expect(semester.reason).toBe(
       "Kamu semester 6, syaratnya minimal semester 5.",
     );
     expect(semester.action).toBeNull();
+    expect(semester.isUnstated).toBe(false);
+
     expect(portfolio.title).toBe("Portofolio");
     expect(portfolio.reason).toBe(
       "Dokumen ini belum kamu tandai sebagai milikmu.",
@@ -90,12 +94,15 @@ describe("eligibility view helpers", () => {
       label: "Susun portofolio dari karya terbaikmu.",
       href: "/peta/posting-1",
     });
+    expect(portfolio.isProfileBlocker).toBe(false);
+    expect(major.isUnstated).toBe(true);
   });
 
-  it("routes follow-up actions to the right screen", () => {
-    expect(actionHref("complete_profile", "p")).toBe("/mulai");
-    expect(actionHref("choose_other_posting", "p")).toBe("/");
-    expect(actionHref("consider_other_posting", "p")).toBe("/");
+  it("routes follow-up actions cleanly (/akun#edit-profil, /lowongan, /peta)", () => {
+    expect(actionHref("complete_profile", "p")).toBe("/akun#edit-profil");
+    expect(actionHref("wait_semester", "p")).toBe("/lowongan");
+    expect(actionHref("choose_other_posting", "p")).toBe("/lowongan");
+    expect(actionHref("consider_other_posting", "p")).toBe("/lowongan");
     expect(actionHref("make_cv", "abc")).toBe("/peta/abc");
   });
 
@@ -104,7 +111,7 @@ describe("eligibility view helpers", () => {
     expect(portfolio.requirement).toBe("");
     expect(portfolio.profileValue).toBe("");
 
-    const [semester] = criteriaView(
+    const [gpa] = criteriaView(
       run({
         criteria: [
           {
@@ -120,9 +127,9 @@ describe("eligibility view helpers", () => {
       }),
       "posting-1",
     );
-    expect(semester.reason).toBe("IPK kamu 3,45, syaratnya IPK minimal 3,00.");
-    expect(semester.requirement).toBe("IPK minimal 3,00");
-    expect(semester.profileValue).toBe("3,45");
+    expect(gpa.reason).toBe("IPK kamu 3,45, syaratnya IPK minimal 3,00.");
+    expect(gpa.requirement).toBe("IPK minimal 3,00");
+    expect(gpa.profileValue).toBe("3,45");
   });
 
   it("formats numbers with a decimal comma but leaves text alone", () => {
@@ -147,14 +154,22 @@ describe("eligibility view helpers", () => {
     });
   });
 
-  it("formats skill rows with Indonesian via labels", () => {
+  it("formats skill rows with Indonesian via and human priority labels", () => {
     const rows = skillRows(run());
-    expect(rows[0]).toMatchObject({ skill: "Excel", viaLabel: "Cocok persis" });
-    expect(rows[1]).toMatchObject({ viaLabel: "Belum cocok" });
+    expect(rows[0]).toMatchObject({
+      skill: "Excel",
+      priorityLabel: "Skill utama",
+      viaLabel: "Cocok persis",
+    });
+    expect(rows[1]).toMatchObject({
+      priorityLabel: "Skill pendukung",
+      viaLabel: "Belum cocok",
+    });
+    expect(skillPriorityLabel(0.5)).toBe("Skill utama");
+    expect(skillPriorityLabel(0.2)).toBe("Skill pendukung");
   });
 
   it("detects an empty profile only when every evaluated criterion is profile_missing", () => {
-    // Partial profile (semester pass + portofolio fail + only gpa missing) must NOT lock out the ledger.
     expect(profileIsEmpty(run())).toBe(false);
     expect(
       profileIsEmpty(

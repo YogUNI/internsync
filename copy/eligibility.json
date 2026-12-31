@@ -27,7 +27,7 @@
     "sertifikat": "Sertifikat"
   },
   "reasons": {
-    "requirement_not_stated": "Syarat ini tidak disebutkan di lowongan, jadi belum bisa dinilai.",
+    "requirement_not_stated": "Lowongan ini tidak mencantumkan syarat ini, jadi tidak mengurangi penilaianmu.",
     "requirement_ambiguous": "Syarat di lowongan tidak jelas atau saling bertentangan — pastikan langsung di sumber resminya.",
     "profile_missing": "Profilmu belum memuat data ini. Lengkapi dulu di halaman Akun.",
     "semester_ok": "Kamu semester {p}, syaratnya {r}.",
@@ -42,7 +42,7 @@
   },
   "actions": {
     "complete_profile": "Lengkapi profilmu dulu.",
-    "wait_semester": "Tunggu sampai semester yang disyaratkan.",
+    "wait_semester": "Cari lowongan yang sesuai semestermu.",
     "choose_other_posting": "Cari lowongan yang menerima jurusanmu.",
     "consider_other_posting": "Pertimbangkan lowongan dengan syarat IPK yang lebih rendah.",
     "make_cv": "Susun CV.",

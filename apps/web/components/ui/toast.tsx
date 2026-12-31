@@ -9,21 +9,45 @@ import {
   type ReactNode,
 } from "react";
 
-type ToastItem = { id: string; message: string };
+export type ToastAction = {
+  label: string;
+  onClick: () => void;
+};
 
-type ToastContextValue = { show: (message: string) => void };
+export type ToastOptions = {
+  action?: ToastAction;
+  durationMs?: number;
+};
+
+type ToastItem = {
+  id: string;
+  message: string;
+  action?: ToastAction;
+};
+
+type ToastContextValue = {
+  show: (message: string, options?: ToastOptions) => void;
+};
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
-  const show = useCallback((message: string) => {
+  const dismiss = useCallback((id: string) => {
+    setToasts((current) => current.filter((toast) => toast.id !== id));
+  }, []);
+
+  const show = useCallback((message: string, options?: ToastOptions) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    setToasts((current) => [...current, { id, message }]);
+    const duration = options?.durationMs ?? (options?.action ? 5500 : 4000);
+    setToasts((current) => [
+      ...current,
+      { id, message, action: options?.action },
+    ]);
     window.setTimeout(() => {
       setToasts((current) => current.filter((toast) => toast.id !== id));
-    }, 4000);
+    }, duration);
   }, []);
 
   const value = useMemo(() => ({ show }), [show]);
@@ -40,9 +64,22 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={toast.id}
             role="status"
-            className="pointer-events-auto max-w-sm rounded-sm bg-navy px-4 py-3 font-body text-sm text-white shadow-float"
+            className="pointer-events-auto flex max-w-md items-center gap-3 rounded-xl bg-navy px-4 py-2.5 font-body text-sm text-white shadow-float"
           >
-            {toast.message}
+            <span className="min-w-0 flex-1">{toast.message}</span>
+            {toast.action ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const fn = toast.action?.onClick;
+                  dismiss(toast.id);
+                  fn?.();
+                }}
+                className="inline-flex min-h-11 shrink-0 items-center rounded-pill bg-sky px-3.5 font-body text-xs font-semibold text-navy transition-colors hover:bg-cloud"
+              >
+                {toast.action.label}
+              </button>
+            ) : null}
           </div>
         ))}
       </div>

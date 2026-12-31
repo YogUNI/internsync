@@ -31,7 +31,7 @@ Prioritas: **M** = wajib MVP, **S** = sebaiknya, **C** = bisa. Format penerimaan
 **Penerimaan:** Given tenggat 20 Nov dan tugas dengan lead time 8 hari, Then jatuh tempo 12 Nov.
 
 ## F5 Papan lamaran dan pengingat (M)
-**Status:** `saved`, `preparing`, `ready`, `applied`, `interview`, `result`, `withdrawn`. Perpindahan hanya maju kecuali `withdrawn` dari status mana pun sebelum `result`.
+**Status:** `saved`, `preparing`, `ready`, `applied`, `interview`, `result`, `withdrawn`. Perpindahan antar tahap aktif (`saved`..`interview` menuju `saved`..`result` atau `withdrawn`) bersifat fleksibel (boleh maju langsung maupun koreksi mundur); `result` dapat dikoreksi mundur ke `interview`; `withdrawn` dapat dipulihkan kembali ke `saved` (keputusan relaksasi C18 di `docs/11` & `docs/22`).
 **Pengingat:** email H-7, H-3, H-1 sebelum tenggat bila belum `applied` dan pengguna setuju; tautan berhenti berlangganan; tidak terkirim ganda.
 **Penerimaan:** Given tenggat 7 hari lagi dan status `preparing`, When job harian berjalan, Then satu email terkirim dan tercatat.
 

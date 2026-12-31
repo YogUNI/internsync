@@ -2,63 +2,72 @@ import { describe, expect, it } from "vitest";
 
 import {
   allowedMoves,
-  APPLICATION_STATUSES,
+  BOARD_COLUMNS,
   canMove,
+  nextStage,
   statusLabel,
+  withdrawActionLabel,
   type ApplicationStatus,
 } from "./status";
 
-const FLOW: ApplicationStatus[] = [
-  "saved",
-  "preparing",
-  "ready",
-  "applied",
-  "interview",
-  "result",
-];
-
-describe("application status rules", () => {
-  it("moves forward one step at a time", () => {
-    for (let index = 0; index < FLOW.length - 1; index += 1) {
-      expect(canMove(FLOW[index], FLOW[index + 1])).toBe(true);
-    }
-  });
-
-  it("never jumps over a step or moves backwards", () => {
-    expect(canMove("saved", "applied")).toBe(false);
-    expect(canMove("ready", "saved")).toBe(false);
-    expect(canMove("interview", "applied")).toBe(false);
+describe("application status rules (flexible student-friendly flow)", () => {
+  it("allows moving forward or backward across active stages (saved..interview)", () => {
+    expect(canMove("saved", "preparing")).toBe(true);
+    expect(canMove("saved", "applied")).toBe(true);
+    expect(canMove("saved", "result")).toBe(true);
+    expect(canMove("ready", "saved")).toBe(true);
+    expect(canMove("interview", "applied")).toBe(true);
     expect(canMove("preparing", "preparing")).toBe(false);
   });
 
-  it("allows withdrawing from any status before result", () => {
+  it("allows archiving/withdrawing from any active stage before result", () => {
     for (const from of ["saved", "preparing", "ready", "applied", "interview"]) {
       expect(canMove(from as ApplicationStatus, "withdrawn")).toBe(true);
     }
   });
 
-  it("keeps result and withdrawn final", () => {
-    for (const to of APPLICATION_STATUSES) {
-      expect(canMove("result", to)).toBe(false);
-      expect(canMove("withdrawn", to)).toBe(false);
-    }
+  it("allows misclick recovery from result -> interview only, and restore from withdrawn -> saved only", () => {
+    expect(canMove("result", "interview")).toBe(true);
+    expect(canMove("result", "withdrawn")).toBe(false);
+    expect(canMove("result", "saved")).toBe(false);
+
+    expect(canMove("withdrawn", "saved")).toBe(true);
+    expect(canMove("withdrawn", "applied")).toBe(false);
+    expect(canMove("withdrawn", "result")).toBe(false);
   });
 
-  it("lists allowed moves in order with withdrawn last", () => {
-    expect(allowedMoves("saved")).toEqual(["preparing", "withdrawn"]);
-    expect(allowedMoves("interview")).toEqual(["result", "withdrawn"]);
-    expect(allowedMoves("result")).toEqual([]);
-    expect(allowedMoves("withdrawn")).toEqual([]);
+  it("computes allowedMoves, nextStage, and context-aware withdrawActionLabel", () => {
+    expect(allowedMoves("saved")).toEqual([
+      "preparing",
+      "ready",
+      "applied",
+      "interview",
+      "result",
+      "withdrawn",
+    ]);
+    expect(allowedMoves("result")).toEqual(["interview"]);
+    expect(allowedMoves("withdrawn")).toEqual(["saved"]);
+
+    expect(nextStage("saved")).toBe("preparing");
+    expect(nextStage("interview")).toBe("result");
+    expect(nextStage("result")).toBeNull();
+    expect(nextStage("withdrawn")).toBe("saved");
+
+    expect(withdrawActionLabel("saved")).toBe("Arsipkan / batalkan");
+    expect(withdrawActionLabel("ready")).toBe("Arsipkan / batalkan");
+    expect(withdrawActionLabel("applied")).toBe("Tarik lamaran");
+    expect(withdrawActionLabel("interview")).toBe("Tarik lamaran");
   });
 
-  it("labels statuses in Indonesian", () => {
+  it("labels all statuses in Indonesian and keeps 6 active columns", () => {
+    expect(BOARD_COLUMNS).toHaveLength(6);
     expect(statusLabel("saved")).toBe("Tersimpan");
     expect(statusLabel("preparing")).toBe("Persiapan");
     expect(statusLabel("ready")).toBe("Siap");
     expect(statusLabel("applied")).toBe("Dilamar");
     expect(statusLabel("interview")).toBe("Wawancara");
     expect(statusLabel("result")).toBe("Hasil");
-    expect(statusLabel("withdrawn")).toBe("Ditarik");
+    expect(statusLabel("withdrawn")).toBe("Diarsipkan");
     expect(statusLabel("lain")).toBe("lain");
   });
 });

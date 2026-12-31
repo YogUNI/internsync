@@ -184,7 +184,7 @@ describe("action-executor (MAT-18)", () => {
     expect(restoredPayload.skills).toEqual(["python"]);
   });
 
-  it("enforces canMove() 1-step rule and blocks invalid jumps", async () => {
+  it("enforces canMove() rules (blocks invalid transitions like result -> withdrawn) while allowing flexible active jumps", async () => {
     const updateSpy = vi.fn().mockResolvedValue({ error: null });
     const { supabase } = makeSupabaseMock({
       updateSpy,
@@ -192,7 +192,7 @@ describe("action-executor (MAT-18)", () => {
         {
           id: "app-1",
           posting_id: "post-1",
-          status: "saved",
+          status: "result",
           deadline: null,
           updated_at: "2026-12-28T00:00:00Z",
           postings: { id: "post-1", title: "Frontend Intern", company: "PT Raksa", deadline: null },
@@ -201,12 +201,12 @@ describe("action-executor (MAT-18)", () => {
     });
     const ctx = makeCtx(supabase);
 
-    const parsed = parseUtteranceLocally("pindahin loker frontend ke dilamar");
+    const parsed = parseUtteranceLocally("tarik lamaran frontend ke ditarik");
     const res = await executeAssistantIntent(parsed, ctx);
 
     expect(res.ok).toBe(false);
     expect(updateSpy).not.toHaveBeenCalled();
-    expect(res.reply).toContain("Persiapan");
+    expect(res.reply).toContain("Wawancara");
   });
 
   it("NEVER auto-executes Level 3 withdrawn; requires explicit confirmation first", async () => {

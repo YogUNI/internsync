@@ -8,6 +8,7 @@ import { Mascot } from "@/components/brand/mascot";
 import { ErrorState } from "@/components/domain/error-state";
 import { FeedbackPrompt } from "@/components/domain/feedback-prompt";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { runEligibility } from "@/lib/api/client";
 import { problemMessage } from "@/lib/api/problem";
 import { useAccessToken } from "@/lib/auth/use-access-token";
@@ -30,14 +31,17 @@ const PROFILE_ITEMS = [
 
 export function EligibilityClient({ postingId }: { postingId: string }) {
   const { token, ready } = useAccessToken();
+  const { show } = useToast();
   const [posting, setPosting] = useState<PostingMeta | null>(null);
+  const [justRechecked, setJustRechecked] = useState(false);
 
   const query = useQuery({
     queryKey: ["eligibility", postingId, token],
     queryFn: ({ signal }) => runEligibility(postingId, token as string, signal),
     enabled: ready && Boolean(token),
     retry: false,
-    staleTime: Number.POSITIVE_INFINITY,
+    staleTime: 0,
+    refetchOnMount: "always",
     refetchOnWindowFocus: false,
   });
 
@@ -64,6 +68,14 @@ export function EligibilityClient({ postingId }: { postingId: string }) {
       cancelled = true;
     };
   }, [postingId, ready, token]);
+
+  async function handleRecheck() {
+    const result = await query.refetch();
+    if (!result.error) {
+      setJustRechecked(true);
+      show("Hasil kelayakan diperbarui dari profil terkinimu.");
+    }
+  }
 
   if (!ready || query.isLoading) {
     return <EligibilitySkeleton />;
@@ -100,7 +112,7 @@ export function EligibilityClient({ postingId }: { postingId: string }) {
         title="Belum bisa memeriksa"
         description={problemMessage(query.error)}
         action={
-          <Button type="button" variant="outline" onClick={() => query.refetch()}>
+          <Button type="button" variant="outline" onClick={() => void query.refetch()}>
             Coba lagi
           </Button>
         }
@@ -123,7 +135,8 @@ export function EligibilityClient({ postingId }: { postingId: string }) {
           <h1 className="font-head text-xl text-navy">Profilmu masih kosong</h1>
           <p className="font-body text-sm leading-relaxed text-ink-muted">
             Program studi, semester, IPK, keterampilan, dan dokumen dipakai
-            untuk memeriksa syarat secara deterministik. Isi seperlunya dulu, ya.
+            untuk memeriksa kecocokan profilmu dengan syarat lowongan. Isi
+            seperlunya dulu, ya.
           </p>
         </div>
         <div className="flex flex-wrap justify-center gap-2">
@@ -137,23 +150,24 @@ export function EligibilityClient({ postingId }: { postingId: string }) {
           ))}
         </div>
         <Link
-          href="/mulai"
-          className="inline-flex min-h-11 items-center rounded-sm bg-action px-5 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
+          href="/akun#edit-profil"
+          className="inline-flex min-h-11 items-center rounded-pill bg-action px-5 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover"
         >
-          Isi profil
+          Lengkapi profil
         </Link>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5 pb-28 lg:pb-24">
       <EligibilityLedger
         run={query.data}
         postingId={postingId}
         posting={posting}
-        onRecheck={() => void query.refetch()}
+        onRecheck={() => void handleRecheck()}
         rechecking={query.isFetching}
+        justRechecked={justRechecked}
       />
       <FeedbackPrompt
         targetType="eligibility"

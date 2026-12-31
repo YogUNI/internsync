@@ -3,8 +3,9 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { BoardList } from "./board-list";
+import { ApplicationStepper } from "./application-stepper";
 import { ApplicationCard, deadlineNote, type BoardCard } from "./application-card";
+import { BoardList } from "./board-list";
 import { KanbanBoard } from "./kanban-board";
 
 afterEach(() => {
@@ -15,9 +16,12 @@ function card(overrides: Partial<BoardCard> = {}): BoardCard {
   return {
     id: "app-1",
     postingId: "posting-1",
+    extractionId: "ext-1",
     title: "PR Intern",
     company: "PT Contoh Komunikasi",
     deadline: "2026-11-20",
+    workMode: "hybrid",
+    eligibilityOverall: "layak",
     status: "saved",
     done: 2,
     total: 4,
@@ -53,12 +57,18 @@ describe("deadlineNote", () => {
 });
 
 describe("ApplicationCard", () => {
-  it("shows position, organisation, deadline, status and task progress", () => {
+  it("shows position, organisation, eligibility badge, work mode, progress and quick links", () => {
     render(
-      <ApplicationCard card={card()} moves={["preparing", "withdrawn"]} onMove={() => {}} />,
+      <ApplicationCard
+        card={card()}
+        moves={["preparing", "ready", "applied", "withdrawn"]}
+        onMove={() => {}}
+      />,
     );
     expect(screen.getByText("PR Intern")).toBeInTheDocument();
     expect(screen.getByText("PT Contoh Komunikasi")).toBeInTheDocument();
+    expect(screen.getByText("Memenuhi")).toBeInTheDocument();
+    expect(screen.getByText("Hybrid")).toBeInTheDocument();
     expect(screen.getByText("Tersimpan")).toBeInTheDocument();
     expect(screen.getByText("2 dari 4 tugas")).toBeInTheDocument();
     expect(screen.getByText("50%")).toBeInTheDocument();
@@ -72,29 +82,45 @@ describe("ApplicationCard", () => {
     );
   });
 
-  it("moves through the keyboard-friendly menu", () => {
+  it("supports 1-click forward progression, flexible stage dialog, and overflow menu links", () => {
     const onMove = vi.fn();
     render(
       <ApplicationCard
         card={card()}
-        moves={["preparing", "withdrawn"]}
+        moves={["preparing", "applied", "withdrawn"]}
         onMove={onMove}
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Pindahkan ke/ }));
-    const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByRole("button", { name: "Persiapan" })).toBeInTheDocument();
-    expect(
-      within(dialog).getByRole("button", { name: "Tarik lamaran" }),
-    ).toBeInTheDocument();
-    expect(within(dialog).queryByRole("button", { name: "Dilamar" })).toBeNull();
-
-    fireEvent.click(within(dialog).getByRole("button", { name: "Persiapan" }));
+    // 1-click next step button
+    fireEvent.click(screen.getByRole("button", { name: /Lanjut: Persiapan/ }));
     expect(onMove).toHaveBeenCalledWith("preparing");
+
+    // Stage picker dialog allows jumping directly to Dilamar or archiving
+    fireEvent.click(
+      screen.getByRole("button", { name: /Pindahkan ke tahap lain/ }),
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: "Dilamar" })).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("button", { name: "Arsipkan / batalkan" }),
+    ).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Dilamar" }));
+    expect(onMove).toHaveBeenCalledWith("applied");
+
+    // Overflow menu exposes Lembar bedah & Latihan wawancara
+    fireEvent.click(screen.getByRole("button", { name: /Opsi lain untuk PR Intern/ }));
+    expect(screen.getByRole("menuitem", { name: /Lihat lembar bedah/ })).toHaveAttribute(
+      "href",
+      "/hasil/ext-1",
+    );
+    expect(screen.getByRole("menuitem", { name: /Latihan wawancara/ })).toHaveAttribute(
+      "href",
+      "/latihan?posting=posting-1",
+    );
   });
 
-  it("disables the move menu when there is nowhere to go", () => {
+  it("disables the move button when there is nowhere to go", () => {
     render(
       <ApplicationCard card={card({ status: "result" })} moves={[]} onMove={() => {}} />,
     );
@@ -103,7 +129,7 @@ describe("ApplicationCard", () => {
 });
 
 describe("KanbanBoard", () => {
-  it("renders one column per status and puts cards in the right column", () => {
+  it("renders all 6 spacious columns and puts cards in the right column", () => {
     render(
       <KanbanBoard
         cards={[
@@ -129,7 +155,7 @@ describe("KanbanBoard", () => {
 });
 
 describe("BoardList", () => {
-  it("filters cards by status chip", () => {
+  it("shows all 6 stage chips and filters cards cleanly", () => {
     render(
       <BoardList
         cards={[
@@ -140,6 +166,8 @@ describe("BoardList", () => {
       />,
     );
     expect(screen.getAllByTestId("board-card")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Wawancara (0)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hasil (0)" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Dilamar \(1\)/ }));
     const cards = screen.getAllByTestId("board-card");
@@ -148,5 +176,29 @@ describe("BoardList", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Semua \(2\)/ }));
     expect(screen.getAllByTestId("board-card")).toHaveLength(2);
+  });
+});
+
+describe("ApplicationStepper", () => {
+  it("renders clickable links for non-active steps and active stage badge on mobile", () => {
+    render(
+      <ApplicationStepper
+        current="kelayakan"
+        postingId="post-42"
+        extractionId="ext-99"
+      />,
+    );
+
+    expect(screen.getByRole("link", { name: /Lembar bedah/ })).toHaveAttribute(
+      "href",
+      "/hasil/ext-99",
+    );
+    expect(screen.getByRole("link", { name: /Peta persiapan/ })).toHaveAttribute(
+      "href",
+      "/peta/post-42",
+    );
+    expect(screen.getByTestId("mobile-step-badge")).toHaveTextContent(
+      "2/3·Cek kelayakan",
+    );
   });
 });

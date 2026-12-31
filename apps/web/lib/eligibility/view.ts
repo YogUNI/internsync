@@ -1,4 +1,4 @@
-/** Helpers for the eligibility screen (S3, docs/06 §7). */
+/** Helpers for the eligibility screen (S3, docs/06 §7, docs/22 Step 2). */
 
 import type { StatusTone } from "@/components/domain/status-chip";
 import type { EligibilityRun } from "@/lib/api/client";
@@ -11,6 +11,12 @@ import {
   viaText,
 } from "@/lib/copy/eligibility";
 
+const STATIC_BLOCKER_CRITERIA = new Set([
+  "min_semester",
+  "accepted_majors",
+  "min_gpa",
+]);
+
 export type CriterionView = {
   key: string;
   tone: StatusTone;
@@ -20,11 +26,17 @@ export type CriterionView = {
   requirement: string;
   profileValue: string;
   status: EligibilityRun["criteria"][number]["status"];
+  reasonCode: string;
+  /** True when the job posting did not specify this requirement (neutral, excluded from penalty math). */
+  isUnstated: boolean;
+  /** True when a hard profile attribute (semester/major/GPA) failed and cannot be fixed by a task checklist. */
+  isProfileBlocker: boolean;
 };
 
 export type SkillRow = {
   skill: string;
   weight: number;
+  priorityLabel: "Skill utama" | "Skill pendukung";
   match: number;
   via: string;
   viaLabel: string;
@@ -32,7 +44,11 @@ export type SkillRow = {
 
 export function toneForStatus(
   status: EligibilityRun["criteria"][number]["status"],
+  reasonCode?: string,
 ): StatusTone {
+  if (reasonCode === "requirement_not_stated") {
+    return "neutral";
+  }
   switch (status) {
     case "pass":
       return "ok";
@@ -45,11 +61,22 @@ export function toneForStatus(
   }
 }
 
-/** Where a follow-up action leads. Everything else becomes a plan task. */
+/** Human-friendly label replacing raw numeric weights (0.50 / 0.20) for non-IT students. */
+export function skillPriorityLabel(
+  weight: number,
+): "Skill utama" | "Skill pendukung" {
+  return weight >= 0.4 ? "Skill utama" : "Skill pendukung";
+}
+
+/** Where a follow-up action leads. Unactionable profile blockers route to /lowongan, profile gaps to /akun. */
 export function actionHref(code: string, postingId: string): string {
-  if (code === "complete_profile") return "/mulai";
-  if (code === "choose_other_posting" || code === "consider_other_posting") {
-    return "/";
+  if (code === "complete_profile") return "/akun#edit-profil";
+  if (
+    code === "wait_semester" ||
+    code === "choose_other_posting" ||
+    code === "consider_other_posting"
+  ) {
+    return "/lowongan";
   }
   return `/peta/${postingId}`;
 }
@@ -59,11 +86,14 @@ export function criteriaView(
   postingId: string,
 ): CriterionView[] {
   return run.criteria.map((item) => {
+    const isUnstated =
+      item.status === "not_applicable" ||
+      item.reason_code === "requirement_not_stated";
     const action = actionText(item.action_code ?? null);
     const isDocument = item.criterion.startsWith("document:");
     return {
       key: item.criterion,
-      tone: toneForStatus(item.status),
+      tone: toneForStatus(item.status, item.reason_code),
       title: criterionLabel(item.criterion),
       reason: reasonText(item.reason_code, {
         profile: formatNumber(item.profile_value),
@@ -76,6 +106,10 @@ export function criteriaView(
       requirement: isDocument ? "" : formatNumber(item.requirement),
       profileValue: isDocument ? "" : formatNumber(item.profile_value),
       status: item.status,
+      reasonCode: item.reason_code,
+      isUnstated,
+      isProfileBlocker:
+        item.status === "fail" && STATIC_BLOCKER_CRITERIA.has(item.criterion),
     };
   });
 }
@@ -89,6 +123,7 @@ export function skillRows(run: EligibilityRun): SkillRow[] {
   return run.skill_breakdown.map((item) => ({
     skill: item.skill,
     weight: item.weight,
+    priorityLabel: skillPriorityLabel(item.weight),
     match: item.match,
     via: item.via,
     viaLabel: viaText(item.via),
