@@ -129,6 +129,36 @@ class SupabaseAdmin:
         body: Any = response.json()
         return dict(body) if isinstance(body, dict) else None
 
+    async def list_auth_users(
+        self, *, page: int = 1, per_page: int = 200
+    ) -> list[dict[str, Any]]:
+        """GoTrue admin user list (CLI-only for setting internal team admin role)."""
+        response = await self._client.get(
+            f"{self._url}/auth/v1/admin/users",
+            params={"page": str(page), "per_page": str(per_page)},
+        )
+        if response.status_code >= 400:
+            raise SupabaseError(f"daftar auth user gagal: {response.status_code}")
+        body: Any = response.json()
+        if isinstance(body, dict) and isinstance(body.get("users"), list):
+            return [dict(item) for item in body["users"] if isinstance(item, dict)]
+        if isinstance(body, list):
+            return [dict(item) for item in body if isinstance(item, dict)]
+        return []
+
+    async def update_auth_user_app_metadata(
+        self, user_id: uuid.UUID, app_metadata: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Update server-only app_metadata via GoTrue Admin API (ADR 0019)."""
+        response = await self._client.put(
+            f"{self._url}/auth/v1/admin/users/{user_id}",
+            json={"app_metadata": app_metadata},
+        )
+        if response.status_code >= 400:
+            raise SupabaseError(f"ubah app_metadata gagal: {response.status_code}")
+        body: Any = response.json()
+        return dict(body) if isinstance(body, dict) else {}
+
     async def delete_storage_objects(self, bucket: str, paths: list[str]) -> int:
         """Delete objects via Supabase Storage API (direct SQL delete is blocked)."""
         if not paths:

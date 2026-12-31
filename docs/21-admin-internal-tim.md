@@ -389,10 +389,10 @@ Desktop (1440px):
 > Setiap substep dikerjakan satu per satu, diverifikasi penuh, lalu checklist dan tabel Log Eksekusi di bawah diperbarui sebelum lanjut ke substep berikutnya.
 
 ### Step 1 — Migrasi SQL RPC Zero-PII, Otorisasi Admin, CLI & `/v1/admin/overview`
-- [ ] **Substep 1A — Migrasi SQL RPC + Otorisasi `Principal.is_admin` + CLI `set_admin_role.py`:**
+- [x] **Substep 1A — Migrasi SQL RPC + Otorisasi `Principal.is_admin` + CLI `set_admin_role.py`:**
   - File target: `supabase/migrations/20261231150000_admin_zero_pii_metrics.sql`, `apps/api/app/deps.py`, `apps/api/app/db.py`, `apps/api/scripts/set_admin_role.py`.
   - DoD: 3 fungsi RPC Postgres terkunci `service_role`-only; `Principal.is_admin` & `require_admin_user` (`401`/`403`/`200`); skrip CLI bisa `--grant`, `--revoke`, `--list` + catat `audit_logs`.
-- [ ] **Substep 1B — Service & Router `/v1/admin/overview` + Unit Test Keamanan & Zero-PII:**
+- [x] **Substep 1B — Service & Router `/v1/admin/overview` + Unit Test Keamanan & Zero-PII:**
   - File target: `apps/api/app/admin_service.py`, `apps/api/app/routers/admin.py`, `apps/api/app/routers/__init__.py`, `apps/api/app/main.py`, `apps/api/tests/test_admin_api.py`.
   - DoD: `/v1/admin/overview` mengembalikan KPI nyata, `runtime_health`, `funnel`, `eligibility_distribution`, `portfolio_adoption`; unit test membuktikan `401` (tanpa token), `403` (mahasiswa biasa & guest), `200` (admin), dan **0 field PII / secret**.
 
@@ -435,8 +435,8 @@ Desktop (1440px):
 | Step / Substep | Status | Tanggal | Ringkasan Bukti & Verifikasi |
 | :--- | :--- | :--- | :--- |
 | Blueprint Lengkap & ADR 0019 | Selesai | 2026-12-31 | Audit skema SQL, `db.py`, `deps.py`, `llm_spent_today_usd()`, & `eval/reports/*.json`; menyusun `docs/21-admin-internal-tim.md` lintas 5 lapisan + `docs/adr/0019-panel-admin-internal-tim-zero-pii.md` |
-| 1A — SQL RPC, `is_admin` & CLI | Belum | — | — |
-| 1B — `/v1/admin/overview` & Zero-PII | Belum | — | — |
+| 1A — SQL RPC, `is_admin` & CLI | Selesai | 2026-12-31 | Migrasi `20261231150000_admin_zero_pii_metrics.sql` (3 RPC `SECURITY DEFINER` `service_role`-only, diterapkan & diverifikasi langsung di Supabase DB), `Principal.is_admin` & `require_admin_user` di `deps.py`, GoTrue Admin helper di `db.py`, & CLI `apps/api/scripts/set_admin_role.py` (`--grant`/`--revoke`/`--list`) |
+| 1B — `/v1/admin/overview` & Zero-PII | Selesai | 2026-12-31 | `AdminService` + `GET /v1/admin/overview` terpasang di `main.py` & `routers/__init__.py`, plus `test_admin_api.py` (uji `401`, `403` termasuk spoof `user_metadata`, `200`, & pemindai rekursif Zero-PII/Zero-Secret); `ruff`, `mypy`, & full `apps/api` pytest lulus |
 | 2A — `/v1/admin/opportunities` + Draft | Belum | — | — |
 | 2B — AI Telemetry, Feedback & Ops | Belum | — | — |
 | 3A — Guard, `AdminShell` & API Web | Belum | — | — |

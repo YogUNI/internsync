@@ -29,6 +29,14 @@ class Principal:
     def is_guest(self) -> bool:
         return self.kind == "guest"
 
+    @property
+    def is_admin(self) -> bool:
+        """True only when verified JWT has server-managed app_metadata.role == 'admin'."""
+        if self.kind != "user":
+            return False
+        app_meta = self.claims.get("app_metadata")
+        return isinstance(app_meta, dict) and app_meta.get("role") == "admin"
+
 
 JWKS_CACHE_TTL_SECONDS = 300.0
 _jwks_cache: dict[str, tuple[float, PyJWKSet]] = {}
@@ -208,5 +216,20 @@ def _guest_claims(token: str, settings: Settings) -> dict[str, Any] | None:
 
 
 CurrentUser = Annotated[Principal, Depends(current_user)]
+
+
+async def require_admin_user(principal: CurrentUser) -> Principal:
+    """Strictly requires an authenticated user with app_metadata.role == 'admin' (ADR 0019)."""
+    if not principal.is_admin:
+        raise ProblemError(
+            403,
+            "forbidden",
+            "Forbidden",
+            "Akses khusus admin tim INTERNSYNC.",
+        )
+    return principal
+
+
+AdminUser = Annotated[Principal, Depends(require_admin_user)]
 OptionalPrincipal = Annotated[Principal, Depends(optional_current_user)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]

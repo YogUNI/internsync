@@ -13,6 +13,7 @@ from internsync_ai.taxonomy import schema_dir
 from internsync_ai.tier3_llm.prompt import prompts_dir
 from slowapi.errors import RateLimitExceeded
 
+from app.admin_service import AdminService
 from app.assistant_service import AssistantService
 from app.config import get_settings
 from app.confirm_service import ConfirmService
@@ -80,6 +81,13 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     opportunities_service = OpportunitiesService(settings=settings, admin=admin)
     app.state.opportunities_service = opportunities_service
+    app.state.admin_service = AdminService(
+        settings=settings,
+        admin=admin,
+        ner_model=ner,
+        assistant_router=assistant_router,
+        llm_client=client,
+    )
     app.state.admin = admin
     app.state.idempotency_store = IdempotencyStore()
     sender: EmailSender | None = None
