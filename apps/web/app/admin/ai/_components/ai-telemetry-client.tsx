@@ -5,10 +5,20 @@ import {
   AlertTriangle,
   Award,
   BookOpen,
+  ClipboardCheck,
   Clock,
-  Cpu,
+  Compass,
+  FileSearch,
+  FileText,
+  FolderCheck,
+  HeartHandshake,
+  Image as ImageIcon,
+  Link2,
+  MessageSquare,
+  MessagesSquare,
   Mic,
   RefreshCw,
+  Target,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -27,6 +37,7 @@ import {
   BudgetBurnBar,
   DailyUsageSvgChart,
   HorizontalBarList,
+  RadialScoreGauge,
 } from "../../_components/admin-charts";
 import { AdminPageHeader } from "../../_components/admin-shell";
 import { useAdminToken } from "../../_components/use-admin-token";
@@ -51,12 +62,21 @@ const FIELD_LABELS: Record<string, string> = {
   contact: "Kontak / tautan",
 };
 
-const KIND_LABELS: Record<string, string> = {
-  extract: "Bedah lowongan",
-  assistant: "Asisten Percakapan",
-  dialog: "Ruang Latihan (Dialog)",
-  guide: "Panduan kampus",
-  rubric: "Rangkuman latihan",
+const KIND_META: Record<string, { label: string; Icon: typeof FileSearch }> = {
+  extract: { label: "Bedah lowongan", Icon: FileSearch },
+  assistant: { label: "Asisten Percakapan", Icon: MessageSquare },
+  dialog: { label: "Ruang Latihan (Dialog)", Icon: Mic },
+  guide: { label: "Panduan kampus", Icon: BookOpen },
+  rubric: { label: "Rangkuman latihan", Icon: ClipboardCheck },
+};
+
+const KB_DOC_ICONS: Record<string, typeof Compass> = {
+  "01_internsync_product": Compass,
+  "02_cv_dan_portofolio": FileText,
+  "03_strategi_magang_id": Target,
+  "04_wawancara_dan_star": MessagesSquare,
+  "05_dokumen_dan_administrasi": FolderCheck,
+  "06_mental_dan_persiapan": HeartHandshake,
 };
 
 const DAY_OPTIONS = [7, 14, 30] as const;
@@ -85,6 +105,12 @@ export function AiTelemetryClient() {
     data && data.daily_usage.length > 0
       ? data.daily_usage[data.daily_usage.length - 1]
       : null;
+
+  const srcTotal = data
+    ? data.extraction_perf.by_source_type.text +
+      data.extraction_perf.by_source_type.url +
+      data.extraction_perf.by_source_type.image
+    : 0;
 
   return (
     <div className="space-y-6">
@@ -136,6 +162,7 @@ export function AiTelemetryClient() {
 
       {!ready || query.isLoading ? (
         <div className="space-y-5" aria-busy="true" aria-label="Memuat telemetri AI">
+          <div className="h-24 animate-pulse rounded-2xl border border-line bg-white motion-reduce:animate-none" />
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
             <div className="h-80 animate-pulse rounded-2xl border border-line bg-white motion-reduce:animate-none lg:col-span-8" />
             <div className="h-80 animate-pulse rounded-2xl border border-line bg-white motion-reduce:animate-none lg:col-span-4" />
@@ -169,16 +196,20 @@ export function AiTelemetryClient() {
             />
           ) : null}
 
-          {/* Row 1: Daily SVG Bar Chart + Feature Breakdown */}
+          {/* Row 1: Daily Interactive SVG Bar Chart + Feature Share Breakdown */}
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-            <section className="rounded-2xl border border-line bg-white p-5 shadow-1 lg:col-span-8">
+            <section className="rounded-2xl border border-line-strong/80 bg-white p-5 shadow-1 lg:col-span-8">
               <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="font-head text-base font-bold text-navy">
                     Penggunaan LLM ({data.days} hari terakhir)
                   </h2>
-                  <p className="font-mono text-xs text-ink-muted tabular-nums">
-                    Total {formatUsd(totalPeriodCost)} · {formatIdInt(totalPeriodReq)} permintaan
+                  <p className="mt-0.5 font-mono text-xs text-ink-muted tabular-nums">
+                    Total{" "}
+                    <strong className="font-semibold text-navy">
+                      {formatUsd(totalPeriodCost)}
+                    </strong>{" "}
+                    · {formatIdInt(totalPeriodReq)} permintaan · Arahkan kursor ke batang
                   </p>
                 </div>
 
@@ -219,12 +250,12 @@ export function AiTelemetryClient() {
               <DailyUsageSvgChart data={data.daily_usage} metric={metric} />
             </section>
 
-            <section className="rounded-2xl border border-line bg-white p-5 shadow-1 lg:col-span-4">
+            <section className="rounded-2xl border border-line-strong/80 bg-white p-5 shadow-1 lg:col-span-4">
               <h2 className="font-head text-base font-bold text-navy">
                 Rincian per Fitur AI
               </h2>
               <p className="mt-0.5 font-body text-xs text-ink-muted">
-                Akumulasi {data.days} hari terakhir (tanpa teks pengguna)
+                Porsi biaya & token {data.days} hari terakhir (0 PII)
               </p>
 
               {data.usage_by_kind.length === 0 ? (
@@ -233,41 +264,66 @@ export function AiTelemetryClient() {
                 </p>
               ) : (
                 <ul className="mt-4 space-y-2.5" role="list">
-                  {data.usage_by_kind.map((item) => (
-                    <li
-                      key={item.kind}
-                      className="rounded-xl border border-line bg-cloud/30 p-3"
-                    >
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="font-body text-sm font-semibold text-navy">
-                          {KIND_LABELS[item.kind] ?? item.kind}
-                        </span>
-                        <span className="font-mono text-xs font-semibold text-action tabular-nums">
-                          {formatUsd(item.cost_usd)}
-                        </span>
-                      </div>
-                      <p className="mt-1 font-mono text-[11px] text-ink-muted tabular-nums">
-                        {formatIdInt(item.requests)} panggilan ·{" "}
-                        {formatIdInt(item.input_tokens + item.output_tokens)} token
-                      </p>
-                    </li>
-                  ))}
+                  {data.usage_by_kind.map((item) => {
+                    const meta = KIND_META[item.kind] ?? {
+                      label: item.kind,
+                      Icon: FileSearch,
+                    };
+                    const Icon = meta.Icon;
+                    const sharePct =
+                      totalPeriodCost > 0
+                        ? Math.round((item.cost_usd / totalPeriodCost) * 100)
+                        : 0;
+                    return (
+                      <li
+                        key={item.kind}
+                        className="rounded-xl border border-line bg-cloud/25 p-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-white text-action ring-1 ring-line">
+                              <Icon className="size-3.5" aria-hidden="true" />
+                            </span>
+                            <span className="truncate font-body text-xs font-semibold text-navy">
+                              {meta.label}
+                            </span>
+                          </div>
+                          <span className="shrink-0 font-mono text-xs font-bold text-action tabular-nums">
+                            {formatUsd(item.cost_usd)}
+                          </span>
+                        </div>
+                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-pill bg-white">
+                          <div
+                            className="h-full rounded-pill bg-action"
+                            style={{ width: `${Math.max(4, sharePct)}%` }}
+                          />
+                        </div>
+                        <div className="mt-1.5 flex items-center justify-between font-mono text-[11px] text-ink-muted tabular-nums">
+                          <span>
+                            {formatIdInt(item.requests)}x ·{" "}
+                            {formatIdInt(item.input_tokens + item.output_tokens)} token
+                          </span>
+                          <span className="font-semibold text-navy">{sharePct}%</span>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
 
               {data.usage_by_model.length > 0 ? (
                 <div className="mt-4 border-t border-line pt-3.5">
-                  <p className="mb-2 font-mono text-xs font-semibold text-ink-muted">
+                  <p className="mb-2 font-mono text-[11px] font-semibold tracking-wider text-ink-muted uppercase">
                     Model aktif
                   </p>
                   <ul className="space-y-1.5" role="list">
                     {data.usage_by_model.map((m) => (
                       <li
                         key={m.model}
-                        className="flex items-center justify-between gap-2 font-mono text-xs tabular-nums"
+                        className="flex items-center justify-between gap-2 rounded-lg bg-cloud/40 px-2.5 py-1.5 font-mono text-xs tabular-nums"
                       >
-                        <span className="truncate text-navy">{m.model}</span>
-                        <span className="shrink-0 text-ink-muted">
+                        <span className="truncate font-medium text-navy">{m.model}</span>
+                        <span className="shrink-0 font-semibold text-action">
                           {formatIdInt(m.requests)}x
                         </span>
                       </li>
@@ -280,7 +336,7 @@ export function AiTelemetryClient() {
 
           {/* Row 2: 17-Field Correction Map + Extraction & Practice Performance */}
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-            <section className="rounded-2xl border border-line bg-white p-5 shadow-1 lg:col-span-6">
+            <section className="rounded-2xl border border-line-strong/80 bg-white p-5 shadow-1 lg:col-span-6">
               <div className="mb-4 flex items-baseline justify-between gap-2">
                 <div>
                   <h2 className="font-head text-base font-bold text-navy">
@@ -290,7 +346,7 @@ export function AiTelemetryClient() {
                     Bidang yang paling sering disunting mahasiswa saat meninjau hasil bedah
                   </p>
                 </div>
-                <span className="font-mono text-xs font-semibold text-navy tabular-nums">
+                <span className="shrink-0 whitespace-nowrap rounded-pill bg-cloud px-2.5 py-0.5 font-mono text-xs font-semibold text-navy tabular-nums">
                   {formatIdInt(data.field_corrections_total)} koreksi
                 </span>
               </div>
@@ -308,7 +364,7 @@ export function AiTelemetryClient() {
             </section>
 
             <div className="flex flex-col gap-5 lg:col-span-6">
-              <section className="rounded-2xl border border-line bg-white p-5 shadow-1">
+              <section className="rounded-2xl border border-line-strong/80 bg-white p-5 shadow-1">
                 <div className="mb-4 flex items-center justify-between gap-2">
                   <div>
                     <h2 className="font-head text-base font-bold text-navy">
@@ -318,7 +374,9 @@ export function AiTelemetryClient() {
                       Total {formatIdInt(data.extraction_perf.total_count)} ekstraksi tercatat
                     </p>
                   </div>
-                  <Clock className="size-4 text-action" aria-hidden="true" />
+                  <span className="flex size-9 items-center justify-center rounded-xl bg-cloud text-action">
+                    <Clock className="size-4" aria-hidden="true" />
+                  </span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2.5">
@@ -334,32 +392,69 @@ export function AiTelemetryClient() {
                       {formatIdInt(data.extraction_perf.p95_latency_ms)} ms
                     </p>
                   </div>
-                  <div className="rounded-xl border border-line bg-cloud/35 p-3">
-                    <p className="font-body text-[11px] text-ink-muted">Tingkat gagal</p>
-                    <p className="mt-1 font-mono text-base font-bold text-navy tabular-nums">
+                  <div className="rounded-xl border border-ok/30 bg-ok-bg/50 p-3">
+                    <p className="font-body text-[11px] text-ok">Tingkat gagal</p>
+                    <p className="mt-1 font-mono text-base font-bold text-ok tabular-nums">
                       {formatIdPercent(data.extraction_perf.failure_rate_pct)}
                     </p>
                   </div>
                 </div>
 
-                <div className="mt-3.5 grid grid-cols-3 gap-2 text-center font-mono text-xs tabular-nums">
-                  <div className="rounded-lg border border-line px-2 py-2">
-                    <span className="block text-[11px] text-ink-muted">Teks</span>
-                    <strong className="text-navy">
-                      {formatIdInt(data.extraction_perf.by_source_type.text)}
-                    </strong>
+                {/* Segmented Input Source Bar */}
+                <div className="mt-4 space-y-2.5">
+                  <div className="flex h-2 w-full overflow-hidden rounded-pill bg-cloud">
+                    {srcTotal > 0 ? (
+                      <>
+                        <div
+                          className="h-full bg-navy"
+                          style={{
+                            width: `${(data.extraction_perf.by_source_type.text / srcTotal) * 100}%`,
+                          }}
+                        />
+                        <div
+                          className="h-full bg-action"
+                          style={{
+                            width: `${(data.extraction_perf.by_source_type.url / srcTotal) * 100}%`,
+                          }}
+                        />
+                        <div
+                          className="h-full bg-sky"
+                          style={{
+                            width: `${(data.extraction_perf.by_source_type.image / srcTotal) * 100}%`,
+                          }}
+                        />
+                      </>
+                    ) : null}
                   </div>
-                  <div className="rounded-lg border border-line px-2 py-2">
-                    <span className="block text-[11px] text-ink-muted">Tautan</span>
-                    <strong className="text-navy">
-                      {formatIdInt(data.extraction_perf.by_source_type.url)}
-                    </strong>
-                  </div>
-                  <div className="rounded-lg border border-line px-2 py-2">
-                    <span className="block text-[11px] text-ink-muted">Poster</span>
-                    <strong className="text-navy">
-                      {formatIdInt(data.extraction_perf.by_source_type.image)}
-                    </strong>
+
+                  <div className="grid grid-cols-3 gap-2 font-mono text-xs tabular-nums">
+                    <div className="flex items-center justify-between rounded-lg border border-line px-2.5 py-2">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-muted">
+                        <FileText className="size-3.5 text-navy" aria-hidden="true" />
+                        Teks
+                      </span>
+                      <strong className="text-navy">
+                        {formatIdInt(data.extraction_perf.by_source_type.text)}
+                      </strong>
+                    </div>
+                    <div className="flex items-center justify-between rounded-lg border border-line px-2.5 py-2">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-muted">
+                        <Link2 className="size-3.5 text-action" aria-hidden="true" />
+                        Tautan
+                      </span>
+                      <strong className="text-navy">
+                        {formatIdInt(data.extraction_perf.by_source_type.url)}
+                      </strong>
+                    </div>
+                    <div className="flex items-center justify-between rounded-lg border border-line px-2.5 py-2">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-muted">
+                        <ImageIcon className="size-3.5 text-action" aria-hidden="true" />
+                        Poster
+                      </span>
+                      <strong className="text-navy">
+                        {formatIdInt(data.extraction_perf.by_source_type.image)}
+                      </strong>
+                    </div>
                   </div>
                 </div>
 
@@ -382,7 +477,7 @@ export function AiTelemetryClient() {
                 ) : null}
               </section>
 
-              <section className="rounded-2xl border border-line bg-white p-5 shadow-1">
+              <section className="rounded-2xl border border-line-strong/80 bg-white p-5 shadow-1">
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <div>
                     <h2 className="font-head text-base font-bold text-navy">
@@ -392,7 +487,9 @@ export function AiTelemetryClient() {
                       Statistik sesi agregat (tanpa transkrip atau rekaman suara)
                     </p>
                   </div>
-                  <Mic className="size-4 text-action" aria-hidden="true" />
+                  <span className="flex size-9 items-center justify-center rounded-xl bg-cloud text-action">
+                    <Mic className="size-4" aria-hidden="true" />
+                  </span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2.5">
@@ -402,9 +499,9 @@ export function AiTelemetryClient() {
                       {formatIdInt(data.practice_stats.total_sessions)}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-line bg-cloud/35 p-3">
-                    <p className="font-body text-[11px] text-ink-muted">Selesai</p>
-                    <p className="mt-1 font-mono text-base font-bold text-navy tabular-nums">
+                  <div className="rounded-xl border border-ok/30 bg-ok-bg/50 p-3">
+                    <p className="font-body text-[11px] text-ok">Selesai</p>
+                    <p className="mt-1 font-mono text-base font-bold text-ok tabular-nums">
                       {formatIdInt(data.practice_stats.completed_sessions)}
                     </p>
                   </div>
@@ -419,11 +516,13 @@ export function AiTelemetryClient() {
             </div>
           </div>
 
-          {/* Row 3: Verified Golden Set Benchmark Cards */}
+          {/* Row 3: Scientific Golden Set Scorecards with Radial Gauges */}
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Award className="size-4 text-action" aria-hidden="true" />
+                <span className="flex size-7 items-center justify-center rounded-lg bg-navy text-sky">
+                  <Award className="size-4" aria-hidden="true" />
+                </span>
                 <h2 className="font-head text-base font-bold text-navy">
                   Benchmark Ilmiah Golden Set (eval/reports)
                 </h2>
@@ -435,41 +534,52 @@ export function AiTelemetryClient() {
 
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
               {/* NER IndoBERT v2 */}
-              <article className="rounded-2xl border border-line bg-white p-5 shadow-1">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-head text-sm font-bold text-navy">
-                    Ekstraksi NER IndoBERT v2
-                  </h3>
-                  <Cpu className="size-4 text-action" aria-hidden="true" />
+              <article className="rounded-2xl border border-line-strong/80 bg-white p-5 shadow-1">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="font-mono text-[10px] font-semibold tracking-wider text-action uppercase">
+                      Tier 2 · ONNX INT8
+                    </span>
+                    <h3 className="mt-0.5 font-head text-sm font-bold text-navy">
+                      Ekstraksi NER IndoBERT v2
+                    </h3>
+                  </div>
+                  {data.golden_benchmarks.ner_indobert_v2 ? (
+                    <RadialScoreGauge
+                      valuePct={
+                        data.golden_benchmarks.ner_indobert_v2.core_f1_macro * 100
+                      }
+                      label="Core F1 Macro NER"
+                      tone="action"
+                    />
+                  ) : null}
                 </div>
                 {data.golden_benchmarks.ner_indobert_v2 ? (
-                  <dl className="mt-3.5 grid grid-cols-2 gap-3 font-mono text-xs tabular-nums">
+                  <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-3 font-mono text-xs tabular-nums">
                     <div>
-                      <dt className="text-ink-muted">Core F1 Macro</dt>
-                      <dd className="mt-0.5 text-lg font-bold text-navy">
+                      <dt className="text-[10px] text-ink-muted">Halusinasi</dt>
+                      <dd className="mt-0.5 font-bold text-ok">
                         {formatIdPercent(
-                          data.golden_benchmarks.ner_indobert_v2.core_f1_macro * 100,
+                          data.golden_benchmarks.ner_indobert_v2.hallucination_rate *
+                            100,
                         )}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-ink-muted">Halusinasi</dt>
-                      <dd className="mt-0.5 text-lg font-bold text-ok">
-                        {formatIdPercent(
-                          data.golden_benchmarks.ner_indobert_v2.hallucination_rate * 100,
+                      <dt className="text-[10px] text-ink-muted">Latensi P95</dt>
+                      <dd className="mt-0.5 font-bold text-navy">
+                        {formatIdInt(
+                          data.golden_benchmarks.ner_indobert_v2.latency_p95_ms,
+                        )}{" "}
+                        ms
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[10px] text-ink-muted">Sampel</dt>
+                      <dd className="mt-0.5 font-bold text-navy">
+                        {formatIdInt(
+                          data.golden_benchmarks.ner_indobert_v2.example_count,
                         )}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-ink-muted">Latensi P95</dt>
-                      <dd className="mt-0.5 font-semibold text-navy">
-                        {formatIdInt(data.golden_benchmarks.ner_indobert_v2.latency_p95_ms)} ms
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-ink-muted">Uji Golden Set</dt>
-                      <dd className="mt-0.5 font-semibold text-navy">
-                        {formatIdInt(data.golden_benchmarks.ner_indobert_v2.example_count)} sampel
                       </dd>
                     </div>
                   </dl>
@@ -481,43 +591,53 @@ export function AiTelemetryClient() {
               </article>
 
               {/* Assistant Tier C */}
-              <article className="rounded-2xl border border-line bg-white p-5 shadow-1">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-head text-sm font-bold text-navy">
-                    Router Asisten Tier C (ONNX)
-                  </h3>
-                  <Cpu className="size-4 text-action" aria-hidden="true" />
+              <article className="rounded-2xl border border-line-strong/80 bg-white p-5 shadow-1">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="font-mono text-[10px] font-semibold tracking-wider text-action uppercase">
+                      Intent Router · ONNX
+                    </span>
+                    <h3 className="mt-0.5 font-head text-sm font-bold text-navy">
+                      Router Asisten Tier C
+                    </h3>
+                  </div>
+                  {data.golden_benchmarks.assistant_tier_c ? (
+                    <RadialScoreGauge
+                      valuePct={
+                        data.golden_benchmarks.assistant_tier_c.intent_accuracy *
+                        100
+                      }
+                      label="Intent Accuracy Asisten"
+                      tone="navy"
+                    />
+                  ) : null}
                 </div>
                 {data.golden_benchmarks.assistant_tier_c ? (
-                  <dl className="mt-3.5 grid grid-cols-2 gap-3 font-mono text-xs tabular-nums">
+                  <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-3 font-mono text-xs tabular-nums">
                     <div>
-                      <dt className="text-ink-muted">Intent Accuracy</dt>
-                      <dd className="mt-0.5 text-lg font-bold text-navy">
-                        {formatIdPercent(
-                          data.golden_benchmarks.assistant_tier_c.intent_accuracy * 100,
-                        )}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-ink-muted">Slot F1</dt>
-                      <dd className="mt-0.5 text-lg font-bold text-navy">
+                      <dt className="text-[10px] text-ink-muted">Slot F1</dt>
+                      <dd className="mt-0.5 font-bold text-navy">
                         {formatIdPercent(
                           data.golden_benchmarks.assistant_tier_c.slot_f1 * 100,
                         )}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-ink-muted">OOS False Trigger</dt>
-                      <dd className="mt-0.5 font-semibold text-ok">
+                      <dt className="text-[10px] text-ink-muted">OOS False</dt>
+                      <dd className="mt-0.5 font-bold text-ok">
                         {formatIdPercent(
-                          data.golden_benchmarks.assistant_tier_c.oos_false_trigger_rate * 100,
+                          data.golden_benchmarks.assistant_tier_c
+                            .oos_false_trigger_rate * 100,
                         )}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-ink-muted">Latensi P50</dt>
-                      <dd className="mt-0.5 font-semibold text-navy">
-                        {formatIdInt(data.golden_benchmarks.assistant_tier_c.latency_p50_ms)} ms
+                      <dt className="text-[10px] text-ink-muted">Latensi P50</dt>
+                      <dd className="mt-0.5 font-bold text-navy">
+                        {formatIdInt(
+                          data.golden_benchmarks.assistant_tier_c.latency_p50_ms,
+                        )}{" "}
+                        ms
                       </dd>
                     </div>
                   </dl>
@@ -529,41 +649,50 @@ export function AiTelemetryClient() {
               </article>
 
               {/* RAG BM25 */}
-              <article className="rounded-2xl border border-line bg-white p-5 shadow-1">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-head text-sm font-bold text-navy">
-                    Retrieval RAG BM25
-                  </h3>
-                  <Cpu className="size-4 text-action" aria-hidden="true" />
+              <article className="rounded-2xl border border-line-strong/80 bg-white p-5 shadow-1">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="font-mono text-[10px] font-semibold tracking-wider text-ok uppercase">
+                      Retrieval · BM25 Lokal
+                    </span>
+                    <h3 className="mt-0.5 font-head text-sm font-bold text-navy">
+                      Retrieval RAG BM25
+                    </h3>
+                  </div>
+                  {data.golden_benchmarks.rag_bm25 ? (
+                    <RadialScoreGauge
+                      valuePct={
+                        data.golden_benchmarks.rag_bm25.recall_at_3 * 100
+                      }
+                      label="Recall@3 RAG"
+                      tone="ok"
+                    />
+                  ) : null}
                 </div>
                 {data.golden_benchmarks.rag_bm25 ? (
-                  <dl className="mt-3.5 grid grid-cols-2 gap-3 font-mono text-xs tabular-nums">
+                  <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-3 font-mono text-xs tabular-nums">
                     <div>
-                      <dt className="text-ink-muted">Recall@3</dt>
-                      <dd className="mt-0.5 text-lg font-bold text-ok">
-                        {formatIdPercent(
-                          data.golden_benchmarks.rag_bm25.recall_at_3 * 100,
-                        )}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-ink-muted">MRR@3</dt>
-                      <dd className="mt-0.5 text-lg font-bold text-navy">
+                      <dt className="text-[10px] text-ink-muted">MRR@3</dt>
+                      <dd className="mt-0.5 font-bold text-ok">
                         {formatIdPercent(
                           data.golden_benchmarks.rag_bm25.mrr_at_3 * 100,
                         )}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-ink-muted">Jumlah Chunk KB</dt>
-                      <dd className="mt-0.5 font-semibold text-navy">
-                        {formatIdInt(data.golden_benchmarks.rag_bm25.kb_chunk_count)} bagian
+                      <dt className="text-[10px] text-ink-muted">Bagian KB</dt>
+                      <dd className="mt-0.5 font-bold text-navy">
+                        {formatIdInt(
+                          data.golden_benchmarks.rag_bm25.kb_chunk_count,
+                        )}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-ink-muted">Uji Kueri</dt>
-                      <dd className="mt-0.5 font-semibold text-navy">
-                        {formatIdInt(data.golden_benchmarks.rag_bm25.total_queries)} kueri
+                      <dt className="text-[10px] text-ink-muted">Kueri Uji</dt>
+                      <dd className="mt-0.5 font-bold text-navy">
+                        {formatIdInt(
+                          data.golden_benchmarks.rag_bm25.total_queries,
+                        )}
                       </dd>
                     </div>
                   </dl>
@@ -580,7 +709,7 @@ export function AiTelemetryClient() {
           {data.kb_coverage ? (
             <section
               aria-label="Cakupan Knowledge Base Asisten"
-              className="rounded-2xl border border-line bg-white p-5 shadow-1"
+              className="rounded-2xl border border-line-strong/80 bg-white p-5 shadow-1"
             >
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-start gap-2.5">
@@ -596,7 +725,7 @@ export function AiTelemetryClient() {
                     </p>
                   </div>
                 </div>
-                <span className="rounded-pill border border-line-strong bg-cloud/50 px-3 py-1 font-mono text-xs font-semibold text-navy tabular-nums">
+                <span className="rounded-pill border border-line-strong bg-cloud/60 px-3 py-1 font-mono text-xs font-semibold text-navy tabular-nums">
                   {formatIdInt(data.kb_coverage.total_docs)} dokumen ·{" "}
                   {formatIdInt(data.kb_coverage.total_chunks)} bagian aktif
                 </span>
@@ -605,23 +734,45 @@ export function AiTelemetryClient() {
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {data.kb_coverage.documents.map((doc) => {
                   const totalFb = doc.helpful + doc.unhelpful;
+                  const DocIcon = KB_DOC_ICONS[doc.doc_id] ?? BookOpen;
+                  const densityPct =
+                    data.kb_coverage && data.kb_coverage.total_chunks > 0
+                      ? Math.round(
+                          (doc.chunk_count / data.kb_coverage.total_chunks) * 100,
+                        )
+                      : 0;
                   return (
                     <article
                       key={doc.doc_id}
-                      className="flex flex-col justify-between rounded-xl border border-line bg-cloud/20 p-3.5"
+                      className="flex flex-col justify-between rounded-xl border border-line bg-cloud/20 p-3.5 transition-colors hover:border-line-strong hover:bg-cloud/40"
                     >
                       <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <h3 className="font-head text-xs font-bold text-navy">
-                            {doc.doc_title}
-                          </h3>
-                          <span className="shrink-0 rounded-md bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-action ring-1 ring-line tabular-nums">
-                            {formatIdInt(doc.chunk_count)} bagian
+                        <div className="flex items-start gap-2.5">
+                          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-action ring-1 ring-line">
+                            <DocIcon className="size-4" aria-hidden="true" />
                           </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <h3 className="font-head text-xs font-bold text-navy">
+                                {doc.doc_title}
+                              </h3>
+                              <span className="shrink-0 rounded-md bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-action ring-1 ring-line tabular-nums">
+                                {formatIdInt(doc.chunk_count)}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 truncate font-mono text-[10px] text-ink-muted">
+                              {doc.doc_id}
+                            </p>
+                          </div>
                         </div>
-                        <p className="mt-0.5 font-mono text-[11px] text-ink-muted">
-                          {doc.doc_id}
-                        </p>
+
+                        <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-pill bg-white">
+                          <div
+                            className="h-full rounded-pill bg-action"
+                            style={{ width: `${Math.max(8, densityPct * 3)}%` }}
+                          />
+                        </div>
+
                         {doc.sample_sections.length > 0 ? (
                           <p className="mt-2 line-clamp-2 font-body text-xs text-ink-muted">
                             {doc.sample_sections.join(" · ")}
@@ -633,9 +784,13 @@ export function AiTelemetryClient() {
                         <span className="text-ink-muted">Penilaian topik</span>
                         {totalFb > 0 ? (
                           <span className="font-semibold text-navy">
-                            <span className="text-ok">{formatIdInt(doc.helpful)} baik</span>
+                            <span className="text-ok">
+                              {formatIdInt(doc.helpful)} baik
+                            </span>
                             {" · "}
-                            <span className="text-danger">{formatIdInt(doc.unhelpful)} kurang</span>
+                            <span className="text-danger">
+                              {formatIdInt(doc.unhelpful)} kurang
+                            </span>
                           </span>
                         ) : (
                           <span className="text-ink-muted">Belum ada</span>

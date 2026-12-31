@@ -39,12 +39,40 @@ type AdminNavItem = {
   exact?: boolean;
 };
 
-const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
-  { href: "/admin", label: "Ikhtisar", Icon: Activity, exact: true },
-  { href: "/admin/lowongan", label: "Kurator Lowongan", Icon: BriefcaseBusiness },
-  { href: "/admin/ai", label: "Telemetri AI", Icon: Cpu },
-  { href: "/admin/umpan-balik", label: "Umpan Balik", Icon: MessageSquareHeart },
-  { href: "/admin/operasi", label: "Operasi & Audit", Icon: ClipboardList },
+type AdminNavGroup = {
+  heading: string;
+  items: readonly AdminNavItem[];
+};
+
+const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
+  {
+    heading: "Pemantauan",
+    items: [
+      { href: "/admin", label: "Ikhtisar", Icon: Activity, exact: true },
+      { href: "/admin/ai", label: "Telemetri AI", Icon: Cpu },
+    ],
+  },
+  {
+    heading: "Kurasi & Suara",
+    items: [
+      {
+        href: "/admin/lowongan",
+        label: "Kurator Lowongan",
+        Icon: BriefcaseBusiness,
+      },
+      {
+        href: "/admin/umpan-balik",
+        label: "Umpan Balik",
+        Icon: MessageSquareHeart,
+      },
+    ],
+  },
+  {
+    heading: "Sistem",
+    items: [
+      { href: "/admin/operasi", label: "Operasi & Audit", Icon: ClipboardList },
+    ],
+  },
 ];
 
 function isAdminRouteActive(pathname: string, item: AdminNavItem): boolean {
@@ -85,57 +113,63 @@ export function AdminShell({ email, children }: AdminShellProps) {
     return (
       <nav
         aria-label="Navigasi Pusat Tim"
-        className="flex flex-1 flex-col gap-1 overflow-hidden px-3 py-4"
+        className="flex flex-1 flex-col gap-4 overflow-hidden px-3 py-4"
       >
-        {!isCompact ? (
-          <p className="px-3 pb-1.5 font-mono text-xs text-sky/75">
-            Pusat Kendali
-          </p>
-        ) : (
-          <span
-            aria-hidden="true"
-            className="mx-auto my-1 h-px w-6 bg-white/15"
-          />
-        )}
-
-        {ADMIN_NAV_ITEMS.map((item) => {
-          const active = isAdminRouteActive(pathname, item);
-          const Icon = item.Icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              title={isCompact ? item.label : undefined}
-              aria-current={active ? "page" : undefined}
-              onClick={onNavigate}
-              className={cn(
-                "group relative flex min-h-11 items-center gap-3 rounded-xl px-3 font-body text-sm transition-colors duration-150",
-                isCompact && "justify-center px-2",
-                active
-                  ? "bg-navy-2 font-semibold text-white ring-1 ring-sky/35"
-                  : "font-medium text-cloud/85 hover:bg-white/10 hover:text-white",
-              )}
-            >
-              {active ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-2 bottom-2 left-0 w-1 rounded-r-pill bg-sky"
-                />
-              ) : null}
-              <Icon
-                className={cn(
-                  "size-4 shrink-0 transition-colors",
-                  active ? "text-sky" : "text-cloud/75 group-hover:text-sky",
-                )}
-                strokeWidth={1.85}
+        {ADMIN_NAV_GROUPS.map((group) => (
+          <div key={group.heading} className="flex flex-col gap-1">
+            {!isCompact ? (
+              <p className="px-3 pb-1 font-mono text-[11px] font-medium tracking-wider text-sky/75 uppercase">
+                {group.heading}
+              </p>
+            ) : (
+              <span
                 aria-hidden="true"
+                className="mx-auto my-1 h-px w-6 bg-white/15"
               />
-              {!isCompact ? (
-                <span className="min-w-0 flex-1 truncate">{item.label}</span>
-              ) : null}
-            </Link>
-          );
-        })}
+            )}
+
+            {group.items.map((item) => {
+              const active = isAdminRouteActive(pathname, item);
+              const Icon = item.Icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  title={isCompact ? item.label : undefined}
+                  aria-current={active ? "page" : undefined}
+                  onClick={onNavigate}
+                  className={cn(
+                    "group relative flex min-h-11 items-center gap-3 rounded-xl px-3 font-body text-sm transition-colors duration-150",
+                    isCompact && "justify-center px-2",
+                    active
+                      ? "bg-navy-2 font-semibold text-white ring-1 ring-sky/40"
+                      : "font-medium text-cloud/85 hover:bg-white/10 hover:text-white",
+                  )}
+                >
+                  {active ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-2 bottom-2 left-0 w-1 rounded-r-pill bg-sky"
+                    />
+                  ) : null}
+                  <span
+                    className={cn(
+                      "flex size-7 shrink-0 items-center justify-center rounded-lg transition-colors",
+                      active
+                        ? "bg-action/30 text-sky"
+                        : "text-cloud/75 group-hover:text-sky",
+                    )}
+                  >
+                    <Icon className="size-4" strokeWidth={1.85} aria-hidden="true" />
+                  </span>
+                  {!isCompact ? (
+                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  ) : null}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
       </nav>
     );
   }
@@ -143,7 +177,7 @@ export function AdminShell({ email, children }: AdminShellProps) {
   return (
     <div
       data-testid="admin-shell"
-      className="relative flex min-h-dvh w-full bg-cloud/35 lg:h-dvh lg:overflow-hidden"
+      className="relative flex min-h-dvh w-full bg-cloud/55 lg:h-dvh lg:overflow-hidden"
     >
       {/* Desktop Viewport-Locked Deep Navy Admin Sidebar */}
       <aside
@@ -151,13 +185,13 @@ export function AdminShell({ email, children }: AdminShellProps) {
         aria-label="Menu samping Pusat Tim"
         className={cn(
           "relative z-30 hidden h-full shrink-0 flex-col overflow-visible border-r border-white/10 bg-navy text-white transition-[width] duration-200 motion-reduce:transition-none lg:flex",
-          collapsed ? "w-[78px]" : "w-[256px]",
+          collapsed ? "w-[78px]" : "w-[260px]",
         )}
       >
         <div
           className={cn(
-            "flex shrink-0 flex-col border-b border-white/10 px-3 py-3",
-            collapsed ? "items-center" : "gap-2 pl-4",
+            "flex shrink-0 flex-col border-b border-white/10 px-3 py-3.5",
+            collapsed ? "items-center" : "gap-2.5 pl-4",
           )}
         >
           <div
@@ -195,12 +229,12 @@ export function AdminShell({ email, children }: AdminShellProps) {
           </div>
 
           {!collapsed ? (
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center rounded-md bg-navy-2 px-2 py-0.5 font-mono text-[11px] font-medium tracking-wide text-sky ring-1 ring-sky/25">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-navy-2/90 px-2.5 py-1.5">
+              <span className="font-mono text-[11px] font-semibold tracking-wider text-sky">
                 PUSAT TIM
               </span>
-              <span className="inline-flex items-center gap-1 font-mono text-[11px] text-cloud/75">
-                <ShieldCheck className="size-3.5 text-sky" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1 rounded-pill bg-ok/20 px-2 py-0.5 font-mono text-[10px] font-medium text-cloud">
+                <ShieldCheck className="size-3 text-sky" aria-hidden="true" />
                 Zero-PII
               </span>
             </div>
@@ -209,13 +243,13 @@ export function AdminShell({ email, children }: AdminShellProps) {
 
         {renderNavLinks(collapsed)}
 
-        {/* Bottom Utility: Return to Student Workspace + Admin Account */}
+        {/* Bottom Utility: Return to Student Workspace + Admin Account Card */}
         <div className="shrink-0 space-y-2 border-t border-white/10 px-3 py-3">
           <Link
             href="/beranda"
             title={collapsed ? "Ke Ruang Mahasiswa" : undefined}
             className={cn(
-              "flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 font-body text-sm font-medium text-cloud/85 transition-colors hover:bg-white/10 hover:text-white",
+              "flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 px-3 font-body text-xs font-semibold text-cloud transition-colors hover:border-sky/40 hover:bg-white/10 hover:text-white",
               collapsed && "justify-center px-2",
             )}
           >
@@ -227,18 +261,23 @@ export function AdminShell({ email, children }: AdminShellProps) {
 
           <div
             className={cn(
-              "flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 p-2",
+              "flex items-center gap-2.5 rounded-xl border border-white/15 bg-navy-2 p-2",
               collapsed && "flex-col justify-center",
             )}
           >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-pill bg-sky font-head text-xs font-bold text-navy">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sky font-head text-xs font-bold text-navy">
               {email.slice(0, 1).toUpperCase()}
             </span>
             {!collapsed ? (
               <div className="min-w-0 flex-1">
-                <p className="truncate font-body text-xs font-semibold text-white">
-                  {shortHandle(email)}
-                </p>
+                <div className="flex items-center gap-1.5">
+                  <p className="truncate font-body text-xs font-semibold text-white">
+                    {shortHandle(email)}
+                  </p>
+                  <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-sky">
+                    Admin
+                  </span>
+                </div>
                 <p className="truncate font-mono text-[11px] text-cloud/70">
                   {email}
                 </p>
@@ -250,7 +289,7 @@ export function AdminShell({ email, children }: AdminShellProps) {
               title="Keluar"
               disabled={signingOut}
               onClick={() => void handleSignOut()}
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-cloud/80 transition-colors hover:bg-danger/20 hover:text-white disabled:opacity-50"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-cloud/80 transition-colors hover:bg-danger/25 hover:text-white disabled:opacity-50"
             >
               <LogOut className="size-4" aria-hidden="true" />
             </button>
@@ -369,10 +408,11 @@ export function AdminPageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 border-b border-line pb-5 lg:flex-row lg:items-center lg:justify-between">
+    <div className="mb-6 flex flex-col gap-4 border-b border-line-strong/70 pb-5 lg:flex-row lg:items-center lg:justify-between">
       <div className="min-w-0 max-w-2xl space-y-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[11px] font-semibold tracking-wider text-action uppercase">
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold tracking-wider text-action uppercase">
+            <span className="size-1.5 rounded-pill bg-action" aria-hidden="true" />
             Pusat Tim · Operasional
           </span>
           <span
@@ -383,7 +423,7 @@ export function AdminPageHeader({
             Mode Zero-PII Aktif
           </span>
         </div>
-        <h1 className="font-head text-2xl font-bold tracking-tight text-navy">
+        <h1 className="font-head text-2xl font-bold tracking-tight text-navy sm:text-[26px]">
           {title}
         </h1>
         <p className="font-body text-sm leading-relaxed text-ink-muted">

@@ -5,12 +5,16 @@ import {
   AlertTriangle,
   Archive,
   ArchiveRestore,
+  Award,
+  CalendarClock,
   CheckCircle2,
   ExternalLink,
+  GraduationCap,
   Link2,
   Loader2,
   Pencil,
   Plus,
+  RotateCcw,
   Search,
   ShieldAlert,
   Trash2,
@@ -87,6 +91,41 @@ const DOMAIN_SHORT_LABEL: Record<string, string> = {
   teknik: "Teknik",
   lainnya: "Lainnya",
 };
+
+const DOMAIN_AVATAR_CLASS: Record<string, string> = {
+  teknologi: "bg-cloud text-action border-line-strong",
+  data: "bg-navy text-sky border-navy",
+  desain: "bg-warn-bg text-warn border-warn/30",
+  pemasaran: "bg-warn-bg text-warn border-warn/30",
+  keuangan: "bg-ok-bg text-ok border-ok/30",
+  sdm: "bg-ok-bg text-ok border-ok/30",
+  bisnis: "bg-cloud text-navy border-line-strong",
+  hukum: "bg-cloud text-navy border-line-strong",
+  teknik: "bg-cloud text-action border-line-strong",
+  lainnya: "bg-cloud text-ink-muted border-line",
+};
+
+function companyInitials(company: string): string {
+  const withoutParens = company.replace(/\([^)]*\)/g, " ");
+  const cleaned = withoutParens
+    .replace(/[^a-zA-Z0-9\s]/g, " ")
+    .replace(/\b(?:PT|CV|Tbk|Persero|Inc|Ltd)\b/gi, " ")
+    .trim();
+  const fallback = company.replace(/[^a-zA-Z0-9\s]/g, " ").trim();
+  const parts = (cleaned || fallback).split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return (parts[0] || "IN").slice(0, 2).toUpperCase();
+}
+
+function isDeadlineSoon(iso: string | null): boolean {
+  if (!iso) return false;
+  const target = new Date(iso);
+  if (Number.isNaN(target.getTime())) return false;
+  const diffDays = (target.getTime() - Date.now()) / (1000 * 60 * 60 * 24);
+  return diffDays >= 0 && diffDays <= 7;
+}
 
 function linkStatusMeta(status: OpportunityLinkStatus, httpStatus: number | null): {
   label: string;
@@ -576,19 +615,37 @@ export function OpportunitiesCuratorClient() {
           <p className="mt-1 font-body text-sm text-ink-muted">
             Coba ubah filter status atau tambahkan lowongan terverifikasi baru ke katalog.
           </p>
+          {status !== "all" || domain !== "all" || workMode !== "all" || searchText.trim() ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-4"
+              onClick={() => {
+                setStatus("all");
+                setDomain("all");
+                setWorkMode("all");
+                setSearchText("");
+                setDebouncedSearch("");
+              }}
+            >
+              <RotateCcw className="size-3.5" aria-hidden="true" />
+              Reset filter
+            </Button>
+          ) : null}
         </div>
       ) : (
         <>
           {/* Desktop Table (>= md) */}
-          <div className="hidden overflow-hidden rounded-2xl border border-line bg-white shadow-1 md:block">
+          <div className="hidden overflow-hidden rounded-2xl border border-line-strong/80 bg-white shadow-1 md:block">
             <table className="w-full border-collapse text-left font-body text-sm">
               <thead>
-                <tr className="border-b border-line bg-cloud/50 font-mono text-xs text-ink-muted">
-                  <th className="px-4 py-3 font-medium">Posisi & Perusahaan</th>
-                  <th className="px-4 py-3 font-medium">Bidang & Mode</th>
-                  <th className="px-4 py-3 font-medium">Syarat Ringkas</th>
-                  <th className="px-4 py-3 font-medium">Tenggat & Status</th>
-                  <th className="px-4 py-3 text-right font-medium">Aksi</th>
+                <tr className="border-b border-line bg-cloud/65 font-mono text-[11px] font-semibold tracking-wide text-navy uppercase">
+                  <th className="px-4 py-3.5">Posisi & Perusahaan</th>
+                  <th className="px-4 py-3.5">Bidang & Mode</th>
+                  <th className="px-4 py-3.5">Syarat Ringkas</th>
+                  <th className="px-4 py-3.5">Tenggat & Status</th>
+                  <th className="px-4 py-3.5 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -600,27 +657,43 @@ export function OpportunitiesCuratorClient() {
                     ? linkStatusMeta(linkHit.status, linkHit.http_status)
                     : null;
                   const LinkIcon = linkMeta?.Icon;
+                  const soon = row.is_active && !row.is_expired && isDeadlineSoon(row.deadline);
+                  const avatarTone =
+                    DOMAIN_AVATAR_CLASS[row.domain] ?? DOMAIN_AVATAR_CLASS.lainnya;
                   return (
-                    <tr key={row.id} className="transition-colors hover:bg-cloud/25">
+                    <tr key={row.id} className="transition-colors hover:bg-cloud/40">
                       <td className="px-4 py-3.5 align-top">
-                        <p className="font-head text-sm font-semibold text-navy">
-                          {row.title}
-                        </p>
-                        <p className="mt-0.5 text-xs text-ink-muted">
-                          {row.company} · {row.location}
-                        </p>
-                        {linkHit && linkMeta && LinkIcon ? (
+                        <div className="flex items-start gap-3">
                           <span
-                            title={`${linkHit.detail} (${linkHit.latency_ms} ms)`}
+                            aria-hidden="true"
                             className={cn(
-                              "mt-1.5 inline-flex items-center gap-1 rounded-pill border px-2 py-0.5 font-mono text-[11px] font-medium",
-                              linkMeta.className,
+                              "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border font-head text-xs font-bold",
+                              avatarTone,
                             )}
                           >
-                            <LinkIcon className="size-3 shrink-0" aria-hidden="true" />
-                            {linkMeta.label}
+                            {companyInitials(row.company)}
                           </span>
-                        ) : null}
+                          <div className="min-w-0">
+                            <p className="font-head text-sm font-semibold text-navy">
+                              {row.title}
+                            </p>
+                            <p className="mt-0.5 text-xs text-ink-muted">
+                              {row.company} · {row.location}
+                            </p>
+                            {linkHit && linkMeta && LinkIcon ? (
+                              <span
+                                title={`${linkHit.detail} (${linkHit.latency_ms} ms)`}
+                                className={cn(
+                                  "mt-1.5 inline-flex items-center gap-1 rounded-pill border px-2 py-0.5 font-mono text-[11px] font-medium",
+                                  linkMeta.className,
+                                )}
+                              >
+                                <LinkIcon className="size-3 shrink-0" aria-hidden="true" />
+                                {linkMeta.label}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
                       </td>
                       <td className="px-4 py-3.5 align-top">
                         <div className="flex flex-wrap gap-1.5">
@@ -633,18 +706,34 @@ export function OpportunitiesCuratorClient() {
                         </div>
                       </td>
                       <td className="px-4 py-3.5 align-top font-mono text-xs text-ink-muted tabular-nums">
-                        <p>
-                          Smt{" "}
-                          {row.min_semester !== null ? `min ${row.min_semester}` : "bebas"} · IPK{" "}
-                          {row.min_gpa !== null
-                            ? row.min_gpa.toFixed(2).replace(".", ",")
-                            : "bebas"}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <span className="inline-flex items-center gap-1">
+                            <GraduationCap className="size-3.5 text-action" aria-hidden="true" />
+                            {row.min_semester !== null ? `Smt ${row.min_semester}+` : "Bebas"}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <Award className="size-3.5 text-action" aria-hidden="true" />
+                            {row.min_gpa !== null
+                              ? `IPK ${row.min_gpa.toFixed(2).replace(".", ",")}`
+                              : "Bebas"}
+                          </span>
+                        </div>
                         {row.skills.length > 0 ? (
-                          <p className="mt-1 truncate max-w-[220px] font-body text-xs text-navy">
-                            {row.skills.slice(0, 3).join(", ")}
-                            {row.skills.length > 3 ? ` +${row.skills.length - 3}` : ""}
-                          </p>
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {row.skills.slice(0, 3).map((sk) => (
+                              <span
+                                key={sk}
+                                className="rounded bg-cloud/70 px-1.5 py-0.5 font-body text-[11px] font-medium text-navy"
+                              >
+                                {sk}
+                              </span>
+                            ))}
+                            {row.skills.length > 3 ? (
+                              <span className="rounded bg-cloud/40 px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+                                +{row.skills.length - 3}
+                              </span>
+                            ) : null}
+                          </div>
                         ) : null}
                       </td>
                       <td className="px-4 py-3.5 align-top">
@@ -656,7 +745,13 @@ export function OpportunitiesCuratorClient() {
                         >
                           {badge.label}
                         </span>
-                        <p className="mt-1 font-mono text-xs text-ink-muted">
+                        <p
+                          className={cn(
+                            "mt-1.5 inline-flex items-center gap-1 font-mono text-xs",
+                            soon ? "font-semibold text-warn" : "text-ink-muted",
+                          )}
+                        >
+                          <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
                           {formatIdDate(row.deadline)}
                         </p>
                       </td>
@@ -735,19 +830,32 @@ export function OpportunitiesCuratorClient() {
                 ? linkStatusMeta(linkHit.status, linkHit.http_status)
                 : null;
               const LinkIcon = linkMeta?.Icon;
+              const avatarTone =
+                DOMAIN_AVATAR_CLASS[row.domain] ?? DOMAIN_AVATAR_CLASS.lainnya;
               return (
                 <article
                   key={row.id}
-                  className="rounded-2xl border border-line bg-white p-4 shadow-1"
+                  className="rounded-2xl border border-line-strong/80 bg-white p-4 shadow-1"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="font-head text-sm font-bold text-navy">
-                        {row.title}
-                      </h3>
-                      <p className="mt-0.5 font-body text-xs text-ink-muted">
-                        {row.company} · {row.location}
-                      </p>
+                    <div className="flex min-w-0 items-start gap-2.5">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border font-head text-xs font-bold",
+                          avatarTone,
+                        )}
+                      >
+                        {companyInitials(row.company)}
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className="font-head text-sm font-bold text-navy">
+                          {row.title}
+                        </h3>
+                        <p className="mt-0.5 font-body text-xs text-ink-muted">
+                          {row.company} · {row.location}
+                        </p>
+                      </div>
                     </div>
                     <span
                       className={cn(

@@ -1,9 +1,23 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, ShieldAlert } from "lucide-react";
+import {
+  AlertTriangle,
+  BookmarkCheck,
+  CheckCircle2,
+  FileSearch,
+  Globe,
+  Mic,
+  Send,
+  ShieldAlert,
+} from "lucide-react";
 import { useState } from "react";
 
-import { formatIdDate, formatIdInt, formatIdPercent, formatUsd } from "@/lib/api/admin";
+import {
+  formatIdDate,
+  formatIdInt,
+  formatIdPercent,
+  formatUsd,
+} from "@/lib/api/admin";
 import { cn } from "@/lib/utils";
 
 export type HorizontalBarItem = {
@@ -29,6 +43,8 @@ export function HorizontalBarList({
   items: HorizontalBarItem[];
   emptyLabel?: string;
 }) {
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+
   if (items.length === 0) {
     return (
       <p className="rounded-xl border border-dashed border-line bg-cloud/35 px-4 py-6 text-center font-body text-sm text-ink-muted">
@@ -42,24 +58,36 @@ export function HorizontalBarList({
   return (
     <ul className="space-y-3" role="list">
       {items.map((item) => {
-        const pct = item.value > 0 ? Math.max(4, Math.round((item.value / maxVal) * 100)) : 0;
+        const pct =
+          item.value > 0 ? Math.max(4, Math.round((item.value / maxVal) * 100)) : 0;
         const barClass = TONE_BAR_CLASS[item.tone ?? "action"];
+        const isHot = hoveredId === item.id;
         return (
-          <li key={item.id} className="space-y-1.5">
+          <li
+            key={item.id}
+            onMouseEnter={() => setHoveredId(item.id)}
+            onMouseLeave={() => setHoveredId(null)}
+            className={cn(
+              "space-y-1.5 rounded-xl px-2.5 py-2 transition-colors",
+              isHot ? "bg-cloud/60" : "bg-transparent",
+            )}
+          >
             <div className="flex items-baseline justify-between gap-2 text-sm">
               <span className="min-w-0 truncate font-body font-medium text-navy">
                 {item.label}
               </span>
-              <span className="shrink-0 font-mono text-xs font-medium text-ink-muted tabular-nums">
+              <span className="shrink-0 font-mono text-xs font-semibold text-navy tabular-nums">
                 {formatIdInt(item.value)}
-                {item.sublabel ? ` (${item.sublabel})` : ""}
+                {item.sublabel ? (
+                  <span className="font-normal text-ink-muted"> ({item.sublabel})</span>
+                ) : null}
               </span>
             </div>
             <div className="h-2.5 w-full overflow-hidden rounded-pill bg-cloud">
               <div
                 className={cn(
-                  "h-full rounded-pill transition-[width] duration-300 motion-reduce:transition-none",
-                  barClass,
+                  "h-full rounded-pill transition-all duration-300 motion-reduce:transition-none",
+                  isHot ? "bg-navy" : barClass,
                 )}
                 style={{ width: `${pct}%` }}
               />
@@ -71,64 +99,295 @@ export function HorizontalBarList({
   );
 }
 
-export type SegmentedItem = {
+/* ---------- Interactive Conversion Funnel (for /admin) ---------- */
+
+const FUNNEL_STAGE_ICONS: Record<string, typeof FileSearch> = {
+  extractions: FileSearch,
+  postings: BookmarkCheck,
+  applied: Send,
+  practice: Mic,
+  portfolios: Globe,
+};
+
+export type FunnelStepItem = {
+  stage: string;
+  label: string;
+  count: number;
+};
+
+export function InteractiveFunnelChart({
+  steps,
+}: {
+  steps: FunnelStepItem[];
+}) {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+
+  if (steps.length === 0) {
+    return (
+      <p className="rounded-xl border border-dashed border-line bg-cloud/35 px-4 py-8 text-center font-body text-sm text-ink-muted">
+        Belum ada aktivitas tercatat.
+      </p>
+    );
+  }
+
+  const topCount = Math.max(1, ...steps.map((s) => s.count));
+  const firstCount = Math.max(1, steps[0]?.count ?? 1);
+
+  return (
+    <ul className="space-y-2.5" role="list">
+      {steps.map((step, index) => {
+        const Icon = FUNNEL_STAGE_ICONS[step.stage] ?? FileSearch;
+        const barPct =
+          step.count > 0 ? Math.max(6, Math.round((step.count / topCount) * 100)) : 0;
+        const prevCount = index > 0 ? steps[index - 1].count : null;
+        const stepRatio =
+          prevCount && prevCount > 0 ? (step.count / prevCount) * 100 : null;
+        const ofStartPct =
+          steps[0].count > 0 ? (step.count / firstCount) * 100 : 0;
+        const isActive = hoveredIdx === index;
+
+        return (
+          <li
+            key={step.stage}
+            tabIndex={0}
+            onMouseEnter={() => setHoveredIdx(index)}
+            onMouseLeave={() => setHoveredIdx(null)}
+            onFocus={() => setHoveredIdx(index)}
+            onBlur={() => setHoveredIdx(null)}
+            className={cn(
+              "relative rounded-xl border px-3.5 py-3 transition-colors outline-none",
+              isActive
+                ? "border-action/50 bg-cloud/55"
+                : "border-line bg-cloud/15 hover:border-line-strong",
+            )}
+          >
+            {/* Floating Hover Tooltip Pill */}
+            {isActive ? (
+              <div
+                role="tooltip"
+                className="pointer-events-none absolute -top-9 right-3 z-20 hidden items-center gap-2 rounded-lg bg-navy px-3 py-1.5 font-mono text-[11px] text-white shadow-float sm:flex"
+              >
+                <span className="font-semibold text-sky">
+                  {formatIdInt(step.count)} aksi
+                </span>
+                <span className="text-cloud/60">·</span>
+                <span>{formatIdPercent(ofStartPct)} dari tahap awal</span>
+                {stepRatio !== null ? (
+                  <>
+                    <span className="text-cloud/60">·</span>
+                    <span>{formatIdPercent(stepRatio)} dari tahap sebelumnya</span>
+                  </>
+                ) : null}
+              </div>
+            ) : null}
+
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span
+                  className={cn(
+                    "flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors",
+                    isActive
+                      ? "bg-navy text-sky"
+                      : index === 0
+                        ? "bg-navy text-white"
+                        : "bg-white text-action ring-1 ring-line",
+                  )}
+                >
+                  <Icon className="size-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-[11px] text-ink-muted">
+                      0{index + 1}
+                    </span>
+                    <span className="truncate font-body text-sm font-semibold text-navy">
+                      {step.label}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2 font-mono tabular-nums">
+                {stepRatio !== null ? (
+                  <span className="hidden rounded-md bg-white px-2 py-0.5 text-[11px] text-ink-muted ring-1 ring-line sm:inline-flex">
+                    {formatIdPercent(stepRatio)}
+                  </span>
+                ) : null}
+                <span className="text-sm font-bold text-navy">
+                  {formatIdInt(step.count)}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-2.5 h-2 w-full overflow-hidden rounded-pill bg-white ring-1 ring-line/60">
+              <div
+                className={cn(
+                  "h-full rounded-pill transition-all duration-300 motion-reduce:transition-none",
+                  isActive
+                    ? "bg-navy"
+                    : index === 0
+                      ? "bg-navy"
+                      : index === steps.length - 1
+                        ? "bg-ok"
+                        : "bg-action",
+                )}
+                style={{ width: `${barPct}%` }}
+              />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/* ---------- Interactive SVG Donut Ring Chart (Eligibility Distribution) ---------- */
+
+export type DonutSlice = {
   id: string;
   label: string;
   value: number;
-  barClass: string;
+  strokeVar: string;
   dotClass: string;
+  badgeClass: string;
 };
 
-export function SegmentedBar({
-  items,
+export function EligibilityDonutChart({
+  slices,
   total,
 }: {
-  items: SegmentedItem[];
+  slices: DonutSlice[];
   total: number;
 }) {
+  const [activeId, setActiveId] = useState<string | null>(null);
+
+  const size = 152;
+  const center = size / 2;
+  const radius = 56;
+  const circumference = 2 * Math.PI * radius;
+
+  const activeSlice = slices.find((s) => s.id === activeId) ?? null;
+  const activePct =
+    activeSlice && total > 0 ? (activeSlice.value / total) * 100 : null;
+
+  const segments = slices.reduce<
+    { slice: DonutSlice; dashLen: number; offset: number }[]
+  >((acc, slice) => {
+    const prevSum = acc.reduce((sum, item) => sum + item.dashLen, 0);
+    const ratio = total > 0 ? slice.value / total : 0;
+    const dashLen = ratio * circumference;
+    acc.push({ slice, dashLen, offset: prevSum });
+    return acc;
+  }, []);
+
   return (
-    <div className="space-y-3">
-      <div
-        className="flex h-3 w-full overflow-hidden rounded-pill bg-cloud"
-        role="img"
-        aria-label={items.map((i) => `${i.label} ${formatIdInt(i.value)}`).join(", ")}
-      >
-        {total > 0 ? (
-          items.map((item) => {
-            if (item.value <= 0) return null;
-            const widthPct = (item.value / total) * 100;
-            return (
-              <div
-                key={item.id}
-                className={cn("h-full", item.barClass)}
-                style={{ width: `${widthPct}%` }}
-              />
-            );
-          })
-        ) : (
-          <div className="h-full w-full bg-line/60" />
-        )}
+    <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center">
+      <div className="relative shrink-0">
+        <svg
+          width={size}
+          height={size}
+          viewBox={`0 0 ${size} ${size}`}
+          className="-rotate-90"
+          role="img"
+          aria-label={`Distribusi cek kelayakan dari ${formatIdInt(total)} pemeriksaan`}
+        >
+          <circle
+            cx={center}
+            cy={center}
+            r={radius}
+            fill="none"
+            stroke="var(--cloud)"
+            strokeWidth="16"
+          />
+          {total > 0
+            ? segments.map(({ slice, dashLen, offset }) => {
+                if (slice.value <= 0) return null;
+                const isHot = activeId === slice.id;
+                const isDim = activeId !== null && !isHot;
+                return (
+                  <circle
+                    key={slice.id}
+                    cx={center}
+                    cy={center}
+                    r={radius}
+                    fill="none"
+                    stroke={slice.strokeVar}
+                    strokeWidth={isHot ? 20 : 16}
+                    strokeDasharray={`${Math.max(2, dashLen - 1.5)} ${circumference}`}
+                    strokeDashoffset={-offset}
+                    opacity={isDim ? 0.35 : 1}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`${slice.label}: ${formatIdInt(slice.value)} (${Math.round((slice.value / total) * 100)}%)`}
+                    onMouseEnter={() => setActiveId(slice.id)}
+                    onMouseLeave={() => setActiveId(null)}
+                    onFocus={() => setActiveId(slice.id)}
+                    onBlur={() => setActiveId(null)}
+                    className="cursor-pointer transition-all duration-200 outline-none motion-reduce:transition-none"
+                  />
+                );
+              })
+            : null}
+        </svg>
+
+        {/* Dynamic Center Metric Readout */}
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+          {activeSlice && activePct !== null ? (
+            <>
+              <span className="font-head text-xl font-bold text-navy tabular-nums">
+                {Math.round(activePct)}%
+              </span>
+              <span className="max-w-[84px] truncate font-mono text-[10px] font-medium text-ink-muted">
+                {activeSlice.label}
+              </span>
+              <span className="font-mono text-[10px] text-action tabular-nums">
+                {formatIdInt(activeSlice.value)} cek
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="font-head text-2xl font-bold text-navy tabular-nums">
+                {formatIdInt(total)}
+              </span>
+              <span className="font-mono text-[10px] font-medium tracking-wide text-ink-muted uppercase">
+                Total cek
+              </span>
+            </>
+          )}
+        </div>
       </div>
 
-      <ul className="space-y-2" role="list">
-        {items.map((item) => {
-          const pct = total > 0 ? Math.round((item.value / total) * 100) : 0;
+      {/* Synchronized Interactive Legend */}
+      <ul className="w-full min-w-0 flex-1 space-y-2" role="list">
+        {slices.map((slice) => {
+          const pct = total > 0 ? Math.round((slice.value / total) * 100) : 0;
+          const isHot = activeId === slice.id;
           return (
             <li
-              key={item.id}
-              className="flex items-center justify-between gap-3 rounded-xl border border-line bg-cloud/30 px-3.5 py-2.5"
+              key={slice.id}
+              tabIndex={0}
+              onMouseEnter={() => setActiveId(slice.id)}
+              onMouseLeave={() => setActiveId(null)}
+              onFocus={() => setActiveId(slice.id)}
+              onBlur={() => setActiveId(null)}
+              className={cn(
+                "flex cursor-pointer items-center justify-between gap-2.5 rounded-xl border px-3 py-2 transition-colors outline-none",
+                isHot
+                  ? "border-navy/40 bg-cloud/75"
+                  : "border-line bg-cloud/25 hover:border-line-strong",
+              )}
             >
-              <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex min-w-0 items-center gap-2">
                 <span
                   aria-hidden="true"
-                  className={cn("size-2.5 shrink-0 rounded-pill", item.dotClass)}
+                  className={cn("size-2.5 shrink-0 rounded-pill", slice.dotClass)}
                 />
-                <span className="font-body text-xs font-semibold text-navy">
-                  {item.label}
+                <span className="truncate font-body text-xs font-semibold text-navy">
+                  {slice.label}
                 </span>
               </div>
-              <span className="shrink-0 font-mono text-xs font-semibold text-navy tabular-nums">
-                {formatIdInt(item.value)}{" "}
+              <span className="shrink-0 font-mono text-xs font-bold text-navy tabular-nums">
+                {formatIdInt(slice.value)}{" "}
                 <span className="font-normal text-ink-muted">({pct}%)</span>
               </span>
             </li>
@@ -138,6 +397,70 @@ export function SegmentedBar({
     </div>
   );
 }
+
+/* ---------- Scientific Radial Score Gauge (Golden Set Benchmarks) ---------- */
+
+export function RadialScoreGauge({
+  valuePct,
+  label,
+  tone = "action",
+}: {
+  valuePct: number;
+  label: string;
+  tone?: "action" | "ok" | "navy";
+}) {
+  const clamped = Math.max(0, Math.min(100, valuePct));
+  const size = 76;
+  const center = size / 2;
+  const radius = 30;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (clamped / 100) * circumference;
+
+  const strokeVar =
+    tone === "ok"
+      ? "var(--ok)"
+      : tone === "navy"
+        ? "var(--navy)"
+        : "var(--action)";
+
+  return (
+    <div className="relative flex size-[76px] shrink-0 items-center justify-center">
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        className="-rotate-90"
+        role="img"
+        aria-label={`${label}: ${formatIdPercent(clamped)}`}
+      >
+        <circle
+          cx={center}
+          cy={center}
+          r={radius}
+          fill="none"
+          stroke="var(--cloud)"
+          strokeWidth="7"
+        />
+        <circle
+          cx={center}
+          cy={center}
+          r={radius}
+          fill="none"
+          stroke={strokeVar}
+          strokeWidth="7"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+        />
+      </svg>
+      <span className="absolute font-mono text-xs font-bold text-navy tabular-nums">
+        {formatIdPercent(clamped)}
+      </span>
+    </div>
+  );
+}
+
+/* ---------- Budget Burn-Rate Bar ---------- */
 
 export function BudgetBurnBar({
   spentUsd,
@@ -220,7 +543,7 @@ export function BudgetBurnBar({
   return (
     <section
       aria-label="Monitor kuota AI harian"
-      className="rounded-2xl border border-line bg-white p-4 shadow-1 sm:p-5"
+      className="rounded-2xl border border-line-strong/80 bg-white p-4 shadow-1 sm:p-5"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2.5">
@@ -248,7 +571,7 @@ export function BudgetBurnBar({
         <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-ink-muted tabular-nums">
           <span className="font-semibold text-navy">{formatIdPercent(pct)}</span>
           {typeof keyCount === "number" ? (
-            <span className="rounded-md border border-line bg-cloud/50 px-2 py-0.5 text-navy">
+            <span className="rounded-md border border-line bg-cloud/60 px-2.5 py-0.5 font-medium text-navy">
               {formatIdInt(keyCount)} kunci API aktif
             </span>
           ) : null}
@@ -275,6 +598,8 @@ export function BudgetBurnBar({
   );
 }
 
+/* ---------- Interactive Daily Usage SVG Bar Chart with Floating Cursor Tooltip ---------- */
+
 export type DailyUsagePoint = {
   date: string;
   cost_usd: number;
@@ -290,7 +615,8 @@ export function DailyUsageSvgChart({
   data: DailyUsagePoint[];
   metric: "cost_usd" | "requests";
 }) {
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [pinnedIndex, setPinnedIndex] = useState<number | null>(null);
 
   if (data.length === 0) {
     return (
@@ -302,26 +628,56 @@ export function DailyUsageSvgChart({
 
   const values = data.map((d) => (metric === "cost_usd" ? d.cost_usd : d.requests));
   const maxVal = Math.max(metric === "cost_usd" ? 0.001 : 1, ...values);
-  const activeIdx =
-    selectedIndex !== null && selectedIndex < data.length
-      ? selectedIndex
-      : data.length - 1;
-  const activePoint = data[activeIdx];
 
-  const chartWidth = 640;
-  const chartHeight = 188;
-  const padTop = 14;
-  const padBottom = 28;
-  const padX = 12;
-  const usableWidth = chartWidth - padX * 2;
+  const activeIdx =
+    hoveredIndex !== null && hoveredIndex < data.length
+      ? hoveredIndex
+      : pinnedIndex !== null && pinnedIndex < data.length
+        ? pinnedIndex
+        : data.length - 1;
+  const activePoint = data[activeIdx];
+  const showFloatingTooltip = hoveredIndex !== null || pinnedIndex !== null;
+
+  const chartWidth = 680;
+  const chartHeight = 220;
+  const padTop = 26;
+  const padBottom = 30;
+  const padLeft = 56;
+  const padRight = 14;
+  const usableWidth = chartWidth - padLeft - padRight;
   const usableHeight = chartHeight - padTop - padBottom;
   const slotWidth = usableWidth / data.length;
-  const barWidth = Math.max(8, Math.min(28, slotWidth * 0.62));
+  const barWidth = Math.max(8, Math.min(30, slotWidth * 0.6));
+
+  const formatYTick = (val: number) => {
+    if (metric === "cost_usd") {
+      return val === 0 ? "$0" : `$${val < 0.01 ? val.toFixed(4) : val.toFixed(2)}`;
+    }
+    return formatIdInt(Math.round(val));
+  };
+
+  // Percentage coordinates for the floating HTML tooltip anchored right above the active bar
+  const activeBarCenterX = padLeft + activeIdx * slotWidth + slotWidth / 2;
+  const activeVal =
+    metric === "cost_usd" ? activePoint.cost_usd : activePoint.requests;
+  const activeBarH =
+    activeVal > 0 ? Math.max(6, (activeVal / maxVal) * usableHeight) : 3;
+  const activeBarTopY = padTop + usableHeight - activeBarH;
+  const tooltipLeftPct = Math.max(
+    14,
+    Math.min(86, (activeBarCenterX / chartWidth) * 100),
+  );
+  const tooltipTopPct = Math.max(
+    4,
+    ((activeBarTopY - 8) / chartHeight) * 100,
+  );
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-cloud/35 px-3.5 py-2.5 text-xs">
+      {/* Persistent Summary Strip (also great on touch mobile) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-cloud/45 px-3.5 py-2.5 text-xs">
         <div className="flex items-center gap-2 font-body">
+          <span className="size-2 rounded-pill bg-navy" aria-hidden="true" />
           <span className="font-semibold text-navy">
             {formatIdDate(activePoint.date)}
           </span>
@@ -330,7 +686,7 @@ export function DailyUsageSvgChart({
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-3 font-mono tabular-nums">
-          <span className="font-semibold text-action">
+          <span className="font-bold text-action">
             {formatUsd(activePoint.cost_usd)}
           </span>
           <span className="text-ink-muted">
@@ -339,10 +695,37 @@ export function DailyUsageSvgChart({
         </div>
       </div>
 
-      <div className="w-full overflow-hidden">
+      {/* Interactive SVG Canvas + Floating Dark Navy Tooltip */}
+      <div
+        className="relative w-full"
+        onMouseLeave={() => setHoveredIndex(null)}
+      >
+        {showFloatingTooltip ? (
+          <div
+            role="tooltip"
+            data-testid="daily-usage-floating-tooltip"
+            style={{
+              left: `${tooltipLeftPct}%`,
+              top: `${tooltipTopPct}%`,
+            }}
+            className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full rounded-xl bg-navy px-3 py-2 text-white shadow-float"
+          >
+            <p className="font-mono text-[10px] font-medium text-sky">
+              {formatIdDate(activePoint.date)}
+            </p>
+            <p className="mt-0.5 font-mono text-xs font-bold whitespace-nowrap tabular-nums">
+              {formatUsd(activePoint.cost_usd)} ·{" "}
+              {formatIdInt(activePoint.requests)} req
+            </p>
+            <p className="font-mono text-[10px] text-cloud/75 whitespace-nowrap tabular-nums">
+              {formatIdInt(activePoint.input_tokens + activePoint.output_tokens)} token
+            </p>
+          </div>
+        ) : null}
+
         <svg
           viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-          className="h-auto w-full"
+          className="h-auto w-full overflow-visible"
           role="img"
           aria-label={
             metric === "cost_usd"
@@ -350,28 +733,54 @@ export function DailyUsageSvgChart({
               : "Grafik batang jumlah permintaan LLM harian"
           }
         >
-          {/* Horizontal hairline gridlines */}
+          {/* Horizontal hairline gridlines + Y-axis labels */}
           {[0, 0.5, 1].map((ratio) => {
             const y = padTop + usableHeight * (1 - ratio);
+            const tickVal = maxVal * ratio;
             return (
-              <line
-                key={ratio}
-                x1={padX}
-                x2={chartWidth - padX}
-                y1={y}
-                y2={y}
-                stroke="var(--line)"
-                strokeWidth="1"
-                strokeDasharray={ratio === 0 ? undefined : "3 3"}
-              />
+              <g key={ratio}>
+                <line
+                  x1={padLeft}
+                  x2={chartWidth - padRight}
+                  y1={y}
+                  y2={y}
+                  stroke="var(--line)"
+                  strokeWidth="1"
+                  strokeDasharray={ratio === 0 ? undefined : "3 3"}
+                />
+                <text
+                  x={padLeft - 8}
+                  y={y + 3}
+                  textAnchor="end"
+                  fontSize="10"
+                  fill="var(--ink-muted)"
+                  fontFamily="var(--font-mono)"
+                >
+                  {formatYTick(tickVal)}
+                </text>
+              </g>
             );
           })}
+
+          {/* Vertical dashed crosshair on active column */}
+          {showFloatingTooltip ? (
+            <line
+              x1={activeBarCenterX}
+              x2={activeBarCenterX}
+              y1={padTop}
+              y2={padTop + usableHeight}
+              stroke="var(--navy)"
+              strokeOpacity="0.25"
+              strokeWidth="1"
+              strokeDasharray="3 3"
+            />
+          ) : null}
 
           {data.map((point, idx) => {
             const val = metric === "cost_usd" ? point.cost_usd : point.requests;
             const rawHeight = (val / maxVal) * usableHeight;
-            const barH = val > 0 ? Math.max(4, rawHeight) : 2;
-            const x = padX + idx * slotWidth + (slotWidth - barWidth) / 2;
+            const barH = val > 0 ? Math.max(6, rawHeight) : 3;
+            const x = padLeft + idx * slotWidth + (slotWidth - barWidth) / 2;
             const y = padTop + usableHeight - barH;
             const isSelected = idx === activeIdx;
             const showLabel =
@@ -387,39 +796,71 @@ export function DailyUsageSvgChart({
                 tabIndex={0}
                 role="button"
                 aria-label={`${formatIdDate(point.date)}: ${formatUsd(point.cost_usd)}, ${formatIdInt(point.requests)} permintaan`}
-                onMouseEnter={() => setSelectedIndex(idx)}
-                onFocus={() => setSelectedIndex(idx)}
-                onClick={() => setSelectedIndex(idx)}
+                onMouseEnter={() => setHoveredIndex(idx)}
+                onFocus={() => setHoveredIndex(idx)}
+                onBlur={() => setHoveredIndex(null)}
+                onClick={() => setPinnedIndex(idx)}
                 className="cursor-pointer outline-none"
               >
+                {/* Invisible full-slot hit area */}
                 <rect
-                  x={padX + idx * slotWidth}
+                  x={padLeft + idx * slotWidth}
                   y={padTop}
                   width={slotWidth}
                   height={usableHeight}
-                  fill="transparent"
+                  fill={isSelected && showFloatingTooltip ? "var(--cloud)" : "transparent"}
+                  opacity={isSelected && showFloatingTooltip ? 0.45 : 1}
+                  rx="4"
                 />
+                {/* Subtle full-height track behind each bar */}
+                <rect
+                  x={x}
+                  y={padTop}
+                  width={barWidth}
+                  height={usableHeight}
+                  rx="5"
+                  fill="var(--cloud)"
+                  opacity="0.4"
+                />
+                {/* Actual data bar */}
                 <rect
                   x={x}
                   y={y}
                   width={barWidth}
                   height={barH}
-                  rx="4"
+                  rx="5"
                   fill={
                     val === 0
-                      ? "var(--line)"
+                      ? "var(--line-strong)"
                       : isSelected
                         ? "var(--navy)"
                         : "var(--action)"
                   }
                 />
+                {/* Crisp value label on active bar when value > 0 (wide bars only to prevent overlap in 30d mode) */}
+                {data.length <= 14 && isSelected && val > 0 && !showFloatingTooltip ? (
+                  <text
+                    x={x + barWidth / 2}
+                    y={Math.max(12, y - 6)}
+                    textAnchor="middle"
+                    fontSize="10"
+                    fontWeight="600"
+                    fill="var(--navy)"
+                    fontFamily="var(--font-mono)"
+                  >
+                    {metric === "cost_usd"
+                      ? `$${val < 0.01 ? val.toFixed(4) : val.toFixed(2)}`
+                      : formatIdInt(val)}
+                  </text>
+                ) : null}
                 {showLabel ? (
                   <text
                     x={x + barWidth / 2}
                     y={chartHeight - 8}
                     textAnchor="middle"
                     fontSize="10"
-                    fill="var(--ink-muted)"
+                    fontWeight={isSelected ? "600" : "400"}
+                    fill={isSelected ? "var(--navy)" : "var(--ink-muted)"}
                     fontFamily="var(--font-mono)"
                   >
                     {shortDate}

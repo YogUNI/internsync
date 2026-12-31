@@ -2,8 +2,11 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertOctagon,
   AlertTriangle,
+  BriefcaseBusiness,
   ClipboardList,
+  Clock,
   Database,
   Mail,
   Megaphone,
@@ -11,6 +14,7 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Send,
   Shield,
   Trash2,
   UserMinus,
@@ -68,6 +72,46 @@ function formatAuditMeta(meta: Record<string, unknown>): string {
     .slice(0, 4)
     .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : String(v)}`)
     .join(" · ");
+}
+
+function auditActionMeta(action: string): {
+  Icon: typeof ClipboardList;
+  nodeClass: string;
+  label: string;
+} {
+  if (action.startsWith("admin.opportunity.")) {
+    return {
+      Icon: BriefcaseBusiness,
+      nodeClass: "bg-cloud text-action border-line-strong",
+      label: "Kurasi Lowongan",
+    };
+  }
+  if (action.startsWith("admin.announcement.")) {
+    return {
+      Icon: Megaphone,
+      nodeClass: "bg-warn-bg text-warn border-warn/30",
+      label: "Pengumuman",
+    };
+  }
+  if (action.startsWith("admin.role.")) {
+    return {
+      Icon: Shield,
+      nodeClass: "bg-navy text-sky border-navy",
+      label: "Peran Tim",
+    };
+  }
+  if (action.startsWith("admin.reminders.")) {
+    return {
+      Icon: Mail,
+      nodeClass: "bg-ok-bg text-ok border-ok/30",
+      label: "Pengingat Email",
+    };
+  }
+  return {
+    Icon: Database,
+    nodeClass: "bg-cloud text-navy border-line-strong",
+    label: "Sistem",
+  };
 }
 
 function announcementStatusMeta(status?: AnnouncementLiveStatus): {
@@ -275,24 +319,63 @@ export function OperationsClient() {
 
               <div className="grid grid-cols-3 gap-2.5">
                 <div className="rounded-xl border border-line bg-cloud/35 p-3">
-                  <p className="font-body text-xs text-ink-muted">Terjadwal</p>
-                  <p className="mt-1 font-head text-2xl font-bold text-navy tabular-nums">
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="font-body text-xs text-ink-muted">Terjadwal</p>
+                    <Clock className="size-3.5 text-action" aria-hidden="true" />
+                  </div>
+                  <p className="mt-1.5 font-head text-2xl font-bold text-navy tabular-nums">
                     {formatIdInt(data.reminders.scheduled)}
                   </p>
                 </div>
                 <div className="rounded-xl border border-ok/30 bg-ok-bg/60 p-3">
-                  <p className="font-body text-xs text-ok">Terkirim</p>
-                  <p className="mt-1 font-head text-2xl font-bold text-ok tabular-nums">
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="font-body text-xs text-ok">Terkirim</p>
+                    <Send className="size-3.5 text-ok" aria-hidden="true" />
+                  </div>
+                  <p className="mt-1.5 font-head text-2xl font-bold text-ok tabular-nums">
                     {formatIdInt(data.reminders.sent)}
                   </p>
                 </div>
                 <div className="rounded-xl border border-danger/30 bg-danger-bg/70 p-3">
-                  <p className="font-body text-xs text-danger">Gagal</p>
-                  <p className="mt-1 font-head text-2xl font-bold text-danger tabular-nums">
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="font-body text-xs text-danger">Gagal</p>
+                    <AlertOctagon className="size-3.5 text-danger" aria-hidden="true" />
+                  </div>
+                  <p className="mt-1.5 font-head text-2xl font-bold text-danger tabular-nums">
                     {formatIdInt(data.reminders.failed)}
                   </p>
                 </div>
               </div>
+
+              {/* Reminder Stacked Bar */}
+              {(() => {
+                const remTotal =
+                  data.reminders.scheduled +
+                  data.reminders.sent +
+                  data.reminders.failed;
+                return (
+                  <div className="mt-3 flex h-2 w-full overflow-hidden rounded-pill bg-cloud">
+                    {remTotal > 0 ? (
+                      <>
+                        <div
+                          className="h-full bg-ok"
+                          style={{ width: `${(data.reminders.sent / remTotal) * 100}%` }}
+                        />
+                        <div
+                          className="h-full bg-action"
+                          style={{
+                            width: `${(data.reminders.scheduled / remTotal) * 100}%`,
+                          }}
+                        />
+                        <div
+                          className="h-full bg-danger"
+                          style={{ width: `${(data.reminders.failed / remTotal) * 100}%` }}
+                        />
+                      </>
+                    ) : null}
+                  </div>
+                );
+              })()}
 
               <div className="mt-3 flex flex-wrap gap-2 font-mono text-xs text-ink-muted tabular-nums">
                 <span className="rounded-md border border-line bg-white px-2.5 py-1">
@@ -389,6 +472,26 @@ export function OperationsClient() {
                     </dd>
                   </div>
                 </dl>
+
+                {/* Cache Active vs Expired Ratio Bar */}
+                <div className="mt-3 flex h-2 w-full overflow-hidden rounded-pill bg-cloud">
+                  {data.search_cache.total_entries > 0 ? (
+                    <>
+                      <div
+                        className="h-full bg-ok"
+                        style={{
+                          width: `${(data.search_cache.active_entries / data.search_cache.total_entries) * 100}%`,
+                        }}
+                      />
+                      <div
+                        className="h-full bg-warn"
+                        style={{
+                          width: `${(data.search_cache.expired_entries / data.search_cache.total_entries) * 100}%`,
+                        }}
+                      />
+                    </>
+                  ) : null}
+                </div>
               </div>
 
               <div className="mt-5 border-t border-line pt-4">
@@ -456,7 +559,10 @@ export function OperationsClient() {
                   return (
                     <li
                       key={ann.id}
-                      className="flex flex-col gap-3 rounded-xl border border-line bg-cloud/20 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                      className={cn(
+                        "flex flex-col gap-3 rounded-xl border border-line-strong/80 border-l-4 bg-cloud/20 p-3.5 sm:flex-row sm:items-center sm:justify-between",
+                        ann.tone === "warn" ? "border-l-warn" : "border-l-action",
+                      )}
                     >
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -655,26 +761,47 @@ export function OperationsClient() {
                 Belum ada catatan audit pada kategori ini.
               </p>
             ) : (
-              <ul className="divide-y divide-line" role="list">
-                {filteredLogs.map((log) => (
-                  <li
-                    key={String(log.id)}
-                    className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-mono text-xs font-semibold text-navy">
-                        {log.action}
-                      </p>
-                      <p className="mt-0.5 truncate font-body text-xs text-ink-muted">
-                        {formatAuditMeta(log.meta)}
-                      </p>
-                    </div>
-                    <time className="shrink-0 font-mono text-xs text-ink-muted">
-                      {formatIdDateTime(log.created_at)}
-                    </time>
-                  </li>
-                ))}
-              </ul>
+              <ol
+                className="relative ml-3.5 space-y-4 border-l-2 border-line pl-6"
+                role="list"
+              >
+                {filteredLogs.map((log) => {
+                  const meta = auditActionMeta(log.action);
+                  const NodeIcon = meta.Icon;
+                  return (
+                    <li
+                      key={String(log.id)}
+                      className="relative flex flex-col gap-1.5 rounded-xl border border-line bg-cloud/15 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "absolute top-2.5 -left-[39px] flex size-7 items-center justify-center rounded-full border",
+                          meta.nodeClass,
+                        )}
+                      >
+                        <NodeIcon className="size-3.5" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs font-bold text-navy">
+                            {log.action}
+                          </span>
+                          <span className="rounded bg-white px-2 py-0.5 font-mono text-[10px] font-medium text-ink-muted ring-1 ring-line">
+                            {meta.label}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate font-body text-xs text-ink-muted">
+                          {formatAuditMeta(log.meta)}
+                        </p>
+                      </div>
+                      <time className="shrink-0 font-mono text-xs text-ink-muted">
+                        {formatIdDateTime(log.created_at)}
+                      </time>
+                    </li>
+                  );
+                })}
+              </ol>
             )}
           </section>
         </>

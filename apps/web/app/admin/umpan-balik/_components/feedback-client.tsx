@@ -4,7 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   Download,
+  FileSearch,
+  MessageSquare,
+  Mic,
   RefreshCw,
+  ShieldCheck,
   ThumbsDown,
   ThumbsUp,
 } from "lucide-react";
@@ -31,6 +35,13 @@ const TARGET_LABELS: Record<FeedbackTargetType, string> = {
   extraction: "Bedah Lowongan",
   eligibility: "Cek Kelayakan",
   practice: "Ruang Latihan",
+};
+
+const TARGET_ICONS: Record<FeedbackTargetType, typeof MessageSquare> = {
+  assistant: MessageSquare,
+  extraction: FileSearch,
+  eligibility: ShieldCheck,
+  practice: Mic,
 };
 
 const TARGET_ORDER: readonly FeedbackTargetType[] = [
@@ -171,7 +182,7 @@ export function FeedbackClient() {
         </div>
       ) : data ? (
         <>
-          {/* 4 Feature Satisfaction Cards */}
+          {/* 4 Interactive Click-to-Filter Feature Satisfaction Cards */}
           <section
             aria-label="Ringkasan kepuasan per fitur"
             className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
@@ -183,17 +194,40 @@ export function FeedbackClient() {
                 unhelpful: 0,
                 helpful_pct: 0,
               };
+              const Icon = TARGET_ICONS[tKey];
+              const isSelected = targetType === tKey;
               return (
-                <article
+                <button
                   key={tKey}
-                  className="rounded-2xl border border-line bg-white p-4 shadow-1"
+                  type="button"
+                  onClick={() => setTargetType(isSelected ? "all" : tKey)}
+                  aria-pressed={isSelected}
+                  className={cn(
+                    "flex flex-col justify-between rounded-2xl border bg-white p-4 text-left shadow-1 transition-colors",
+                    isSelected
+                      ? "border-action ring-2 ring-action/25"
+                      : "border-line-strong/80 hover:border-action/50 hover:bg-cloud/25",
+                  )}
                 >
-                  <p className="font-body text-xs font-semibold text-ink-muted">
-                    {TARGET_LABELS[tKey]}
-                  </p>
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="font-body text-xs font-semibold text-ink-muted">
+                      {TARGET_LABELS[tKey]}
+                    </span>
+                    <span
+                      className={cn(
+                        "flex size-8 shrink-0 items-center justify-center rounded-xl",
+                        isSelected
+                          ? "bg-navy text-sky"
+                          : "bg-cloud text-action",
+                      )}
+                    >
+                      <Icon className="size-4" aria-hidden="true" />
+                    </span>
+                  </div>
+
                   <p
                     className={cn(
-                      "mt-2.5 font-head font-bold tabular-nums",
+                      "mt-3 font-head font-bold tabular-nums",
                       stats.total > 0
                         ? "text-2xl text-navy"
                         : "text-lg text-ink-muted",
@@ -203,10 +237,28 @@ export function FeedbackClient() {
                       ? formatIdPercent(stats.helpful_pct)
                       : "Belum ada"}
                   </p>
-                  <p className="mt-1.5 font-mono text-xs text-ink-muted tabular-nums">
-                    {formatIdInt(stats.helpful)} membantu · {formatIdInt(stats.unhelpful)} kurang
-                  </p>
-                </article>
+
+                  <div className="mt-2.5 w-full space-y-1.5">
+                    <div className="h-1.5 w-full overflow-hidden rounded-pill bg-cloud">
+                      <div
+                        className={cn(
+                          "h-full rounded-pill",
+                          stats.helpful_pct >= 70
+                            ? "bg-ok"
+                            : stats.total > 0
+                              ? "bg-warn"
+                              : "bg-line",
+                        )}
+                        style={{
+                          width: `${stats.total > 0 ? Math.max(6, stats.helpful_pct) : 0}%`,
+                        }}
+                      />
+                    </div>
+                    <p className="font-mono text-[11px] text-ink-muted tabular-nums">
+                      {formatIdInt(stats.helpful)} membantu · {formatIdInt(stats.unhelpful)} kurang
+                    </p>
+                  </div>
+                </button>
               );
             })}
           </section>
@@ -282,7 +334,10 @@ export function FeedbackClient() {
                 return (
                   <li
                     key={item.id}
-                    className="rounded-2xl border border-line bg-white p-4 shadow-1"
+                    className={cn(
+                      "rounded-2xl border border-line-strong/80 border-l-4 bg-white p-4 shadow-1",
+                      item.helpful ? "border-l-ok" : "border-l-danger",
+                    )}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
