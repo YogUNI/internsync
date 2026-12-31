@@ -1,0 +1,283 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import {
+  AlertTriangle,
+  Download,
+  RefreshCw,
+  ThumbsDown,
+  ThumbsUp,
+} from "lucide-react";
+import { useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
+import {
+  type FeedbackTargetType,
+  buildSafeFeedbackCsv,
+  fetchAdminFeedback,
+  formatIdDateTime,
+  formatIdInt,
+  formatIdPercent,
+} from "@/lib/api/admin";
+import { problemMessage } from "@/lib/api/problem";
+import { cn } from "@/lib/utils";
+
+import { AdminPageHeader } from "../../_components/admin-shell";
+import { useAdminToken } from "../../_components/use-admin-token";
+
+const TARGET_LABELS: Record<FeedbackTargetType, string> = {
+  assistant: "Asisten Percakapan",
+  extraction: "Bedah Lowongan",
+  eligibility: "Cek Kelayakan",
+  practice: "Ruang Latihan",
+};
+
+const TARGET_ORDER: readonly FeedbackTargetType[] = [
+  "assistant",
+  "extraction",
+  "eligibility",
+  "practice",
+];
+
+export function FeedbackClient() {
+  const { token, ready } = useAdminToken();
+  const { show } = useToast();
+
+  const [targetType, setTargetType] = useState<"all" | FeedbackTargetType>("all");
+  const [helpful, setHelpful] = useState<"all" | "true" | "false">("all");
+
+  const query = useQuery({
+    queryKey: ["admin", "feedback", targetType, helpful],
+    enabled: ready && Boolean(token),
+    queryFn: ({ signal }) =>
+      fetchAdminFeedback(
+        token as string,
+        { target_type: targetType, helpful, limit: 100 },
+        signal,
+      ),
+  });
+
+  const data = query.data;
+
+  function handleExportCsv() {
+    if (!data || data.items.length === 0) return;
+    const csv = buildSafeFeedbackCsv(data.items);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const stamp = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `internsync-umpan-balik-anonim-${stamp}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    show(`${formatIdInt(data.items.length)} baris umpan balik anonim diekspor ke CSV.`);
+  }
+
+  return (
+    <div className="space-y-6">
+      <AdminPageHeader
+        title="Umpan Balik Anonim"
+        description="Evaluasi kualitas tiap fitur dari penilaian mahasiswa. Seluruh catatan sudah disensor dari email, nomor ponsel, dan identitas akun."
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={query.isFetching}
+              onClick={() => void query.refetch()}
+            >
+              <RefreshCw
+                className={cn(
+                  "size-4",
+                  query.isFetching && "animate-spin motion-reduce:animate-none",
+                )}
+                aria-hidden="true"
+              />
+              Muat ulang
+            </Button>
+            <Button
+              type="button"
+              disabled={!data || data.items.length === 0}
+              onClick={handleExportCsv}
+            >
+              <Download className="size-4" aria-hidden="true" />
+              Ekspor CSV Anonim
+            </Button>
+          </>
+        }
+      />
+
+      {!ready || query.isLoading ? (
+        <div className="space-y-5" aria-busy="true" aria-label="Memuat umpan balik anonim">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {[0, 1, 2, 3].map((idx) => (
+              <div
+                key={idx}
+                className="h-28 animate-pulse rounded-2xl border border-line bg-white motion-reduce:animate-none"
+              />
+            ))}
+          </div>
+          <div className="h-64 animate-pulse rounded-2xl border border-line bg-white motion-reduce:animate-none" />
+        </div>
+      ) : query.isError ? (
+        <div
+          role="alert"
+          className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-danger/30 bg-danger-bg p-5 text-danger sm:flex-row sm:items-center"
+        >
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+            <p className="font-body text-sm">{problemMessage(query.error)}</p>
+          </div>
+          <Button type="button" variant="outline" onClick={() => void query.refetch()}>
+            Coba lagi
+          </Button>
+        </div>
+      ) : data ? (
+        <>
+          {/* 4 Feature Satisfaction Cards */}
+          <section
+            aria-label="Ringkasan kepuasan per fitur"
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+          >
+            {TARGET_ORDER.map((tKey) => {
+              const stats = data.summary.by_target[tKey] ?? {
+                total: 0,
+                helpful: 0,
+                unhelpful: 0,
+                helpful_pct: 0,
+              };
+              return (
+                <article
+                  key={tKey}
+                  className="rounded-2xl border border-line bg-white p-4 shadow-1"
+                >
+                  <p className="font-body text-xs font-semibold text-ink-muted">
+                    {TARGET_LABELS[tKey]}
+                  </p>
+                  <p className="mt-2.5 font-head text-2xl font-bold text-navy tabular-nums">
+                    {formatIdPercent(stats.helpful_pct)}
+                  </p>
+                  <p className="mt-1.5 font-mono text-xs text-ink-muted tabular-nums">
+                    {formatIdInt(stats.helpful)} membantu · {formatIdInt(stats.unhelpful)} kurang
+                  </p>
+                </article>
+              );
+            })}
+          </section>
+
+          {/* Filter Bar */}
+          <div className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-4 shadow-1 sm:flex-row sm:items-center sm:justify-between">
+            <div
+              role="group"
+              aria-label="Filter sentimen umpan balik"
+              className="flex flex-wrap gap-2"
+            >
+              {[
+                { id: "all" as const, label: `Semua (${formatIdInt(data.summary.total)})` },
+                {
+                  id: "false" as const,
+                  label: `Perlu tindak lanjut (${formatIdInt(data.summary.unhelpful)})`,
+                },
+                {
+                  id: "true" as const,
+                  label: `Membantu (${formatIdInt(data.summary.helpful)})`,
+                },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={helpful === opt.id}
+                  onClick={() => setHelpful(opt.id)}
+                  className={cn(
+                    "min-h-11 rounded-xl border px-3.5 font-body text-xs font-semibold transition-colors",
+                    helpful === opt.id
+                      ? "border-navy bg-navy text-white"
+                      : "border-line bg-white text-navy hover:bg-cloud",
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <select
+              aria-label="Filter fitur umpan balik"
+              value={targetType}
+              onChange={(e) =>
+                setTargetType(e.target.value as "all" | FeedbackTargetType)
+              }
+              className="flex h-11 rounded-sm border border-line-strong bg-white px-3 font-body text-sm text-navy sm:w-56"
+            >
+              <option value="all">Semua fitur</option>
+              {TARGET_ORDER.map((tKey) => (
+                <option key={tKey} value={tKey}>
+                  {TARGET_LABELS[tKey]}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Feedback Items List */}
+          {data.items.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-line-strong bg-white px-6 py-12 text-center">
+              <p className="font-head text-base font-bold text-navy">
+                Belum ada umpan balik pada filter ini
+              </p>
+              <p className="mt-1 font-body text-sm text-ink-muted">
+                Ubah filter fitur atau sentimen untuk melihat masukan anonim lainnya.
+              </p>
+            </div>
+          ) : (
+            <ul className="space-y-3" role="list">
+              {data.items.map((item) => (
+                <li
+                  key={item.id}
+                  className="rounded-2xl border border-line bg-white p-4 shadow-1"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-md bg-cloud px-2.5 py-1 font-mono text-xs font-medium text-navy">
+                        {TARGET_LABELS[item.target_type] ?? item.target_type}
+                      </span>
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-pill border px-2.5 py-0.5 font-mono text-xs font-medium",
+                          item.helpful
+                            ? "border-ok/30 bg-ok-bg text-ok"
+                            : "border-danger/30 bg-danger-bg text-danger",
+                        )}
+                      >
+                        {item.helpful ? (
+                          <ThumbsUp className="size-3.5" aria-hidden="true" />
+                        ) : (
+                          <ThumbsDown className="size-3.5" aria-hidden="true" />
+                        )}
+                        {item.helpful ? "Membantu" : "Perlu tindak lanjut"}
+                      </span>
+                    </div>
+                    <time className="font-mono text-xs text-ink-muted">
+                      {formatIdDateTime(item.created_at)}
+                    </time>
+                  </div>
+
+                  <p className="mt-3 font-body text-sm leading-relaxed text-navy">
+                    {item.note ? (
+                      item.note
+                    ) : (
+                      <span className="italic text-ink-muted">
+                        Tanpa catatan tertulis tambahan.
+                      </span>
+                    )}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      ) : null}
+    </div>
+  );
+}

@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 
+import { isAdminUser } from "@/lib/auth/admin";
 import { createClient } from "@/lib/supabase/server";
 
 import { AppWorkspaceShell } from "./_components/app-workspace-shell";
@@ -13,7 +14,14 @@ async function WorkspaceSlot({ children }: { children: ReactNode }) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  return <AppWorkspaceShell email={user?.email ?? null}>{children}</AppWorkspaceShell>;
+  return (
+    <AppWorkspaceShell
+      email={user?.email ?? null}
+      isAdmin={isAdminUser(user)}
+    >
+      {children}
+    </AppWorkspaceShell>
+  );
 }
 
 export default function AppLayout({ children }: { children: ReactNode }) {

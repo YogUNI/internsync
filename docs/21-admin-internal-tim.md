@@ -405,16 +405,16 @@ Desktop (1440px):
   - DoD: Tren 14 hari lengkap tanpa tanggal bolong, `p95` latensi, peta koreksi 17 bidang, loader aman `eval/reports/*.json`, redaksi PII `feedback.note` & `reminders.error`, `purge-cache`, lulus `ruff`, `mypy`, `pytest` + Zero-PII recursive leak scanner di semua endpoint.
 
 ### Step 3 — Shell `/admin`, Client API & 5 Halaman UI Editorial
-- [ ] **Substep 3A — Server Guard `/admin/layout.tsx`, `AdminShell`, Sidebar Link & Client API:**
+- [x] **Substep 3A — Server Guard `/admin/layout.tsx`, `AdminShell`, Sidebar Link & Client API:**
   - File target: `apps/web/lib/auth/admin.ts`, `apps/web/lib/api/admin.ts`, `apps/web/app/admin/layout.tsx`, `apps/web/app/admin/_components/admin-shell.tsx`, `apps/web/app/(app)/layout.tsx`, `apps/web/app/(app)/_components/app-workspace-shell.tsx`.
   - DoD: Non-admin ditolak di server layout; tautan "Pusat Tim" di sidebar mahasiswa hanya muncul jika `isAdmin === true`; shell `/admin` viewport-locked (`relative ... lg:h-dvh lg:overflow-hidden`) dengan lencana **"Mode Zero-PII Aktif"**.
-- [ ] **Substep 3B — Halaman `/admin` (Ikhtisar) & Komponen Grafik SVG Ringan:**
+- [x] **Substep 3B — Halaman `/admin` (Ikhtisar) & Komponen Grafik SVG Ringan:**
   - File target: `apps/web/app/admin/page.tsx`, `apps/web/app/admin/_components/admin-overview-client.tsx`, `apps/web/app/admin/_components/admin-charts.tsx`.
   - DoD: 4 kartu KPI nyata, status engine live, corong aktivitas, distribusi kelayakan, dan adopsi portofolio tampil bersih di `1440px` & `390px`.
-- [ ] **Substep 3C — Halaman `/admin/lowongan` (Kurator + Isi Otomatis dari Teks/Link):**
+- [x] **Substep 3C — Halaman `/admin/lowongan` (Kurator + Isi Otomatis dari Teks/Link):**
   - File target: `apps/web/app/admin/lowongan/page.tsx`, `apps/web/app/admin/lowongan/_components/opportunities-curator-client.tsx`, `apps/web/app/admin/lowongan/_components/opportunity-form-sheet.tsx`.
   - DoD: Filter status/domain/cari, tabel desktop + kartu mobile, form CRUD lengkap + panel *"Isi otomatis dari teks/link loker"*, konfirmasi hapus & arsip massal, perubahan langsung muncul di `/lowongan`.
-- [ ] **Substep 3D — Halaman `/admin/ai`, `/admin/umpan-balik` (CSV Aman) & `/admin/operasi`:**
+- [x] **Substep 3D — Halaman `/admin/ai`, `/admin/umpan-balik` (CSV Aman) & `/admin/operasi`:**
   - File target: `apps/web/app/admin/ai/page.tsx`, `apps/web/app/admin/ai/_components/ai-telemetry-client.tsx`, `apps/web/app/admin/umpan-balik/page.tsx`, `apps/web/app/admin/umpan-balik/_components/feedback-client.tsx`, `apps/web/app/admin/operasi/page.tsx`, `apps/web/app/admin/operasi/_components/operations-client.tsx`.
   - DoD: SVG bar chart 14 hari dengan tooltip aksesibel, peta koreksi 17 bidang, kartu benchmark Golden Set, ekspor CSV aman anti-formula-injection, monitor pengingat, purge cache, dan kronologi log audit.
 
@@ -439,9 +439,9 @@ Desktop (1440px):
 | 1B — `/v1/admin/overview` & Zero-PII | Selesai | 2026-12-31 | `AdminService` + `GET /v1/admin/overview` terpasang di `main.py` & `routers/__init__.py`, plus `test_admin_api.py` (uji `401`, `403` termasuk spoof `user_metadata`, `200`, & pemindai rekursif Zero-PII/Zero-Secret); `ruff`, `mypy`, & full `apps/api` pytest lulus |
 | 2A — `/v1/admin/opportunities` + Draft | Selesai | 2026-12-31 | Skema Pydantic ketat `schemas/admin.py` (cek URL/GPA/semester/domain), CRUD lengkap + `archive-expired` + stateless `draft-from-text` (wiring `ExtractionService` `save=False` + inferensi domain) & pencatatan otomatis `audit_logs` |
 | 2B — AI Telemetry, Feedback & Ops | Selesai | 2026-12-31 | `GET /v1/admin/ai-telemetry` (SQL RPC + loader `eval/reports/*.json`), `GET /v1/admin/feedback` (`redact_pii` pada `note`), `GET /v1/admin/operations` (`redact_pii` pada `reminders.error` + 50 `audit_logs`), & `POST /v1/admin/operations/purge-cache`; `ruff=0`, `mypy` (47 file)=0, `test_admin_api.py` 10/10 & full `apps/api` `213 passed` + Zero-PII scanner lulus |
-| 3A — Guard, `AdminShell` & API Web | Belum | — | — |
-| 3B — Halaman `/admin` Ikhtisar & SVG | Belum | — | — |
-| 3C — Halaman `/admin/lowongan` | Belum | — | — |
-| 3D — Halaman AI, Feedback & Operasi | Belum | — | — |
+| 3A — Guard, `AdminShell` & API Web | Selesai | 2026-12-31 | `lib/auth/admin.ts`, `lib/api/admin.ts` (10 endpoint + ekspor CSV aman BOM anti-formula-injection), `app/admin/layout.tsx` (server guard redirect non-admin ke `/beranda`), `AdminShell` viewport-locked + badge `Mode Zero-PII Aktif`, dan tautan kondisional `Pusat Tim` di `AppWorkspaceShell` |
+| 3B — Halaman `/admin` Ikhtisar & SVG | Selesai | 2026-12-31 | `admin-charts.tsx` (SVG bertoken 0 dependensi baru), `admin-overview-client.tsx` (4 KPI, 5 status engine live, corong aktivitas, distribusi kelayakan, adopsi portofolio) & `app/admin/page.tsx` |
+| 3C — Halaman `/admin/lowongan` | Selesai | 2026-12-31 | `opportunities-curator-client.tsx` (tab status, filter bidang/mode/cari, tabel desktop + kartu mobile, dialog konfirmasi hapus & arsip massal) + `opportunity-form-sheet.tsx` (*Isi otomatis dari teks atau tautan loker* via stateless engine) |
+| 3D — Halaman AI, Feedback & Operasi | Selesai | 2026-12-31 | `/admin/ai` (SVG 7/14/30 hari, peta koreksi 17 bidang, benchmark Golden Set), `/admin/umpan-balik` (filter sentimen/fitur + ekspor CSV aman), `/admin/operasi` (pengingat email, purge cache, 50 audit log); `check:tokens=OK`, `eslint=0`, `tsc=0`, `next build` 28/28 rute & `vitest` 67/67 (327 passed) |
 | 4A — Suite Tes & Build | Belum | — | — |
 | 4B — QA Live Browser & Docs | Belum | — | — |

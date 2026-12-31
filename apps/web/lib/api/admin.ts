@@ -1,0 +1,570 @@
+/**
+ * Typed client for Internal Team Admin endpoints (`/v1/admin/*`, ADR 0019 / docs/21).
+ * Strictly Zero-PII: never fetches student profiles, transcripts, or raw posting text.
+ */
+
+import { apiBaseUrl } from "./client";
+import { parseProblem } from "./problem";
+
+export type OpportunityDomain =
+  | "teknologi"
+  | "data"
+  | "desain"
+  | "pemasaran"
+  | "keuangan"
+  | "sdm"
+  | "bisnis"
+  | "hukum"
+  | "teknik"
+  | "lainnya";
+
+export type OpportunityWorkMode =
+  | "remote"
+  | "hybrid"
+  | "onsite"
+  | "tidak_disebutkan";
+
+export type OpportunityProgramType =
+  | "mandiri"
+  | "wajib_kuliah"
+  | "program_resmi"
+  | "tidak_jelas";
+
+export type OpportunitySourceType =
+  | "curated"
+  | "community_optin"
+  | "google_cse";
+
+export type FeedbackTargetType =
+  | "assistant"
+  | "extraction"
+  | "eligibility"
+  | "practice";
+
+export type AdminOverview = {
+  generated_at: string;
+  kpis: {
+    extractions_total: number;
+    extractions_7d: number;
+    postings_total: number;
+    confirm_rate_pct: number;
+    opportunities_active: number;
+    opportunities_expired: number;
+    opportunities_archived: number;
+    llm_spent_today_usd: number;
+    llm_budget_daily_usd: number;
+    llm_budget_pct: number;
+    feedback_total: number;
+    feedback_helpful_pct: number;
+  };
+  runtime_health: {
+    supabase_ok: boolean;
+    supabase_latency_ms: number;
+    ner_onnx_active: boolean;
+    ner_model_name: string | null;
+    assistant_onnx_active: boolean;
+    assistant_model_name: string | null;
+    llm_configured: boolean;
+    llm_provider: string | null;
+    llm_extract_model: string | null;
+    llm_dialog_model: string | null;
+    llm_key_count: number;
+    email_provider: string;
+    google_cse_configured: boolean;
+  };
+  funnel: {
+    stage: string;
+    label: string;
+    count: number;
+  }[];
+  eligibility_distribution: {
+    memenuhi: number;
+    perlu_dicek: number;
+    belum_memenuhi: number;
+    total: number;
+  };
+  portfolio_adoption: {
+    total: number;
+    published: number;
+    draft: number;
+    by_template: {
+      "editorial-atelier": number;
+      "studio-grid": number;
+      "midnight-craft": number;
+    };
+  };
+};
+
+export type AdminOpportunityRow = {
+  id: string;
+  slug: string;
+  title: string;
+  company: string;
+  domain: OpportunityDomain;
+  location: string;
+  work_mode: OpportunityWorkMode;
+  program_type: OpportunityProgramType;
+  min_semester: number | null;
+  min_gpa: number | null;
+  duration_months: number | null;
+  majors: string[];
+  skills: string[];
+  required_documents: string[];
+  deadline: string | null;
+  source_platform: string;
+  source_url: string | null;
+  source_type: OpportunitySourceType;
+  description: string;
+  is_active: boolean;
+  is_expired?: boolean;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type AdminOpportunityListResponse = {
+  items: AdminOpportunityRow[];
+  total: number;
+  counts: {
+    all: number;
+    active: number;
+    expired: number;
+    archived: number;
+  };
+};
+
+export type AdminOpportunityPayload = {
+  slug?: string | null;
+  title: string;
+  company: string;
+  domain: OpportunityDomain;
+  location: string;
+  work_mode: OpportunityWorkMode;
+  program_type: OpportunityProgramType;
+  min_semester: number | null;
+  min_gpa: number | null;
+  duration_months: number | null;
+  majors: string[];
+  skills: string[];
+  required_documents: string[];
+  deadline: string | null;
+  source_platform: string;
+  source_url: string | null;
+  source_type: OpportunitySourceType;
+  description: string;
+  is_active: boolean;
+};
+
+export type AdminOpportunityDraft = Omit<AdminOpportunityPayload, "slug">;
+
+export type AdminOpportunityDraftResponse = {
+  draft: AdminOpportunityDraft;
+  pipeline_version: string;
+  warnings: string[];
+};
+
+export type AdminAiTelemetry = {
+  days: number;
+  generated_at: string;
+  daily_usage: {
+    date: string;
+    cost_usd: number;
+    input_tokens: number;
+    output_tokens: number;
+    requests: number;
+  }[];
+  usage_by_kind: {
+    kind: string;
+    requests: number;
+    input_tokens: number;
+    output_tokens: number;
+    cost_usd: number;
+  }[];
+  usage_by_model: {
+    model: string;
+    requests: number;
+    cost_usd: number;
+  }[];
+  extraction_perf: {
+    total_count: number;
+    avg_latency_ms: number;
+    p95_latency_ms: number;
+    failure_rate_pct: number;
+    by_source_type: {
+      text: number;
+      url: number;
+      image: number;
+    };
+    by_status: {
+      confirmed: number;
+      needs_review: number;
+      failed: number;
+    };
+    top_errors: {
+      error_code: string;
+      count: number;
+    }[];
+  };
+  field_corrections_total: number;
+  field_corrections: {
+    field: string;
+    count: number;
+    pct: number;
+  }[];
+  practice_stats: {
+    total_sessions: number;
+    completed_sessions: number;
+    avg_duration_min: number;
+    by_scenario: {
+      wawancara: number;
+      presentasi: number;
+      sidang: number;
+    };
+    by_style: {
+      ramah: number;
+      standar: number;
+      tegas: number;
+    };
+  };
+  golden_benchmarks: {
+    ner_indobert_v2: {
+      pipeline_version: string;
+      core_f1_macro: number;
+      overall_f1_macro: number;
+      hallucination_rate: number;
+      false_fill_rate: number;
+      latency_p50_ms: number;
+      latency_p95_ms: number;
+      example_count: number;
+      generated_at: string | null;
+    } | null;
+    assistant_tier_c: {
+      model_name: string;
+      intent_accuracy: number;
+      intent_macro_f1: number;
+      slot_f1: number;
+      oos_false_trigger_rate: number;
+      ece: number;
+      latency_p50_ms: number;
+      total: number;
+      generated_at: string | null;
+    } | null;
+    rag_bm25: {
+      recall_at_1: number;
+      recall_at_3: number;
+      mrr_at_3: number;
+      latency_p95_ms: number;
+      kb_chunk_count: number;
+      total_queries: number;
+      generated_at: string | null;
+    } | null;
+  };
+};
+
+export type AdminFeedbackItem = {
+  id: string;
+  target_type: FeedbackTargetType;
+  helpful: boolean;
+  note: string | null;
+  created_at: string;
+};
+
+export type AdminFeedbackResponse = {
+  summary: {
+    total: number;
+    helpful: number;
+    unhelpful: number;
+    helpful_pct: number;
+    by_target: Record<
+      FeedbackTargetType,
+      {
+        total: number;
+        helpful: number;
+        unhelpful: number;
+        helpful_pct: number;
+      }
+    >;
+  };
+  items: AdminFeedbackItem[];
+  total: number;
+};
+
+export type AdminOperationsResponse = {
+  generated_at: string;
+  reminders: {
+    scheduled: number;
+    sent: number;
+    failed: number;
+    by_kind: {
+      d7: number;
+      d3: number;
+      d1: number;
+    };
+    recent_errors: {
+      kind: string;
+      send_on: string;
+      error: string;
+    }[];
+  };
+  search_cache: {
+    total_entries: number;
+    active_entries: number;
+    expired_entries: number;
+  };
+  audit_logs: {
+    id: number | string;
+    action: string;
+    meta: Record<string, unknown>;
+    created_at: string;
+  }[];
+};
+
+async function adminRequest<T>(
+  path: string,
+  token: string,
+  init: RequestInit = {},
+): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "application/json");
+  headers.set("Authorization", `Bearer ${token}`);
+  if (init.body) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  const response = await fetch(`${apiBaseUrl()}${path}`, {
+    ...init,
+    headers,
+  });
+
+  if (!response.ok) {
+    throw await parseProblem(response);
+  }
+
+  return (await response.json()) as T;
+}
+
+export function fetchAdminOverview(
+  token: string,
+  signal?: AbortSignal,
+): Promise<AdminOverview> {
+  return adminRequest<AdminOverview>("/v1/admin/overview", token, {
+    method: "GET",
+    signal,
+  });
+}
+
+export function fetchAdminOpportunities(
+  token: string,
+  params: {
+    status?: "all" | "active" | "expired" | "archived";
+    domain?: string;
+    work_mode?: string;
+    q?: string;
+    limit?: number;
+    offset?: number;
+  } = {},
+  signal?: AbortSignal,
+): Promise<AdminOpportunityListResponse> {
+  const sp = new URLSearchParams();
+  if (params.status) sp.set("status", params.status);
+  if (params.domain && params.domain !== "all") sp.set("domain", params.domain);
+  if (params.work_mode && params.work_mode !== "all") {
+    sp.set("work_mode", params.work_mode);
+  }
+  if (params.q && params.q.trim()) sp.set("q", params.q.trim());
+  if (typeof params.limit === "number") sp.set("limit", String(params.limit));
+  if (typeof params.offset === "number") sp.set("offset", String(params.offset));
+  const qs = sp.toString();
+  return adminRequest<AdminOpportunityListResponse>(
+    `/v1/admin/opportunities${qs ? `?${qs}` : ""}`,
+    token,
+    { method: "GET", signal },
+  );
+}
+
+export function createAdminOpportunity(
+  token: string,
+  payload: AdminOpportunityPayload,
+): Promise<{ item: AdminOpportunityRow }> {
+  return adminRequest<{ item: AdminOpportunityRow }>(
+    "/v1/admin/opportunities",
+    token,
+    { method: "POST", body: JSON.stringify(payload) },
+  );
+}
+
+export function updateAdminOpportunity(
+  token: string,
+  id: string,
+  payload: Partial<AdminOpportunityPayload>,
+): Promise<{ item: AdminOpportunityRow }> {
+  return adminRequest<{ item: AdminOpportunityRow }>(
+    `/v1/admin/opportunities/${encodeURIComponent(id)}`,
+    token,
+    { method: "PATCH", body: JSON.stringify(payload) },
+  );
+}
+
+export function deleteAdminOpportunity(
+  token: string,
+  id: string,
+): Promise<{ deleted: boolean; id: string }> {
+  return adminRequest<{ deleted: boolean; id: string }>(
+    `/v1/admin/opportunities/${encodeURIComponent(id)}`,
+    token,
+    { method: "DELETE" },
+  );
+}
+
+export function archiveExpiredAdminOpportunities(
+  token: string,
+): Promise<{ archived_count: number }> {
+  return adminRequest<{ archived_count: number }>(
+    "/v1/admin/opportunities/archive-expired",
+    token,
+    { method: "POST" },
+  );
+}
+
+export function draftAdminOpportunityFromText(
+  token: string,
+  payload: { text?: string; source_url?: string | null },
+): Promise<AdminOpportunityDraftResponse> {
+  return adminRequest<AdminOpportunityDraftResponse>(
+    "/v1/admin/opportunities/draft-from-text",
+    token,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        text: payload.text ?? "",
+        source_url: payload.source_url ?? null,
+      }),
+    },
+  );
+}
+
+export function fetchAdminAiTelemetry(
+  token: string,
+  days = 14,
+  signal?: AbortSignal,
+): Promise<AdminAiTelemetry> {
+  return adminRequest<AdminAiTelemetry>(
+    `/v1/admin/ai-telemetry?days=${encodeURIComponent(String(days))}`,
+    token,
+    { method: "GET", signal },
+  );
+}
+
+export function fetchAdminFeedback(
+  token: string,
+  params: {
+    target_type?: "all" | FeedbackTargetType;
+    helpful?: "all" | "true" | "false";
+    limit?: number;
+    offset?: number;
+  } = {},
+  signal?: AbortSignal,
+): Promise<AdminFeedbackResponse> {
+  const sp = new URLSearchParams();
+  if (params.target_type) sp.set("target_type", params.target_type);
+  if (params.helpful) sp.set("helpful", params.helpful);
+  if (typeof params.limit === "number") sp.set("limit", String(params.limit));
+  if (typeof params.offset === "number") sp.set("offset", String(params.offset));
+  const qs = sp.toString();
+  return adminRequest<AdminFeedbackResponse>(
+    `/v1/admin/feedback${qs ? `?${qs}` : ""}`,
+    token,
+    { method: "GET", signal },
+  );
+}
+
+export function fetchAdminOperations(
+  token: string,
+  signal?: AbortSignal,
+): Promise<AdminOperationsResponse> {
+  return adminRequest<AdminOperationsResponse>("/v1/admin/operations", token, {
+    method: "GET",
+    signal,
+  });
+}
+
+export function purgeAdminExpiredCache(
+  token: string,
+): Promise<{ deleted_count: number }> {
+  return adminRequest<{ deleted_count: number }>(
+    "/v1/admin/operations/purge-cache",
+    token,
+    { method: "POST" },
+  );
+}
+
+/* ---------- Formatters & Safe CSV Export (docs/21 §5.2) ---------- */
+
+const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
+
+export function escapeCsvCell(raw: string | number | boolean | null | undefined): string {
+  if (raw === null || raw === undefined) return "";
+  let value = String(raw).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  if (FORMULA_PREFIX_RE.test(value)) {
+    value = `'${value}`;
+  }
+  if (/[",\n]/.test(value)) {
+    return `"${value.replace(/"/g, '""')}"`;
+  }
+  return value;
+}
+
+export function buildSafeFeedbackCsv(items: AdminFeedbackItem[]): string {
+  const header = ["id", "fitur", "status", "catatan_anonim", "waktu_utc"];
+  const rows = items.map((item) => [
+    escapeCsvCell(item.id),
+    escapeCsvCell(item.target_type),
+    escapeCsvCell(item.helpful ? "membantu" : "perlu_tindak_lanjut"),
+    escapeCsvCell(item.note ?? ""),
+    escapeCsvCell(item.created_at),
+  ]);
+  const lines = [header.join(","), ...rows.map((r) => r.join(","))];
+  return `\uFEFF${lines.join("\n")}`;
+}
+
+export function formatIdInt(value: number): string {
+  return new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(value);
+}
+
+export function formatIdPercent(value: number): string {
+  return `${new Intl.NumberFormat("id-ID", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(value)}%`;
+}
+
+export function formatUsd(value: number): string {
+  const digits = value > 0 && value < 0.01 ? 4 : 2;
+  return `USD ${new Intl.NumberFormat("id-ID", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value)}`;
+}
+
+export function formatIdDate(iso: string | null | undefined): string {
+  if (!iso) return "Tidak disebutkan";
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(parsed);
+}
+
+export function formatIdDateTime(iso: string | null | undefined): string {
+  if (!iso) return "Belum tersedia";
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(parsed);
+}

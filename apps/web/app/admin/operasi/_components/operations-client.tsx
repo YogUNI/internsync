@@ -1,0 +1,374 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  AlertTriangle,
+  ClipboardList,
+  Database,
+  Mail,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
+import { useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useToast } from "@/components/ui/toast";
+import {
+  fetchAdminOperations,
+  formatIdDate,
+  formatIdDateTime,
+  formatIdInt,
+  purgeAdminExpiredCache,
+} from "@/lib/api/admin";
+import { problemMessage } from "@/lib/api/problem";
+import { cn } from "@/lib/utils";
+
+import { AdminPageHeader } from "../../_components/admin-shell";
+import { useAdminToken } from "../../_components/use-admin-token";
+
+type AuditCategory = "all" | "opportunity" | "role" | "system";
+
+function auditCategory(action: string): AuditCategory {
+  if (action.startsWith("admin.opportunity.")) return "opportunity";
+  if (action.startsWith("admin.role.")) return "role";
+  return "system";
+}
+
+function formatAuditMeta(meta: Record<string, unknown>): string {
+  const entries = Object.entries(meta).filter(
+    ([, val]) => val !== null && val !== undefined && val !== "",
+  );
+  if (entries.length === 0) return "Tanpa detail tambahan";
+  return entries
+    .slice(0, 4)
+    .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : String(v)}`)
+    .join(" · ");
+}
+
+export function OperationsClient() {
+  const { token, ready } = useAdminToken();
+  const queryClient = useQueryClient();
+  const { show } = useToast();
+
+  const [auditFilter, setAuditFilter] = useState<AuditCategory>("all");
+  const [confirmPurge, setConfirmPurge] = useState(false);
+
+  const query = useQuery({
+    queryKey: ["admin", "operations"],
+    enabled: ready && Boolean(token),
+    queryFn: ({ signal }) => fetchAdminOperations(token as string, signal),
+  });
+
+  const purgeMutation = useMutation({
+    mutationFn: () => purgeAdminExpiredCache(token as string),
+    onSuccess: (res) => {
+      show(
+        res.deleted_count > 0
+          ? `${formatIdInt(res.deleted_count)} entri cache kedaluwarsa berhasil dibersihkan.`
+          : "Tidak ada entri cache kedaluwarsa yang perlu dihapus.",
+      );
+      setConfirmPurge(false);
+      void queryClient.invalidateQueries({ queryKey: ["admin", "operations"] });
+    },
+    onError: (err) => show(problemMessage(err)),
+  });
+
+  const data = query.data;
+  const filteredLogs = (data?.audit_logs ?? []).filter((entry) => {
+    if (auditFilter === "all") return true;
+    return auditCategory(entry.action) === auditFilter;
+  });
+
+  return (
+    <div className="space-y-6">
+      <AdminPageHeader
+        title="Operasi & Jejak Audit"
+        description="Monitor antrean pengingat tenggat email, pembersihan cache pencarian, dan 50 jejak audit operasional terbaru tanpa data pribadi."
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            <RefreshCw
+              className={cn(
+                "size-4",
+                query.isFetching && "animate-spin motion-reduce:animate-none",
+              )}
+              aria-hidden="true"
+            />
+            Muat ulang
+          </Button>
+        }
+      />
+
+      {!ready || query.isLoading ? (
+        <div className="space-y-5" aria-busy="true" aria-label="Memuat data operasional">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <div className="h-64 animate-pulse rounded-2xl border border-line bg-white motion-reduce:animate-none lg:col-span-7" />
+            <div className="h-64 animate-pulse rounded-2xl border border-line bg-white motion-reduce:animate-none lg:col-span-5" />
+          </div>
+          <div className="h-80 animate-pulse rounded-2xl border border-line bg-white motion-reduce:animate-none" />
+        </div>
+      ) : query.isError ? (
+        <div
+          role="alert"
+          className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-danger/30 bg-danger-bg p-5 text-danger sm:flex-row sm:items-center"
+        >
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+            <p className="font-body text-sm">{problemMessage(query.error)}</p>
+          </div>
+          <Button type="button" variant="outline" onClick={() => void query.refetch()}>
+            Coba lagi
+          </Button>
+        </div>
+      ) : data ? (
+        <>
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            {/* 7 Cols: Email Reminders Health */}
+            <section className="rounded-2xl border border-line bg-white p-5 shadow-1 lg:col-span-7">
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-head text-base font-bold text-navy">
+                    Kesehatan Pengingat Email
+                  </h2>
+                  <p className="font-body text-xs text-ink-muted">
+                    Ringkasan antrean pengingat H-7, H-3, dan H-1 tenggat lamaran
+                  </p>
+                </div>
+                <Mail className="size-4 text-action" aria-hidden="true" />
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="rounded-xl border border-line bg-cloud/35 p-3">
+                  <p className="font-body text-xs text-ink-muted">Terjadwal</p>
+                  <p className="mt-1 font-head text-2xl font-bold text-navy tabular-nums">
+                    {formatIdInt(data.reminders.scheduled)}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-ok/30 bg-ok-bg/60 p-3">
+                  <p className="font-body text-xs text-ok">Terkirim</p>
+                  <p className="mt-1 font-head text-2xl font-bold text-ok tabular-nums">
+                    {formatIdInt(data.reminders.sent)}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-danger/30 bg-danger-bg/70 p-3">
+                  <p className="font-body text-xs text-danger">Gagal</p>
+                  <p className="mt-1 font-head text-2xl font-bold text-danger tabular-nums">
+                    {formatIdInt(data.reminders.failed)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-2 font-mono text-xs text-ink-muted tabular-nums">
+                <span className="rounded-md border border-line bg-white px-2.5 py-1">
+                  H-7: <strong className="text-navy">{formatIdInt(data.reminders.by_kind.d7)}</strong>
+                </span>
+                <span className="rounded-md border border-line bg-white px-2.5 py-1">
+                  H-3: <strong className="text-navy">{formatIdInt(data.reminders.by_kind.d3)}</strong>
+                </span>
+                <span className="rounded-md border border-line bg-white px-2.5 py-1">
+                  H-1: <strong className="text-navy">{formatIdInt(data.reminders.by_kind.d1)}</strong>
+                </span>
+              </div>
+
+              <div className="mt-4 border-t border-line pt-3.5">
+                <p className="mb-2 font-mono text-xs font-semibold text-ink-muted">
+                  Galat pengiriman terbaru (ter-redaksi PII)
+                </p>
+                {data.reminders.recent_errors.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-line bg-cloud/30 px-3.5 py-4 text-xs text-ink-muted">
+                    Tidak ada galat pengiriman pengingat email yang tercatat.
+                  </p>
+                ) : (
+                  <ul className="space-y-2" role="list">
+                    {data.reminders.recent_errors.map((err, idx) => (
+                      <li
+                        key={`${err.send_on}-${idx}`}
+                        className="rounded-xl border border-danger/25 bg-danger-bg/50 px-3 py-2 text-xs text-danger"
+                      >
+                        <div className="flex items-center justify-between gap-2 font-mono">
+                          <span className="font-semibold uppercase">{err.kind}</span>
+                          <span>{formatIdDate(err.send_on)}</span>
+                        </div>
+                        <p className="mt-1 font-body text-navy">{err.error}</p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </section>
+
+            {/* 5 Cols: Opportunity Search Cache */}
+            <section className="flex flex-col justify-between rounded-2xl border border-line bg-white p-5 shadow-1 lg:col-span-5">
+              <div>
+                <div className="mb-4 flex items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-head text-base font-bold text-navy">
+                      Cache Pencarian Eksplor Magang
+                    </h2>
+                    <p className="font-body text-xs text-ink-muted">
+                      Penyimpanan sementara hasil pencarian eksternal
+                    </p>
+                  </div>
+                  <Database className="size-4 text-action" aria-hidden="true" />
+                </div>
+
+                <dl className="grid grid-cols-3 gap-2.5 text-center">
+                  <div className="rounded-xl border border-line bg-cloud/35 p-3">
+                    <dt className="font-body text-xs text-ink-muted">Total</dt>
+                    <dd className="mt-1 font-head text-2xl font-bold text-navy tabular-nums">
+                      {formatIdInt(data.search_cache.total_entries)}
+                    </dd>
+                  </div>
+                  <div className="rounded-xl border border-ok/30 bg-ok-bg/50 p-3">
+                    <dt className="font-body text-xs text-ok">Aktif</dt>
+                    <dd className="mt-1 font-head text-2xl font-bold text-ok tabular-nums">
+                      {formatIdInt(data.search_cache.active_entries)}
+                    </dd>
+                  </div>
+                  <div className="rounded-xl border border-warn/30 bg-warn-bg/60 p-3">
+                    <dt className="font-body text-xs text-warn">Kedaluwarsa</dt>
+                    <dd className="mt-1 font-head text-2xl font-bold text-warn tabular-nums">
+                      {formatIdInt(data.search_cache.expired_entries)}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+
+              <div className="mt-5 border-t border-line pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  disabled={
+                    data.search_cache.expired_entries === 0 ||
+                    purgeMutation.isPending
+                  }
+                  onClick={() => setConfirmPurge(true)}
+                >
+                  <Trash2 className="size-4" aria-hidden="true" />
+                  Bersihkan cache kedaluwarsa (
+                  {formatIdInt(data.search_cache.expired_entries)})
+                </Button>
+              </div>
+            </section>
+          </div>
+
+          {/* Audit Logs Timeline */}
+          <section className="rounded-2xl border border-line bg-white p-5 shadow-1">
+            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2">
+                <ClipboardList className="size-4 text-action" aria-hidden="true" />
+                <div>
+                  <h2 className="font-head text-base font-bold text-navy">
+                    Jejak Audit Tim (50 Aksi Terbaru)
+                  </h2>
+                  <p className="font-body text-xs text-ink-muted">
+                    Diperbarui {formatIdDateTime(data.generated_at)}
+                  </p>
+                </div>
+              </div>
+
+              <div
+                role="group"
+                aria-label="Filter kategori jejak audit"
+                className="flex flex-wrap gap-1.5"
+              >
+                {[
+                  { id: "all" as const, label: "Semua" },
+                  { id: "opportunity" as const, label: "Kurasi Lowongan" },
+                  { id: "role" as const, label: "Peran Admin" },
+                  { id: "system" as const, label: "Cache & Sistem" },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={auditFilter === opt.id}
+                    onClick={() => setAuditFilter(opt.id)}
+                    className={cn(
+                      "min-h-11 rounded-xl border px-3 font-body text-xs font-semibold transition-colors",
+                      auditFilter === opt.id
+                        ? "border-navy bg-navy text-white"
+                        : "border-line bg-white text-navy hover:bg-cloud",
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {filteredLogs.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-line bg-cloud/30 px-4 py-8 text-center font-body text-sm text-ink-muted">
+                Belum ada catatan audit pada kategori ini.
+              </p>
+            ) : (
+              <ul className="divide-y divide-line" role="list">
+                {filteredLogs.map((log) => (
+                  <li
+                    key={String(log.id)}
+                    className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-mono text-xs font-semibold text-navy">
+                        {log.action}
+                      </p>
+                      <p className="mt-0.5 truncate font-body text-xs text-ink-muted">
+                        {formatAuditMeta(log.meta)}
+                      </p>
+                    </div>
+                    <time className="shrink-0 font-mono text-xs text-ink-muted">
+                      {formatIdDateTime(log.created_at)}
+                    </time>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
+      ) : null}
+
+      {/* Confirm Purge Cache Dialog */}
+      <Dialog open={confirmPurge} onOpenChange={setConfirmPurge}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="font-head text-base font-bold text-navy">
+              Bersihkan cache pencarian kedaluwarsa?
+            </DialogTitle>
+            <DialogDescription className="font-body text-sm text-ink-muted">
+              Entri cache pencarian yang sudah lewat masa berlakunya akan dihapus dan aksi ini akan dicatat ke jejak audit tim.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmPurge(false)}
+              disabled={purgeMutation.isPending}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              disabled={purgeMutation.isPending}
+              onClick={() => purgeMutation.mutate()}
+            >
+              {purgeMutation.isPending ? "Membersihkan..." : "Ya, bersihkan cache"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

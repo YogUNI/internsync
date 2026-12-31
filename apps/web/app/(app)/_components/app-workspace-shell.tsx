@@ -16,6 +16,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
+  Shield,
   ShieldCheck,
   User,
   X,
@@ -128,6 +129,7 @@ function shortHandleFromEmail(email: string): string {
 
 export type AppWorkspaceShellProps = {
   email: string | null;
+  isAdmin?: boolean;
   children?: ReactNode;
   contentClassName?: string;
   mainClassName?: string;
@@ -141,6 +143,7 @@ export type AppWorkspaceShellProps = {
  */
 export function AppWorkspaceShell({
   email,
+  isAdmin = false,
   children,
   contentClassName,
   mainClassName,
@@ -435,6 +438,21 @@ export function AppWorkspaceShell({
 
         {/* Bottom Utility + Integrated Account Popout Card */}
         <div className="shrink-0 border-t border-white/10 px-3 py-2.5">
+          {isAdmin ? (
+            <Link
+              href="/admin"
+              data-testid="sidebar-admin-link"
+              title={collapsed ? "Pusat Tim" : undefined}
+              className={cn(
+                "mb-1 flex h-10 w-full items-center gap-3 rounded-xl px-3 font-body text-sm font-medium text-sky transition-colors hover:bg-white/10 hover:text-white",
+                collapsed && "justify-center px-2",
+              )}
+            >
+              <Shield className="size-4 shrink-0 text-sky" aria-hidden="true" />
+              {!collapsed ? <span>Pusat Tim</span> : null}
+            </Link>
+          ) : null}
+
           <button
             type="button"
             data-testid="sidebar-guide-trigger"
@@ -683,6 +701,17 @@ export function AppWorkspaceShell({
           {renderNavGroups(false, true, () => setDrawerOpen(false))}
 
           <div className="shrink-0 border-t border-white/10 p-3">
+            {isAdmin ? (
+              <Link
+                href="/admin"
+                data-testid="drawer-admin-link"
+                onClick={() => setDrawerOpen(false)}
+                className="mb-1 flex min-h-11 w-full items-center gap-3 rounded-xl px-3 font-body text-sm font-semibold text-sky hover:bg-white/10 hover:text-white"
+              >
+                <Shield className="size-4 shrink-0 text-sky" aria-hidden="true" />
+                Pusat Tim
+              </Link>
+            ) : null}
             <button
               type="button"
               onClick={handleReplayTour}

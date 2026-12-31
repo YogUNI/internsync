@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 
+import { isAdminUser } from "@/lib/auth/admin";
 import { createClient } from "@/lib/supabase/server";
 
 import { AppWorkspaceShell } from "../(app)/_components/app-workspace-shell";
@@ -16,6 +17,7 @@ async function HasilShellSlot({ children }: { children: ReactNode }) {
   return (
     <AppWorkspaceShell
       email={user?.email ?? null}
+      isAdmin={isAdminUser(user)}
       contentClassName="bg-cloud"
       mainClassName="pt-5 pb-44 sm:pb-32"
     >
