@@ -314,6 +314,7 @@ def test_providers_are_none_without_config() -> None:
         supabase_url="",
         supabase_service_role_key="",
         llm_api_key="",
+        llm_api_keys="",
         llm_model_extract="",
     )
     assert build_llm_client(settings) is None

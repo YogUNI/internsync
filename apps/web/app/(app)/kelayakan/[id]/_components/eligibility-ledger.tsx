@@ -134,11 +134,11 @@ export function EligibilityLedger({
       data-testid="eligibility-ledger"
     >
       {/* Compact single-row top navigation + clickable 3-step stepper */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <Link
             href="/papan"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-pill px-2.5 font-body text-sm font-medium text-ink-muted transition-colors hover:bg-white hover:text-navy"
+            className="inline-flex min-h-11 items-center gap-1 rounded-pill px-2 font-body text-sm font-medium text-ink-muted transition-colors hover:bg-white hover:text-navy sm:gap-1.5 sm:px-2.5"
           >
             <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
             <span>Papan</span>
@@ -149,8 +149,9 @@ export function EligibilityLedger({
               type="button"
               onClick={onRecheck}
               disabled={rechecking}
+              aria-label="Periksa ulang kelayakan"
               title="Periksa ulang kecocokan setelah mengubah profil"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-line bg-white px-3.5 font-body text-xs font-semibold text-navy transition-colors hover:border-line-strong hover:bg-cloud disabled:opacity-60"
+              className="inline-flex size-11 shrink-0 items-center justify-center gap-1.5 rounded-pill border border-line bg-white font-body text-xs font-semibold text-navy transition-colors hover:border-line-strong hover:bg-cloud disabled:opacity-60 sm:w-auto sm:px-3.5"
             >
               <RefreshCw
                 className={cn(
@@ -159,7 +160,7 @@ export function EligibilityLedger({
                 )}
                 aria-hidden="true"
               />
-              <span>
+              <span className="hidden sm:inline">
                 {rechecking
                   ? "Memeriksa…"
                   : justRechecked

@@ -971,7 +971,7 @@ export function PetaView({
           className="sm:max-w-sm"
         >
           <DialogHeader>
-            <DialogTitle className="font-head text-navy">
+            <DialogTitle className="pr-8 font-head text-navy">
               Hapus tugas ini?
             </DialogTitle>
             <DialogDescription>
@@ -1016,7 +1016,7 @@ export function PetaView({
           className="sm:max-w-sm"
         >
           <DialogHeader>
-            <DialogTitle className="font-head text-navy">
+            <DialogTitle className="pr-8 font-head text-navy">
               Ganti jalur ke {pendingJobType ? jobTypeLabel(pendingJobType) : ""}?
             </DialogTitle>
             <DialogDescription>
