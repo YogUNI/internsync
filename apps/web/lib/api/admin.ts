@@ -371,6 +371,35 @@ export type AdminOperationsResponse = {
   }[];
 };
 
+export type AnnouncementTone = "info" | "warn";
+export type AnnouncementLiveStatus = "live" | "scheduled" | "ended" | "inactive";
+
+export type SiteAnnouncement = {
+  id: string;
+  title: string;
+  body: string;
+  tone: AnnouncementTone;
+  cta_label: string | null;
+  cta_href: string | null;
+  starts_at: string;
+  ends_at: string | null;
+  is_active: boolean;
+  live_status?: AnnouncementLiveStatus;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type SiteAnnouncementPayload = {
+  title: string;
+  body: string;
+  tone: AnnouncementTone;
+  cta_label: string | null;
+  cta_href: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  is_active: boolean;
+};
+
 async function adminRequest<T>(
   path: string,
   token: string,
@@ -586,6 +615,61 @@ export function purgeAdminExpiredCache(
     "/v1/admin/operations/purge-cache",
     token,
     { method: "POST" },
+  );
+}
+
+export function retryAdminFailedReminders(
+  token: string,
+): Promise<{ reset_count: number }> {
+  return adminRequest<{ reset_count: number }>(
+    "/v1/admin/operations/retry-failed-reminders",
+    token,
+    { method: "POST" },
+  );
+}
+
+export function fetchAdminAnnouncements(
+  token: string,
+  signal?: AbortSignal,
+): Promise<{ items: SiteAnnouncement[]; total: number }> {
+  return adminRequest<{ items: SiteAnnouncement[]; total: number }>(
+    "/v1/admin/announcements",
+    token,
+    { method: "GET", signal },
+  );
+}
+
+export function createAdminAnnouncement(
+  token: string,
+  payload: SiteAnnouncementPayload,
+): Promise<{ item: SiteAnnouncement }> {
+  return adminRequest<{ item: SiteAnnouncement }>(
+    "/v1/admin/announcements",
+    token,
+    { method: "POST", body: JSON.stringify(payload) },
+  );
+}
+
+export function updateAdminAnnouncement(
+  token: string,
+  id: string,
+  payload: Partial<SiteAnnouncementPayload>,
+): Promise<{ item: SiteAnnouncement }> {
+  return adminRequest<{ item: SiteAnnouncement }>(
+    `/v1/admin/announcements/${encodeURIComponent(id)}`,
+    token,
+    { method: "PATCH", body: JSON.stringify(payload) },
+  );
+}
+
+export function deleteAdminAnnouncement(
+  token: string,
+  id: string,
+): Promise<{ deleted: boolean; id: string }> {
+  return adminRequest<{ deleted: boolean; id: string }>(
+    `/v1/admin/announcements/${encodeURIComponent(id)}`,
+    token,
+    { method: "DELETE" },
   );
 }
 

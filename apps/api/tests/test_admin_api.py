@@ -24,6 +24,7 @@ from app.errors import register_exception_handlers
 from app.extraction_service import ExtractionOutcome
 from app.ratelimit import limiter
 from app.routers import admin as admin_router
+from app.routers import announcements as announcements_router
 
 JWT_SECRET = "test-jwt-secret-for-admin-verification-32-bytes"
 ADMIN_USER_ID = str(uuid.UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"))
@@ -211,6 +212,27 @@ class FakeAdminDb:
             {"cache_key": "k-expired-1", "expires_at": "2025-01-01T00:00:00Z"},
             {"cache_key": "k-expired-2", "expires_at": "2025-01-02T00:00:00Z"},
         ]
+        self.announcements: list[dict[str, Any]] = []
+        self.reminders: list[dict[str, Any]] = [
+            {
+                "id": "rem-future-failed",
+                "sent_at": None,
+                "error": "SMTP timeout",
+                "send_on": (date.today() + timedelta(days=1)).isoformat(),
+            },
+            {
+                "id": "rem-past-failed",
+                "sent_at": None,
+                "error": "Old bounce",
+                "send_on": (date.today() - timedelta(days=2)).isoformat(),
+            },
+            {
+                "id": "rem-sent",
+                "sent_at": "2026-12-30T08:00:00Z",
+                "error": None,
+                "send_on": date.today().isoformat(),
+            },
+        ]
         self.audit_logs: list[dict[str, Any]] = [
             {
                 "id": 1,
@@ -341,6 +363,15 @@ class FakeAdminDb:
             return list(self.audit_logs)[:limit] if limit else list(self.audit_logs)
         if table == "opportunity_search_cache":
             return list(self.cache_rows)
+        if table == "site_announcements":
+            rows = list(self.announcements)
+            if "id" in params:
+                wanted = params["id"].removeprefix("eq.")
+                rows = [r for r in rows if r["id"] == wanted]
+            if "is_active" in params:
+                want_active = params["is_active"] == "eq.true"
+                rows = [r for r in rows if bool(r.get("is_active")) == want_active]
+            return rows[:limit] if limit else rows
         return []
 
     async def select_one(
@@ -355,12 +386,36 @@ class FakeAdminDb:
             copy = {"id": str(uuid.uuid4()), **row}
             if table == "opportunity_feed":
                 self.opportunities.insert(0, copy)
+            elif table == "site_announcements":
+                self.announcements.insert(0, copy)
             created.append(copy)
         return created
 
     async def update(
         self, table: str, *, params: dict[str, str], values: dict[str, Any]
     ) -> list[dict[str, Any]]:
+        if table == "site_announcements":
+            matched_ann: list[dict[str, Any]] = []
+            for row in self.announcements:
+                if "id" in params and row["id"] != params["id"].removeprefix("eq."):
+                    continue
+                row.update(values)
+                matched_ann.append(dict(row))
+            return matched_ann
+        if table == "reminders":
+            matched_rem: list[dict[str, Any]] = []
+            for row in self.reminders:
+                if params.get("sent_at") == "is.null" and row.get("sent_at") is not None:
+                    continue
+                if params.get("error") == "not.is.null" and row.get("error") is None:
+                    continue
+                if "send_on" in params and params["send_on"].startswith("gte."):
+                    cutoff = params["send_on"].removeprefix("gte.")
+                    if str(row.get("send_on") or "") < cutoff:
+                        continue
+                row.update(values)
+                matched_rem.append(dict(row))
+            return matched_rem
         if table != "opportunity_feed":
             return []
         matched: list[dict[str, Any]] = []
@@ -386,6 +441,9 @@ class FakeAdminDb:
             self.opportunities = [r for r in self.opportunities if r["id"] != wanted]
         elif table == "opportunity_search_cache":
             self.cache_rows = []
+        elif table == "site_announcements" and "id" in params:
+            wanted = params["id"].removeprefix("eq.")
+            self.announcements = [r for r in self.announcements if r["id"] != wanted]
 
     async def record_audit(
         self,
@@ -446,6 +504,7 @@ def _build_app(
     register_exception_handlers(app)
     app.dependency_overrides[get_settings] = lambda: settings
     app.include_router(admin_router.router, prefix="/v1")
+    app.include_router(announcements_router.router, prefix="/v1")
     return app, fake_db, fake_extract
 
 
@@ -897,3 +956,94 @@ def test_admin_bulk_import_supports_dry_run_duplicate_detection_and_commit() -> 
         assert db.audit_logs[0]["action"] == "admin.opportunity.bulk_import"
         assert db.audit_logs[0]["meta"]["inserted_count"] == 1
         _assert_zero_pii_and_secrets(commit_body)
+
+
+def test_admin_announcements_crud_public_active_and_retry_failed_reminders() -> None:
+    app, db, _ = _build_app()
+    with TestClient(app) as client:
+        # Reject dangerous XSS cta_href
+        bad = client.post(
+            "/v1/admin/announcements",
+            headers=_admin_headers(),
+            json={
+                "title": "Pengumuman Tes",
+                "body": "Isi pengumuman valid minimal lima karakter.",
+                "cta_href": "javascript:alert(1)",
+            },
+        )
+        assert bad.status_code == 422
+
+        # Create live announcement
+        created = client.post(
+            "/v1/admin/announcements",
+            headers=_admin_headers(),
+            json={
+                "title": "Magang BUMN 2027 Dibuka",
+                "body": "Cek syarat dan kecocokan profilmu sebelum tenggat berakhir.",
+                "tone": "info",
+                "cta_label": "Eksplor Magang",
+                "cta_href": "/lowongan",
+                "is_active": True,
+            },
+        )
+        assert created.status_code == 201
+        ann_id = created.json()["item"]["id"]
+        assert created.json()["item"]["live_status"] == "live"
+        assert db.audit_logs[0]["action"] == "admin.announcement.create"
+
+        # Create future scheduled announcement (must NOT appear in /v1/announcements/active)
+        future = client.post(
+            "/v1/admin/announcements",
+            headers=_admin_headers(),
+            json={
+                "title": "Pemeliharaan Minggu Depan",
+                "body": "Server akan di-upgrade singkat pada pukul 01.00 WIB.",
+                "tone": "warn",
+                "starts_at": "2099-01-01T00:00:00Z",
+                "is_active": True,
+            },
+        )
+        assert future.status_code == 201
+        assert future.json()["item"]["live_status"] == "scheduled"
+
+        # Public active endpoint (no auth required) returns ONLY the live announcement
+        pub = client.get("/v1/announcements/active")
+        assert pub.status_code == 200
+        pub_items = pub.json()["items"]
+        assert len(pub_items) == 1
+        assert pub_items[0]["id"] == ann_id
+        _assert_zero_pii_and_secrets(pub.json())
+
+        # Admin list returns both
+        listed = client.get("/v1/admin/announcements", headers=_admin_headers())
+        assert listed.status_code == 200
+        assert listed.json()["total"] == 2
+
+        # Deactivate & delete
+        patched = client.patch(
+            f"/v1/admin/announcements/{ann_id}",
+            headers=_admin_headers(),
+            json={"is_active": False},
+        )
+        assert patched.status_code == 200
+        assert patched.json()["item"]["live_status"] == "inactive"
+        assert client.get("/v1/announcements/active").json()["items"] == []
+
+        deleted = client.delete(
+            f"/v1/admin/announcements/{ann_id}",
+            headers=_admin_headers(),
+        )
+        assert deleted.status_code == 200
+        assert deleted.json()["deleted"] is True
+
+        # Retry failed reminders resets ONLY non-expired failed reminder
+        retried = client.post(
+            "/v1/admin/operations/retry-failed-reminders",
+            headers=_admin_headers(),
+        )
+        assert retried.status_code == 200
+        assert retried.json()["reset_count"] == 1
+        assert db.reminders[0]["error"] is None
+        assert db.reminders[1]["error"] == "Old bounce"
+        assert db.audit_logs[0]["action"] == "admin.reminders.retry_failed"
+        _assert_zero_pii_and_secrets(retried.json())

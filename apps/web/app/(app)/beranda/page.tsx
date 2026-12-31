@@ -28,6 +28,10 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
+import {
+  AnnouncementBanner,
+  type PublicAnnouncement,
+} from "./_components/announcement-banner";
 import { BerandaGreeting } from "./_components/beranda-greeting";
 import { BerandaRecommendations } from "./_components/beranda-recommendations";
 import { BerandaSkeleton } from "./_components/beranda-skeleton";
@@ -184,6 +188,20 @@ async function BerandaContent() {
   let urgent: UrgentApplication[] = [];
   let activeCount = 0;
   let practiceCount = 0;
+  let announcements: PublicAnnouncement[] = [];
+
+  try {
+    const annRes = await supabase
+      .from("site_announcements")
+      .select("id, title, body, tone, cta_label, cta_href")
+      .order("starts_at", { ascending: false })
+      .limit(2);
+    if (annRes.data) {
+      announcements = annRes.data;
+    }
+  } catch {
+    announcements = [];
+  }
 
   if (user) {
     const [profileRes, appsRes, practiceRes] = await Promise.all([
@@ -287,6 +305,8 @@ async function BerandaContent() {
 
   return (
     <section className="flex flex-col gap-6 pb-16">
+      <AnnouncementBanner items={announcements} />
+
       {/* 1. Open Editorial Greeting Header (No heavy dark shape box, smooth one-shot typewriter) */}
       <BerandaGreeting
         timeGreeting={timeGreeting}

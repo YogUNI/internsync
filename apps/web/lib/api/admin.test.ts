@@ -8,11 +8,14 @@ import {
   buildSafeFeedbackCsv,
   bulkImportAdminOpportunities,
   checkAdminOpportunityLinks,
+  createAdminAnnouncement,
   createAdminOpportunity,
+  deleteAdminAnnouncement,
   deleteAdminOpportunity,
   draftAdminOpportunityFromText,
   escapeCsvCell,
   fetchAdminAiTelemetry,
+  fetchAdminAnnouncements,
   fetchAdminFeedback,
   fetchAdminOpportunities,
   fetchAdminOperations,
@@ -22,6 +25,8 @@ import {
   formatUsd,
   parseOpportunityImportFile,
   purgeAdminExpiredCache,
+  retryAdminFailedReminders,
+  updateAdminAnnouncement,
   updateAdminOpportunity,
 } from "./admin";
 
@@ -146,8 +151,22 @@ describe("Admin API client wrappers", () => {
     await fetchAdminFeedback("tok-admin", { target_type: "assistant", helpful: "false" });
     await fetchAdminOperations("tok-admin");
     await purgeAdminExpiredCache("tok-admin");
+    await retryAdminFailedReminders("tok-admin");
+    await fetchAdminAnnouncements("tok-admin");
+    await createAdminAnnouncement("tok-admin", {
+      title: "Magang BUMN Dibuka",
+      body: "Cek syarat dan kecocokan profilmu sekarang.",
+      tone: "info",
+      cta_label: "Eksplor",
+      cta_href: "/lowongan",
+      starts_at: null,
+      ends_at: null,
+      is_active: true,
+    });
+    await updateAdminAnnouncement("tok-admin", "ann-1", { is_active: false });
+    await deleteAdminAnnouncement("tok-admin", "ann-1");
 
-    expect(spy).toHaveBeenCalledTimes(13);
+    expect(spy).toHaveBeenCalledTimes(18);
     for (const call of spy.mock.calls) {
       const init = (call as unknown as [string, RequestInit])[1];
       const headers = new Headers(init.headers);
@@ -164,6 +183,9 @@ describe("Admin API client wrappers", () => {
     expect(urls[10]).toContain("/v1/admin/feedback?target_type=assistant&helpful=false");
     expect(urls[11]).toMatch(/\/v1\/admin\/operations$/);
     expect(urls[12]).toMatch(/\/v1\/admin\/operations\/purge-cache$/);
+    expect(urls[13]).toMatch(/\/v1\/admin\/operations\/retry-failed-reminders$/);
+    expect(urls[14]).toMatch(/\/v1\/admin\/announcements$/);
+    expect(urls[16]).toMatch(/\/v1\/admin\/announcements\/ann-1$/);
   });
 });
 

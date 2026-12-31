@@ -6,7 +6,11 @@ import {
   ClipboardList,
   Database,
   Mail,
+  Megaphone,
+  Pencil,
+  Plus,
   RefreshCw,
+  RotateCcw,
   Trash2,
 } from "lucide-react";
 import { useState } from "react";
@@ -22,17 +26,25 @@ import {
 } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import {
+  type AnnouncementLiveStatus,
+  type SiteAnnouncement,
+  deleteAdminAnnouncement,
+  fetchAdminAnnouncements,
   fetchAdminOperations,
   formatIdDate,
   formatIdDateTime,
   formatIdInt,
   purgeAdminExpiredCache,
+  retryAdminFailedReminders,
+  updateAdminAnnouncement,
 } from "@/lib/api/admin";
 import { problemMessage } from "@/lib/api/problem";
 import { cn } from "@/lib/utils";
 
 import { AdminPageHeader } from "../../_components/admin-shell";
 import { useAdminToken } from "../../_components/use-admin-token";
+
+import { AnnouncementFormDialog } from "./announcement-form-dialog";
 
 type AuditCategory = "all" | "opportunity" | "role" | "system";
 
@@ -53,6 +65,34 @@ function formatAuditMeta(meta: Record<string, unknown>): string {
     .join(" · ");
 }
 
+function announcementStatusMeta(status?: AnnouncementLiveStatus): {
+  label: string;
+  className: string;
+} {
+  switch (status) {
+    case "live":
+      return {
+        label: "Tayang sekarang",
+        className: "border-ok/30 bg-ok-bg text-ok",
+      };
+    case "scheduled":
+      return {
+        label: "Terjadwal",
+        className: "border-action/30 bg-cloud text-action",
+      };
+    case "ended":
+      return {
+        label: "Berakhir",
+        className: "border-line-strong bg-cloud text-ink-muted",
+      };
+    default:
+      return {
+        label: "Nonaktif",
+        className: "border-line-strong bg-white text-ink-muted",
+      };
+  }
+}
+
 export function OperationsClient() {
   const { token, ready } = useAdminToken();
   const queryClient = useQueryClient();
@@ -60,12 +100,27 @@ export function OperationsClient() {
 
   const [auditFilter, setAuditFilter] = useState<AuditCategory>("all");
   const [confirmPurge, setConfirmPurge] = useState(false);
+  const [confirmRetryReminders, setConfirmRetryReminders] = useState(false);
+  const [annFormOpen, setAnnFormOpen] = useState(false);
+  const [editingAnn, setEditingAnn] = useState<SiteAnnouncement | null>(null);
+  const [deletingAnn, setDeletingAnn] = useState<SiteAnnouncement | null>(null);
 
   const query = useQuery({
     queryKey: ["admin", "operations"],
     enabled: ready && Boolean(token),
     queryFn: ({ signal }) => fetchAdminOperations(token as string, signal),
   });
+
+  const announcementsQuery = useQuery({
+    queryKey: ["admin", "announcements"],
+    enabled: ready && Boolean(token),
+    queryFn: ({ signal }) => fetchAdminAnnouncements(token as string, signal),
+  });
+
+  function refreshAll() {
+    void query.refetch();
+    void announcementsQuery.refetch();
+  }
 
   const purgeMutation = useMutation({
     mutationFn: () => purgeAdminExpiredCache(token as string),
@@ -81,7 +136,50 @@ export function OperationsClient() {
     onError: (err) => show(problemMessage(err)),
   });
 
+  const retryRemindersMutation = useMutation({
+    mutationFn: () => retryAdminFailedReminders(token as string),
+    onSuccess: (res) => {
+      show(
+        res.reset_count > 0
+          ? `${formatIdInt(res.reset_count)} antrean pengingat gagal direset dan siap dikirim ulang.`
+          : "Tidak ada pengingat gagal aktif yang perlu direset.",
+      );
+      setConfirmRetryReminders(false);
+      void queryClient.invalidateQueries({ queryKey: ["admin", "operations"] });
+    },
+    onError: (err) => show(problemMessage(err)),
+  });
+
+  const toggleAnnMutation = useMutation({
+    mutationFn: (ann: SiteAnnouncement) =>
+      updateAdminAnnouncement(token as string, ann.id, {
+        is_active: !ann.is_active,
+      }),
+    onSuccess: (_res, ann) => {
+      show(
+        ann.is_active
+          ? `Pengumuman "${ann.title}" dinonaktifkan.`
+          : `Pengumuman "${ann.title}" diaktifkan kembali.`,
+      );
+      void queryClient.invalidateQueries({ queryKey: ["admin", "announcements"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin", "operations"] });
+    },
+    onError: (err) => show(problemMessage(err)),
+  });
+
+  const deleteAnnMutation = useMutation({
+    mutationFn: (id: string) => deleteAdminAnnouncement(token as string, id),
+    onSuccess: () => {
+      show("Pengumuman global dihapus.");
+      setDeletingAnn(null);
+      void queryClient.invalidateQueries({ queryKey: ["admin", "announcements"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin", "operations"] });
+    },
+    onError: (err) => show(problemMessage(err)),
+  });
+
   const data = query.data;
+  const announcements = announcementsQuery.data?.items ?? [];
   const filteredLogs = (data?.audit_logs ?? []).filter((entry) => {
     if (auditFilter === "all") return true;
     return auditCategory(entry.action) === auditFilter;
@@ -96,13 +194,14 @@ export function OperationsClient() {
           <Button
             type="button"
             variant="outline"
-            disabled={query.isFetching}
-            onClick={() => void query.refetch()}
+            disabled={query.isFetching || announcementsQuery.isFetching}
+            onClick={refreshAll}
           >
             <RefreshCw
               className={cn(
                 "size-4",
-                query.isFetching && "animate-spin motion-reduce:animate-none",
+                (query.isFetching || announcementsQuery.isFetching) &&
+                  "animate-spin motion-reduce:animate-none",
               )}
               aria-hidden="true"
             />
@@ -183,9 +282,24 @@ export function OperationsClient() {
               </div>
 
               <div className="mt-4 border-t border-line pt-3.5">
-                <p className="mb-2 font-mono text-xs font-semibold text-ink-muted">
-                  Galat pengiriman terbaru (ter-redaksi PII)
-                </p>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-mono text-xs font-semibold text-ink-muted">
+                    Galat pengiriman terbaru (ter-redaksi PII)
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={
+                      data.reminders.failed === 0 ||
+                      retryRemindersMutation.isPending
+                    }
+                    onClick={() => setConfirmRetryReminders(true)}
+                  >
+                    <RotateCcw className="size-3.5" aria-hidden="true" />
+                    Reset & kirim ulang gagal ({formatIdInt(data.reminders.failed)})
+                  </Button>
+                </div>
                 {data.reminders.recent_errors.length === 0 ? (
                   <p className="rounded-xl border border-dashed border-line bg-cloud/30 px-3.5 py-4 text-xs text-ink-muted">
                     Tidak ada galat pengiriman pengingat email yang tercatat.
@@ -271,6 +385,128 @@ export function OperationsClient() {
             </section>
           </div>
 
+          {/* Global Scheduled Announcements Manager */}
+          <section
+            aria-label="Pengelola pengumuman global"
+            className="rounded-2xl border border-line bg-white p-5 shadow-1"
+          >
+            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-2.5">
+                <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-cloud text-action">
+                  <Megaphone className="size-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <h2 className="font-head text-base font-bold text-navy">
+                    Pengumuman Global (/beranda)
+                  </h2>
+                  <p className="font-body text-xs text-ink-muted">
+                    Pasang banner info atau peringatan terjadwal di atas beranda mahasiswa tanpa deploy ulang.
+                  </p>
+                </div>
+              </div>
+
+              <Button
+                type="button"
+                disabled={!token}
+                onClick={() => {
+                  setEditingAnn(null);
+                  setAnnFormOpen(true);
+                }}
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                Buat pengumuman
+              </Button>
+            </div>
+
+            {announcementsQuery.isLoading ? (
+              <div className="h-24 animate-pulse rounded-xl bg-cloud/50 motion-reduce:animate-none" />
+            ) : announcements.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-line bg-cloud/30 px-4 py-7 text-center font-body text-sm text-ink-muted">
+                Belum ada pengumuman global yang dibuat. Klik Buat pengumuman untuk memasang info di beranda mahasiswa.
+              </p>
+            ) : (
+              <ul className="space-y-2.5" role="list">
+                {announcements.map((ann) => {
+                  const st = announcementStatusMeta(ann.live_status);
+                  return (
+                    <li
+                      key={ann.id}
+                      className="flex flex-col gap-3 rounded-xl border border-line bg-cloud/20 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={cn(
+                              "inline-flex items-center rounded-pill border px-2.5 py-0.5 font-mono text-[11px] font-medium",
+                              st.className,
+                            )}
+                          >
+                            {st.label}
+                          </span>
+                          <span
+                            className={cn(
+                              "rounded-md px-2 py-0.5 font-mono text-[11px] font-medium",
+                              ann.tone === "warn"
+                                ? "bg-warn-bg text-warn"
+                                : "bg-cloud text-navy",
+                            )}
+                          >
+                            {ann.tone === "warn" ? "Peringatan" : "Info"}
+                          </span>
+                          <span className="font-mono text-[11px] text-ink-muted">
+                            Mulai: {formatIdDateTime(ann.starts_at)}
+                            {ann.ends_at
+                              ? ` · Selesai: ${formatIdDateTime(ann.ends_at)}`
+                              : ""}
+                          </span>
+                        </div>
+                        <p className="font-head text-sm font-bold text-navy">
+                          {ann.title}
+                        </p>
+                        <p className="font-body text-xs text-ink-muted">
+                          {ann.body}
+                        </p>
+                      </div>
+
+                      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={toggleAnnMutation.isPending}
+                          onClick={() => toggleAnnMutation.mutate(ann)}
+                        >
+                          {ann.is_active ? "Nonaktifkan" : "Aktifkan"}
+                        </Button>
+                        <button
+                          type="button"
+                          aria-label={`Edit pengumuman ${ann.title}`}
+                          title="Edit pengumuman"
+                          onClick={() => {
+                            setEditingAnn(ann);
+                            setAnnFormOpen(true);
+                          }}
+                          className="inline-flex size-11 items-center justify-center rounded-xl text-navy transition-colors hover:bg-cloud"
+                        >
+                          <Pencil className="size-4" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Hapus pengumuman ${ann.title}`}
+                          title="Hapus pengumuman"
+                          onClick={() => setDeletingAnn(ann)}
+                          className="inline-flex size-11 items-center justify-center rounded-xl text-danger transition-colors hover:bg-danger-bg"
+                        >
+                          <Trash2 className="size-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
           {/* Audit Logs Timeline */}
           <section className="rounded-2xl border border-line bg-white p-5 shadow-1">
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -344,6 +580,95 @@ export function OperationsClient() {
           </section>
         </>
       ) : null}
+
+      {/* Announcement Create / Edit Modal */}
+      {token ? (
+        <AnnouncementFormDialog
+          open={annFormOpen}
+          onOpenChange={setAnnFormOpen}
+          token={token}
+          editing={editingAnn}
+          onSaved={() => {
+            void queryClient.invalidateQueries({ queryKey: ["admin", "announcements"] });
+            void queryClient.invalidateQueries({ queryKey: ["admin", "operations"] });
+          }}
+        />
+      ) : null}
+
+      {/* Confirm Delete Announcement Dialog */}
+      <Dialog
+        open={Boolean(deletingAnn)}
+        onOpenChange={(open) => {
+          if (!open) setDeletingAnn(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="font-head text-base font-bold text-navy">
+              Hapus pengumuman global?
+            </DialogTitle>
+            <DialogDescription className="font-body text-sm text-ink-muted">
+              Pengumuman <strong>{deletingAnn?.title}</strong> akan dihapus permanen dan tidak lagi tampil di beranda mahasiswa.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeletingAnn(null)}
+              disabled={deleteAnnMutation.isPending}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={deleteAnnMutation.isPending || !deletingAnn}
+              onClick={() => {
+                if (deletingAnn) deleteAnnMutation.mutate(deletingAnn.id);
+              }}
+            >
+              {deleteAnnMutation.isPending ? "Menghapus..." : "Hapus permanen"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirm Retry Failed Reminders Dialog */}
+      <Dialog
+        open={confirmRetryReminders}
+        onOpenChange={setConfirmRetryReminders}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="font-head text-base font-bold text-navy">
+              Reset & kirim ulang pengingat email gagal?
+            </DialogTitle>
+            <DialogDescription className="font-body text-sm text-ink-muted">
+              Antrean pengingat gagal yang tanggal kirimnya masih hari ini atau mendatang akan direset status galatnya agar dikirim ulang pada siklus pengiriman berikutnya.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmRetryReminders(false)}
+              disabled={retryRemindersMutation.isPending}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              disabled={retryRemindersMutation.isPending}
+              onClick={() => retryRemindersMutation.mutate()}
+            >
+              {retryRemindersMutation.isPending
+                ? "Mereset antrean..."
+                : "Ya, reset antrean gagal"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Confirm Purge Cache Dialog */}
       <Dialog open={confirmPurge} onOpenChange={setConfirmPurge}>

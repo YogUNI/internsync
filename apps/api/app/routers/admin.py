@@ -12,6 +12,8 @@ from app.deps import AdminUser
 from app.errors import ProblemError
 from app.ratelimit import limiter
 from app.schemas.admin import (
+    AnnouncementCreateRequest,
+    AnnouncementUpdateRequest,
     OpportunityBulkImportRequest,
     OpportunityCreateRequest,
     OpportunityDraftRequest,
@@ -186,3 +188,56 @@ async def admin_operations(request: Request, _admin: AdminUser) -> dict[str, Any
 @limiter.limit("30/minute")
 async def admin_purge_cache(request: Request, admin: AdminUser) -> dict[str, Any]:
     return await _service(request).purge_expired_cache(actor_id=admin.user_id)
+
+
+@router.post("/operations/retry-failed-reminders")
+@limiter.limit("12/minute")
+async def admin_retry_failed_reminders(
+    request: Request, admin: AdminUser
+) -> dict[str, Any]:
+    return await _service(request).retry_failed_reminders(actor_id=admin.user_id)
+
+
+@router.get("/announcements")
+@limiter.limit("120/minute")
+async def admin_list_announcements(
+    request: Request, _admin: AdminUser
+) -> dict[str, Any]:
+    return await _service(request).list_announcements()
+
+
+@router.post("/announcements", status_code=201)
+@limiter.limit("60/minute")
+async def admin_create_announcement(
+    request: Request,
+    payload: AnnouncementCreateRequest,
+    admin: AdminUser,
+) -> dict[str, Any]:
+    return await _service(request).create_announcement(
+        payload, actor_id=admin.user_id
+    )
+
+
+@router.patch("/announcements/{announcement_id}")
+@limiter.limit("60/minute")
+async def admin_update_announcement(
+    request: Request,
+    announcement_id: uuid.UUID,
+    payload: AnnouncementUpdateRequest,
+    admin: AdminUser,
+) -> dict[str, Any]:
+    return await _service(request).update_announcement(
+        announcement_id, payload, actor_id=admin.user_id
+    )
+
+
+@router.delete("/announcements/{announcement_id}")
+@limiter.limit("30/minute")
+async def admin_delete_announcement(
+    request: Request,
+    announcement_id: uuid.UUID,
+    admin: AdminUser,
+) -> dict[str, Any]:
+    return await _service(request).delete_announcement(
+        announcement_id, actor_id=admin.user_id
+    )

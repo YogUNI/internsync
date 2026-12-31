@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Literal
 from urllib.parse import urlparse
 
@@ -183,3 +183,108 @@ class OpportunityBulkImportRequest(BaseModel):
     items: list[dict[str, Any]] = Field(min_length=1, max_length=100)
     dry_run: bool = False
     skip_duplicates: bool = True
+
+
+AnnouncementTone = Literal["info", "warn"]
+
+
+def _validate_cta_href(value: str | None) -> str | None:
+    if value is None:
+        return None
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    if cleaned.startswith("/") and not cleaned.startswith("//"):
+        return cleaned
+    parsed = urlparse(cleaned)
+    if parsed.scheme in {"http", "https"} and parsed.netloc:
+        return cleaned
+    raise ValueError(
+        "Tautan tombol harus berupa rute internal (/lowongan) atau URL http(s):// yang valid."
+    )
+
+
+class AnnouncementCreateRequest(BaseModel):
+    title: str = Field(min_length=3, max_length=120)
+    body: str = Field(min_length=5, max_length=320)
+    tone: AnnouncementTone = "info"
+    cta_label: str | None = Field(default=None, max_length=40)
+    cta_href: str | None = Field(default=None, max_length=300)
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+    is_active: bool = True
+
+    @field_validator("title", "body")
+    @classmethod
+    def _strip_req_text(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Bidang ini tidak boleh kosong.")
+        return cleaned
+
+    @field_validator("cta_label")
+    @classmethod
+    def _strip_cta_label(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        if len(cleaned) < 2:
+            raise ValueError("Label tombol minimal 2 karakter.")
+        return cleaned
+
+    @field_validator("cta_href")
+    @classmethod
+    def _check_cta_href(cls, value: str | None) -> str | None:
+        return _validate_cta_href(value)
+
+    @model_validator(mode="after")
+    def _check_window(self) -> AnnouncementCreateRequest:
+        if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
+            raise ValueError("Waktu berakhir harus lebih lambat dari waktu mulai.")
+        return self
+
+
+class AnnouncementUpdateRequest(BaseModel):
+    title: str | None = Field(default=None, min_length=3, max_length=120)
+    body: str | None = Field(default=None, min_length=5, max_length=320)
+    tone: AnnouncementTone | None = None
+    cta_label: str | None = Field(default=None, max_length=40)
+    cta_href: str | None = Field(default=None, max_length=300)
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+    is_active: bool | None = None
+
+    @field_validator("title", "body")
+    @classmethod
+    def _strip_opt_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Bidang ini tidak boleh kosong.")
+        return cleaned
+
+    @field_validator("cta_label")
+    @classmethod
+    def _strip_opt_cta_label(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        if len(cleaned) < 2:
+            raise ValueError("Label tombol minimal 2 karakter.")
+        return cleaned
+
+    @field_validator("cta_href")
+    @classmethod
+    def _check_opt_cta_href(cls, value: str | None) -> str | None:
+        return _validate_cta_href(value)
+
+    @model_validator(mode="after")
+    def _check_opt_window(self) -> AnnouncementUpdateRequest:
+        if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
+            raise ValueError("Waktu berakhir harus lebih lambat dari waktu mulai.")
+        return self

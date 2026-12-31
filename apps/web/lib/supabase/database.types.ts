@@ -289,6 +289,18 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"site_announcements": {
+                  Row: {
+                    "body": string,"created_at": string,"cta_href": string | null,"cta_label": string | null,"ends_at": string | null,"id": string,"is_active": boolean,"starts_at": string,"title": string,"tone": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"created_at"?: string,"cta_href"?: string | null,"cta_label"?: string | null,"ends_at"?: string | null,"id"?: string,"is_active"?: boolean,"starts_at"?: string,"title": string,"tone"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "body"?: string,"created_at"?: string,"cta_href"?: string | null,"cta_label"?: string | null,"ends_at"?: string | null,"id"?: string,"is_active"?: boolean,"starts_at"?: string,"title"?: string,"tone"?: string,"updated_at"?: string
+                  }
+                  Relationships: []
                 },"tasks": {
                   Row: {
                     "application_id": string,"created_at": string,"description": string | null,"due_date": string | null,"id": string,"sort_order": number,"source": string,"status": string,"template_key": string | null,"title": string,"user_id": string

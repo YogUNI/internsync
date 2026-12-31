@@ -28,6 +28,8 @@ from app.db import SupabaseAdmin, SupabaseError
 from app.errors import ProblemError
 from app.extraction_service import ExtractionService
 from app.schemas.admin import (
+    AnnouncementCreateRequest,
+    AnnouncementUpdateRequest,
     OpportunityBulkImportRequest,
     OpportunityCreateRequest,
     OpportunityDomain,
@@ -1533,3 +1535,237 @@ class AdminService:
             meta={"deleted_count": deleted_count},
         )
         return {"deleted_count": deleted_count}
+
+    async def retry_failed_reminders(
+        self, *, actor_id: uuid.UUID | None
+    ) -> dict[str, Any]:
+        """Reset error flag on non-expired failed reminders so the cron worker retries them."""
+        db = self._require_admin_db()
+        today_iso = date.today().isoformat()
+        try:
+            updated = await db.update(
+                "reminders",
+                params={
+                    "sent_at": "is.null",
+                    "error": "not.is.null",
+                    "send_on": f"gte.{today_iso}",
+                },
+                values={"error": None},
+            )
+        except SupabaseError as exc:
+            raise ProblemError(
+                503,
+                "internal_error",
+                "Service unavailable",
+                "Gagal mereset antrean pengingat email yang gagal.",
+            ) from exc
+
+        reset_count = len(updated)
+        await db.record_audit(
+            user_id=actor_id,
+            action="admin.reminders.retry_failed",
+            meta={"reset_count": reset_count},
+        )
+        return {"reset_count": reset_count}
+
+    # ---------------------------------------------- Global Site Announcements
+
+    @staticmethod
+    def _announcement_status(row: dict[str, Any], now: datetime) -> str:
+        if not bool(row.get("is_active", True)):
+            return "inactive"
+        starts_raw = row.get("starts_at")
+        ends_raw = row.get("ends_at")
+        starts = _parse_iso_dt(starts_raw)
+        ends = _parse_iso_dt(ends_raw)
+        if starts and starts > now:
+            return "scheduled"
+        if ends and ends <= now:
+            return "ended"
+        return "live"
+
+    async def list_active_announcements(self) -> dict[str, Any]:
+        """Public non-PII endpoint returning up to 2 currently active scheduled announcements."""
+        if self._admin is None:
+            return {"items": []}
+        try:
+            rows = await self._admin.select(
+                "site_announcements",
+                params={"is_active": "eq.true", "order": "starts_at.desc"},
+                limit=20,
+            )
+        except SupabaseError:
+            return {"items": []}
+
+        now = datetime.now(UTC)
+        live_items = [
+            {
+                "id": str(row.get("id") or ""),
+                "title": str(row.get("title") or ""),
+                "body": str(row.get("body") or ""),
+                "tone": str(row.get("tone") or "info"),
+                "cta_label": row.get("cta_label"),
+                "cta_href": row.get("cta_href"),
+                "starts_at": row.get("starts_at"),
+                "ends_at": row.get("ends_at"),
+            }
+            for row in rows
+            if self._announcement_status(row, now) == "live"
+        ][:2]
+        return {"items": live_items}
+
+    async def list_announcements(self) -> dict[str, Any]:
+        db = self._require_admin_db()
+        try:
+            rows = await db.select(
+                "site_announcements",
+                params={"order": "created_at.desc"},
+                limit=50,
+            )
+        except SupabaseError as exc:
+            raise ProblemError(
+                503,
+                "internal_error",
+                "Service unavailable",
+                "Gagal memuat daftar pengumuman global.",
+            ) from exc
+
+        now = datetime.now(UTC)
+        items = [
+            {**row, "live_status": self._announcement_status(row, now)}
+            for row in rows
+        ]
+        return {"items": items, "total": len(items)}
+
+    async def create_announcement(
+        self, payload: AnnouncementCreateRequest, *, actor_id: uuid.UUID | None
+    ) -> dict[str, Any]:
+        db = self._require_admin_db()
+        now = datetime.now(UTC)
+        starts_at = payload.starts_at or now
+        if payload.ends_at and payload.ends_at <= starts_at:
+            raise ProblemError(
+                422,
+                "validation_error",
+                "Jadwal tidak valid",
+                "Waktu berakhir harus lebih lambat dari waktu mulai.",
+            )
+        row = {
+            "title": payload.title,
+            "body": payload.body,
+            "tone": payload.tone,
+            "cta_label": payload.cta_label,
+            "cta_href": payload.cta_href,
+            "starts_at": starts_at.isoformat(),
+            "ends_at": payload.ends_at.isoformat() if payload.ends_at else None,
+            "is_active": payload.is_active,
+        }
+        try:
+            inserted = await db.insert("site_announcements", [row])
+        except SupabaseError as exc:
+            raise ProblemError(
+                422,
+                "validation_error",
+                "Gagal membuat pengumuman",
+                "Periksa kembali judul, isi, dan jadwal pengumuman.",
+            ) from exc
+
+        created = inserted[0] if inserted else row
+        await db.record_audit(
+            user_id=actor_id,
+            action="admin.announcement.create",
+            meta={"announcement_id": str(created.get("id") or ""), "tone": payload.tone},
+        )
+        return {"item": {**created, "live_status": self._announcement_status(created, now)}}
+
+    async def update_announcement(
+        self,
+        announcement_id: uuid.UUID,
+        payload: AnnouncementUpdateRequest,
+        *,
+        actor_id: uuid.UUID | None,
+    ) -> dict[str, Any]:
+        db = self._require_admin_db()
+        updates = payload.model_dump(exclude_unset=True)
+        if not updates:
+            raise ProblemError(
+                422,
+                "validation_error",
+                "Tidak ada perubahan",
+                "Kirim minimal satu bidang pengumuman yang ingin diperbarui.",
+            )
+        for dt_key in ("starts_at", "ends_at"):
+            if dt_key in updates and isinstance(updates[dt_key], datetime):
+                updates[dt_key] = updates[dt_key].isoformat()
+
+        try:
+            updated = await db.update(
+                "site_announcements",
+                params={"id": f"eq.{announcement_id}"},
+                values=updates,
+            )
+        except SupabaseError as exc:
+            raise ProblemError(
+                422,
+                "validation_error",
+                "Gagal memperbarui pengumuman",
+                "Periksa kembali jadwal dan isi pengumuman.",
+            ) from exc
+
+        if not updated:
+            raise ProblemError(
+                404,
+                "not_found",
+                "Pengumuman tidak ditemukan",
+                "Pengumuman yang ingin diperbarui sudah tidak ada.",
+            )
+
+        item = updated[0]
+        await db.record_audit(
+            user_id=actor_id,
+            action="admin.announcement.update",
+            meta={"announcement_id": str(announcement_id), "fields": sorted(updates.keys())},
+        )
+        now = datetime.now(UTC)
+        return {"item": {**item, "live_status": self._announcement_status(item, now)}}
+
+    async def delete_announcement(
+        self, announcement_id: uuid.UUID, *, actor_id: uuid.UUID | None
+    ) -> dict[str, Any]:
+        db = self._require_admin_db()
+        existing = await db.select_one(
+            "site_announcements", params={"id": f"eq.{announcement_id}"}
+        )
+        if existing is None:
+            raise ProblemError(
+                404,
+                "not_found",
+                "Pengumuman tidak ditemukan",
+                "Pengumuman yang ingin dihapus sudah tidak ada.",
+            )
+        try:
+            await db.delete("site_announcements", params={"id": f"eq.{announcement_id}"})
+        except SupabaseError as exc:
+            raise ProblemError(
+                503,
+                "internal_error",
+                "Service unavailable",
+                "Gagal menghapus pengumuman.",
+            ) from exc
+
+        await db.record_audit(
+            user_id=actor_id,
+            action="admin.announcement.delete",
+            meta={"announcement_id": str(announcement_id)},
+        )
+        return {"deleted": True, "id": str(announcement_id)}
+
+
+def _parse_iso_dt(raw: Any) -> datetime | None:
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        dt = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+        return dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
+    except ValueError:
+        return None
