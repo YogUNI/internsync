@@ -389,7 +389,7 @@ export function AppWorkspaceShell({
   }
 
   return (
-    <div className="pf-print-unlock flex min-h-dvh w-full bg-cloud/35 lg:h-dvh lg:overflow-hidden">
+    <div className="pf-print-unlock relative flex min-h-dvh w-full bg-cloud/35 lg:h-dvh lg:overflow-hidden">
       {/* Desktop Viewport-Locked Non-Scrolling Deep Navy Studio Sidebar */}
       <aside
         data-testid="workspace-sidebar"
@@ -543,7 +543,7 @@ export function AppWorkspaceShell({
       <div
         data-testid="workspace-scroll-pane"
         className={cn(
-          "pf-print-unlock flex min-h-dvh min-w-0 flex-1 flex-col lg:h-full lg:min-h-0 lg:overflow-y-auto",
+          "pf-print-unlock relative flex min-h-dvh min-w-0 flex-1 flex-col lg:h-full lg:min-h-0 lg:overflow-y-auto",
           contentClassName,
         )}
       >
@@ -640,7 +640,7 @@ export function AppWorkspaceShell({
         {children ? (
           <main
             className={cn(
-              "pf-print-main mx-auto w-full max-w-[1140px] flex-1 px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12",
+              "pf-print-main relative mx-auto w-full max-w-[1140px] flex-1 px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12",
               mainClassName,
             )}
           >
