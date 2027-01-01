@@ -1,6 +1,6 @@
 # Rencana Pengembangan: Pertumbuhan Pengguna, Laporan Bulanan & Monitor Pengunjung Live (`/admin/pertumbuhan`)
 
-**Status:** Sedang Dikerjakan — Step 1 Selesai (1/4 Step · 2/8 Substep)
+**Status:** Sedang Dikerjakan — Step 2 Selesai (2/4 Step · 4/8 Substep)
 **Tanggal:** 2027-01-01
 **Dokumen Terkait:**
 - [docs/21-admin-internal-tim.md](./21-admin-internal-tim.md) (Fondasi Panel Admin v1)
@@ -183,8 +183,8 @@ Mengikuti 100% bahasa visual Studio Operate Mode (commit `b82e4bf`) & `design/to
 - **Verifikasi Step 1:** Uji langsung seluruh fungsi SQL di database Supabase aktif (pastikan tidak ada error SQL, 0 PII keluar, akun `admin` ter-eksklusi dengan benar) → commit & push.
 
 ### Step 2 — Backend API Presence & Growth Analytics (`apps/api`)
-- [ ] **Substep 2A:** Buat `apps/api/app/routers/presence.py` (`POST /v1/presence/heartbeat` & `POST /v1/presence/leave`) dengan normalisasi *whitelist* `route_group`, daily rotating `actor_fingerprint`, dan eksklusi otomatis akun `admin` + rute `/admin/*`. Daftarkan router di `apps/api/app/main.py` / `routers/__init__.py`.
-- [ ] **Substep 2B:** Tambahkan `live_presence()` dan `growth_metrics(months)` (termasuk kalkulasi *Supply vs Demand Gap* lintas `_DOMAIN_KEYWORDS` dan pengayaan `overview()`) di `apps/api/app/admin_service.py`, skema di `apps/api/app/schemas/admin.py`, serta endpoint `GET /v1/admin/presence` & `GET /v1/admin/growth` di `apps/api/app/routers/admin.py`.
+- [x] **Substep 2A:** Buat `apps/api/app/routers/presence.py` (`POST /v1/presence/heartbeat` & `POST /v1/presence/leave`) dengan normalisasi *whitelist* `route_group`, daily rotating `actor_fingerprint`, dan eksklusi otomatis akun `admin` + rute `/admin/*`. Daftarkan router di `apps/api/app/main.py` / `routers/__init__.py`.
+- [x] **Substep 2B:** Tambahkan `live_presence()` dan `growth_metrics(months)` (termasuk kalkulasi *Supply vs Demand Gap* lintas `_DOMAIN_KEYWORDS` dan pengayaan `overview()`) di `apps/api/app/admin_service.py`, skema di `apps/api/app/schemas/admin.py`, serta endpoint `GET /v1/admin/presence` & `GET /v1/admin/growth` di `apps/api/app/routers/admin.py`.
 - **Verifikasi Step 2:** Tulis unit test lengkap di `apps/api/tests/test_admin_api.py` (guard non-admin 403, normalisasi `route_group`, eksklusi admin dari heartbeat, deduplikasi multi-tab, validasi `months`, 0 PII leak pada payload `growth` & `presence`), jalankan `uv run ruff check .`, `uv run mypy app`, `uv run pytest tests/test_admin_api.py -v` → commit & push.
 
 ### Step 3 — Frontend Presence Beacon, API Client & Grafik Progres Bulanan (`apps/web`)
@@ -203,7 +203,7 @@ Mengikuti 100% bahasa visual Studio Operate Mode (commit `b82e4bf`) & `design/to
 
 | Step | Substep | Status | Ringkasan & Bukti Verifikasi | Commit |
 | :--- | :--- | :--- | :--- | :--- |
-| Step 1 | 1A, 1B | `[x]` | Migrasi `20270101180000_admin_growth_and_presence.sql` diterapkan langsung ke Supabase live (`active_presence` RLS=true, 0 policy publik); uji live dedup multi-tab (`3 tab -> 1 login + 1 tamu = 2 online`) + pembersihan `0`; verifikasi `admin_growth_metrics(6)` (6 akun mahasiswa non-admin, MAU=5, WAU=5, DAU=1, returning=3, onboarding=33,3%, 6 bulan WIB lengkap, pipeline 8 lamaran, 34 loker aktif lintas domain, 0 PII) & `admin_overview_metrics()` backward-compatible; ADR 0019 diamandemen | Pending push |
-| Step 2 | 2A, 2B | `[ ]` | Menunggu Step 1 | — |
+| Step 1 | 1A, 1B | `[x]` | Migrasi `20270101180000_admin_growth_and_presence.sql` diterapkan langsung ke Supabase live (`active_presence` RLS=true, 0 policy publik); uji live dedup multi-tab (`3 tab -> 1 login + 1 tamu = 2 online`) + pembersihan `0`; verifikasi `admin_growth_metrics(6)` (6 akun mahasiswa non-admin, MAU=5, WAU=5, DAU=1, returning=3, onboarding=33,3%, 6 bulan WIB lengkap, pipeline 8 lamaran, 34 loker aktif lintas domain, 0 PII) & `admin_overview_metrics()` backward-compatible; ADR 0019 diamandemen | `9b8d9ab` |
+| Step 2 | 2A, 2B | `[x]` | Router `presence.py` (`POST /v1/presence/heartbeat` & `/leave` mendukung `sendBeacon` `text/plain`, whitelist `route_group`, daily rotating fingerprint, eksklusi `admin` & `/admin/*`), `AdminService.live_presence()`, `AdminService.growth_metrics(months)` + `_pretty_term` + `_build_supply_demand_gap`, pengayaan `overview()`, endpoint `GET /v1/admin/presence` & `/v1/admin/growth`; `ruff=0`, `mypy` (48 file)=0, `test_admin_api` 16/16, `pytest` 219 passed, 0 PII | Pending push |
 | Step 3 | 3A, 3B | `[ ]` | Menunggu Step 2 | — |
 | Step 4 | 4A, 4B | `[ ]` | Menunggu Step 3 | — |

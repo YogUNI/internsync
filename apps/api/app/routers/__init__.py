@@ -13,6 +13,7 @@ from app.routers.opportunities import router as opportunities_router
 from app.routers.plan import router as plan_router
 from app.routers.postings import router as postings_router
 from app.routers.practice import router as practice_router
+from app.routers.presence import router as presence_router
 from app.routers.reminders import router as reminders_router
 
 api_router = APIRouter(prefix="/v1")
@@ -24,6 +25,7 @@ api_router.include_router(reminders_router)
 api_router.include_router(me_router)
 api_router.include_router(opportunities_router)
 api_router.include_router(practice_router)
+api_router.include_router(presence_router)
 api_router.include_router(assistant_router)
 api_router.include_router(admin_router)
 api_router.include_router(announcements_router)

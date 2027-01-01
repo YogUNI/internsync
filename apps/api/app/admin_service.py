@@ -250,6 +250,305 @@ def _infer_domain(title: str, majors: list[str], skills: list[str]) -> Opportuni
     return "lainnya"
 
 
+_ACRONYM_TOKENS: dict[str, str] = {
+    "sql": "SQL",
+    "nosql": "NoSQL",
+    "ui": "UI",
+    "ux": "UX",
+    "ui/ux": "UI/UX",
+    "ai": "AI",
+    "ml": "ML",
+    "bi": "BI",
+    "hr": "HR",
+    "sdm": "SDM",
+    "pr": "PR",
+    "it": "IT",
+    "ti": "TI",
+    "si": "SI",
+    "dkv": "DKV",
+    "php": "PHP",
+    "css": "CSS",
+    "html": "HTML",
+    "api": "API",
+    "qa": "QA",
+    "seo": "SEO",
+    "sem": "SEM",
+    "aws": "AWS",
+    "gcp": "GCP",
+    "erp": "ERP",
+    "sap": "SAP",
+    "k3": "K3",
+    "rpl": "RPL",
+    "bumn": "BUMN",
+    "nextjs": "Next.js",
+    "next.js": "Next.js",
+    "nodejs": "Node.js",
+    "node.js": "Node.js",
+    "typescript": "TypeScript",
+    "javascript": "JavaScript",
+    "postgresql": "PostgreSQL",
+    "mysql": "MySQL",
+    "mongodb": "MongoDB",
+    "devops": "DevOps",
+}
+
+_INTEREST_DOMAIN_RULES: tuple[tuple[OpportunityDomain, tuple[str, ...]], ...] = (
+    (
+        "data",
+        (
+            "analisis data",
+            "sains data",
+            "data science",
+            "data analyst",
+            "data engineer",
+            "machine learning",
+            "kecerdasan buatan",
+            "business intelligence",
+            "statistika",
+            "analitik",
+        ),
+    ),
+    (
+        "desain",
+        (
+            "desain",
+            "ui/ux",
+            "ui ux",
+            "product design",
+            "grafis",
+            "figma",
+            "dkv",
+            "ilustrasi",
+            "multimedia",
+        ),
+    ),
+    (
+        "teknologi",
+        (
+            "perangkat lunak",
+            "pengembangan web",
+            "web",
+            "software",
+            "backend",
+            "frontend",
+            "full stack",
+            "fullstack",
+            "mobile",
+            "teknologi",
+            "informatika",
+            "cloud",
+            "cyber",
+            "devops",
+            "qa",
+        ),
+    ),
+    (
+        "pemasaran",
+        (
+            "pemasaran",
+            "marketing",
+            "public relations",
+            "humas",
+            "komunikasi",
+            "media sosial",
+            "konten",
+            "copywriting",
+            "seo",
+            "brand",
+        ),
+    ),
+    (
+        "keuangan",
+        (
+            "keuangan",
+            "finance",
+            "akuntansi",
+            "audit",
+            "pajak",
+            "perbankan",
+            "investasi",
+        ),
+    ),
+    (
+        "sdm",
+        (
+            "sdm",
+            "sumber daya manusia",
+            "human resource",
+            "people",
+            "rekrutmen",
+            "psikologi",
+        ),
+    ),
+    ("hukum", ("hukum", "legal", "kepatuhan", "paralegal")),
+    (
+        "teknik",
+        (
+            "teknik sipil",
+            "teknik mesin",
+            "teknik elektro",
+            "teknik industri",
+            "manufaktur",
+            "rantai pasok",
+            "supply chain",
+            "k3",
+        ),
+    ),
+    (
+        "bisnis",
+        (
+            "bisnis",
+            "produk",
+            "product",
+            "manajemen",
+            "operasional",
+            "strategi",
+            "konsultasi",
+            "administrasi",
+        ),
+    ),
+)
+
+_ALL_DOMAINS: tuple[OpportunityDomain, ...] = (
+    "teknologi",
+    "data",
+    "desain",
+    "pemasaran",
+    "keuangan",
+    "sdm",
+    "bisnis",
+    "hukum",
+    "teknik",
+    "lainnya",
+)
+
+ROUTE_GROUP_LABELS: dict[str, str] = {
+    "/": "Landing",
+    "/masuk": "Masuk / Daftar",
+    "/mulai": "Onboarding",
+    "/beranda": "Beranda",
+    "/bedah": "Bedah Lowongan",
+    "/hasil": "Hasil Bedah",
+    "/lowongan": "Eksplor Magang",
+    "/kelayakan": "Cek Kelayakan",
+    "/peta": "Peta Persiapan",
+    "/papan": "Papan Lamaran",
+    "/portofolio": "Auto-Portfolio",
+    "/p/[slug]": "Portofolio Publik",
+    "/latihan": "Ruang Latihan",
+    "/akun": "Profil & Akun",
+    "/privasi": "Privasi",
+    "lainnya": "Halaman Lainnya",
+}
+
+
+def _pretty_term(raw: str) -> str:
+    """Title-case Indonesian terms cleanly while preserving known acronyms."""
+    cleaned = " ".join(str(raw or "").strip().split())
+    if not cleaned:
+        return ""
+    tokens: list[str] = []
+    for part in cleaned.split(" "):
+        low = part.lower()
+        if low in _ACRONYM_TOKENS:
+            tokens.append(_ACRONYM_TOKENS[low])
+        elif "/" in part:
+            sub = [
+                _ACRONYM_TOKENS.get(seg.lower(), seg.capitalize())
+                for seg in part.split("/")
+            ]
+            tokens.append("/".join(sub))
+        elif low in {"dan", "di", "ke", "dari", "untuk", "yang", "&"} and tokens:
+            tokens.append(low)
+        else:
+            tokens.append(part[:1].upper() + part[1:].lower())
+    return " ".join(tokens)
+
+
+def _interest_to_domain(interest: str) -> OpportunityDomain:
+    low = interest.strip().lower()
+    for domain, keywords in _INTEREST_DOMAIN_RULES:
+        if any(kw in low for kw in keywords):
+            return domain
+    return _infer_domain(low, [], [])
+
+
+def _format_live_presence(raw: Any) -> dict[str, Any]:
+    data = raw if isinstance(raw, dict) else {}
+    pages_raw = data.get("active_pages")
+    pages: list[dict[str, Any]] = []
+    if isinstance(pages_raw, list):
+        for item in pages_raw:
+            if not isinstance(item, dict):
+                continue
+            rg = str(item.get("route_group") or "lainnya")
+            pages.append(
+                {
+                    "route_group": rg,
+                    "label": ROUTE_GROUP_LABELS.get(rg, "Halaman Lainnya"),
+                    "count": int(item.get("count") or 0),
+                }
+            )
+    online_logged_in = int(data.get("online_logged_in") or 0)
+    online_guests = int(data.get("online_guests") or 0)
+    online_total = int(data.get("online_total") or (online_logged_in + online_guests))
+    return {
+        "online_total": online_total,
+        "online_logged_in": online_logged_in,
+        "online_guests": online_guests,
+        "active_tabs": int(data.get("active_tabs") or 0),
+        "window_seconds": int(data.get("window_seconds") or 90),
+        "active_pages": pages,
+        "measured_at": str(data.get("measured_at") or datetime.now(UTC).isoformat()),
+    }
+
+
+def _build_supply_demand_gap(
+    interest_counts: list[dict[str, Any]],
+    active_by_domain: dict[str, int],
+) -> list[dict[str, Any]]:
+    demand_by_domain: dict[OpportunityDomain, int] = {d: 0 for d in _ALL_DOMAINS}
+    for row in interest_counts:
+        label = str(row.get("interest") or "").strip()
+        cnt = int(row.get("count") or 0)
+        if not label or cnt <= 0:
+            continue
+        dom = _interest_to_domain(label)
+        demand_by_domain[dom] = demand_by_domain.get(dom, 0) + cnt
+
+    items: list[dict[str, Any]] = []
+    for dom in _ALL_DOMAINS:
+        demand = demand_by_domain.get(dom, 0)
+        supply = int(active_by_domain.get(dom) or 0)
+        if demand == 0 and supply == 0:
+            continue
+        if demand > 0 and (supply == 0 or (demand / supply) >= 1.5):
+            status = "kurang_lowongan"
+        elif demand == 0 and supply > 0:
+            status = "surplus"
+        else:
+            status = "seimbang"
+        items.append(
+            {
+                "domain": dom,
+                "student_demand": demand,
+                "active_opportunities": supply,
+                "status": status,
+            }
+        )
+
+    order = {"kurang_lowongan": 0, "seimbang": 1, "surplus": 2}
+    items.sort(
+        key=lambda x: (
+            order.get(str(x["status"]), 3),
+            -int(x["student_demand"]),
+            int(x["active_opportunities"]),
+            str(x["domain"]),
+        )
+    )
+    return items
+
+
 def _field_value(result: dict[str, Any], key: str) -> Any:
     entry = result.get(key)
     if not isinstance(entry, dict):
@@ -630,6 +929,12 @@ class AdminService:
         return {
             "generated_at": datetime.now(UTC).isoformat(),
             "kpis": {
+                "total_users": int(metrics.get("total_users") or 0),
+                "new_users_this_month": int(metrics.get("new_users_this_month") or 0),
+                "mau_30d": int(metrics.get("mau_30d") or 0),
+                "onboarding_rate_pct": round(
+                    float(metrics.get("onboarding_rate_pct") or 0.0), 1
+                ),
                 "extractions_total": ext_total,
                 "extractions_7d": ext_7d,
                 "postings_total": postings_total,
@@ -643,12 +948,176 @@ class AdminService:
                 "feedback_total": fb_total,
                 "feedback_helpful_pct": fb_helpful_pct,
             },
+            "live_presence": _format_live_presence(metrics.get("live_presence")),
             "runtime_health": self._runtime_health(
                 supabase_ok=True, supabase_latency_ms=latency_ms
             ),
             "funnel": funnel,
             "eligibility_distribution": eligibility_distribution,
             "portfolio_adoption": portfolio_adoption,
+        }
+
+    # ---------------------------------------------- Live Presence & Growth
+
+    async def live_presence(self) -> dict[str, Any]:
+        """Return lightweight real-time active visitors & logged-in students (0 PII)."""
+        db = self._require_admin_db()
+        try:
+            raw = await db.rpc("admin_live_presence_summary", {})
+        except SupabaseError as exc:
+            raise ProblemError(
+                503,
+                "internal_error",
+                "Service unavailable",
+                "Gagal memuat status pengunjung online dari basis data.",
+            ) from exc
+        return _format_live_presence(raw)
+
+    async def growth_metrics(self, *, months: int = 6) -> dict[str, Any]:
+        """Return Zero-PII user growth, monthly report series, pipeline & demographics."""
+        db = self._require_admin_db()
+        clamped_months = max(3, min(int(months), 12))
+        try:
+            raw = await db.rpc("admin_growth_metrics", {"p_months": clamped_months})
+        except SupabaseError as exc:
+            raise ProblemError(
+                503,
+                "internal_error",
+                "Service unavailable",
+                "Gagal memuat laporan pertumbuhan dari basis data.",
+            ) from exc
+
+        data = raw if isinstance(raw, dict) else {}
+        kpis_obj = data.get("kpis")
+        kpis_raw: dict[str, Any] = kpis_obj if isinstance(kpis_obj, dict) else {}
+        mom_raw = kpis_raw.get("mom_growth_pct")
+        kpis = {
+            "total_users": int(kpis_raw.get("total_users") or 0),
+            "new_users_this_month": int(kpis_raw.get("new_users_this_month") or 0),
+            "new_users_prev_month": int(kpis_raw.get("new_users_prev_month") or 0),
+            "mom_growth_pct": (
+                round(float(mom_raw), 1) if mom_raw is not None else None
+            ),
+            "new_users_7d": int(kpis_raw.get("new_users_7d") or 0),
+            "new_users_30d": int(kpis_raw.get("new_users_30d") or 0),
+            "dau": int(kpis_raw.get("dau") or 0),
+            "wau": int(kpis_raw.get("wau") or 0),
+            "mau": int(kpis_raw.get("mau") or 0),
+            "returning_users_30d": int(kpis_raw.get("returning_users_30d") or 0),
+            "onboarding_completed": int(kpis_raw.get("onboarding_completed") or 0),
+            "onboarding_rate_pct": round(
+                float(kpis_raw.get("onboarding_rate_pct") or 0.0), 1
+            ),
+        }
+
+        monthly_series: list[dict[str, Any]] = []
+        raw_series = data.get("monthly_series")
+        if isinstance(raw_series, list):
+            for entry in raw_series:
+                if not isinstance(entry, dict):
+                    continue
+                monthly_series.append(
+                    {
+                        "month": str(entry.get("month") or ""),
+                        "new_users": int(entry.get("new_users") or 0),
+                        "cumulative_users": int(entry.get("cumulative_users") or 0),
+                        "active_users": int(entry.get("active_users") or 0),
+                        "extractions": int(entry.get("extractions") or 0),
+                        "eligibility_runs": int(entry.get("eligibility_runs") or 0),
+                        "applications_applied": int(
+                            entry.get("applications_applied") or 0
+                        ),
+                        "practice_sessions": int(entry.get("practice_sessions") or 0),
+                        "portfolios_published": int(
+                            entry.get("portfolios_published") or 0
+                        ),
+                        "llm_cost_usd": round(
+                            float(entry.get("llm_cost_usd") or 0.0), 6
+                        ),
+                    }
+                )
+
+        pipe_obj = data.get("application_pipeline")
+        pipe_raw: dict[str, Any] = pipe_obj if isinstance(pipe_obj, dict) else {}
+        application_pipeline = {
+            "total": int(pipe_raw.get("total") or 0),
+            "saved": int(pipe_raw.get("saved") or 0),
+            "preparing": int(pipe_raw.get("preparing") or 0),
+            "ready": int(pipe_raw.get("ready") or 0),
+            "applied": int(pipe_raw.get("applied") or 0),
+            "interview": int(pipe_raw.get("interview") or 0),
+            "result": int(pipe_raw.get("result") or 0),
+            "withdrawn": int(pipe_raw.get("withdrawn") or 0),
+        }
+
+        demo_obj = data.get("demographics")
+        demo_raw: dict[str, Any] = demo_obj if isinstance(demo_obj, dict) else {}
+        top_programs: list[dict[str, Any]] = []
+        for item in demo_raw.get("top_programs") or []:
+            if not isinstance(item, dict):
+                continue
+            label = _pretty_term(str(item.get("program") or ""))
+            if label:
+                top_programs.append(
+                    {
+                        "program": label,
+                        "count": int(item.get("count") or 0),
+                        "pct": round(float(item.get("pct") or 0.0), 1),
+                    }
+                )
+
+        semester_buckets: list[dict[str, Any]] = []
+        for item in demo_raw.get("semester_buckets") or []:
+            if not isinstance(item, dict):
+                continue
+            semester_buckets.append(
+                {
+                    "bucket": str(item.get("bucket") or ""),
+                    "count": int(item.get("count") or 0),
+                }
+            )
+
+        top_skills: list[dict[str, Any]] = []
+        for item in demo_raw.get("top_skills") or []:
+            if not isinstance(item, dict):
+                continue
+            label = _pretty_term(str(item.get("skill") or ""))
+            if label:
+                top_skills.append(
+                    {"skill": label, "count": int(item.get("count") or 0)}
+                )
+
+        raw_interests = demo_raw.get("interest_counts")
+        interest_list = (
+            [r for r in raw_interests if isinstance(r, dict)]
+            if isinstance(raw_interests, list)
+            else []
+        )
+        raw_opp_map = demo_raw.get("active_opportunities_by_domain")
+        opp_by_domain: dict[str, int] = (
+            {str(k): int(v or 0) for k, v in raw_opp_map.items()}
+            if isinstance(raw_opp_map, dict)
+            else {}
+        )
+
+        return {
+            "generated_at": datetime.now(UTC).isoformat(),
+            "months": int(data.get("months") or clamped_months),
+            "kpis": kpis,
+            "monthly_series": monthly_series,
+            "application_pipeline": application_pipeline,
+            "demographics": {
+                "profiles_with_program": int(
+                    demo_raw.get("profiles_with_program") or 0
+                ),
+                "top_programs": top_programs,
+                "semester_buckets": semester_buckets,
+                "top_skills": top_skills,
+            },
+            "supply_demand_gap": _build_supply_demand_gap(
+                interest_list, opp_by_domain
+            ),
+            "live_presence": _format_live_presence(data.get("live_presence")),
         }
 
     # ------------------------------------------------------- Opportunities CRUD

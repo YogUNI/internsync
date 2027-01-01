@@ -44,6 +44,24 @@ async def admin_overview(request: Request, _admin: AdminUser) -> dict[str, Any]:
     return await _service(request).overview()
 
 
+@router.get("/presence")
+@limiter.limit("240/minute")
+async def admin_live_presence(request: Request, _admin: AdminUser) -> dict[str, Any]:
+    """Lightweight real-time online visitors & logged-in students (0 PII)."""
+    return await _service(request).live_presence()
+
+
+@router.get("/growth")
+@limiter.limit("120/minute")
+async def admin_growth_metrics(
+    request: Request,
+    _admin: AdminUser,
+    months: int = Query(default=6, ge=3, le=12),
+) -> dict[str, Any]:
+    """Aggregated Zero-PII user growth, monthly report series, pipeline & demographics."""
+    return await _service(request).growth_metrics(months=months)
+
+
 @router.get("/opportunities")
 @limiter.limit("120/minute")
 async def admin_list_opportunities(

@@ -16,6 +16,7 @@ from internsync_ai.models import Field, JobRequirements
 from app.admin_service import (
     AdminService,
     _infer_domain,
+    _pretty_term,
     _safe_model_folder_name,
     _sanitize_location,
 )
@@ -25,6 +26,8 @@ from app.extraction_service import ExtractionOutcome
 from app.ratelimit import limiter
 from app.routers import admin as admin_router
 from app.routers import announcements as announcements_router
+from app.routers import presence as presence_router
+from app.routers.presence import normalize_route_group
 
 JWT_SECRET = "test-jwt-secret-for-admin-verification-32-bytes"
 ADMIN_USER_ID = str(uuid.UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"))
@@ -264,12 +267,147 @@ class FakeAdminDb:
                 "created_at": "2026-12-31T01:00:00Z",
             }
         ]
+        self.active_presence: dict[str, dict[str, Any]] = {}
         self.rpc_calls: list[tuple[str, dict[str, Any]]] = []
+
+    def _presence_summary(self) -> dict[str, Any]:
+        rows = list(self.active_presence.values())
+        logged_fps = {
+            r["actor_fingerprint"]
+            for r in rows
+            if r["is_authenticated"] and r["actor_fingerprint"]
+        }
+        guests = sum(1 for r in rows if not r["is_authenticated"])
+        by_page: dict[str, set[str]] = {}
+        for r in rows:
+            rg = r["route_group"]
+            actor = r["actor_fingerprint"] or r["session_key"]
+            by_page.setdefault(rg, set()).add(actor)
+        active_pages = [
+            {"route_group": rg, "count": len(actors)}
+            for rg, actors in sorted(
+                by_page.items(), key=lambda kv: (-len(kv[1]), kv[0])
+            )
+        ]
+        return {
+            "online_total": len(logged_fps) + guests,
+            "online_logged_in": len(logged_fps),
+            "online_guests": guests,
+            "active_tabs": len(rows),
+            "window_seconds": 90,
+            "active_pages": active_pages,
+            "measured_at": "2027-01-01T17:00:00+00:00",
+        }
 
     async def rpc(self, fn: str, params: dict[str, Any]) -> Any:
         self.rpc_calls.append((fn, params))
+        if fn == "upsert_active_presence":
+            self.active_presence[params["p_session_key"]] = {
+                "session_key": params["p_session_key"],
+                "actor_fingerprint": params.get("p_actor_fingerprint"),
+                "is_authenticated": bool(params.get("p_is_authenticated")),
+                "route_group": str(params.get("p_route_group") or "/"),
+            }
+            return None
+        if fn == "delete_active_presence":
+            self.active_presence.pop(params["p_session_key"], None)
+            return None
+        if fn == "admin_live_presence_summary":
+            return self._presence_summary()
+        if fn == "admin_growth_metrics":
+            months = int(params.get("p_months") or 6)
+            return {
+                "months": months,
+                "kpis": {
+                    "total_users": 24,
+                    "new_users_this_month": 8,
+                    "new_users_prev_month": 5,
+                    "mom_growth_pct": 60.0,
+                    "new_users_7d": 4,
+                    "new_users_30d": 11,
+                    "dau": 6,
+                    "wau": 14,
+                    "mau": 19,
+                    "returning_users_30d": 12,
+                    "onboarding_completed": 18,
+                    "onboarding_rate_pct": 75.0,
+                },
+                "monthly_series": [
+                    {
+                        "month": "2026-12",
+                        "new_users": 5,
+                        "cumulative_users": 16,
+                        "active_users": 12,
+                        "extractions": 28,
+                        "eligibility_runs": 22,
+                        "applications_applied": 9,
+                        "practice_sessions": 7,
+                        "portfolios_published": 4,
+                        "llm_cost_usd": 0.145,
+                    },
+                    {
+                        "month": "2027-01",
+                        "new_users": 8,
+                        "cumulative_users": 24,
+                        "active_users": 19,
+                        "extractions": 42,
+                        "eligibility_runs": 34,
+                        "applications_applied": 14,
+                        "practice_sessions": 11,
+                        "portfolios_published": 6,
+                        "llm_cost_usd": 0.212,
+                    },
+                ],
+                "application_pipeline": {
+                    "total": 20,
+                    "saved": 3,
+                    "preparing": 5,
+                    "ready": 3,
+                    "applied": 4,
+                    "interview": 3,
+                    "result": 1,
+                    "withdrawn": 1,
+                },
+                "demographics": {
+                    "profiles_with_program": 18,
+                    "top_programs": [
+                        {"program": "teknik informatika", "count": 10, "pct": 55.6},
+                        {"program": "sistem informasi", "count": 8, "pct": 44.4},
+                    ],
+                    "semester_buckets": [
+                        {"bucket": "Semester 1-2", "count": 2},
+                        {"bucket": "Semester 3-4", "count": 5},
+                        {"bucket": "Semester 5-6", "count": 11},
+                        {"bucket": "Semester 7-8", "count": 4},
+                        {"bucket": "Semester 9+", "count": 0},
+                        {"bucket": "Belum diisi", "count": 2},
+                    ],
+                    "top_skills": [
+                        {"skill": "sql", "count": 12},
+                        {"skill": "ui/ux", "count": 9},
+                        {"skill": "python", "count": 14},
+                    ],
+                    "interest_counts": [
+                        {"interest": "desain ui/ux", "count": 9},
+                        {"interest": "analisis data", "count": 6},
+                        {"interest": "pengembangan web", "count": 5},
+                    ],
+                    "active_opportunities_by_domain": {
+                        "desain": 2,
+                        "data": 4,
+                        "teknologi": 6,
+                        "hukum": 2,
+                    },
+                },
+                "live_presence": self._presence_summary(),
+            }
         if fn == "admin_overview_metrics":
             return {
+                "total_users": 24,
+                "new_users_this_month": 8,
+                "mau_30d": 19,
+                "onboarding_rate_pct": 75.0,
+                "live_presence": self._presence_summary(),
                 "extractions_total": 42,
                 "extractions_7d": 18,
                 "extractions_confirmed": 29,
@@ -532,6 +670,7 @@ def _build_app(
     app = FastAPI()
     app.state.limiter = limiter
     app.state.settings = settings
+    app.state.admin = fake_db
     app.state.admin_service = AdminService(
         settings=settings,
         admin=fake_db,  # type: ignore[arg-type]
@@ -545,6 +684,7 @@ def _build_app(
     app.dependency_overrides[get_settings] = lambda: settings
     app.include_router(admin_router.router, prefix="/v1")
     app.include_router(announcements_router.router, prefix="/v1")
+    app.include_router(presence_router.router, prefix="/v1")
     return app, fake_db, fake_extract
 
 
@@ -1132,3 +1272,153 @@ def test_admin_team_roster_excludes_students_blocks_self_revoke_and_kb_coverage(
         after = client.get("/v1/admin/team", headers=_admin_headers()).json()["items"]
         assert len(after) == 1
         assert after[0]["email"] == "admin@internsync.id"
+
+
+def test_presence_route_normalization_heartbeat_dedup_and_admin_exclusion() -> None:
+    assert normalize_route_group("/") == "/"
+    assert normalize_route_group("/beranda?tab=rekomendasi") == "/beranda"
+    assert (
+        normalize_route_group("/kelayakan/5b70ad77-2854-4cd9-bab2-eaf54562e7b1")
+        == "/kelayakan"
+    )
+    assert normalize_route_group("/p/yoga-si-webdev") == "/p/[slug]"
+    assert normalize_route_group("/peta/12345") == "/peta"
+    assert normalize_route_group("/admin") is None
+    assert normalize_route_group("/admin/pertumbuhan") is None
+    assert normalize_route_group("/halaman-aneh") == "lainnya"
+
+    app, db, _ = _build_app()
+    student_token = _make_token(sub=STUDENT_USER_ID)
+    student_headers = {"Authorization": f"Bearer {student_token}"}
+
+    with TestClient(app) as client:
+        # 1. Guest ping on landing
+        g1 = client.post(
+            "/v1/presence/heartbeat",
+            json={"session_id": "guest-tab-session-001", "route": "/"},
+        )
+        assert g1.status_code == 200
+        assert g1.json()["ignored"] is False
+
+        # 2. Same student opens 2 tabs on /beranda -> must deduplicate to 1 logged-in user
+        s1 = client.post(
+            "/v1/presence/heartbeat",
+            headers=student_headers,
+            json={"session_id": "student-tab-session-001", "route": "/beranda"},
+        )
+        s2 = client.post(
+            "/v1/presence/heartbeat",
+            headers=student_headers,
+            json={"session_id": "student-tab-session-002", "route": "/beranda"},
+        )
+        assert s1.status_code == 200 and s2.status_code == 200
+
+        # 3. Admin user ping MUST be ignored (never inflates student metrics)
+        a1 = client.post(
+            "/v1/presence/heartbeat",
+            headers=_admin_headers(),
+            json={"session_id": "admin-tab-session-001", "route": "/beranda"},
+        )
+        assert a1.status_code == 200
+        assert a1.json()["ignored"] is True
+
+        # 4. /admin/* route ping MUST be ignored
+        a2 = client.post(
+            "/v1/presence/heartbeat",
+            headers=student_headers,
+            json={"session_id": "student-tab-admin-probe", "route": "/admin/operasi"},
+        )
+        assert a2.status_code == 200
+        assert a2.json()["ignored"] is True
+
+        # 5. Expired/malformed Bearer on heartbeat gracefully degrades to guest (never 401)
+        bad_tok = client.post(
+            "/v1/presence/heartbeat",
+            headers={"Authorization": "Bearer not-a-valid-jwt"},
+            json={"session_id": "expired-token-tab-001", "route": "/lowongan"},
+        )
+        assert bad_tok.status_code == 200
+        assert bad_tok.json()["ignored"] is False
+
+        # Check live presence via admin endpoint
+        pres = client.get("/v1/admin/presence", headers=_admin_headers())
+        assert pres.status_code == 200
+        body = pres.json()
+        assert body["online_logged_in"] == 1
+        assert body["online_guests"] == 2
+        assert body["online_total"] == 3
+        assert body["active_tabs"] == 4
+        # Ensure raw student user_id NEVER appears in active_presence storage or response
+        assert STUDENT_USER_ID not in str(db.active_presence)
+        _assert_zero_pii_and_secrets(body)
+
+        # 6. Leave via text/plain (simulating navigator.sendBeacon) drops session immediately
+        leave = client.post(
+            "/v1/presence/leave",
+            content='{"session_id":"guest-tab-session-001"}',
+            headers={"Content-Type": "text/plain"},
+        )
+        assert leave.status_code == 200
+        assert leave.json()["ok"] is True
+
+        pres_after = client.get("/v1/admin/presence", headers=_admin_headers()).json()
+        assert pres_after["online_guests"] == 1
+        assert pres_after["online_total"] == 2
+
+
+def test_admin_growth_authorization_formatting_gap_and_zero_pii_contract() -> None:
+    assert _pretty_term("teknik informatika") == "Teknik Informatika"
+    assert _pretty_term("sql") == "SQL"
+    assert _pretty_term("ui/ux design") == "UI/UX Design"
+    assert _pretty_term("bisnis dan manajemen") == "Bisnis dan Manajemen"
+
+    app, _, _ = _build_app()
+    student_headers = {"Authorization": f"Bearer {_make_token(sub=STUDENT_USER_ID)}"}
+
+    with TestClient(app) as client:
+        # Student cannot access /presence or /growth
+        assert client.get("/v1/admin/presence", headers=student_headers).status_code == 403
+        assert client.get("/v1/admin/growth", headers=student_headers).status_code == 403
+
+        # Invalid months range -> 422
+        assert (
+            client.get("/v1/admin/growth?months=2", headers=_admin_headers()).status_code
+            == 422
+        )
+        assert (
+            client.get("/v1/admin/growth?months=24", headers=_admin_headers()).status_code
+            == 422
+        )
+
+        # Valid 6-month growth report
+        resp = client.get("/v1/admin/growth?months=6", headers=_admin_headers())
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["months"] == 6
+        assert data["kpis"]["total_users"] == 24
+        assert data["kpis"]["mom_growth_pct"] == 60.0
+        assert data["kpis"]["onboarding_rate_pct"] == 75.0
+        assert len(data["monthly_series"]) == 2
+        assert data["application_pipeline"]["total"] == 20
+
+        # Demographics formatted cleanly
+        programs = [p["program"] for p in data["demographics"]["top_programs"]]
+        assert programs == ["Teknik Informatika", "Sistem Informasi"]
+        skills = [s["skill"] for s in data["demographics"]["top_skills"]]
+        assert skills == ["SQL", "UI/UX", "Python"]
+
+        # Supply-demand gap prioritizes unmet demand (desain: 9 vs 2 -> kurang_lowongan)
+        gap = data["supply_demand_gap"]
+        assert gap[0]["domain"] == "desain"
+        assert gap[0]["status"] == "kurang_lowongan"
+        assert any(g["domain"] == "hukum" and g["status"] == "surplus" for g in gap)
+
+        # Overview includes enriched user KPIs + live_presence
+        ov = client.get("/v1/admin/overview", headers=_admin_headers()).json()
+        assert ov["kpis"]["total_users"] == 24
+        assert ov["kpis"]["mau_30d"] == 19
+        assert "live_presence" in ov
+
+        # Strict Zero-PII & Zero-Secret contract check
+        _assert_zero_pii_and_secrets(data)
+        _assert_zero_pii_and_secrets(ov)
