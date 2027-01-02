@@ -33,7 +33,13 @@ _UNAVAILABLE_HTML = (
 
 def _secret(request: Request) -> str:
     settings = request.app.state.settings
-    return str(settings.email_unsubscribe_secret or settings.cron_shared_secret)
+    explicit = str(settings.email_unsubscribe_secret or "").strip()
+    if explicit:
+        return explicit
+    # Allow fallback to cron secret ONLY for local fake-email E2E.
+    if str(settings.email_provider or "").strip() == "fake":
+        return str(settings.cron_shared_secret or "").strip()
+    return ""
 
 
 @router.get(

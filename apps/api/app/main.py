@@ -97,7 +97,9 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     elif settings.email_api_key and settings.email_from:
         sender = ResendSender(api_key=settings.email_api_key, from_email=settings.email_from)
     app.state.email_sender = sender
-    unsubscribe_secret = settings.email_unsubscribe_secret or settings.cron_shared_secret
+    unsubscribe_secret = settings.email_unsubscribe_secret.strip()
+    if not unsubscribe_secret and settings.email_provider == "fake":
+        unsubscribe_secret = settings.cron_shared_secret.strip()
     app.state.reminder_service = (
         ReminderService(
             admin=admin,
@@ -133,7 +135,9 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="INTERNSYNC API",
         version="0.1.0",
-        openapi_url="/openapi.json",
+        openapi_url="/openapi.json" if settings.enable_openapi_docs else None,
+        docs_url="/docs" if settings.enable_openapi_docs else None,
+        redoc_url="/redoc" if settings.enable_openapi_docs else None,
         lifespan=_lifespan,
     )
     app.state.settings = settings

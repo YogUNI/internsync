@@ -666,6 +666,12 @@ async def _validate_probe_url(url: str, *, skip_dns_for_mock: bool = False) -> N
         raise FetchError("invalid_url", "URL harus diawali http:// atau https://")
     if parsed.username or parsed.password:
         raise FetchError("invalid_url", "Kredensial di URL tidak diizinkan")
+    try:
+        explicit_port = parsed.port
+    except ValueError as exc:
+        raise FetchError("invalid_url", "Port URL tidak valid") from exc
+    if explicit_port not in (None, 80, 443):
+        raise FetchError("invalid_url", f"Port {explicit_port} tidak diizinkan")
 
     host = parsed.hostname.strip().lower()
     if host in {"localhost", "localhost.localdomain"} or host.endswith(".local"):
@@ -677,6 +683,12 @@ async def _validate_probe_url(url: str, *, skip_dns_for_mock: bool = False) -> N
         literal = None
 
     if literal is not None:
+        if (
+            isinstance(literal, ipaddress.IPv6Address)
+            and literal.ipv4_mapped is not None
+            and not literal.ipv4_mapped.is_global
+        ):
+            raise FetchError("blocked_address", str(literal))
         if not literal.is_global:
             raise FetchError("blocked_address", str(literal))
         return
@@ -2294,30 +2306,46 @@ class AdminService:
         admins: list[dict[str, Any]] = []
         actor_str = str(actor_id) if actor_id else ""
         try:
-            page = 1
-            while page <= 15:
-                users = await db.list_auth_users(page=page, per_page=200)
-                if not users:
-                    break
-                for user in users:
-                    meta = user.get("app_metadata")
-                    if (
-                        isinstance(meta, dict)
-                        and str(meta.get("role") or "").strip().lower() == "admin"
-                    ):
-                        uid = str(user.get("id") or "")
-                        admins.append(
-                            {
-                                "id": uid,
-                                "email": str(user.get("email") or ""),
-                                "created_at": user.get("created_at"),
-                                "last_sign_in_at": user.get("last_sign_in_at"),
-                                "is_self": bool(actor_str and uid == actor_str),
-                            }
-                        )
-                if len(users) < 200:
-                    break
-                page += 1
+            rpc_rows = await db.rpc("admin_list_team_accounts", {})
+            if isinstance(rpc_rows, list):
+                for user in rpc_rows:
+                    if not isinstance(user, dict):
+                        continue
+                    uid = str(user.get("id") or "")
+                    admins.append(
+                        {
+                            "id": uid,
+                            "email": str(user.get("email") or ""),
+                            "created_at": user.get("created_at"),
+                            "last_sign_in_at": user.get("last_sign_in_at"),
+                            "is_self": bool(actor_str and uid == actor_str),
+                        }
+                    )
+            else:
+                page = 1
+                while page <= 15:
+                    users = await db.list_auth_users(page=page, per_page=200)
+                    if not users:
+                        break
+                    for user in users:
+                        meta = user.get("app_metadata")
+                        if (
+                            isinstance(meta, dict)
+                            and str(meta.get("role") or "").strip().lower() == "admin"
+                        ):
+                            uid = str(user.get("id") or "")
+                            admins.append(
+                                {
+                                    "id": uid,
+                                    "email": str(user.get("email") or ""),
+                                    "created_at": user.get("created_at"),
+                                    "last_sign_in_at": user.get("last_sign_in_at"),
+                                    "is_self": bool(actor_str and uid == actor_str),
+                                }
+                            )
+                    if len(users) < 200:
+                        break
+                    page += 1
         except SupabaseError as exc:
             raise ProblemError(
                 503,
@@ -2348,18 +2376,21 @@ class AdminService:
         target_user: dict[str, Any] | None = None
         target_str = str(payload.user_id)
         try:
-            page = 1
-            while page <= 15 and target_user is None:
-                users = await db.list_auth_users(page=page, per_page=200)
-                if not users:
-                    break
-                for user in users:
-                    if str(user.get("id") or "") == target_str:
-                        target_user = user
+            if hasattr(db, "auth_user"):
+                target_user = await db.auth_user(payload.user_id)
+            else:
+                page = 1
+                while page <= 15 and target_user is None:
+                    users = await db.list_auth_users(page=page, per_page=200)
+                    if not users:
                         break
-                if len(users) < 200:
-                    break
-                page += 1
+                    for user in users:
+                        if str(user.get("id") or "") == target_str:
+                            target_user = user
+                            break
+                    if len(users) < 200:
+                        break
+                    page += 1
         except SupabaseError as exc:
             raise ProblemError(
                 503,

@@ -1,6 +1,6 @@
 # Rencana Master: Hardening Keamanan (OWASP/RLS) & Perbaikan Bug Menyeluruh INTERNSYNC
 
-**Status:** Sedang Dikerjakan — Step 1 Selesai (1/4 Step · 2/10 Substep)
+**Status:** Sedang Dikerjakan — Step 2 Selesai (2/4 Step · 5/10 Substep)
 **Tanggal:** 2027-01-02
 **Cakupan:** Seluruh lapisan sistem (`supabase/migrations`, `packages/ai`, `apps/api`, `apps/web` — ruang mahasiswa & panel admin internal tim)
 **Dokumen Terkait:**
@@ -117,19 +117,19 @@ Dokumen ini menjadi cetak biru dan pelacak tunggal untuk menaikkan ketahanan kea
 ### Step 2 — Hardening Keamanan Backend, SSRF, DoS, & Sesi Klien (`M-01..M-06`, `L-01..L-04`)
 **Fokus:** Memperkuat pertahanan perimeter API, mencegah DoS/SSRF/replay/info-leak, dan mengamankan sesi di perangkat bersama.
 
-- [ ] **Substep 2A — Pure ASGI Chunked Body Limit (`M-01`), Magic-Byte Poster (`M-02`), & SSRF Port/IPv4-Mapped (`M-03`):**
+- [x] **Substep 2A — Pure ASGI Chunked Body Limit (`M-01`), Magic-Byte Poster (`M-02`), & SSRF Port/IPv4-Mapped (`M-03`):**
   1. **`M-01` (`apps/api/app/middleware.py`):** Ganti `BodySizeLimitMiddleware` menjadi pure ASGI middleware yang menghitung byte kumulatif setiap chunk `http.request` (menangkap baik `Content-Length` maupun `Transfer-Encoding: chunked`) dan langsung mengembalikan `413 payload_too_large` saat `total > MAX_REQUEST_BODY_BYTES`.
   2. **`M-02` (`apps/api/app/extraction_service.py`):** Validasi *magic bytes* setelah `base64.b64decode` (`PNG`: `\x89PNG\r\n\x1a\n`, `JPEG`: `\xff\xd8\xff`, `WebP`: `RIFF....WEBP`); tolak mismatch dengan `422 validation_error`.
   3. **`M-03` (`packages/ai/src/internsync_ai/preprocess/fetch_url.py` & `apps/api/app/admin_service.py`):** Tolak port non-standar (`parsed.port not in (None, 80, 443)`) dan periksa `ip.ipv4_mapped` (pastikan alamat IPv4-mapped IPv6 seperti `::ffff:127.0.0.1` diblokir ketat!).
 
-- [ ] **Substep 2B — Guest Ticket Single-Use `jti` (`M-04`), Swagger Prod Gate (`M-06`), JWT `iss`/`exp`/`sub` (`L-02`), Cron Secret/Rate Limit (`L-01`), & Roster Admin (`L-04`):**
+- [x] **Substep 2B — Guest Ticket Single-Use `jti` (`M-04`), Swagger Prod Gate (`M-06`), JWT `iss`/`exp`/`sub` (`L-02`), Cron Secret/Rate Limit (`L-01`), & Roster Admin (`L-04`):**
   1. **`M-04` (`apps/api/app/guest_ticket.py` & `apps/api/app/confirm_service.py`):** Tandai `jti` tiket tamu sebagai terpakai (*spent*) dengan TTL 65 menit saat konfirmasi pertama sukses; percobaan replay `jti` yang sama ditolak `409 ticket_already_used` (dengan pengamanan idempotensi).
   2. **`M-06` (`apps/api/app/config.py`, `apps/api/app/main.py`, `apps/api/.env.example`):** Tambah setting `enable_openapi_docs: bool = False`; matikan `/openapi.json`, `/docs`, `/redoc` bila `False` (nonaktif bawaan di production).
   3. **`L-01` (`apps/api/app/main.py`, `routers/reminders.py`, `routers/internal.py`):** Hapus fallback diam-diam `email_unsubscribe_secret -> cron_shared_secret` (log warning bila belum diset terpisah) dan tambahkan `@limiter.limit("10/minute")` pada `/internal/cron/reminders` & `/internal/cron/retention`.
   4. **`L-02` (`apps/api/app/deps.py`):** Wajibkan `options={"require": ["exp", "sub"]}` pada `jwt.decode`, serta verifikasi `issuer` (`f"{settings.supabase_url.rstrip('/')}/auth/v1"`) bila `supabase_jwks_url` aktif (tetap kompatibel penuh dengan unit test HS256 lokal).
   5. **`L-04` (`apps/api/app/admin_service.py`):** Gunakan RPC `admin_list_team_accounts()` di `list_team_admins()` (fallback ke `list_auth_users` di unit test) dan `db.auth_user(payload.user_id)` langsung di `revoke_team_admin()`.
 
-- [ ] **Substep 2C — Pembersihan `localStorage` Saat Sign Out (`L-03`):**
+- [x] **Substep 2C — Pembersihan `localStorage` Saat Sign Out (`L-03`):**
   - Tambahkan helper `clearClientSessionStorage()` yang menghapus `internsync_assistant_history_v1` dan `internsync:guest-extraction` saat user mengklik Keluar di `app-workspace-shell.tsx` dan `admin-shell.tsx`.
 
 - **Verifikasi Step 2:** Unit test lengkap untuk semua skenario (`chunked` > 8 MB → 413, fake PNG magic bytes → 422, SSRF port `:5432` & `::ffff:127.0.0.1` → blocked, replay `jti` → 409, OpenAPI mati default, JWT tanpa `exp` ditolak, sign-out bersihkan `localStorage`), jalankan `packages/ai`, `apps/api`, `apps/web` suite penuh → update `docs/25` → **commit & push**.
@@ -204,7 +204,7 @@ Dokumen ini menjadi cetak biru dan pelacak tunggal untuk menaikkan ketahanan kea
 
 | Step | Substep | Status | Ringkasan & Bukti Verifikasi | Commit |
 | :--- | :--- | :---: | :--- | :---: |
-| Step 1 | 1A, 1B | `[x]` | Migrasi `20270102100000_security_rls_and_rpc_hardening.sql` diterapkan live ke Supabase (`anon SELECT portfolios = False`, `get_published_portfolio_by_slug` memotong `gpa`/`email`/`user_id` di SQL, `sync_reminders` dikunci `service_role`, 5 `CHECK` constraint `portfolios` tervalidasi, `admin_list_team_accounts` RPC aktif); patch `H-01` (401 tiket tamu di `/v1/assistant/chat`), `H-02` (blokir `/\evil.com` di `safeNextPath`, `announcement-banner`, & `schemas/admin.py`), `H-03` (`public-loader.ts` via RPC), `M-07` (redaksi PII + escape delimiter pada riwayat `assistant` & eksklusi chat mutasi profil dari `collectConsultationHistory`); `packages/ai` 459/459, `apps/api` 29/29, `apps/web` `check:tokens=OK`, `eslint=0`, `tsc=0`, `vitest` 52/52 lulus | Pending push |
-| Step 2 | 2A, 2B, 2C | `[ ]` | Menunggu Step 1 | — |
+| Step 1 | 1A, 1B | `[x]` | Migrasi `20270102100000_security_rls_and_rpc_hardening.sql` diterapkan live ke Supabase (`anon SELECT portfolios = False`, `get_published_portfolio_by_slug` memotong `gpa`/`email`/`user_id` di SQL, `sync_reminders` dikunci `service_role`, 5 `CHECK` constraint `portfolios` tervalidasi, `admin_list_team_accounts` RPC aktif); patch `H-01` (401 tiket tamu di `/v1/assistant/chat`), `H-02` (blokir `/\evil.com` di `safeNextPath`, `announcement-banner`, & `schemas/admin.py`), `H-03` (`public-loader.ts` via RPC), `M-07` (redaksi PII + escape delimiter pada riwayat `assistant` & eksklusi chat mutasi profil dari `collectConsultationHistory`); `packages/ai` 459/459, `apps/api` 29/29, `apps/web` `check:tokens=OK`, `eslint=0`, `tsc=0`, `vitest` 52/52 lulus | `982d102` |
+| Step 2 | 2A, 2B, 2C | `[x]` | `M-01` Pure ASGI `BodySizeLimitMiddleware` (blokir chunked > 8 MB → 413), `M-02` validasi magic bytes poster (`PNG`/`JPEG`/`WebP`), `M-03` blokir port non-80/443 & `::ffff:127.0.0.1` pada `fetch_url` & admin probe, `M-04` anti-replay `jti` sekali pakai (409 `ticket_already_used`), `M-06` matikan `/openapi.json`, `/docs`, `/redoc` bawaan di produksi (`ENABLE_OPENAPI_DOCS=false`), `L-01` pisahkan `EMAIL_UNSUBSCRIBE_SECRET` dari `CRON_SHARED_SECRET` + rate limit `10/minute` di `/internal/cron/*`, `L-02` wajib `iss` & `exp`/`sub` di JWKS, `L-04` roster admin via RPC `admin_list_team_accounts` & lookup O(1) `auth_user`, `L-03` `clearClientSessionStorage()` saat Sign Out di shell mahasiswa & admin; `packages/ai` 459/459, `apps/api` **228/228**, `apps/web` `check:tokens=OK`, `eslint=0`, `tsc=0`, `vitest` 12/12 lulus | Pending push |
 | Step 3 | 3A, 3B | `[ ]` | Menunggu Step 2 | — |
 | Step 4 | 4A, 4B, 4C | `[ ]` | Menunggu Step 3 | — |

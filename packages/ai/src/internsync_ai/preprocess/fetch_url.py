@@ -32,7 +32,16 @@ class FetchError(Exception):
         super().__init__(detail or reason)
 
 
+_ALLOWED_PORTS = {None, 80, 443}
+
+
 def _check_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> None:
+    if (
+        isinstance(ip, ipaddress.IPv6Address)
+        and ip.ipv4_mapped is not None
+        and not ip.ipv4_mapped.is_global
+    ):
+        raise FetchError("blocked_address", str(ip))
     if not ip.is_global:
         raise FetchError("blocked_address", str(ip))
 
@@ -54,6 +63,12 @@ def _validate_url(url: str) -> None:
         raise FetchError("invalid_url", url)
     if parsed.username or parsed.password:
         raise FetchError("invalid_url", "kredensial di URL tidak diizinkan")
+    try:
+        explicit_port = parsed.port
+    except ValueError as exc:
+        raise FetchError("invalid_url", "port tidak valid") from exc
+    if explicit_port not in _ALLOWED_PORTS:
+        raise FetchError("invalid_url", f"port {explicit_port} tidak diizinkan")
 
     host = parsed.hostname
     try:
@@ -65,7 +80,7 @@ def _validate_url(url: str) -> None:
         _check_ip(literal)
         return
 
-    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    port = explicit_port or (443 if parsed.scheme == "https" else 80)
     for address in _resolve_host(host, port):
         _check_ip(ipaddress.ip_address(address))
 

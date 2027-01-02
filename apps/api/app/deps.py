@@ -114,20 +114,29 @@ async def _verify_with_jwks(token: str, settings: Settings) -> dict[str, Any]:
         else:
             raise ProblemError(401, "unauthorized", "Unauthorized", "Token tidak valid.")
 
+    decode_kwargs: dict[str, Any] = {
+        "algorithms": ["ES256", "RS256"],
+        "audience": "authenticated",
+        "options": {"require": ["exp", "sub"]},
+    }
+    if settings.supabase_url.strip():
+        decode_kwargs["issuer"] = f"{settings.supabase_url.rstrip('/')}/auth/v1"
+
     try:
-        return jwt.decode(
-            token,
-            signing_key.key,
-            algorithms=["ES256", "RS256"],
-            audience="authenticated",
-        )
+        return jwt.decode(token, signing_key.key, **decode_kwargs)
     except jwt.PyJWTError as exc:
         raise ProblemError(401, "unauthorized", "Unauthorized", "Token tidak valid.") from exc
 
 
 def _decode_with_secret(token: str, secret: str) -> dict[str, Any]:
     try:
-        return jwt.decode(token, secret, algorithms=["HS256"], audience="authenticated")
+        return jwt.decode(
+            token,
+            secret,
+            algorithms=["HS256"],
+            audience="authenticated",
+            options={"require": ["sub"]},
+        )
     except jwt.PyJWTError as exc:
         raise ProblemError(401, "unauthorized", "Unauthorized", "Token tidak valid.") from exc
 

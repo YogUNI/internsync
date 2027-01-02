@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Request
 
 from app.errors import ProblemError
+from app.ratelimit import limiter
 from app.routers.internal_auth import require_cron_secret
 
 router = APIRouter(prefix="/internal", tags=["ops"])
@@ -18,9 +19,11 @@ router = APIRouter(prefix="/internal", tags=["ops"])
     responses={
         200: {"description": "Ringkasan pengiriman"},
         401: {"description": "unauthorized (x-cron-secret)"},
+        429: {"description": "rate_limited"},
         503: {"description": "email belum dikonfigurasi"},
     },
 )
+@limiter.limit("10/minute")
 async def run_reminders(
     request: Request,
     _: None = Depends(require_cron_secret),
@@ -42,9 +45,11 @@ async def run_reminders(
     responses={
         200: {"description": "Ringkasan penghapusan data kedaluwarsa"},
         401: {"description": "unauthorized (x-cron-secret)"},
+        429: {"description": "rate_limited"},
         503: {"description": "database belum dikonfigurasi"},
     },
 )
+@limiter.limit("10/minute")
 async def run_retention(
     request: Request,
     _: None = Depends(require_cron_secret),

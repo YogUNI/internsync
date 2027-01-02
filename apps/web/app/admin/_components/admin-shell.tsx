@@ -30,6 +30,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
+import { clearClientSessionStorage } from "@/lib/auth/session-cleanup";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -105,6 +106,7 @@ export function AdminShell({ email, children }: AdminShellProps) {
     setSigningOut(true);
     setDrawerOpen(false);
     await createClient().auth.signOut({ scope: "local" });
+    clearClientSessionStorage();
     show("Kamu sudah keluar dari Pusat Tim.");
     triggerRouteTransition();
     router.replace("/");

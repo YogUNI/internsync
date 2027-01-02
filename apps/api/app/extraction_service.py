@@ -54,8 +54,19 @@ def normalize_source_text(request: ExtractionRequest) -> str:
     return text
 
 
+def _matches_image_magic(decoded: bytes, mime: str) -> bool:
+    """Verify binary header magic bytes match the declared raster image MIME type (M-02)."""
+    if mime == "image/png":
+        return decoded.startswith(b"\x89PNG\r\n\x1a\n")
+    if mime == "image/jpeg":
+        return decoded.startswith(b"\xff\xd8\xff")
+    if mime == "image/webp":
+        return len(decoded) >= 12 and decoded[:4] == b"RIFF" and decoded[8:12] == b"WEBP"
+    return False
+
+
 def validate_image_payload(request: ExtractionRequest) -> tuple[str, str, str]:
-    """Validate base64 poster payload (≤ 5 MB, png/jpeg/webp) and return (b64, mime, sha256)."""
+    """Validate base64 poster payload (≤ 5 MB, png/jpeg/webp + magic bytes)."""
     raw_b64 = (request.image_base64 or "").strip()
     mime = request.image_mime
     if not raw_b64 or not mime:
@@ -83,6 +94,13 @@ def validate_image_payload(request: ExtractionRequest) -> tuple[str, str, str]:
             "payload_too_large",
             "Payload too large",
             "Ukuran poster melebihi batas 5 MB.",
+        )
+    if not _matches_image_magic(decoded, mime):
+        raise ProblemError(
+            422,
+            "validation_error",
+            "Validation error",
+            "Isi berkas poster tidak cocok dengan tipe gambar (PNG/JPG/WebP).",
         )
     digest = hashlib.sha256(decoded).hexdigest()
     return raw_b64, mime, digest

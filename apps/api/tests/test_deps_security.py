@@ -80,11 +80,15 @@ async def test_jwks_is_cached_and_refreshes_on_unknown_kid(monkeypatch: pytest.M
         return original_client(*args, **kwargs)
 
     monkeypatch.setattr(deps.httpx, "AsyncClient", fake_async_client)
-    settings = Settings(supabase_jwks_url="https://example.supabase.co/auth/v1/.well-known/jwks.json")
+    settings = Settings(
+        supabase_url="https://example.supabase.co",
+        supabase_jwks_url="https://example.supabase.co/auth/v1/.well-known/jwks.json",
+    )
 
     sub = str(uuid.uuid4())
+    iss = "https://example.supabase.co/auth/v1"
     tok1 = jwt.encode(
-        {"sub": sub, "aud": "authenticated", "exp": int(time.time()) + 60},
+        {"sub": sub, "aud": "authenticated", "iss": iss, "exp": int(time.time()) + 60},
         key1,
         algorithm="RS256",
         headers={"kid": "kid-1"},
@@ -98,7 +102,7 @@ async def test_jwks_is_cached_and_refreshes_on_unknown_kid(monkeypatch: pytest.M
     # Rotate key -> unknown kid triggers a single forced refresh.
     active_keys = [jwk1, jwk2]
     tok2 = jwt.encode(
-        {"sub": sub, "aud": "authenticated", "exp": int(time.time()) + 60},
+        {"sub": sub, "aud": "authenticated", "iss": iss, "exp": int(time.time()) + 60},
         key2,
         algorithm="RS256",
         headers={"kid": "kid-2"},
@@ -106,6 +110,17 @@ async def test_jwks_is_cached_and_refreshes_on_unknown_kid(monkeypatch: pytest.M
     claims_c = await deps.decode_supabase_token(tok2, settings)
     assert claims_c["sub"] == sub
     assert fetches == 2
+
+    # L-02: Token missing `iss` or `exp` must be rejected cleanly with 401
+    bad_iss = jwt.encode(
+        {"sub": sub, "aud": "authenticated", "exp": int(time.time()) + 60},
+        key2,
+        algorithm="RS256",
+        headers={"kid": "kid-2"},
+    )
+    with pytest.raises(ProblemError) as exc_info:
+        await deps.decode_supabase_token(bad_iss, settings)
+    assert exc_info.value.status == 401
 
 
 def test_non_uuid_subject_returns_401_not_500() -> None:

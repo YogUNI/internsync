@@ -236,7 +236,7 @@ def test_image_source_requires_valid_base64_and_mime(
             "/v1/extractions",
             json={
                 "source_type": "image",
-                "image_base64": "aGVsbG8=",
+                "image_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB",
                 "image_mime": "image/png",
             },
         )

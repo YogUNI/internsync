@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     rate_limit_storage_uri: str = ""
     trusted_proxy_header: str = ""
     llm_hourly_limit: int = 30
+    enable_openapi_docs: bool = False
 
     @property
     def llm_api_keys_list(self) -> list[str]:

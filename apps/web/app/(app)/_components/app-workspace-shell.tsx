@@ -38,6 +38,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
+import { clearClientSessionStorage } from "@/lib/auth/session-cleanup";
 import { dispatchTourStart, setPendingTourStart } from "@/lib/onboarding/tour";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -229,6 +230,7 @@ export function AppWorkspaceShell({
     setMobileMenuOpen(false);
     setDrawerOpen(false);
     await createClient().auth.signOut({ scope: "local" });
+    clearClientSessionStorage();
     show("Kamu sudah keluar.");
     triggerRouteTransition();
     router.replace("/");

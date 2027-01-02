@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.email_service import FakeSender, unsubscribe_token
 from app.errors import register_exception_handlers
+from app.ratelimit import limiter
 from app.reminder_service import ReminderRunResult
 from app.routers import internal_router
 from app.routers.reminders import router as reminders_router
@@ -52,6 +53,7 @@ class RecordingAdmin:
 
 
 def _app(**overrides: Any) -> FastAPI:
+    overrides.setdefault("email_unsubscribe_secret", SECRET)
     settings = Settings(
         cron_shared_secret=SECRET,
         allowed_origins="http://localhost:3000",
@@ -59,6 +61,7 @@ def _app(**overrides: Any) -> FastAPI:
     )
     app = FastAPI()
     register_exception_handlers(app)
+    app.state.limiter = limiter
     app.state.settings = settings
     app.state.reminder_service = StubReminderService()
     app.state.admin = RecordingAdmin()

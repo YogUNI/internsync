@@ -485,7 +485,14 @@ class ConfirmService:
                 503, "internal_error", "Service unavailable", "Tiket tamu belum siap."
             )
         admin = self._require_admin()
-        payload = self._tickets.decode(request.ticket)
+        payload, jti = self._tickets.decode_with_jti(request.ticket)
+        if self._tickets.is_spent(jti):
+            raise ProblemError(
+                409,
+                "ticket_already_used",
+                "Tiket sudah digunakan",
+                "Hasil bedah dari tiket tamu ini sudah pernah disimpan.",
+            )
 
         raw_result = payload.get("result")
         if not isinstance(raw_result, dict):
@@ -521,6 +528,7 @@ class ConfirmService:
             text_hash=digest,
             pipeline_version=str(payload.get("pipeline_version") or "0.1.0"),
         )
+        self._tickets.mark_spent(jti)
         shared = await self._maybe_share_community(
             admin,
             enabled=request.share_to_community and doc_kind == "lowongan",
