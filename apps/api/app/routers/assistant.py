@@ -32,6 +32,7 @@ def _service(request: Request) -> Any:
             ),
             "content": {"text/event-stream": {}},
         },
+        401: {"description": "unauthorized"},
         422: {"description": "validation_error"},
         429: {"description": "rate_limited (maks 30/jam)"},
         503: {"description": "internal_error"},
@@ -44,7 +45,13 @@ async def chat_with_assistant(
     payload: AssistantChatRequest,
 ) -> StreamingResponse:
     """Stream grounded internship consultation without ever sending user profile DB data."""
-    del principal
+    if principal.is_guest or principal.user_id is None:
+        raise ProblemError(
+            401,
+            "unauthorized",
+            "Unauthorized",
+            "Masuk dulu untuk memakai Asisten INTERNSYNC.",
+        )
     service = _service(request)
     history = [turn.model_dump() for turn in payload.history]
     stream = service.stream_chat(

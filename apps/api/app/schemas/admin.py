@@ -194,7 +194,12 @@ def _validate_cta_href(value: str | None) -> str | None:
     cleaned = value.strip()
     if not cleaned:
         return None
-    if cleaned.startswith("/") and not cleaned.startswith("//"):
+    if (
+        cleaned.startswith("/")
+        and not cleaned.startswith("//")
+        and "\\" not in cleaned
+        and not any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned)
+    ):
         return cleaned
     parsed = urlparse(cleaned)
     if parsed.scheme in {"http", "https"} and parsed.netloc:

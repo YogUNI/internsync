@@ -32,7 +32,20 @@ function readDismissed(): string[] {
 }
 
 function isSafeInternalHref(href: string | null): href is string {
-  return Boolean(href && href.startsWith("/") && !href.startsWith("//"));
+  if (
+    !href ||
+    !href.startsWith("/") ||
+    href.startsWith("//") ||
+    href.includes("\\") ||
+    /[\u0000-\u001f\u007f]/.test(href)
+  ) {
+    return false;
+  }
+  try {
+    return new URL(href, "http://internsync.local").origin === "http://internsync.local";
+  } catch {
+    return false;
+  }
 }
 
 function isSafeExternalHref(href: string | null): href is string {

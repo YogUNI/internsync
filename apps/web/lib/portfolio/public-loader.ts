@@ -16,9 +16,6 @@ import type { Database } from "@/lib/supabase/database.types";
 import { sanitizePublicPortfolio, type PublicPortfolioView } from "./auto-fill";
 import { parsePortfolioRow, validatePortfolioSlug } from "./schema";
 
-const PUBLIC_PORTFOLIO_COLUMNS =
-  "slug, template_id, accent_theme, is_published, display_name, headline, bio, location, availability_label, avatar_data_url, education, skills, experiences, projects, public_contacts, privacy_flags, layout_config, custom_blocks";
-
 export async function loadPublishedPortfolioBySlug(
   rawSlug: string,
 ): Promise<PublicPortfolioView | null> {
@@ -41,18 +38,21 @@ export async function loadPublishedPortfolioBySlug(
       },
     });
 
-    const { data, error } = await supabase
-      .from("portfolios")
-      .select(PUBLIC_PORTFOLIO_COLUMNS)
-      .eq("slug", checked.slug)
-      .eq("is_published", true)
-      .maybeSingle();
+    const { data, error } = await supabase.rpc(
+      "get_published_portfolio_by_slug",
+      { p_slug: checked.slug },
+    );
 
-    if (error || !data || !data.is_published) {
+    if (error || !data || typeof data !== "object" || Array.isArray(data)) {
       return null;
     }
 
-    const parsed = parsePortfolioRow(data);
+    const row = data as Record<string, unknown>;
+    if (row.is_published !== true) {
+      return null;
+    }
+
+    const parsed = parsePortfolioRow(row);
     return sanitizePublicPortfolio(parsed);
   } catch {
     return null;

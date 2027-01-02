@@ -232,14 +232,36 @@ function makeUuid(): string {
 
 function collectConsultationHistory(messages: AssistantMessage[]): AssistantHistoryTurn[] {
   const turns: AssistantHistoryTurn[] = [];
-  for (const msg of messages) {
+  for (let i = 0; i < messages.length; i += 1) {
+    const msg = messages[i];
     if (msg.isBusy || !msg.text.trim()) continue;
-    // Skip internal profile/action mutation logs so zero profile details enter consultation history
-    if (msg.role === "assistant" && !msg.isConsultation && msg.steps && msg.steps.length > 0) {
+
+    if (msg.role === "assistant") {
+      // Strictly forward only consultation replies; skip local action, profile_review, & slot-fill replies
+      if (!msg.isConsultation) continue;
+      turns.push({
+        role: "assistant",
+        content: msg.text.slice(0, 800),
+      });
       continue;
     }
+
+    // For user turns: if paired with a non-consultation local action reply (e.g. "ubah IPK jadi 3.85"),
+    // exclude it so zero profile mutation text is ever sent to an external LLM (Golden Rule #3).
+    let pairedAssistant: AssistantMessage | undefined;
+    for (let j = i + 1; j < messages.length; j += 1) {
+      if (messages[j].role === "user") break;
+      if (!messages[j].isBusy && messages[j].text.trim()) {
+        pairedAssistant = messages[j];
+        break;
+      }
+    }
+    if (pairedAssistant && !pairedAssistant.isConsultation) {
+      continue;
+    }
+
     turns.push({
-      role: msg.role,
+      role: "user",
       content: msg.text.slice(0, 800),
     });
   }

@@ -897,7 +897,8 @@ def build_consult_messages(
                 safe = _escape_delimiters(redact_pii(raw_content))[:600]
                 messages.append({"role": "user", "content": f"<USER_QUERY>\n{safe}\n</USER_QUERY>"})
             else:
-                messages.append({"role": "assistant", "content": raw_content[:800]})
+                safe_assistant = _escape_delimiters(redact_pii(raw_content))[:800]
+                messages.append({"role": "assistant", "content": safe_assistant})
 
     safe_query = _escape_delimiters(redact_pii(query))[:1500]
     messages.append(

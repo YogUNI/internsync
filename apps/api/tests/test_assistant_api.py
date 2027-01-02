@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import uuid
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -79,11 +80,19 @@ class _StubStreamingLLM:
             yield chunk
 
 
-def _make_app(service: AssistantService) -> FastAPI:
+_STUDENT_ID = uuid.UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
+
+
+def _make_app(
+    service: AssistantService,
+    *,
+    principal: Principal | None = None,
+) -> FastAPI:
     app = FastAPI()
     register_exception_handlers(app)
     app.state.assistant_service = service
-    app.dependency_overrides[current_user] = lambda: Principal(kind="guest")
+    active_principal = principal or Principal(kind="user", user_id=_STUDENT_ID)
+    app.dependency_overrides[current_user] = lambda: active_principal
     app.include_router(api_router)
     return app
 
@@ -443,4 +452,22 @@ def test_polish_final_short_inputs_tes_bingung_ack_fast_path() -> None:
         assert len(done["suggested_followups"]) == 2
         assert expected_substr in reply.lower()
 
+    assert len(llm.calls) == 0
+
+
+def test_assistant_chat_rejects_guest_ticket_401() -> None:
+    """H-01: Guest extraction tickets must never access /v1/assistant/chat."""
+    llm = _StubStreamingLLM(chunks=["should-never-run"])
+    service = AssistantService(
+        settings=Settings(llm_model_dialog="test-dialog-model"),
+        client=llm,
+        usage=None,
+    )
+    app = _make_app(service, principal=Principal(kind="guest"))
+    res = TestClient(app).post(
+        "/v1/assistant/chat",
+        json={"message": "tips bikin cv ats dong", "active_route": "/beranda"},
+    )
+    assert res.status_code == 401
+    assert res.json()["code"] == "unauthorized"
     assert len(llm.calls) == 0

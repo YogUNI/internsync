@@ -1450,3 +1450,25 @@ async def test_supabase_admin_rpc_handles_204_void_response() -> None:
         assert res is None
     finally:
         await admin.aclose()
+
+
+def test_announcement_cta_href_rejects_backslash_open_redirect() -> None:
+    """H-02: Backslash path like `/\\evil.com` must be rejected in cta_href."""
+    from pydantic import ValidationError
+
+    from app.schemas.admin import AnnouncementCreateRequest
+
+    with pytest.raises(ValidationError):
+        AnnouncementCreateRequest(
+            title="Info Penting",
+            body="Klik tautan berikut untuk melihat detail.",
+            cta_label="Buka",
+            cta_href="/\\evil.com",
+        )
+    valid = AnnouncementCreateRequest(
+        title="Info Penting",
+        body="Klik tautan berikut untuk melihat detail.",
+        cta_label="Buka",
+        cta_href="/lowongan",
+    )
+    assert valid.cta_href == "/lowongan"

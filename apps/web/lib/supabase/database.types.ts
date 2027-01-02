@@ -327,7 +327,12 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            [_ in never]: never
+            get_published_portfolio_by_slug: {
+              Args: {
+                p_slug: string
+              }
+              Returns: Json | null
+            }
           }
           Enums: {
             [_ in never]: never
