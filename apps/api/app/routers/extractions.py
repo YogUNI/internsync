@@ -156,6 +156,7 @@ async def create_extraction(
                 text_hash=digest,
                 source_type=payload.source_type,
                 doc_kind=payload.doc_kind,
+                source_ref=payload.url,
             ),
             pipeline_version=outcome.pipeline_version,
             cost_usd=outcome.cost_usd,

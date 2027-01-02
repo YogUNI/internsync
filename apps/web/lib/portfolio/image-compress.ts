@@ -71,9 +71,15 @@ async function compressImageLocally(file: File, spec: CompressSpec): Promise<str
     if (!ctx) {
       throw new CoverImageError(`Browser tidak mendukung pemrosesan ${spec.noun} lokal.`);
     }
-    ctx.drawImage(img, 0, 0, width, height);
 
     for (const [mime, quality] of spec.attempts) {
+      ctx.clearRect(0, 0, width, height);
+      if (mime === "image/jpeg") {
+        // Fill solid white background so transparent PNGs never turn black in JPEG (B-07)
+        ctx.fillStyle = "white";
+        ctx.fillRect(0, 0, width, height);
+      }
+      ctx.drawImage(img, 0, 0, width, height);
       const dataUrl = canvas.toDataURL(mime, quality);
       if (
         dataUrl.startsWith(`data:${mime};base64,`) &&

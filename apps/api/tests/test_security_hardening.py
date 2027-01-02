@@ -244,3 +244,161 @@ async def test_manual_confirm_and_expired_community_skip_and_ai_gate_unknown_pri
     )
     await rem_svc.run(today=date.today())
     assert captured_params and captured_params[0].get("error") == "is.null"
+
+
+async def test_step4_guest_source_ref_cache_status_opportunities_and_plan_fixes() -> None:
+    """B-06, B-09, B-15, B-16, B-18 regression tests."""
+    from app.config import Settings
+    from app.extraction_service import REUSABLE_STATUSES
+    from app.opportunities_service import OpportunitiesService
+    from app.plan_service import PlanService
+
+    # B-06: Guest ticket preserves source_ref for URL extractions
+    tickets = GuestTickets(secret="test-secret-for-b06-32-chars-minimum")
+    token = tickets.encode(
+        {"position": {"value": "Backend Intern", "status": "ditemukan"}},
+        "0.1.0",
+        text_hash="c" * 64,
+        source_type="url",
+        source_ref="https://career.example.com/intern",
+    )
+    decoded = tickets.decode(token)
+    assert decoded["source_ref"] == "https://career.example.com/intern"
+
+    # B-15: Cache reuse only applies to needs_review, never locked confirmed rows
+    assert REUSABLE_STATUSES == ("needs_review",)
+
+    # B-18: OpportunitiesService pushes domain/work_mode/source_type filters to DB
+    captured_feed_params: list[dict[str, str]] = []
+
+    class _OppAdmin:
+        async def select(
+            self, table: str, *, params: dict[str, str], limit: int | None = None
+        ) -> list[dict[str, Any]]:
+            if table == "opportunity_feed":
+                captured_feed_params.append(dict(params))
+            return []
+
+        async def select_one(
+            self, table: str, *, params: dict[str, str]
+        ) -> dict[str, Any] | None:
+            return None
+
+    opp_svc = OpportunitiesService(
+        settings=Settings(),
+        admin=_OppAdmin(),  # type: ignore[arg-type]
+        cse_client=None,
+    )
+    await opp_svc.list_opportunities(
+        user_id=None,
+        domain="teknologi",
+        work_mode="remote",
+        source_type="curated",
+    )
+    assert captured_feed_params
+    assert captured_feed_params[0]["domain"] == "eq.teknologi"
+    assert captured_feed_params[0]["work_mode"] == "eq.remote"
+    assert captured_feed_params[0]["source_type"] == "eq.curated"
+
+    captured_feed_params.clear()
+    await opp_svc.list_opportunities(user_id=None, source_type="google_cse")
+    assert captured_feed_params == []
+
+    # B-09 & B-16: regenerate respects cleared deadline=None and keeps existing guide tasks
+    uid = uuid.UUID("11111111-2222-3333-4444-555555555555")
+    pid = uuid.UUID("22222222-3333-4444-5555-666666666666")
+    aid = uuid.UUID("33333333-4444-5555-6666-777777777777")
+    gid = uuid.UUID("44444444-5555-6666-7777-888888888888")
+
+    class _PlanAdmin:
+        def __init__(self) -> None:
+            self.delete_params: list[dict[str, str]] = []
+            self.tasks: list[dict[str, Any]] = [
+                {
+                    "id": str(uuid.uuid4()),
+                    "application_id": str(aid),
+                    "user_id": str(uid),
+                    "title": "Langkah panduan 1",
+                    "description": None,
+                    "due_date": None,
+                    "status": "todo",
+                    "source": "guide",
+                    "template_key": "guide:0-langkah-panduan-1",
+                    "sort_order": 0,
+                }
+            ]
+
+        async def select_one(
+            self, table: str, *, params: dict[str, str]
+        ) -> dict[str, Any] | None:
+            if table == "postings":
+                return {
+                    "id": str(pid),
+                    "user_id": str(uid),
+                    "job_type": "mandiri",
+                    "deadline": "2027-06-01",
+                    "requirements": {},
+                }
+            if table == "applications":
+                return {
+                    "id": str(aid),
+                    "user_id": str(uid),
+                    "posting_id": str(pid),
+                    "status": "preparing",
+                    "deadline": None,
+                }
+            if table == "extractions":
+                return {
+                    "id": str(gid),
+                    "user_id": str(uid),
+                    "doc_kind": "panduan",
+                    "result": {
+                        "title": "Panduan 2",
+                        "steps": [
+                            {
+                                "title": "Langkah panduan 2",
+                                "description": None,
+                                "kind": "dokumen",
+                                "lead_time_days": 5,
+                                "documents": [],
+                                "evidence": [{"quote": "Langkah panduan 2"}],
+                            }
+                        ],
+                    },
+                }
+            return None
+
+        async def select(
+            self, table: str, *, params: dict[str, str], limit: int | None = None
+        ) -> list[dict[str, Any]]:
+            if table == "tasks":
+                return list(self.tasks)
+            return []
+
+        async def delete(self, table: str, *, params: dict[str, str]) -> None:
+            if table == "tasks":
+                self.delete_params.append(dict(params))
+
+        async def upsert(
+            self, table: str, rows: list[dict[str, Any]], *, on_conflict: str
+        ) -> list[dict[str, Any]]:
+            for row in rows:
+                if not any(t["template_key"] == row["template_key"] for t in self.tasks):
+                    self.tasks.append({**row, "id": str(uuid.uuid4()), "status": "todo"})
+            return rows
+
+        async def update(
+            self, table: str, *, params: dict[str, str], values: dict[str, Any]
+        ) -> list[dict[str, Any]]:
+            return []
+
+    plan_admin = _PlanAdmin()
+    plan_svc = PlanService(admin=plan_admin)  # type: ignore[arg-type]
+    plan_out = await plan_svc.build(
+        pid, uid, guide_extraction_id=gid, regenerate=True
+    )
+    assert plan_out["deadline"] is None
+    assert plan_admin.delete_params
+    assert plan_admin.delete_params[0]["source"] == "not.in.(user,guide)"
+    guide_titles = {t["title"] for t in plan_out["tasks"] if t["source"] == "guide"}
+    assert {"Langkah panduan 1", "Langkah panduan 2"} <= guide_titles

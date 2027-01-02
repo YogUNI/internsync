@@ -10,8 +10,9 @@ import { consumeBedahPrefill } from "@/lib/opportunities/format";
 import { LowonganClient } from "./lowongan-client";
 
 const pushMock = vi.fn();
+const replaceMock = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: pushMock }),
+  useRouter: () => ({ push: pushMock, replace: replaceMock }),
   useSearchParams: () => new URLSearchParams(),
 }));
 
@@ -45,7 +46,7 @@ const SAMPLE_RESPONSE: OpportunitiesResponse = {
       min_gpa: 3.0,
       duration_months: 6,
       majors: ["ilmu komunikasi", "pemasaran"],
-      skills: ["digital marketing", "copywriting", "canva"],
+      skills: ["Digital Marketing", "Copywriting", "Canva"],
       required_documents: ["cv", "portofolio"],
       deadline: null,
       source_platform: "Karir Resmi",
@@ -113,6 +114,8 @@ describe("LowonganClient (Eksplor Magang G2.3)", () => {
     expect(
       screen.getByText("Diurutkan otomatis sesuai profilmu"),
     ).toBeInTheDocument();
+    // Case-insensitive skill highlight (B-05): "Digital Marketing" matches "digital marketing"
+    expect(screen.getByText("Digital Marketing").className).toContain("bg-ok-bg");
     expect(screen.getByRole("link", { name: /Buka sumber/i })).toHaveAttribute(
       "href",
       "https://career.paragon-innovation.com/",

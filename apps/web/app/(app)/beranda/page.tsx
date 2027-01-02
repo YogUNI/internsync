@@ -216,6 +216,7 @@ async function BerandaContent() {
         .from("applications")
         .select(
           "id, status, deadline, posting_id, postings(title, company, deadline)",
+          { count: "exact" },
         )
         .neq("status", "withdrawn")
         .order("updated_at", { ascending: false })
@@ -254,7 +255,7 @@ async function BerandaContent() {
       status: row.status,
       deadline: row.deadline ?? row.postings?.deadline ?? null,
     }));
-    activeCount = mapped.length;
+    activeCount = appsRes.count ?? mapped.length;
     recent = mapped.slice(0, 4);
     urgent = filterUrgentApplications(mapped);
     practiceCount = practiceRes.count ?? 0;

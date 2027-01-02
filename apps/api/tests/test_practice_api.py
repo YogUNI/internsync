@@ -374,13 +374,17 @@ def test_daily_ten_session_limit_and_budget_exhausted_and_auth_and_audio_rejecti
     )
     assert audio_attempt.status_code == 422
 
-    # Exhausted budget returns 503 problem+json before streaming
+    # Exhausted budget falls back gracefully to deterministic question bank (B-10)
     budget_hit = http2.post(
         f"/v1/practice/sessions/{sid}/turns",
         json={"transcript": "Masalah utama adalah antrean panjang."},
     )
-    assert budget_hit.status_code == 503
-    assert budget_hit.json()["code"] == "budget_exhausted"
+    assert budget_hit.status_code == 200
+    assert budget_hit.headers["content-type"].startswith("text/event-stream")
+    budget_events = _parse_sse(budget_hit.text)
+    assert budget_events[-1][0] == "done"
+    assert budget_events[-1][1]["question"]
+    assert llm.calls == []
 
     # Cross-user session lookup returns 404
     other_app, _ = _make_app(

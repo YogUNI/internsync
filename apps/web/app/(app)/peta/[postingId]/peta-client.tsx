@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileUp, Loader2 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 
 import { Mascot } from "@/components/brand/mascot";
@@ -42,6 +43,7 @@ const MAX_GUIDE_CHARS = 20000;
 const MAX_NOTES_CHARS = 2000;
 
 export function PetaClient({ postingId }: { postingId: string }) {
+  const router = useRouter();
   const { token, ready } = useAccessToken();
   const queryClient = useQueryClient();
   const { show } = useToast();
@@ -189,6 +191,7 @@ export function PetaClient({ postingId }: { postingId: string }) {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["applications"] });
+      router.refresh();
     },
     onError: (error, _variables, context) => {
       if (context?.before) {
@@ -216,6 +219,7 @@ export function PetaClient({ postingId }: { postingId: string }) {
         .eq("id", plan.application_id);
       if (error) throw error;
       void queryClient.invalidateQueries({ queryKey: ["applications"] });
+      router.refresh();
       const canUndo = !isUndo && canMove(targetStatus, fromStatus);
       show(`Status lamaran diperbarui ke ${statusLabel(targetStatus)}.`, {
         action: canUndo
@@ -275,6 +279,7 @@ export function PetaClient({ postingId }: { postingId: string }) {
       created.urgent = isUrgent(created, today);
       setTasks((current) => [...current, created]);
       void queryClient.invalidateQueries({ queryKey: ["applications"] });
+      router.refresh();
       show("Tugas ditambahkan.");
     } catch (error) {
       show(problemMessage(error));
@@ -332,6 +337,7 @@ export function PetaClient({ postingId }: { postingId: string }) {
     }
     setTasks((current) => current.filter((item) => item.id !== task.id));
     void queryClient.invalidateQueries({ queryKey: ["applications"] });
+    router.refresh();
     show(`Tugas “${task.title}” dihapus.`);
   }
 
@@ -341,12 +347,20 @@ export function PetaClient({ postingId }: { postingId: string }) {
     try {
       const supabase = createClient();
       const normalized = nextDeadline.trim() || null;
-      const { error } = await supabase
-        .from("applications")
-        .update({ deadline: normalized })
-        .eq("id", plan.application_id);
-      if (error) throw error;
+      const [{ error: appError }, { error: postingError }] = await Promise.all([
+        supabase
+          .from("applications")
+          .update({ deadline: normalized })
+          .eq("id", plan.application_id),
+        supabase
+          .from("postings")
+          .update({ deadline: normalized })
+          .eq("id", postingId),
+      ]);
+      if (appError) throw appError;
+      if (postingError) throw postingError;
 
+      setPostingMeta((current) => ({ ...current, deadline: normalized }));
       const rebuilt = await buildPlan(
         postingId,
         { job_type: postingMeta.jobType, regenerate: true },
@@ -357,7 +371,12 @@ export function PetaClient({ postingId }: { postingId: string }) {
         deadline: normalized,
       });
       void queryClient.invalidateQueries({ queryKey: ["applications"] });
-      show("Tenggat dan jadwal tugas diperbarui.");
+      router.refresh();
+      show(
+        normalized
+          ? "Tenggat dan jadwal tugas diperbarui."
+          : "Tenggat dikosongkan dan jadwal tugas diperbarui.",
+      );
     } catch (error) {
       show(problemMessage(error));
     } finally {
@@ -377,6 +396,7 @@ export function PetaClient({ postingId }: { postingId: string }) {
       setPostingMeta((current) => ({ ...current, jobType: nextJobType }));
       queryClient.setQueryData<Plan>(["plan", postingId, token], rebuilt);
       void queryClient.invalidateQueries({ queryKey: ["applications"] });
+      router.refresh();
       show("Jalur magang dan daftar tugas bawaan diperbarui.");
     } catch (error) {
       show(problemMessage(error));
@@ -398,6 +418,7 @@ export function PetaClient({ postingId }: { postingId: string }) {
       if (error) throw error;
       setNotes(cleaned);
       void queryClient.invalidateQueries({ queryKey: ["applications"] });
+      router.refresh();
       show("Catatan lamaran tersimpan.");
       return true;
     } catch {
@@ -414,7 +435,7 @@ export function PetaClient({ postingId }: { postingId: string }) {
       postingId,
       title: postingMeta.title,
       company: postingMeta.company,
-      deadline: plan.deadline ?? postingMeta.deadline ?? null,
+      deadline: plan.deadline ?? null,
       tasks,
     });
     if (!exported) {
@@ -515,6 +536,7 @@ export function PetaClient({ postingId }: { postingId: string }) {
       setGuideSteps([]);
       setGuideId(null);
       setPdfNotice(null);
+      router.refresh();
       show("Langkah dari panduan masuk ke peta.");
     },
     onError: (error) => setGuideError(problemMessage(error)),
@@ -572,7 +594,7 @@ export function PetaClient({ postingId }: { postingId: string }) {
         extractionId={postingMeta.extractionId}
         title={postingMeta.title}
         company={postingMeta.company}
-        deadline={plan.deadline ?? postingMeta.deadline ?? null}
+        deadline={plan.deadline ?? null}
         jobType={postingMeta.jobType}
         appStatus={appStatus}
         updatingStatus={updatingStatus}

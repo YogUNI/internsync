@@ -296,6 +296,7 @@ export function HasilView({
   }
 
   function startEdit(name: FieldName) {
+    if (confirmed) return;
     const current =
       name in draft ? { value: draft[name] } : { value: result[name]?.value };
     setEditing(name);
@@ -1063,6 +1064,10 @@ export function HasilView({
                               </span>
                             ))}
                           </div>
+                        ) : confirmed ? (
+                          <p className="w-fit max-w-full font-head text-lg font-semibold leading-snug break-words text-navy">
+                            {formatted}
+                          </p>
                         ) : (
                           <button
                             type="button"
@@ -1102,17 +1107,19 @@ export function HasilView({
                         ) : null}
 
                         <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => startEdit(name)}
-                            aria-label={`Ubah ${label}`}
-                            className="rounded-pill px-3 text-xs"
-                          >
-                            <Pencil className="size-3.5" aria-hidden="true" />
-                            Ubah
-                          </Button>
+                          {!confirmed ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => startEdit(name)}
+                              aria-label={`Ubah ${label}`}
+                              className="rounded-pill px-3 text-xs"
+                            >
+                              <Pencil className="size-3.5" aria-hidden="true" />
+                              Ubah
+                            </Button>
+                          ) : null}
                           <Button
                             type="button"
                             variant="ghost"
@@ -1136,7 +1143,7 @@ export function HasilView({
                               </>
                             )}
                           </Button>
-                          {edited ? (
+                          {!confirmed && edited ? (
                             <Button
                               type="button"
                               variant="ghost"
@@ -1459,13 +1466,15 @@ export function HasilView({
           ) : signedIn ? (
             <Button
               type="button"
-              onClick={() =>
-                void onConfirm(
-                  corrections,
-                  effectiveJobType(result, draft),
-                  shareToCommunity,
-                )
-              }
+              onClick={() => {
+                void Promise.resolve(
+                  onConfirm(
+                    corrections,
+                    effectiveJobType(result, draft),
+                    shareToCommunity,
+                  ),
+                ).catch(() => {});
+              }}
               disabled={confirming || corrections.length > MAX_CORRECTIONS}
               aria-busy={confirming}
               className="shrink-0 rounded-pill px-6 transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 sm:min-w-48"

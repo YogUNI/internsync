@@ -211,6 +211,7 @@ export function PracticeRoomClient({
     submitAnswer,
     appendToken,
     completeTurn,
+    failTurn,
     setSummary,
     setError,
     setNotice,
@@ -222,6 +223,8 @@ export function PracticeRoomClient({
   const [lipSync] = useState(() => createLipSyncController());
   const sessionIdRef = useRef<string | null>(null);
   const tokenRef = useRef<string | null>(null);
+  const micStopRef = useRef<() => void>(() => {});
+  const speechAbortRef = useRef<() => void>(() => {});
 
   const speakWithLipSync = useCallback(
     (
@@ -274,6 +277,7 @@ export function PracticeRoomClient({
       if (!sid || !accessToken) return;
       tts.cancel();
       lipSync.onSpeechEnd();
+      speechAbortRef.current();
       mic.stop();
       setFinishing(true);
       try {
@@ -289,11 +293,11 @@ export function PracticeRoomClient({
   );
 
   const sendTurn = useCallback(
-    async (transcript: string, metrics: TurnMetricsPayload) => {
+    async (transcript: string, metrics: TurnMetricsPayload): Promise<boolean> => {
       const sid = sessionIdRef.current;
       const accessToken = tokenRef.current;
       const cleaned = transcript.trim();
-      if (!sid || !accessToken || !cleaned) return;
+      if (!sid || !accessToken || !cleaned) return false;
 
       tts.cancel();
       lipSync.onSpeechEnd();
@@ -326,19 +330,21 @@ export function PracticeRoomClient({
             onEnd: () => markSpeechEnded(),
           });
         }
+        return true;
       } catch (err) {
-        setError(problemMessage(err));
+        failTurn(problemMessage(err));
+        return false;
       }
     },
     [
       appendToken,
       completeTurn,
+      failTurn,
       handleFinishSession,
       lipSync,
       markSpeechEnded,
       mic,
       reactionsEnabled,
-      setError,
       speakWithLipSync,
       state.personaVoice,
       state.scenario,
@@ -366,15 +372,20 @@ export function PracticeRoomClient({
     },
   });
 
-  // Ensure microphone and speech recognition are always stopped when leaving listening phase (unless running S6 mic pre-flight test)
+  useEffect(() => {
+    micStopRef.current = mic.stop;
+    speechAbortRef.current = speech.abort;
+  }, [mic.stop, speech.abort]);
+
+  // Ensure microphone and speech recognition are aborted silently when leaving listening phase (B-10)
   useEffect(() => {
     if (state.phase !== "listening") {
       if (!(state.phase === "idle" && testingMic)) {
-        mic.stop();
+        micStopRef.current();
       }
-      speech.stop();
+      speechAbortRef.current();
     }
-  }, [mic, speech, state.phase, testingMic]);
+  }, [state.phase, testingMic]);
 
   // Surface microphone permission denial clearly to the user
   useEffect(() => {
@@ -507,12 +518,14 @@ export function PracticeRoomClient({
   const submitTypedAnswer = async () => {
     const cleaned = typedAnswer.trim();
     if (!cleaned || paused || state.phase === "thinking" || finishing) return;
-    setTypedAnswer("");
-    if (typedTextareaRef.current) {
-      typedTextareaRef.current.style.height = "84px";
-    }
     const metrics = computeMetrics(cleaned, [], { durationMs: 0 });
-    await sendTurn(cleaned, metrics);
+    const ok = await sendTurn(cleaned, metrics);
+    if (ok) {
+      setTypedAnswer("");
+      if (typedTextareaRef.current) {
+        typedTextareaRef.current.style.height = "84px";
+      }
+    }
   };
 
   const handleSubmitTyped = async (event: React.FormEvent) => {
@@ -637,7 +650,7 @@ export function PracticeRoomClient({
       if (next) {
         tts.cancel();
         lipSync.onSpeechEnd();
-        speech.stop();
+        speech.abort();
         mic.stop();
         if (state.phase === "listening") {
           stopListening();
@@ -713,7 +726,7 @@ export function PracticeRoomClient({
     );
   }
 
-  // S8: End-of-session summary view
+  // S8: End-of-session summary view (or recovery CTA if /finish failed)
   if (state.phase === "finished" && state.summary) {
     const previousForScenario = history.find(
       (item) => item.scenario === state.scenario,
@@ -735,6 +748,51 @@ export function PracticeRoomClient({
           />
         ) : null}
       </div>
+    );
+  }
+
+  if (state.phase === "finished" && !state.summary) {
+    return (
+      <section
+        data-testid="practice-finish-recovery"
+        className="mx-auto flex max-w-lg flex-col items-center gap-4 rounded-2xl border border-line bg-white p-8 text-center shadow-card"
+      >
+        <Mascot
+          pose="curious"
+          alt="Maskot INTERNSYNC membantu memuat ulang rangkuman sesi"
+          size={112}
+          className="w-24"
+        />
+        <div className="flex flex-col gap-1.5">
+          <h1 className="font-head text-xl font-bold text-navy">
+            Rangkuman belum sempat dimuat
+          </h1>
+          <p className="font-body text-sm leading-relaxed text-ink-muted">
+            {state.error ||
+              "Sesi latihanmu sudah selesai, tetapi koneksi sempat terputus saat menyiapkan rangkuman."}
+          </p>
+        </div>
+        <div className="flex flex-wrap justify-center gap-2.5">
+          <button
+            type="button"
+            disabled={finishing}
+            onClick={() => void handleFinishSession()}
+            className="inline-flex min-h-11 items-center gap-2 rounded-pill bg-action px-5 font-body text-sm font-semibold text-white transition-colors hover:bg-action-hover disabled:opacity-60"
+          >
+            {finishing ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            ) : null}
+            Coba muat ulang rangkuman
+          </button>
+          <button
+            type="button"
+            onClick={handleRestart}
+            className="inline-flex min-h-11 items-center rounded-pill border border-line bg-white px-5 font-body text-sm font-semibold text-navy transition-colors hover:bg-cloud"
+          >
+            Mulai sesi baru
+          </button>
+        </div>
+      </section>
     );
   }
 

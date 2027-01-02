@@ -275,7 +275,11 @@ class OpportunitiesService:
     ) -> OpportunitiesResponse:
         clean_q = " ".join(query.strip().split())[:120]
         profile = await self._load_student_profile(user_id) if user_id else None
-        feed_records = await self._load_feed_records()
+        feed_records = await self._load_feed_records(
+            domain=domain,
+            work_mode=work_mode,
+            source_type=source_type,
+        )
 
         live_records: list[OpportunityRecord] = []
         from_cache = False
@@ -369,16 +373,34 @@ class OpportunitiesService:
             final_year=bool(row.get("final_year", False)),
         )
 
-    async def _load_feed_records(self) -> list[OpportunityRecord]:
+    async def _load_feed_records(
+        self,
+        *,
+        domain: str | None = None,
+        work_mode: str | None = None,
+        source_type: str | None = None,
+    ) -> list[OpportunityRecord]:
         if self._admin is None:
             return []
+        norm_source = (source_type or "").strip().lower()
+        if norm_source == "google_cse":
+            return []
+        params: dict[str, str] = {
+            "is_active": "eq.true",
+            "order": "created_at.desc",
+        }
+        norm_domain = (domain or "").strip().lower()
+        if norm_domain and norm_domain != "all":
+            params["domain"] = f"eq.{norm_domain}"
+        norm_mode = (work_mode or "").strip().lower()
+        if norm_mode and norm_mode != "all":
+            params["work_mode"] = f"eq.{norm_mode}"
+        if norm_source and norm_source != "all":
+            params["source_type"] = f"eq.{norm_source}"
         try:
             rows = await self._admin.select(
                 "opportunity_feed",
-                params={
-                    "is_active": "eq.true",
-                    "order": "created_at.desc",
-                },
+                params=params,
                 limit=200,
             )
         except SupabaseError as exc:

@@ -19,6 +19,11 @@ import { ToastProvider } from "@/components/ui/toast";
 
 const mockDeleteEq = vi.fn();
 const mockUpdateEq = vi.fn();
+const mockRefresh = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: mockRefresh, push: vi.fn() }),
+}));
 
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({

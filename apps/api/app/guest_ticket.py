@@ -77,6 +77,7 @@ class GuestTickets:
         text_hash: str = "",
         source_type: str = "text",
         doc_kind: str = "lowongan",
+        source_ref: str | None = None,
     ) -> str:
         now = int(time.time())
         claims: dict[str, Any] = {
@@ -91,6 +92,7 @@ class GuestTickets:
                 "text_hash": text_hash,
                 "source_type": source_type,
                 "doc_kind": doc_kind,
+                "source_ref": source_ref,
             },
         }
         token = jwt.encode(claims, self.secret, algorithm="HS256")

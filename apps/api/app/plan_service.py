@@ -113,7 +113,10 @@ class PlanService:
         application = await self._ensure_application(
             posting_id, user_id, posting_deadline
         )
-        deadline = _date_or_none(application.get("deadline")) or posting_deadline
+        # On explicit regenerate, trust application.deadline (including None when cleared)
+        # so clearing a deadline on /peta does not resurrect the old posting.deadline (B-09).
+        app_deadline = _date_or_none(application.get("deadline"))
+        deadline = app_deadline if regenerate else (app_deadline or posting_deadline)
         application_id = uuid.UUID(str(application["id"]))
         existing_rows = await self._tasks(application_id, user_id)
 
@@ -138,11 +141,12 @@ class PlanService:
             existing=[planned_task(row) for row in existing_rows],
         )
 
+        # Always preserve existing guide tasks when appending a second campus guide (B-16).
         await self._persist(
             application_id,
             user_id,
             plan,
-            keep_existing_guide=guide_extraction_id is None,
+            keep_existing_guide=True,
         )
         if guide_extraction_id is not None:
             # Langkah sudah menjadi tugas; teks panduan tidak perlu disimpan.

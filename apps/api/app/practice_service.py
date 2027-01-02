@@ -351,16 +351,15 @@ class PracticeService:
             runtime.user_turns + 1 >= MAX_USER_TURNS
             or runtime.next_core_index >= len(runtime.question_bank)
         )
+        budget_ok = True
         if not will_finish and self._client is not None and self._usage is not None:
             try:
                 await self._usage.ensure_budget()
-            except BudgetExhausted as exc:
-                raise ProblemError(
-                    503,
-                    "budget_exhausted",
-                    "Budget exhausted",
-                    "Anggaran AI harian sedang penuh. Coba lagi besok.",
-                ) from exc
+            except BudgetExhausted:
+                # Fall back gracefully to the deterministic question bank (B-10),
+                # matching finish_session's rubric fallback.
+                logger.warning("practice.turn_budget_exhausted_fallback")
+                budget_ok = False
 
         cleaned_transcript = transcript.strip()
         if not cleaned_transcript:
@@ -378,6 +377,7 @@ class PracticeService:
             transcript=cleaned_transcript,
             metrics=metrics,
             will_finish=will_finish,
+            use_llm=budget_ok,
         )
 
     async def _stream_turn_events(
@@ -389,6 +389,7 @@ class PracticeService:
         transcript: str,
         metrics: TurnMetrics,
         will_finish: bool,
+        use_llm: bool = True,
     ) -> AsyncIterator[str]:
         admin = self._require_admin()
         user_turn_idx = len(runtime.history)
@@ -462,7 +463,7 @@ class PracticeService:
         is_followup = False
         model_name = self._dialog_model()
 
-        if self._client is not None:
+        if use_llm and self._client is not None:
             messages = build_interviewer_messages(
                 scenario=runtime.scenario,
                 style=runtime.style,

@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { ErrorState } from "@/components/domain/error-state";
 import { triggerRouteTransition } from "@/components/layout/route-transition-loader";
@@ -52,7 +52,9 @@ function OpportunityCard({
 }) {
   const safeUrl = safeOpportunityUrl(item.source_url);
   const badge = item.match ? matchBadgeMeta(item.match) : null;
-  const matchedSet = new Set(item.match?.matched_skills ?? []);
+  const matchedSet = new Set(
+    (item.match?.matched_skills ?? []).map((s) => s.trim().toLowerCase()),
+  );
   const skills = (item.skills ?? []).slice(0, 5);
 
   return (
@@ -141,7 +143,7 @@ function OpportunityCard({
         {skills.length > 0 ? (
           <div className="flex flex-wrap gap-1.5">
             {skills.map((skill) => {
-              const matched = matchedSet.has(skill);
+              const matched = matchedSet.has(skill.trim().toLowerCase());
               return (
                 <span
                   key={skill}
@@ -203,6 +205,21 @@ export function LowonganClient() {
   const [domain, setDomain] = useState(initialDomain);
   const [workMode, setWorkMode] = useState(initialMode);
   const [sourceType, setSourceType] = useState(initialSource);
+
+  // Sync active filters to URL so browser Back restores state (B-18)
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (appliedQuery) next.set("q", appliedQuery);
+    if (domain !== "all") next.set("domain", domain);
+    if (workMode !== "all") next.set("work_mode", workMode);
+    if (sourceType !== "all") next.set("source_type", sourceType);
+    const nextStr = next.toString();
+    if (nextStr !== searchParams.toString()) {
+      router.replace(nextStr ? `/lowongan?${nextStr}` : "/lowongan", {
+        scroll: false,
+      });
+    }
+  }, [appliedQuery, domain, router, searchParams, sourceType, workMode]);
 
   const query = useQuery({
     queryKey: [
@@ -373,11 +390,23 @@ export function LowonganClient() {
                 aria-label="Filter sumber lowongan"
                 className="min-h-11 rounded-xl border border-line bg-white px-3 font-body text-xs font-semibold text-navy focus:border-action focus:outline-none"
               >
-                {SOURCE_TYPE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
+                {SOURCE_TYPE_OPTIONS.map((opt) => {
+                  const cseDisabled =
+                    opt.value === "google_cse" &&
+                    query.data !== undefined &&
+                    !query.data.google_cse_active;
+                  return (
+                    <option
+                      key={opt.value}
+                      value={opt.value}
+                      disabled={cseDisabled}
+                    >
+                      {cseDisabled
+                        ? `${opt.label} (belum aktif)`
+                        : opt.label}
+                    </option>
+                  );
+                })}
               </select>
             </label>
 
@@ -417,6 +446,19 @@ export function LowonganClient() {
             )}
           </div>
         </div>
+
+        {sourceType === "google_cse" ? (
+          <p
+            role="status"
+            className="rounded-xl border border-line bg-cloud/55 px-3.5 py-2 font-body text-xs text-navy"
+          >
+            {query.data && !query.data.google_cse_active
+              ? "Pencarian langsung belum diaktifkan di server ini. Gunakan Katalog resmi, Komunitas, atau Radar Pencarian Langsung di bawah."
+              : !appliedQuery
+                ? "Ketik kata kunci pencarian lalu tekan Cari lowongan untuk memakai sumber Pencarian langsung."
+                : `Menampilkan hasil Pencarian langsung untuk "${appliedQuery}".`}
+          </p>
+        ) : null}
       </div>
 
       {/* Results Area */}

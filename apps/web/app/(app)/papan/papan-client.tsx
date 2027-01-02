@@ -20,6 +20,7 @@ import {
   useSpring,
 } from "motion/react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState, type MouseEvent } from "react";
 
 import { Mascot } from "@/components/brand/mascot";
@@ -70,7 +71,13 @@ type PipelineStats = {
 type DesktopViewMode = "kanban" | "list";
 
 export function PapanClient({ initial }: { initial: BoardCard[] }) {
+  const router = useRouter();
   const [cards, setCards] = useState(initial);
+  const [prevInitial, setPrevInitial] = useState(initial);
+  if (initial !== prevInitial) {
+    setPrevInitial(initial);
+    setCards(initial);
+  }
   const [query, setQuery] = useState("");
   const [urgentOnly, setUrgentOnly] = useState(false);
   const [sortByDeadline, setSortByDeadline] = useState(false);
@@ -173,6 +180,7 @@ export function PapanClient({ initial }: { initial: BoardCard[] }) {
     }
 
     const canUndoMove = !isUndo && canMove(to, from);
+    router.refresh();
     show(`Dipindah ke ${statusLabel(to)}.`, {
       action: canUndoMove
         ? {
@@ -219,6 +227,7 @@ export function PapanClient({ initial }: { initial: BoardCard[] }) {
       show("Lamaran belum terhapus. Coba lagi, ya.");
       return;
     }
+    router.refresh();
     show(`Lamaran “${target.title}” dihapus dari papan.`);
   }
 

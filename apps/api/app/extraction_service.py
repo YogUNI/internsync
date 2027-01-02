@@ -24,7 +24,7 @@ from app.db import SupabaseAdmin
 from app.errors import ProblemError
 from app.schemas.extraction import MAX_IMAGE_BYTES, MAX_TEXT_CHARS, ExtractionRequest
 
-REUSABLE_STATUSES = ("confirmed", "needs_review")
+REUSABLE_STATUSES = ("needs_review",)
 GUIDE_PIPELINE_VERSION = "0.1.0-guide"
 
 

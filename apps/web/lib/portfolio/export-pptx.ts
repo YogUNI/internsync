@@ -76,6 +76,77 @@ export type PortfolioSlideDeckPlan = {
 const PPTX_MIME =
   "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
+/**
+ * PowerPoint desktop & LibreOffice often fail to render embedded WebP data URLs.
+ * Convert `data:image/webp` locally to JPEG via offscreen `<canvas>` (B-07).
+ */
+export async function normalizeImageDataForPptx(
+  dataUrl: string | null | undefined,
+): Promise<string | null> {
+  if (!dataUrl) return null;
+  if (!dataUrl.startsWith("data:image/webp")) return dataUrl;
+  if (typeof document === "undefined" || typeof Image === "undefined") {
+    return dataUrl;
+  }
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("webp decode failed"));
+      el.src = dataUrl;
+    });
+    const width = Math.max(1, img.naturalWidth || img.width);
+    const height = Math.max(1, img.naturalHeight || img.height);
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return dataUrl;
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(img, 0, 0, width, height);
+    const jpeg = canvas.toDataURL("image/jpeg", 0.9);
+    return jpeg.startsWith("data:image/jpeg;base64,") ? jpeg : dataUrl;
+  } catch {
+    return dataUrl;
+  }
+}
+
+async function normalizePortfolioImagesForPptx(
+  portfolio: PublicPortfolioView,
+): Promise<PublicPortfolioView> {
+  const avatar = await normalizeImageDataForPptx(portfolio.avatar_data_url);
+  const projects = await Promise.all(
+    portfolio.projects.map(async (proj) => ({
+      ...proj,
+      cover_data_url: await normalizeImageDataForPptx(proj.cover_data_url),
+    })),
+  );
+  const custom_blocks = await Promise.all(
+    (portfolio.custom_blocks ?? []).map(async (blk) => ({
+      ...blk,
+      images: await Promise.all(
+        blk.images.map(async (img) => ({
+          ...img,
+          data_url: (await normalizeImageDataForPptx(img.data_url)) ?? img.data_url,
+        })),
+      ),
+      achievements: await Promise.all(
+        blk.achievements.map(async (item) => ({
+          ...item,
+          image_data_url: await normalizeImageDataForPptx(item.image_data_url),
+        })),
+      ),
+    })),
+  );
+  return {
+    ...portfolio,
+    avatar_data_url: avatar,
+    projects,
+    custom_blocks,
+  };
+}
+
 function clampText(raw: string | null | undefined, maxChars: number): string {
   if (!raw) return "";
   const cleaned = raw.replace(/\s+/g, " ").trim();
@@ -228,8 +299,9 @@ export function buildPortfolioSlideDeckPlan(
  * Returns raw ZIP bytes (`Uint8Array`) for browser download or automated validation.
  */
 export async function generatePortfolioPptxBuffer(
-  portfolio: PublicPortfolioView,
+  rawPortfolio: PublicPortfolioView,
 ): Promise<{ bytes: Uint8Array; plan: PortfolioSlideDeckPlan }> {
+  const portfolio = await normalizePortfolioImagesForPptx(rawPortfolio);
   const plan = buildPortfolioSlideDeckPlan(portfolio);
   const { palette, fonts } = plan;
 

@@ -110,4 +110,27 @@ describe("practice session state machine (docs/07 §3)", () => {
     });
     expect(result.current.state.thinkingSlow).toBe(true);
   });
+
+  it("rolls back optimistic user turn on TURN_FAILED without leaving ghost turn (B-10)", () => {
+    let s = practiceReducer(INITIAL_PRACTICE_STATE, {
+      type: "SESSION_STARTED",
+      payload: MOCK_SESSION,
+    });
+    s = practiceReducer(s, { type: "SPEECH_ENDED" });
+    s = practiceReducer(s, {
+      type: "SUBMIT_ANSWER",
+      transcript: "Jawaban yang gagal terkirim.",
+      metrics: { wpm: 120, pauses: 0, fillers: 0, duration_s: 5 },
+    });
+    expect(s.phase).toBe("thinking");
+    expect(s.turns).toHaveLength(2);
+
+    s = practiceReducer(s, {
+      type: "TURN_FAILED",
+      message: "Koneksi terputus sementara.",
+    });
+    expect(s.phase).toBe("waiting_for_user");
+    expect(s.turns).toHaveLength(1);
+    expect(s.error).toBe("Koneksi terputus sementara.");
+  });
 });

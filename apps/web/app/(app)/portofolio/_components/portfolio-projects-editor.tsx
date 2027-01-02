@@ -15,7 +15,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  estimateDataUrlBytes,
+  formatMediaSizeMb,
   MAX_PORTFOLIO_PROJECTS,
+  MAX_PORTFOLIO_TOTAL_MEDIA_BYTES,
   MAX_PROJECT_LINKS,
   type PortfolioProject,
 } from "@/lib/portfolio";
@@ -26,6 +29,7 @@ import {
 
 type PortfolioProjectsEditorProps = {
   projects: PortfolioProject[];
+  currentTotalMediaBytes?: number;
   onChange: (projects: PortfolioProject[]) => void;
 };
 
@@ -45,6 +49,7 @@ function createBlankProject(index: number): PortfolioProject {
 
 export function PortfolioProjectsEditor({
   projects,
+  currentTotalMediaBytes,
   onChange,
 }: PortfolioProjectsEditorProps) {
   const [tagDrafts, setTagDrafts] = useState<Record<string, string>>({});
@@ -91,6 +96,22 @@ export function PortfolioProjectsEditor({
     setCoverErrors((prev) => ({ ...prev, [project.id]: "" }));
     try {
       const dataUrl = await compressProjectCoverLocally(file);
+      const nextBytes = estimateDataUrlBytes(dataUrl);
+      const replacedBytes = estimateDataUrlBytes(project.cover_data_url);
+      const baseBytes =
+        typeof currentTotalMediaBytes === "number"
+          ? currentTotalMediaBytes
+          : projects.reduce(
+              (acc, item) => acc + estimateDataUrlBytes(item.cover_data_url),
+              0,
+            );
+      if (baseBytes - replacedBytes + nextBytes > MAX_PORTFOLIO_TOTAL_MEDIA_BYTES) {
+        setCoverErrors((prev) => ({
+          ...prev,
+          [project.id]: `Gambar ini membuat total media melewati batas ${formatMediaSizeMb(MAX_PORTFOLIO_TOTAL_MEDIA_BYTES)}. Hapus sebagian foto lain lebih dulu.`,
+        }));
+        return;
+      }
       updateProject(project.id, { cover_data_url: dataUrl });
     } catch (err) {
       const message =

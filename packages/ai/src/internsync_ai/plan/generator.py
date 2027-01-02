@@ -85,8 +85,8 @@ def generate(
     day = today or date.today()
     kept: dict[str, PlanTask] = {}
     for task in [*(existing or []), *(user_tasks or [])]:
-        if task.source == "user" or task.status == "done":
-            key = task.template_key or f"user:{task.title}"
+        if task.source in ("user", "guide") or task.status == "done":
+            key = task.template_key or f"{task.source}:{task.title}"
             kept[key] = task
 
     candidates: list[PlanTask] = []

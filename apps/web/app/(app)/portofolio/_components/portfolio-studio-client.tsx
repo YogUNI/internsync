@@ -194,22 +194,46 @@ export function PortfolioStudioClient({
     });
   }, []);
 
+  // Keep latest refs for functional undo snapshots & Chatbot real-time design bridge (B-20)
+  const draftRef = useRef(draft);
+  const undoStackRef = useRef(undoStack);
+  useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
+  useEffect(() => {
+    undoStackRef.current = undoStack;
+  }, [undoStack]);
+
   const patchDraft = (
     updater: (prev: PortfolioDraft) => PortfolioDraft,
     options?: { recordUndo?: boolean },
   ) => {
+    const prev = draftRef.current;
+    const next = updater(prev);
+    draftRef.current = next;
     if (options?.recordUndo) {
-      const snapshot = draft;
-      setUndoStack((stack) => [...stack.slice(-(MAX_UNDO_STEPS - 1)), snapshot]);
+      setUndoStack((stack) => [...stack.slice(-(MAX_UNDO_STEPS - 1)), prev]);
     }
-    setDraft((prev) => updater(prev));
+    setDraft(next);
     setDirty(true);
     setSaveError(null);
   };
 
+  // Warn before closing/reloading tab when unsaved changes exist (B-20)
+  useEffect(() => {
+    if (!dirty || typeof window === "undefined") return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
+
   const handleUndo = () => {
     if (undoStack.length === 0) return;
     const previous = undoStack[undoStack.length - 1];
+    draftRef.current = previous;
     setUndoStack((stack) => stack.slice(0, -1));
     setDraft(previous);
     setDirty(true);
@@ -247,16 +271,6 @@ export function PortfolioStudioClient({
       clearPortfolioDesignSnapshot();
     };
   }, []);
-
-  // Keep latest refs for Chatbot real-time design bridge (safe with React 19 Strict Mode)
-  const draftRef = useRef(draft);
-  const undoStackRef = useRef(undoStack);
-  useEffect(() => {
-    draftRef.current = draft;
-  }, [draft]);
-  useEffect(() => {
-    undoStackRef.current = undoStack;
-  }, [undoStack]);
 
   useEffect(() => {
     const applyBridgePatch = (envelope: PendingPortfolioPatchEnvelope) => {
@@ -1108,6 +1122,7 @@ export function PortfolioStudioClient({
           {activeTab === "proyek" ? (
             <PortfolioProjectsEditor
               projects={draft.projects}
+              currentTotalMediaBytes={mediaBudget.totalBytes}
               onChange={(projects) => patchDraft((prev) => ({ ...prev, projects }))}
             />
           ) : null}

@@ -140,6 +140,27 @@ export function useSpeechRecognition(options?: UseSpeechRecognitionOptions) {
     emitFinalIfNeeded();
   }, [clearSilenceTimer, emitFinalIfNeeded]);
 
+  /** Cancel active recognition silently without emitting onFinalResult (B-10). */
+  const abort = useCallback(() => {
+    clearSilenceTimer();
+    emittedRef.current = true;
+    const rec = recognitionRef.current;
+    recognitionRef.current = null;
+    if (rec) {
+      try {
+        rec.abort();
+      } catch {
+        // Ignore abort errors
+      }
+    }
+    finalTextRef.current = "";
+    interimTextRef.current = "";
+    timestampsRef.current = [];
+    startedAtRef.current = 0;
+    setListening(false);
+    setInterimTranscript("");
+  }, [clearSilenceTimer]);
+
   const start = useCallback(() => {
     const Ctor = getSpeechCtor();
     if (!Ctor) {
@@ -270,6 +291,7 @@ export function useSpeechRecognition(options?: UseSpeechRecognitionOptions) {
   useEffect(() => {
     return () => {
       clearSilenceTimer();
+      emittedRef.current = true;
       if (recognitionRef.current) {
         try {
           recognitionRef.current.abort();
@@ -288,6 +310,7 @@ export function useSpeechRecognition(options?: UseSpeechRecognitionOptions) {
     interimTranscript,
     start,
     stop,
+    abort,
     reset,
   };
 }

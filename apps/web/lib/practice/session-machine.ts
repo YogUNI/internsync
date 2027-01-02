@@ -81,6 +81,7 @@ export type PracticeAction =
   | { type: "TOKEN_RECEIVED"; text: string }
   | { type: "THINKING_TIMEOUT" }
   | { type: "TURN_DONE"; payload: PracticeTurnDoneEvent }
+  | { type: "TURN_FAILED"; message: string }
   | { type: "SUMMARY_READY"; summary: PracticeSummary }
   | { type: "SET_ERROR"; message: string }
   | { type: "SET_NOTICE"; message: string | null }
@@ -192,6 +193,23 @@ export function practiceReducer(
       };
     }
 
+    case "TURN_FAILED": {
+      const rolledBackTurns =
+        state.phase === "thinking" &&
+        state.turns.length > 0 &&
+        state.turns[state.turns.length - 1]?.role === "user"
+          ? state.turns.slice(0, -1)
+          : state.turns;
+      return {
+        ...state,
+        phase: state.sessionId === null ? "idle" : "waiting_for_user",
+        streamingText: "",
+        thinkingSlow: false,
+        turns: rolledBackTurns,
+        error: action.message,
+      };
+    }
+
     case "SUMMARY_READY": {
       return {
         ...state,
@@ -270,6 +288,9 @@ export function useSessionMachine(options?: {
   const completeTurn = useCallback((payload: PracticeTurnDoneEvent) => {
     dispatch({ type: "TURN_DONE", payload });
   }, []);
+  const failTurn = useCallback((message: string) => {
+    dispatch({ type: "TURN_FAILED", message });
+  }, []);
   const setSummary = useCallback((summary: PracticeSummary) => {
     dispatch({ type: "SUMMARY_READY", summary });
   }, []);
@@ -291,6 +312,7 @@ export function useSessionMachine(options?: {
     submitAnswer,
     appendToken,
     completeTurn,
+    failTurn,
     setSummary,
     setError,
     setNotice,
