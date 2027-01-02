@@ -57,3 +57,6 @@ desktop.ini
 
 # --- Logs ---
 *.log
+
+# --- Local PKM-KI proposal workspace (private, never commit) ---
+/pkm-ki/
