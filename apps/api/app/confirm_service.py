@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import uuid
 from dataclasses import dataclass
@@ -9,7 +10,12 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from urllib.parse import urlparse
 
-from internsync_ai.models import JOB_REQUIREMENT_FIELDS, Field, JobRequirements
+from internsync_ai.models import (
+    JOB_REQUIREMENT_FIELDS,
+    Field,
+    JobRequirements,
+    empty_requirements,
+)
 from internsync_ai.preprocess.hash import text_hash as compute_text_hash
 from internsync_ai.preprocess.pii import redact_pii
 from pydantic import ValidationError
@@ -17,7 +23,12 @@ from pydantic import ValidationError
 from app.db import SupabaseAdmin, SupabaseError
 from app.errors import ProblemError
 from app.guest_ticket import GuestTickets
-from app.schemas.extraction import ConfirmRequest, Correction, GuestConfirmRequest
+from app.schemas.extraction import (
+    ConfirmRequest,
+    Correction,
+    GuestConfirmRequest,
+    ManualConfirmRequest,
+)
 
 logger = logging.getLogger("internsync.confirm")
 
@@ -362,13 +373,14 @@ def build_community_feed_row(
 
     now_utc = datetime.now(UTC)
     if deadline is not None:
+        # B-12: Never publish or resurrect already-expired postings to community feed.
+        if deadline < now_utc.date():
+            return None
         exp_dt = datetime.combine(
             deadline + timedelta(days=COMMUNITY_DEADLINE_GRACE_DAYS),
             time(23, 59, 59),
             tzinfo=UTC,
         )
-        if exp_dt <= now_utc:
-            exp_dt = now_utc + timedelta(days=COMMUNITY_DEFAULT_TTL_DAYS)
     else:
         exp_dt = now_utc + timedelta(days=COMMUNITY_DEFAULT_TTL_DAYS)
 
@@ -536,6 +548,59 @@ class ConfirmService:
             job_type=request.job_type,
             text_hash=digest,
             source_ref=source_ref,
+        )
+        return ConfirmOutcome(posting_id=posting_id, shared_to_community=shared)
+
+    async def confirm_manual(
+        self, user_id: uuid.UUID, request: ManualConfirmRequest
+    ) -> ConfirmOutcome:
+        """Persist a manually filled Lembar Bedah posting without a guest ticket (B-02)."""
+        admin = self._require_admin()
+        base_result = empty_requirements().model_dump(mode="json")
+        result, audit = apply_corrections(base_result, request.corrections)
+
+        pos = _value(result, "position")
+        comp = _value(result, "company")
+        if not (isinstance(pos, str) and pos.strip()) and not (
+            isinstance(comp, str) and comp.strip()
+        ):
+            raise ProblemError(
+                422,
+                "validation_error",
+                "Bidang utama belum diisi",
+                "Isi minimal posisi atau nama perusahaan sebelum menyimpan.",
+            )
+
+        raw_source = (request.source_text or "").strip()
+        hash_seed = raw_source or f"manual:{pos or ''}:{comp or ''}:{uuid.uuid4().hex}"
+        digest = hashlib.sha256(hash_seed.encode("utf-8")).hexdigest()
+        source_text = (
+            await self._source_text(user_id, raw_source, digest, source_type="text")
+            if raw_source
+            else None
+        )
+
+        posting_id = await self._persist(
+            admin,
+            user_id=user_id,
+            extraction_id=None,
+            result=result,
+            audit=audit,
+            request=request,
+            source_text=source_text,
+            doc_kind="lowongan",
+            source_type="text",
+            source_ref=None,
+            text_hash=digest,
+            pipeline_version="manual-v1",
+        )
+        shared = await self._maybe_share_community(
+            admin,
+            enabled=request.share_to_community,
+            result=result,
+            job_type=request.job_type,
+            text_hash=digest,
+            source_ref=None,
         )
         return ConfirmOutcome(posting_id=posting_id, shared_to_community=shared)
 

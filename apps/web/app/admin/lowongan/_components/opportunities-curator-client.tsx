@@ -198,10 +198,13 @@ export function OpportunitiesCuratorClient() {
   const [workMode, setWorkMode] = useState<string>("all");
   const [searchText, setSearchText] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(0);
+  const PAGE_SIZE = 30;
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedSearch(searchText);
+      setPage(0);
     }, 300);
     return () => window.clearTimeout(timer);
   }, [searchText]);
@@ -214,7 +217,7 @@ export function OpportunitiesCuratorClient() {
   const [linkReport, setLinkReport] = useState<AdminLinkCheckResponse | null>(null);
 
   const listQuery = useQuery({
-    queryKey: ["admin", "opportunities", status, domain, workMode, debouncedSearch],
+    queryKey: ["admin", "opportunities", status, domain, workMode, debouncedSearch, page],
     enabled: ready && Boolean(token),
     queryFn: ({ signal }) =>
       fetchAdminOpportunities(
@@ -224,7 +227,8 @@ export function OpportunitiesCuratorClient() {
           domain,
           work_mode: workMode,
           q: debouncedSearch,
-          limit: 60,
+          limit: PAGE_SIZE,
+          offset: page * PAGE_SIZE,
         },
         signal,
       ),
@@ -318,6 +322,7 @@ export function OpportunitiesCuratorClient() {
     archived: 0,
   };
   const items = listQuery.data?.items ?? [];
+  const total = listQuery.data?.total ?? items.length;
 
   return (
     <div className="space-y-5">
@@ -476,7 +481,10 @@ export function OpportunitiesCuratorClient() {
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setStatus(tab.id)}
+                onClick={() => {
+                  setStatus(tab.id);
+                  setPage(0);
+                }}
                 className={cn(
                   "inline-flex min-h-11 items-center gap-2 rounded-xl border px-3.5 font-body text-sm font-semibold transition-colors",
                   active
@@ -553,7 +561,10 @@ export function OpportunitiesCuratorClient() {
             name="domain"
             aria-label="Filter bidang"
             value={domain}
-            onChange={(e) => setDomain(e.target.value)}
+            onChange={(e) => {
+              setDomain(e.target.value);
+              setPage(0);
+            }}
             className="flex h-11 w-full rounded-sm border border-line-strong bg-white px-3 font-body text-sm text-navy"
           >
             <option value="all">Semua bidang</option>
@@ -571,7 +582,10 @@ export function OpportunitiesCuratorClient() {
             name="work_mode"
             aria-label="Filter mode kerja"
             value={workMode}
-            onChange={(e) => setWorkMode(e.target.value)}
+            onChange={(e) => {
+              setWorkMode(e.target.value);
+              setPage(0);
+            }}
             className="flex h-11 w-full rounded-sm border border-line-strong bg-white px-3 font-body text-sm text-navy"
           >
             <option value="all">Semua mode kerja</option>
@@ -944,6 +958,42 @@ export function OpportunitiesCuratorClient() {
               );
             })}
           </div>
+
+          {total > PAGE_SIZE ? (
+            <nav
+              aria-label="Navigasi halaman katalog lowongan"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3 shadow-1"
+            >
+              <p className="font-mono text-xs text-ink-muted tabular-nums">
+                Menampilkan {formatIdInt(page * PAGE_SIZE + 1)}–
+                {formatIdInt(Math.min((page + 1) * PAGE_SIZE, total))} dari{" "}
+                <strong className="text-navy">{formatIdInt(total)}</strong> lowongan
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={page === 0 || listQuery.isFetching}
+                  onClick={() => setPage((p) => Math.max(0, p - 1))}
+                >
+                  Sebelumnya
+                </Button>
+                <span className="font-mono text-xs font-semibold text-navy tabular-nums">
+                  {page + 1} / {Math.max(1, Math.ceil(total / PAGE_SIZE))}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={(page + 1) * PAGE_SIZE >= total || listQuery.isFetching}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Berikutnya
+                </Button>
+              </div>
+            </nav>
+          ) : null}
         </>
       )}
 

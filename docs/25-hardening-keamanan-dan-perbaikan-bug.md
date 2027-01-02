@@ -1,6 +1,6 @@
 # Rencana Master: Hardening Keamanan (OWASP/RLS) & Perbaikan Bug Menyeluruh INTERNSYNC
 
-**Status:** Sedang Dikerjakan — Step 2 Selesai (2/4 Step · 5/10 Substep)
+**Status:** Sedang Dikerjakan — Step 3 Selesai (3/4 Step · 7/10 Substep)
 **Tanggal:** 2027-01-02
 **Cakupan:** Seluruh lapisan sistem (`supabase/migrations`, `packages/ai`, `apps/api`, `apps/web` — ruang mahasiswa & panel admin internal tim)
 **Dokumen Terkait:**
@@ -139,7 +139,7 @@ Dokumen ini menjadi cetak biru dan pelacak tunggal untuk menaikkan ketahanan kea
 ### Step 3 — Sapu Bersih Semua Bug P0 & Bug Admin/Backend (`B-01..B-04`, `B-08`, `B-12`, `B-13`, `B-14`, `B-19`, `B-20 Admin`)
 **Fokus:** Memperbaiki 100% flow yang patah total (P0) dan seluruh inkonsistensi operasional Admin + Cron Pengingat.
 
-- [ ] **Substep 3A — Fix 4 Bug P0 (`B-01`, `B-02`, `B-03`, `B-04`):**
+- [x] **Substep 3A — Fix 4 Bug P0 (`B-01`, `B-02`, `B-03`, `B-04`):**
   1. **`B-01` (`apps/api/app/admin_service.py`):** Ubah `"select": "cache_key"` menjadi `"select": "id"` di `purge_expired_cache()` → tombol *"Bersihkan cache kedaluwarsa"* langsung bekerja 200 OK!
   2. **`B-02` (`apps/api/app/routers/extractions.py`, `confirm_service.py`, `apps/web/app/_components/s0-workbench.tsx`, `session-store.ts`, `hasil/tamu/page.tsx`):**
      - Tambah dukungan konfirmasi manual terautentikasi (`POST /v1/extractions/manual-confirm` atau terima `manual: true` untuk `CurrentUser` non-tamu tanpa tiket JWT) agar alur *"Isi manual di Lembar Bedah"* benar-benar tersimpan menjadi posting + lamaran dan langsung masuk `/kelayakan/[id]`!
@@ -147,7 +147,7 @@ Dokumen ini menjadi cetak biru dan pelacak tunggal untuk menaikkan ketahanan kea
   3. **`B-03` (`apps/web/app/(app)/portofolio/_components/portfolio-studio-client.tsx`):** Ganti input IPK agar memakai state teks lokal (`gpaInput`, menerima titik `.` maupun koma `,`) lalu sinkronkan nilai numerik valid `0..4` ke `draft.education.gpa` tanpa menghapus titik saat mengetik `3.75`!
   4. **`B-04` (`apps/api/app/ai_gate.py`):** Tangkap `UnknownModelPrice` di `record_usage()`, catat log warning, dan simpan pemakaian dengan `cost_usd = 0.0` agar ekstraksi tidak pernah crash 500 untuk model LLM baru.
 
-- [ ] **Substep 3B — Fix Pengingat Email (`B-08`), Komunitas Kedaluwarsa (`B-12`), & Konsistensi + Paginasi Admin (`B-13`, `B-14`, `B-19`, `B-20 Admin`):**
+- [x] **Substep 3B — Fix Pengingat Email (`B-08`), Komunitas Kedaluwarsa (`B-12`), & Konsistensi + Paginasi Admin (`B-13`, `B-14`, `B-19`, `B-20 Admin`):**
   1. **`B-08` (`apps/api/app/reminder_service.py` & `admin_service.py`):**
      - Tambah filter `"error": "is.null"` pada query `ReminderService.run()` agar baris gagal tidak memblokir antrean selamanya, serta fallback `application.deadline or posting.deadline`.
      - Perbaiki `retry_failed_reminders()` agar mereset pengingat gagal yang `application.deadline >= today` (bukan hanya `send_on >= today`).
@@ -205,6 +205,6 @@ Dokumen ini menjadi cetak biru dan pelacak tunggal untuk menaikkan ketahanan kea
 | Step | Substep | Status | Ringkasan & Bukti Verifikasi | Commit |
 | :--- | :--- | :---: | :--- | :---: |
 | Step 1 | 1A, 1B | `[x]` | Migrasi `20270102100000_security_rls_and_rpc_hardening.sql` diterapkan live ke Supabase (`anon SELECT portfolios = False`, `get_published_portfolio_by_slug` memotong `gpa`/`email`/`user_id` di SQL, `sync_reminders` dikunci `service_role`, 5 `CHECK` constraint `portfolios` tervalidasi, `admin_list_team_accounts` RPC aktif); patch `H-01` (401 tiket tamu di `/v1/assistant/chat`), `H-02` (blokir `/\evil.com` di `safeNextPath`, `announcement-banner`, & `schemas/admin.py`), `H-03` (`public-loader.ts` via RPC), `M-07` (redaksi PII + escape delimiter pada riwayat `assistant` & eksklusi chat mutasi profil dari `collectConsultationHistory`); `packages/ai` 459/459, `apps/api` 29/29, `apps/web` `check:tokens=OK`, `eslint=0`, `tsc=0`, `vitest` 52/52 lulus | `982d102` |
-| Step 2 | 2A, 2B, 2C | `[x]` | `M-01` Pure ASGI `BodySizeLimitMiddleware` (blokir chunked > 8 MB → 413), `M-02` validasi magic bytes poster (`PNG`/`JPEG`/`WebP`), `M-03` blokir port non-80/443 & `::ffff:127.0.0.1` pada `fetch_url` & admin probe, `M-04` anti-replay `jti` sekali pakai (409 `ticket_already_used`), `M-06` matikan `/openapi.json`, `/docs`, `/redoc` bawaan di produksi (`ENABLE_OPENAPI_DOCS=false`), `L-01` pisahkan `EMAIL_UNSUBSCRIBE_SECRET` dari `CRON_SHARED_SECRET` + rate limit `10/minute` di `/internal/cron/*`, `L-02` wajib `iss` & `exp`/`sub` di JWKS, `L-04` roster admin via RPC `admin_list_team_accounts` & lookup O(1) `auth_user`, `L-03` `clearClientSessionStorage()` saat Sign Out di shell mahasiswa & admin; `packages/ai` 459/459, `apps/api` **228/228**, `apps/web` `check:tokens=OK`, `eslint=0`, `tsc=0`, `vitest` 12/12 lulus | Pending push |
-| Step 3 | 3A, 3B | `[ ]` | Menunggu Step 2 | — |
+| Step 2 | 2A, 2B, 2C | `[x]` | `M-01` Pure ASGI `BodySizeLimitMiddleware` (blokir chunked > 8 MB → 413), `M-02` validasi magic bytes poster (`PNG`/`JPEG`/`WebP`), `M-03` blokir port non-80/443 & `::ffff:127.0.0.1` pada `fetch_url` & admin probe, `M-04` anti-replay `jti` sekali pakai (409 `ticket_already_used`), `M-06` matikan `/openapi.json`, `/docs`, `/redoc` bawaan di produksi (`ENABLE_OPENAPI_DOCS=false`), `L-01` pisahkan `EMAIL_UNSUBSCRIBE_SECRET` dari `CRON_SHARED_SECRET` + rate limit `10/minute` di `/internal/cron/*`, `L-02` wajib `iss` & `exp`/`sub` di JWKS, `L-04` roster admin via RPC `admin_list_team_accounts` & lookup O(1) `auth_user`, `L-03` `clearClientSessionStorage()` saat Sign Out di shell mahasiswa & admin; `packages/ai` 459/459, `apps/api` **228/228**, `apps/web` `check:tokens=OK`, `eslint=0`, `tsc=0`, `vitest` 12/12 lulus | `17b537d` |
+| Step 3 | 3A, 3B | `[x]` | Fix 4 bug P0 (`B-01` `purge_expired_cache` pakai kolom `id`; `B-02` `POST /v1/extractions/manual-confirm` + `/hasil/tamu` & `s0-workbench`; `B-03` input IPK desimal `/portofolio` tanpa hapus titik; `B-04` `ai_gate.record_usage` tangkap `UnknownModelPrice`), `B-08` cron pengingat filter `error=is.null` + fallback `postings.deadline` + `retry_failed_reminders` cek deadline aktif, `B-12` cegah sharing loker kedaluwarsa, migrasi live `20270102103000_admin_metrics_accuracy.sql` (`B-14` `expires_at` konsisten & `B-19` CTE bulanan eksklusi admin), `B-13` paginasi `/admin/lowongan` & `/admin/umpan-balik` + pencarian catatan `q`, `B-20 Admin` clamp bar KB & kategori audit `Pengumuman & Pengingat`; `apps/api` **229/229**, `apps/web` `check:tokens=OK`, `eslint=0`, `tsc=0`, `vitest` 20/20, `next build` 29/29 lulus | Pending push |
 | Step 4 | 4A, 4B, 4C | `[ ]` | Menunggu Step 3 | — |

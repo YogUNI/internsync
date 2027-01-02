@@ -1160,6 +1160,7 @@ class AdminService:
             ) from exc
 
         today = date.today()
+        now_utc = datetime.now(UTC)
         active_count = 0
         expired_count = 0
         archived_count = 0
@@ -1175,7 +1176,12 @@ class AdminService:
                 except ValueError:
                     parsed_deadline = None
 
-            is_expired = is_active and parsed_deadline is not None and parsed_deadline < today
+            expires_dt = _parse_iso_dt(row.get("expires_at"))
+            expired_by_ttl = expires_dt is not None and expires_dt <= now_utc
+            is_expired = is_active and (
+                (parsed_deadline is not None and parsed_deadline < today)
+                or expired_by_ttl
+            )
             if not is_active:
                 archived_count += 1
             elif is_expired:
@@ -1380,10 +1386,16 @@ class AdminService:
     ) -> dict[str, Any]:
         db = self._require_admin_db()
         today_iso = date.today().isoformat()
+        now_iso = datetime.now(UTC).isoformat()
         try:
-            updated = await db.update(
+            updated_dl = await db.update(
                 "opportunity_feed",
                 params={"is_active": "eq.true", "deadline": f"lt.{today_iso}"},
+                values={"is_active": False},
+            )
+            updated_ttl = await db.update(
+                "opportunity_feed",
+                params={"is_active": "eq.true", "expires_at": f"lte.{now_iso}"},
                 values={"is_active": False},
             )
         except SupabaseError as exc:
@@ -1394,7 +1406,11 @@ class AdminService:
                 "Gagal mengarsipkan lowongan yang melewati tenggat.",
             ) from exc
 
-        archived_count = len(updated)
+        archived_ids = {
+            str(r.get("id") or idx)
+            for idx, r in enumerate([*updated_dl, *updated_ttl])
+        }
+        archived_count = len(archived_ids)
         await db.record_audit(
             user_id=actor_id,
             action="admin.opportunity.archive_expired",
@@ -1883,6 +1899,7 @@ class AdminService:
         *,
         target_type: str = "all",
         helpful: str = "all",
+        q: str | None = None,
         limit: int = 50,
         offset: int = 0,
     ) -> dict[str, Any]:
@@ -1938,6 +1955,14 @@ class AdminService:
             filtered = [r for r in filtered if bool(r.get("helpful"))]
         elif helpful == "false":
             filtered = [r for r in filtered if not bool(r.get("helpful"))]
+        cleaned_q = (q or "").strip().lower()
+        if cleaned_q:
+            filtered = [
+                r
+                for r in filtered
+                if cleaned_q in str(r.get("note") or "").lower()
+                or cleaned_q in str(r.get("target_type") or "").lower()
+            ]
 
         safe_limit = max(1, min(limit, 100))
         safe_offset = max(0, offset)
@@ -2046,9 +2071,10 @@ class AdminService:
         db = self._require_admin_db()
         now_iso = datetime.now(UTC).isoformat()
         try:
+            # B-01: `opportunity_search_cache` primary key is `id` (not `cache_key`).
             expired = await db.select(
                 "opportunity_search_cache",
-                params={"select": "cache_key", "expires_at": f"lte.{now_iso}"},
+                params={"select": "id", "expires_at": f"lte.{now_iso}"},
                 limit=500,
             )
             deleted_count = len(expired)
@@ -2075,19 +2101,45 @@ class AdminService:
     async def retry_failed_reminders(
         self, *, actor_id: uuid.UUID | None
     ) -> dict[str, Any]:
-        """Reset error flag on non-expired failed reminders so the cron worker retries them."""
+        """Reset error flag on failed reminders whose posting deadline hasn't passed (B-08)."""
         db = self._require_admin_db()
         today_iso = date.today().isoformat()
         try:
-            updated = await db.update(
+            failed_rows = await db.select(
                 "reminders",
                 params={
+                    "select": "id,send_on,applications(deadline,postings(deadline))",
                     "sent_at": "is.null",
                     "error": "not.is.null",
-                    "send_on": f"gte.{today_iso}",
                 },
-                values={"error": None},
+                limit=500,
             )
+            eligible_ids: list[str] = []
+            for row in failed_rows:
+                rid = str(row.get("id") or "")
+                if not rid:
+                    continue
+                app_obj = row.get("applications")
+                app_row = app_obj if isinstance(app_obj, dict) else {}
+                post_obj = app_row.get("postings")
+                post_row = post_obj if isinstance(post_obj, dict) else {}
+                effective_deadline = str(
+                    app_row.get("deadline")
+                    or post_row.get("deadline")
+                    or row.get("send_on")
+                    or ""
+                )[:10]
+                if not effective_deadline or effective_deadline >= today_iso:
+                    eligible_ids.append(rid)
+
+            reset_count = 0
+            for rid in eligible_ids:
+                updated = await db.update(
+                    "reminders",
+                    params={"id": f"eq.{rid}", "sent_at": "is.null", "error": "not.is.null"},
+                    values={"error": None},
+                )
+                reset_count += len(updated)
         except SupabaseError as exc:
             raise ProblemError(
                 503,
@@ -2096,7 +2148,6 @@ class AdminService:
                 "Gagal mereset antrean pengingat email yang gagal.",
             ) from exc
 
-        reset_count = len(updated)
         await db.record_audit(
             user_id=actor_id,
             action="admin.reminders.retry_failed",

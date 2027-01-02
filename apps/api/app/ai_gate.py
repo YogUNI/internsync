@@ -11,6 +11,9 @@ from internsync_ai.llm import errors as llm_errors
 
 from app.errors import ProblemError
 from app.errors_from_ai import STATUS_BY_CODE
+from app.logging import get_logger
+
+_logger = get_logger("internsync.ai_gate")
 
 
 @dataclass(frozen=True)
@@ -65,8 +68,15 @@ def record_usage(
             return 0.0
         total = 0.0
         for result in results:
-            record = await usage.record(result, kind=kind)
-            total += record.cost_usd
+            try:
+                record = await usage.record(result, kind=kind)
+                total += record.cost_usd
+            except llm_errors.UnknownModelPrice:
+                _logger.warning(
+                    "ai_gate.unknown_model_price",
+                    kind=kind,
+                    model=getattr(result, "model", None),
+                )
         return total
 
     return _run()

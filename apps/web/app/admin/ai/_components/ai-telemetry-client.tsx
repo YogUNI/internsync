@@ -769,7 +769,7 @@ export function AiTelemetryClient() {
                         <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-pill bg-white">
                           <div
                             className="h-full rounded-pill bg-action"
-                            style={{ width: `${Math.max(8, densityPct * 3)}%` }}
+                            style={{ width: `${Math.min(100, Math.max(8, densityPct * 3))}%` }}
                           />
                         </div>
 

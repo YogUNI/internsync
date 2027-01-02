@@ -63,10 +63,11 @@ class ReminderService:
                 "select": (
                     "id,user_id,application_id,kind,send_on,"
                     "applications(status,deadline,posting_id,"
-                    "postings(user_id,title,company))"
+                    "postings(user_id,title,company,deadline))"
                 ),
                 "send_on": f"lte.{day}",
                 "sent_at": "is.null",
+                "error": "is.null",
                 "order": "send_on.asc",
             },
             limit=MAX_BATCH,
@@ -104,7 +105,9 @@ class ReminderService:
             status = application.get("status")
             posting = application.get("postings") or {}
             posting_owner = posting.get("user_id")
-            raw_deadline = str(application.get("deadline") or "")
+            raw_deadline = str(
+                application.get("deadline") or posting.get("deadline") or ""
+            )
 
             # Defense-in-depth: skip & delete if status ineligible, missing title,
             # cross-tenant posting mismatch, or deadline already passed.

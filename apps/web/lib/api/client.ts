@@ -155,6 +155,17 @@ export function confirmGuestExtraction(
   );
 }
 
+export function confirmManualExtraction(
+  body: ConfirmRequest,
+  token: string,
+): Promise<ConfirmResponse> {
+  return request<ConfirmResponse>(
+    "/v1/extractions/manual-confirm",
+    { method: "POST", body: JSON.stringify(body) },
+    token,
+  );
+}
+
 export function runEligibility(
   postingId: string,
   token: string,

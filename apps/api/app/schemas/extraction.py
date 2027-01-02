@@ -115,6 +115,12 @@ class GuestConfirmRequest(ConfirmRequest):
     ticket: str = Field(min_length=10)
 
 
+class ManualConfirmRequest(ConfirmRequest):
+    """Authenticated manual entry from Lembar Bedah fallback (no JWT ticket required)."""
+
+    doc_kind: Literal["lowongan"] = "lowongan"
+
+
 class ConfirmResponse(BaseModel):
     posting_id: UUID
     shared_to_community: bool = False

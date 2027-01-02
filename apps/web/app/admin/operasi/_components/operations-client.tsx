@@ -55,10 +55,16 @@ import { useAdminToken } from "../../_components/use-admin-token";
 
 import { AnnouncementFormDialog } from "./announcement-form-dialog";
 
-type AuditCategory = "all" | "opportunity" | "role" | "system";
+type AuditCategory = "all" | "opportunity" | "announcements" | "role" | "system";
 
 function auditCategory(action: string): AuditCategory {
   if (action.startsWith("admin.opportunity.")) return "opportunity";
+  if (
+    action.startsWith("admin.announcement.") ||
+    action.startsWith("admin.reminders.")
+  ) {
+    return "announcements";
+  }
   if (action.startsWith("admin.role.")) return "role";
   return "system";
 }
@@ -735,6 +741,7 @@ export function OperationsClient() {
                 {[
                   { id: "all" as const, label: "Semua" },
                   { id: "opportunity" as const, label: "Kurasi Lowongan" },
+                  { id: "announcements" as const, label: "Pengumuman & Pengingat" },
                   { id: "role" as const, label: "Peran Admin" },
                   { id: "system" as const, label: "Cache & Sistem" },
                 ].map((opt) => (

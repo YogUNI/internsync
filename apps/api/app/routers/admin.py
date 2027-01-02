@@ -186,12 +186,14 @@ async def admin_list_feedback(
         default="all", pattern="^(all|assistant|extraction|eligibility|practice)$"
     ),
     helpful: str = Query(default="all", pattern="^(all|true|false)$"),
+    q: str | None = Query(default=None, max_length=120),
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ) -> dict[str, Any]:
     return await _service(request).list_feedback(
         target_type=target_type,
         helpful=helpful,
+        q=q,
         limit=limit,
         offset=offset,
     )

@@ -180,7 +180,7 @@ export function S0Workbench({ signedIn }: { signedIn?: boolean } = {}) {
 
   function handleManualFallback() {
     const fallbackText =
-      mode === "text" ? text : mode === "url" ? trimmedUrl : (poster?.name ?? "");
+      mode === "text" ? text : mode === "url" ? trimmedUrl : "";
     saveManualGuestExtraction(fallbackText);
     router.push("/hasil/tamu");
   }

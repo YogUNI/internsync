@@ -161,3 +161,86 @@ def test_unsubscribe_secret_does_not_reuse_cron_secret_in_production() -> None:
         app = _FakeApp()
 
     assert _secret(_FakeReq()) == ""  # type: ignore[arg-type]
+
+
+@pytest.mark.asyncio
+async def test_manual_confirm_and_expired_community_skip_and_ai_gate_unknown_price() -> None:
+    """B-02, B-04, B-08, B-12 regressions."""
+    from datetime import date, timedelta
+
+    from internsync_ai.llm import InMemoryUsageStore, LLMResult, UsageService
+
+    from app.ai_gate import record_usage
+    from app.confirm_service import build_community_feed_row
+    from app.email_service import FakeSender
+    from app.reminder_service import ReminderService
+    from app.schemas.extraction import Correction, ManualConfirmRequest
+
+    # B-04: UnknownModelPrice never crashes extraction usage accounting
+    usage = UsageService(InMemoryUsageStore(), daily_budget_usd=2.0)
+    cost = await record_usage(
+        usage,
+        [LLMResult(text="{}", model="custom-unknown-model-999", input_tokens=10, output_tokens=5)],
+        kind="extract",
+    )
+    assert cost == 0.0
+
+    # B-12: Already-expired posting must NOT be published to community feed
+    yesterday = (date.today() - timedelta(days=2)).isoformat()
+    expired_row = build_community_feed_row(
+        result={
+            "position": {"value": "Backend Intern", "status": "ditemukan"},
+            "company": {"value": "PT Lama", "status": "ditemukan"},
+            "deadline": {"value": yesterday, "status": "ditemukan"},
+        },
+        job_type="mandiri",
+        text_hash="b" * 64,
+        source_ref=None,
+    )
+    assert expired_row is None
+
+    # B-02: Manual confirm saves posting without any guest JWT ticket
+    class _ManualAdmin:
+        async def select_one(self, table: str, *, params: dict[str, str]) -> dict[str, Any] | None:
+            return None
+
+        async def rpc(self, fn: str, params: dict[str, Any]) -> Any:
+            return str(uuid.UUID("22222222-2222-2222-2222-222222222222"))
+
+    svc = ConfirmService(admin=_ManualAdmin(), tickets=None)  # type: ignore[arg-type]
+    uid = uuid.UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
+
+    with pytest.raises(ProblemError) as empty_exc:
+        await svc.confirm_manual(uid, ManualConfirmRequest(corrections=[]))
+    assert empty_exc.value.status == 422
+
+    ok = await svc.confirm_manual(
+        uid,
+        ManualConfirmRequest(
+            corrections=[
+                Correction(field="position", new_value="Frontend Intern"),
+                Correction(field="company", new_value="PT Manual Karya"),
+            ]
+        ),
+    )
+    assert ok.posting_id == uuid.UUID("22222222-2222-2222-2222-222222222222")
+
+    # B-08: ReminderService.run() filters error=is.null to prevent infinite-retry starvation
+    captured_params: list[dict[str, str]] = []
+
+    class _RemAdmin:
+        async def select(
+            self, table: str, *, params: dict[str, str], limit: int | None = None
+        ) -> list[dict[str, Any]]:
+            captured_params.append(params)
+            return []
+
+    rem_svc = ReminderService(
+        admin=_RemAdmin(),  # type: ignore[arg-type]
+        sender=FakeSender(),
+        unsubscribe_secret="unsub-secret",
+        web_url="http://localhost:3000",
+        api_public_url="http://localhost:8000",
+    )
+    await rem_svc.run(today=date.today())
+    assert captured_params and captured_params[0].get("error") == "is.null"

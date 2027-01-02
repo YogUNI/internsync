@@ -8,13 +8,15 @@ import {
   MessageSquare,
   Mic,
   RefreshCw,
+  Search,
   ShieldCheck,
   ThumbsDown,
   ThumbsUp,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import {
   type FeedbackTargetType,
@@ -91,14 +93,32 @@ export function FeedbackClient() {
 
   const [targetType, setTargetType] = useState<"all" | FeedbackTargetType>("all");
   const [helpful, setHelpful] = useState<"all" | "true" | "false">("all");
+  const [searchText, setSearchText] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(0);
+  const PAGE_SIZE = 25;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchText);
+      setPage(0);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchText]);
 
   const query = useQuery({
-    queryKey: ["admin", "feedback", targetType, helpful],
+    queryKey: ["admin", "feedback", targetType, helpful, debouncedSearch, page],
     enabled: ready && Boolean(token),
     queryFn: ({ signal }) =>
       fetchAdminFeedback(
         token as string,
-        { target_type: targetType, helpful, limit: 100 },
+        {
+          target_type: targetType,
+          helpful,
+          q: debouncedSearch,
+          limit: PAGE_SIZE,
+          offset: page * PAGE_SIZE,
+        },
         signal,
       ),
   });
@@ -285,7 +305,10 @@ export function FeedbackClient() {
                   key={opt.id}
                   type="button"
                   aria-pressed={helpful === opt.id}
-                  onClick={() => setHelpful(opt.id)}
+                  onClick={() => {
+                    setHelpful(opt.id);
+                    setPage(0);
+                  }}
                   className={cn(
                     "min-h-11 rounded-xl border px-3.5 font-body text-xs font-semibold transition-colors",
                     helpful === opt.id
@@ -298,23 +321,42 @@ export function FeedbackClient() {
               ))}
             </div>
 
-            <select
-              id="admin-feedback-target"
-              name="target_type"
-              aria-label="Filter fitur umpan balik"
-              value={targetType}
-              onChange={(e) =>
-                setTargetType(e.target.value as "all" | FeedbackTargetType)
-              }
-              className="flex h-11 rounded-sm border border-line-strong bg-white px-3 font-body text-sm text-navy sm:w-56"
-            >
-              <option value="all">Semua fitur</option>
-              {TARGET_ORDER.map((tKey) => (
-                <option key={tKey} value={tKey}>
-                  {TARGET_LABELS[tKey]}
-                </option>
-              ))}
-            </select>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="relative sm:w-56">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted"
+                  aria-hidden="true"
+                />
+                <Input
+                  id="admin-feedback-search"
+                  name="q"
+                  value={searchText}
+                  onChange={(e) => setSearchText(e.target.value)}
+                  placeholder="Cari catatan / topik..."
+                  aria-label="Cari catatan umpan balik anonim"
+                  className="pl-9"
+                />
+              </div>
+
+              <select
+                id="admin-feedback-target"
+                name="target_type"
+                aria-label="Filter fitur umpan balik"
+                value={targetType}
+                onChange={(e) => {
+                  setTargetType(e.target.value as "all" | FeedbackTargetType);
+                  setPage(0);
+                }}
+                className="flex h-11 rounded-sm border border-line-strong bg-white px-3 font-body text-sm text-navy sm:w-52"
+              >
+                <option value="all">Semua fitur</option>
+                {TARGET_ORDER.map((tKey) => (
+                  <option key={tKey} value={tKey}>
+                    {TARGET_LABELS[tKey]}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           {/* Feedback Items List */}
@@ -393,6 +435,42 @@ export function FeedbackClient() {
               })}
             </ul>
           )}
+
+          {data.total > PAGE_SIZE ? (
+            <nav
+              aria-label="Navigasi halaman umpan balik"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3 shadow-1"
+            >
+              <p className="font-mono text-xs text-ink-muted tabular-nums">
+                Menampilkan {formatIdInt(page * PAGE_SIZE + 1)}–
+                {formatIdInt(Math.min((page + 1) * PAGE_SIZE, data.total))} dari{" "}
+                <strong className="text-navy">{formatIdInt(data.total)}</strong> masukan
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={page === 0 || query.isFetching}
+                  onClick={() => setPage((p) => Math.max(0, p - 1))}
+                >
+                  Sebelumnya
+                </Button>
+                <span className="font-mono text-xs font-semibold text-navy tabular-nums">
+                  {page + 1} / {Math.max(1, Math.ceil(data.total / PAGE_SIZE))}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={(page + 1) * PAGE_SIZE >= data.total || query.isFetching}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Berikutnya
+                </Button>
+              </div>
+            </nav>
+          ) : null}
         </>
       ) : null}
     </div>

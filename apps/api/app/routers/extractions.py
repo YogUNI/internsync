@@ -27,6 +27,7 @@ from app.schemas.extraction import (
     ExtractionRequest,
     ExtractionStored,
     GuestConfirmRequest,
+    ManualConfirmRequest,
 )
 
 router = APIRouter(tags=["extractions"])
@@ -263,6 +264,26 @@ async def confirm_guest_extraction(
     """Tamu menyimpan hasil: verifikasi Bearer JWT Supabase + tiket (docs/05 §2)."""
     user_id = _require_user(principal)
     outcome = await _confirm_service(request).confirm_guest(user_id, payload)
+    return ConfirmResponse(
+        posting_id=outcome.posting_id,
+        shared_to_community=outcome.shared_to_community,
+    )
+
+
+@router.post(
+    "/extractions/manual-confirm",
+    response_model=ConfirmResponse,
+    responses=_CONFIRM_RESPONSES,
+)
+@limiter.limit(CONFIRM_LIMIT)
+async def confirm_manual_extraction(
+    request: Request,
+    payload: ManualConfirmRequest,
+    principal: CurrentUser,
+) -> ConfirmResponse:
+    """Simpan Lembar Bedah yang diisi manual oleh pengguna masuk (B-02)."""
+    user_id = _require_user(principal)
+    outcome = await _confirm_service(request).confirm_manual(user_id, payload)
     return ConfirmResponse(
         posting_id=outcome.posting_id,
         shared_to_community=outcome.shared_to_community,

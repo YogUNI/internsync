@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import {
   confirmGuestExtraction,
+  confirmManualExtraction,
   type Correction,
 } from "@/lib/api/client";
 import type { ValidJobType } from "@/lib/api/fields";
@@ -62,20 +63,27 @@ export default function GuestHasilPage() {
       corrections: Correction[];
       jobType: ValidJobType;
       shareToCommunity: boolean;
-    }) =>
-      confirmGuestExtraction(
+    }) => {
+      const common = {
+        corrections,
+        job_type: jobType,
+        source_text: sourceTextPayload(
+          consents.store_posting_text,
+          data?.sourceMode === "image" ? undefined : data?.text || undefined,
+        ),
+        share_to_community: shareToCommunity,
+      };
+      if (data?.ticket === "manual-fallback") {
+        return confirmManualExtraction(common, token as string);
+      }
+      return confirmGuestExtraction(
         {
           ticket: data?.ticket ?? "",
-          corrections,
-          job_type: jobType,
-          source_text: sourceTextPayload(
-            consents.store_posting_text,
-            data?.sourceMode === "image" ? undefined : data?.text || undefined,
-          ),
-          share_to_community: shareToCommunity,
+          ...common,
         },
         token as string,
-      ),
+      );
+    },
     onSuccess: (confirmed) => {
       clearGuestExtraction();
       show(

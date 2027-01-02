@@ -683,6 +683,7 @@ export function fetchAdminFeedback(
   params: {
     target_type?: "all" | FeedbackTargetType;
     helpful?: "all" | "true" | "false";
+    q?: string;
     limit?: number;
     offset?: number;
   } = {},
@@ -691,6 +692,7 @@ export function fetchAdminFeedback(
   const sp = new URLSearchParams();
   if (params.target_type) sp.set("target_type", params.target_type);
   if (params.helpful) sp.set("helpful", params.helpful);
+  if (params.q && params.q.trim()) sp.set("q", params.q.trim());
   if (typeof params.limit === "number") sp.set("limit", String(params.limit));
   if (typeof params.offset === "number") sp.set("offset", String(params.offset));
   const qs = sp.toString();

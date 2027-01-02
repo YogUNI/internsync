@@ -523,7 +523,15 @@ class FakeAdminDb:
         if table == "audit_logs":
             return list(self.audit_logs)[:limit] if limit else list(self.audit_logs)
         if table == "opportunity_search_cache":
+            assert params.get("select") != "cache_key", "B-01 regression: cache_key does not exist!"
             return list(self.cache_rows)
+        if table == "reminders":
+            rem_rows = list(self.reminders)
+            if params.get("sent_at") == "is.null":
+                rem_rows = [r for r in rem_rows if r.get("sent_at") is None]
+            if params.get("error") == "not.is.null":
+                rem_rows = [r for r in rem_rows if r.get("error") is not None]
+            return rem_rows[:limit] if limit else rem_rows
         if table == "site_announcements":
             rows = list(self.announcements)
             if "id" in params:
@@ -566,6 +574,8 @@ class FakeAdminDb:
         if table == "reminders":
             matched_rem: list[dict[str, Any]] = []
             for row in self.reminders:
+                if "id" in params and row["id"] != params["id"].removeprefix("eq."):
+                    continue
                 if params.get("sent_at") == "is.null" and row.get("sent_at") is not None:
                     continue
                 if params.get("error") == "not.is.null" and row.get("error") is None:
@@ -591,6 +601,11 @@ class FakeAdminDb:
                 cutoff = params["deadline"].removeprefix("lt.")
                 dl = row.get("deadline")
                 if not dl or str(dl) >= cutoff:
+                    continue
+            if "expires_at" in params and params["expires_at"].startswith("lte."):
+                cutoff_exp = params["expires_at"].removeprefix("lte.")
+                exp = row.get("expires_at")
+                if not exp or str(exp) > cutoff_exp:
                     continue
             row.update(values)
             matched.append(dict(row))

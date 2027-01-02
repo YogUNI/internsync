@@ -450,8 +450,14 @@ def test_confirm_validation_rejects_bad_job_type() -> None:
 
 
 async def test_confirm_user_optin_share_writes_sanitized_opportunity_feed_row() -> None:
+    from datetime import date, timedelta
+
+    future_dl = (date.today() + timedelta(days=30)).isoformat()
+    fresh = extraction_result()
+    fresh["deadline"]["value"] = future_dl
     admin = FakeAdmin(
         extraction=stored_extraction(
+            result=fresh,
             source_type="url",
             source_ref="https://glints.com/id/opportunities/jobs/pr-intern",
         )
@@ -522,8 +528,12 @@ async def test_confirm_user_optin_share_is_failsafe_on_db_error() -> None:
 
 
 def test_build_community_feed_row_blocks_non_http_urls() -> None:
+    from datetime import date, timedelta
+
+    fresh = extraction_result()
+    fresh["deadline"]["value"] = (date.today() + timedelta(days=30)).isoformat()
     row = build_community_feed_row(
-        result=extraction_result(),
+        result=fresh,
         job_type="mandiri",
         text_hash="abcdef0123456789ffff",
         source_ref="javascript:alert(1)",

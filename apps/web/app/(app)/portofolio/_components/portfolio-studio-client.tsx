@@ -144,6 +144,7 @@ export function PortfolioStudioClient({
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const [pptxBusy, setPptxBusy] = useState(false);
   const [skillInput, setSkillInput] = useState("");
+  const [gpaDraftText, setGpaDraftText] = useState<string | null>(null);
   const [copiedSlug, setCopiedSlug] = useState(false);
 
   useEffect(() => {
@@ -1061,21 +1062,41 @@ export function PortfolioStudioClient({
                     IPK (disembunyikan bawaan)
                   </span>
                   <Input
-                    value={draft.education.gpa !== null && draft.education.gpa !== undefined ? String(draft.education.gpa) : ""}
-                    onChange={(e) => {
-                      const raw = e.target.value.replace(",", ".").trim();
-                      const num = raw ? Number(raw) : null;
-                      patchDraft((prev) => ({
-                        ...prev,
-                        education: {
-                          ...prev.education,
-                          gpa:
-                            num !== null && !Number.isNaN(num) && num >= 0 && num <= 4
-                              ? Number(num.toFixed(2))
-                              : null,
-                        },
-                      }));
+                    inputMode="decimal"
+                    value={
+                      gpaDraftText !== null
+                        ? gpaDraftText
+                        : draft.education.gpa !== null && draft.education.gpa !== undefined
+                          ? String(draft.education.gpa)
+                          : ""
+                    }
+                    onFocus={() => {
+                      setGpaDraftText(
+                        draft.education.gpa !== null && draft.education.gpa !== undefined
+                          ? String(draft.education.gpa)
+                          : "",
+                      );
                     }}
+                    onChange={(e) => {
+                      const nextRaw = e.target.value;
+                      setGpaDraftText(nextRaw);
+                      const normalized = nextRaw.replace(",", ".").trim();
+                      if (!normalized) {
+                        patchDraft((prev) => ({
+                          ...prev,
+                          education: { ...prev.education, gpa: null },
+                        }));
+                        return;
+                      }
+                      const num = Number(normalized);
+                      if (!Number.isNaN(num) && num >= 0 && num <= 4) {
+                        patchDraft((prev) => ({
+                          ...prev,
+                          education: { ...prev.education, gpa: Number(num.toFixed(2)) },
+                        }));
+                      }
+                    }}
+                    onBlur={() => setGpaDraftText(null)}
                     placeholder="Contoh: 3.75"
                   />
                 </label>
