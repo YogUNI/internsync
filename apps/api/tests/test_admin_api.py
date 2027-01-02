@@ -1422,3 +1422,31 @@ def test_admin_growth_authorization_formatting_gap_and_zero_pii_contract() -> No
         # Strict Zero-PII & Zero-Secret contract check
         _assert_zero_pii_and_secrets(data)
         _assert_zero_pii_and_secrets(ov)
+
+
+@pytest.mark.asyncio
+async def test_supabase_admin_rpc_handles_204_void_response() -> None:
+    from app.db import SupabaseAdmin
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path.endswith("/rpc/upsert_active_presence")
+        return httpx.Response(204)
+
+    admin = SupabaseAdmin(_test_settings())
+    admin._client = httpx.AsyncClient(
+        base_url="https://example.supabase.co/rest/v1",
+        transport=httpx.MockTransport(_handler),
+    )
+    try:
+        res = await admin.rpc(
+            "upsert_active_presence",
+            {
+                "p_session_key": "sess12345678",
+                "p_actor_fingerprint": None,
+                "p_is_authenticated": False,
+                "p_route_group": "/beranda",
+            },
+        )
+        assert res is None
+    finally:
+        await admin.aclose()

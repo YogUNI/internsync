@@ -73,6 +73,8 @@ class SupabaseAdmin:
                 body = {}
             message = str(body.get("message") or f"rpc {fn} gagal: {response.status_code}")
             raise SupabaseError(message)
+        if response.status_code == 204 or not response.content:
+            return None
         return response.json()
 
     async def upsert(

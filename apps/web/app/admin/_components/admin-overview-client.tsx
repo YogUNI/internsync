@@ -19,6 +19,8 @@ import {
   MessageSquareHeart,
   RefreshCw,
   ScanText,
+  TrendingUp,
+  Users,
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
@@ -28,6 +30,7 @@ import { useToast } from "@/components/ui/toast";
 import {
   buildExecutiveWeeklyReportMd,
   fetchAdminOverview,
+  fetchAdminPresence,
   formatIdDateTime,
   formatIdInt,
   formatIdPercent,
@@ -40,6 +43,7 @@ import {
   BudgetBurnBar,
   EligibilityDonutChart,
   InteractiveFunnelChart,
+  LivePresenceStrip,
 } from "./admin-charts";
 import { AdminPageHeader } from "./admin-shell";
 import { useAdminToken } from "./use-admin-token";
@@ -66,6 +70,12 @@ const TEMPLATE_META: Record<
 };
 
 const QUICK_COMMANDS = [
+  {
+    href: "/admin/pertumbuhan",
+    title: "Pertumbuhan & Rapor Bulanan",
+    desc: "Pantau pendaftar bulanan, MAU/WAU, demografi, & ekspor CSV/MD.",
+    Icon: TrendingUp,
+  },
   {
     href: "/admin/lowongan",
     title: "Kurasi & Impor Lowongan",
@@ -142,7 +152,16 @@ export function AdminOverviewClient() {
     queryFn: ({ signal }) => fetchAdminOverview(token as string, signal),
   });
 
+  const presenceQuery = useQuery({
+    queryKey: ["admin", "presence"],
+    enabled: ready && Boolean(token),
+    queryFn: ({ signal }) => fetchAdminPresence(token as string, signal),
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
+  });
+
   const data = query.data;
+  const livePresence = presenceQuery.data ?? data?.live_presence;
 
   function handleExportWeeklyMd() {
     if (!data) return;
@@ -187,7 +206,10 @@ export function AdminOverviewClient() {
             <Button
               type="button"
               variant="outline"
-              onClick={() => void query.refetch()}
+              onClick={() => {
+                void query.refetch();
+                void presenceQuery.refetch();
+              }}
               disabled={query.isFetching}
             >
               <RefreshCw
@@ -248,6 +270,49 @@ export function AdminOverviewClient() {
         </div>
       ) : data ? (
         <>
+          {/* Live Online Presence + Registered Students Spotlight Row */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <article className="flex flex-col justify-between rounded-2xl border border-navy bg-navy p-5 text-white shadow-1 lg:col-span-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono text-[11px] font-medium tracking-wider text-sky uppercase">
+                  Mahasiswa terdaftar
+                </p>
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-navy-2 text-sky ring-1 ring-white/10">
+                  <Users className="size-4" aria-hidden="true" />
+                </span>
+              </div>
+              <div className="mt-3 flex flex-wrap items-baseline gap-2.5">
+                <p className="font-head text-4xl font-bold tracking-tight text-white tabular-nums">
+                  {formatIdInt(data.kpis.total_users ?? 0)}
+                </p>
+                <span className="rounded-pill bg-sky/20 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-sky tabular-nums">
+                  +{formatIdInt(data.kpis.new_users_this_month ?? 0)} bln ini
+                </span>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
+                <span className="font-mono text-[11px] text-cloud/80 tabular-nums">
+                  MAU {formatIdInt(data.kpis.mau_30d ?? 0)} · Aktivasi{" "}
+                  {formatIdPercent(data.kpis.onboarding_rate_pct ?? 0)}
+                </span>
+                <Link
+                  href="/admin/pertumbuhan"
+                  className="inline-flex items-center gap-1 font-body text-xs font-semibold text-sky hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                >
+                  Rapor
+                  <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            </article>
+
+            <div className="flex flex-col lg:col-span-8 [&>section]:flex-1">
+              <LivePresenceStrip
+                presence={livePresence}
+                isRefreshing={presenceQuery.isFetching}
+                detailHref="/admin/pertumbuhan"
+              />
+            </div>
+          </div>
+
           {/* Architectural Hairline KPI Strip (1 Deep Navy Spotlight + 3 Crisp White Cells) */}
           <section
             aria-label="Indikator kinerja utama"
@@ -595,7 +660,7 @@ export function AdminOverviewClient() {
             <h2 className="font-mono text-xs font-semibold tracking-wider text-ink-muted uppercase">
               Akses Cepat Tim
             </h2>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
               {QUICK_COMMANDS.map((cmd) => {
                 const Icon = cmd.Icon;
                 return (

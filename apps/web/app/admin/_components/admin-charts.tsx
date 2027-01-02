@@ -925,11 +925,11 @@ export function LivePresenceStrip({
               />
             </span>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-head text-sm font-bold text-navy">
                   Sedang Online Sekarang
                 </h2>
-                <span className="rounded-pill bg-ok-bg px-2 py-0.5 font-mono text-[10px] font-semibold text-ok">
+                <span className="shrink-0 whitespace-nowrap rounded-pill bg-ok-bg px-2 py-0.5 font-mono text-[10px] font-semibold text-ok">
                   {isRefreshing ? "Menyegarkan..." : "Live · 15 dtk"}
                 </span>
               </div>
@@ -1161,7 +1161,7 @@ export function MonthlyGrowthSvgChart({
 
       {/* SVG Canvas + Floating Dark Navy Tooltip */}
       <div
-        className="relative w-full"
+        className="relative mt-6 w-full pt-2"
         onMouseLeave={() => setHoveredIndex(null)}
       >
         {showFloatingTooltip ? (
