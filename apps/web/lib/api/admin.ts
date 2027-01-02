@@ -41,9 +41,87 @@ export type FeedbackTargetType =
   | "eligibility"
   | "practice";
 
+export type AdminLivePresencePage = {
+  route_group: string;
+  label: string;
+  count: number;
+};
+
+export type AdminLivePresence = {
+  online_total: number;
+  online_logged_in: number;
+  online_guests: number;
+  active_tabs: number;
+  window_seconds: number;
+  active_pages: AdminLivePresencePage[];
+  measured_at: string;
+};
+
+export type AdminMonthlyPoint = {
+  month: string;
+  new_users: number;
+  cumulative_users: number;
+  active_users: number;
+  extractions: number;
+  eligibility_runs: number;
+  applications_applied: number;
+  practice_sessions: number;
+  portfolios_published: number;
+  llm_cost_usd: number;
+};
+
+export type AdminSupplyDemandItem = {
+  domain: OpportunityDomain;
+  student_demand: number;
+  active_opportunities: number;
+  status: "kurang_lowongan" | "seimbang" | "surplus";
+};
+
+export type AdminGrowthMetrics = {
+  generated_at: string;
+  months: number;
+  kpis: {
+    total_users: number;
+    new_users_this_month: number;
+    new_users_prev_month: number;
+    mom_growth_pct: number | null;
+    new_users_7d: number;
+    new_users_30d: number;
+    dau: number;
+    wau: number;
+    mau: number;
+    returning_users_30d: number;
+    onboarding_completed: number;
+    onboarding_rate_pct: number;
+  };
+  monthly_series: AdminMonthlyPoint[];
+  application_pipeline: {
+    total: number;
+    saved: number;
+    preparing: number;
+    ready: number;
+    applied: number;
+    interview: number;
+    result: number;
+    withdrawn: number;
+  };
+  demographics: {
+    profiles_with_program: number;
+    top_programs: { program: string; count: number; pct: number }[];
+    semester_buckets: { bucket: string; count: number }[];
+    top_skills: { skill: string; count: number }[];
+  };
+  supply_demand_gap: AdminSupplyDemandItem[];
+  live_presence: AdminLivePresence;
+};
+
 export type AdminOverview = {
   generated_at: string;
   kpis: {
+    total_users?: number;
+    new_users_this_month?: number;
+    mau_30d?: number;
+    onboarding_rate_pct?: number;
     extractions_total: number;
     extractions_7d: number;
     postings_total: number;
@@ -57,6 +135,7 @@ export type AdminOverview = {
     feedback_total: number;
     feedback_helpful_pct: number;
   };
+  live_presence?: AdminLivePresence;
   runtime_health: {
     supabase_ok: boolean;
     supabase_latency_ms: number;
@@ -1091,4 +1170,155 @@ export function formatIdDateTime(iso: string | null | undefined): string {
     hour: "2-digit",
     minute: "2-digit",
   }).format(parsed);
+}
+
+const ID_MONTH_SHORT = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Agu",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+] as const;
+
+export function formatIdMonth(ym: string): string {
+  const match = /^(\d{4})-(\d{2})$/.exec(ym.trim());
+  if (!match) return ym;
+  const monthIdx = Number(match[2]) - 1;
+  if (monthIdx < 0 || monthIdx > 11) return ym;
+  return `${ID_MONTH_SHORT[monthIdx]} ${match[1]}`;
+}
+
+export function fetchAdminPresence(
+  token: string,
+  signal?: AbortSignal,
+): Promise<AdminLivePresence> {
+  return adminRequest<AdminLivePresence>("/v1/admin/presence", token, {
+    method: "GET",
+    signal,
+  });
+}
+
+export function fetchAdminGrowth(
+  token: string,
+  months = 6,
+  signal?: AbortSignal,
+): Promise<AdminGrowthMetrics> {
+  const clamped = Math.max(3, Math.min(12, Math.round(months)));
+  return adminRequest<AdminGrowthMetrics>(
+    `/v1/admin/growth?months=${clamped}`,
+    token,
+    {
+      method: "GET",
+      signal,
+    },
+  );
+}
+
+export function buildSafeMonthlyReportCsv(series: AdminMonthlyPoint[]): string {
+  const header = [
+    "bulan",
+    "pendaftar_baru",
+    "total_akun",
+    "pengguna_aktif_mau",
+    "bedah_lowongan",
+    "cek_kelayakan",
+    "lamaran_dikirim",
+    "sesi_latihan",
+    "portofolio_terbit",
+    "biaya_ai_usd",
+  ].join(",");
+
+  const rows = series.map((item) =>
+    [
+      escapeCsvCell(formatIdMonth(item.month)),
+      escapeCsvCell(item.new_users),
+      escapeCsvCell(item.cumulative_users),
+      escapeCsvCell(item.active_users),
+      escapeCsvCell(item.extractions),
+      escapeCsvCell(item.eligibility_runs),
+      escapeCsvCell(item.applications_applied),
+      escapeCsvCell(item.practice_sessions),
+      escapeCsvCell(item.portfolios_published),
+      escapeCsvCell(item.llm_cost_usd.toFixed(4)),
+    ].join(","),
+  );
+
+  return `\uFEFF${header}\n${rows.join("\n")}\n`;
+}
+
+export function buildMonthlyGrowthReportMd(data: AdminGrowthMetrics): string {
+  const lines: string[] = [
+    "# Laporan Pertumbuhan & Rapor Bulanan INTERNSYNC (Mode Zero-PII)",
+    "",
+    `- **Rentang laporan:** ${data.months} bulan terakhir (WIB)`,
+    `- **Diperbarui pada:** ${formatIdDateTime(data.generated_at)}`,
+    "- **Jaminan privasi:** 100% agregat anonim non-admin (0 PII mahasiswa, 0 kata sandi/hash)",
+    "",
+    "## 1. Ringkasan Akuisisi & Keaktifan Mahasiswa",
+    "",
+    "| Metrik | Nilai |",
+    "| :--- | ---: |",
+    `| Total mahasiswa terdaftar | ${formatIdInt(data.kpis.total_users)} |`,
+    `| Pendaftar baru bulan ini | ${formatIdInt(data.kpis.new_users_this_month)} |`,
+    `| Pertumbuhan bulanan (MoM) | ${data.kpis.mom_growth_pct === null ? "Belum ada pembanding" : formatIdPercent(data.kpis.mom_growth_pct)} |`,
+    `| Pengguna aktif bulanan (MAU) | ${formatIdInt(data.kpis.mau)} |`,
+    `| Pengguna aktif mingguan (WAU) | ${formatIdInt(data.kpis.wau)} |`,
+    `| Pengguna aktif harian (DAU) | ${formatIdInt(data.kpis.dau)} |`,
+    `| Tingkat aktivasi profil kelayakan | ${formatIdPercent(data.kpis.onboarding_rate_pct)} (${formatIdInt(data.kpis.onboarding_completed)} akun) |`,
+    `| Pengguna kembali (30 hari) | ${formatIdInt(data.kpis.returning_users_30d)} |`,
+    `| Sedang online saat ekspor | ${formatIdInt(data.live_presence.online_total)} (${formatIdInt(data.live_presence.online_logged_in)} login, ${formatIdInt(data.live_presence.online_guests)} tamu) |`,
+    "",
+    "## 2. Rapor Bulanan",
+    "",
+    "| Bulan | Baru | Total Akun | MAU | Bedah | Kelayakan | Dilamar | Latihan | Portofolio | Biaya AI |",
+    "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ...data.monthly_series.map(
+      (m) =>
+        `| ${formatIdMonth(m.month)} | ${formatIdInt(m.new_users)} | ${formatIdInt(m.cumulative_users)} | ${formatIdInt(m.active_users)} | ${formatIdInt(m.extractions)} | ${formatIdInt(m.eligibility_runs)} | ${formatIdInt(m.applications_applied)} | ${formatIdInt(m.practice_sessions)} | ${formatIdInt(m.portfolios_published)} | ${formatUsd(m.llm_cost_usd)} |`,
+    ),
+    "",
+    "## 3. Distribusi Papan Lamaran",
+    "",
+    `- **Total lamaran:** ${formatIdInt(data.application_pipeline.total)}`,
+    `- **Persiapan:** ${formatIdInt(data.application_pipeline.saved)} · **Disiapkan:** ${formatIdInt(data.application_pipeline.preparing)} · **Siap:** ${formatIdInt(data.application_pipeline.ready)}`,
+    `- **Dilamar:** ${formatIdInt(data.application_pipeline.applied)} · **Wawancara:** ${formatIdInt(data.application_pipeline.interview)} · **Hasil:** ${formatIdInt(data.application_pipeline.result)} · **Ditarik:** ${formatIdInt(data.application_pipeline.withdrawn)}`,
+    "",
+  ];
+
+  if (data.demographics.top_programs.length > 0) {
+    lines.push("## 4. Top Program Studi (Agregat Anonim)", "");
+    for (const p of data.demographics.top_programs) {
+      lines.push(
+        `- **${p.program}:** ${formatIdInt(p.count)} mahasiswa (${formatIdPercent(p.pct)})`,
+      );
+    }
+    lines.push("");
+  }
+
+  if (data.supply_demand_gap.length > 0) {
+    lines.push("## 5. Kesenjangan Minat vs Lowongan Aktif", "");
+    lines.push("| Bidang | Peminat Mahasiswa | Lowongan Aktif | Status |");
+    lines.push("| :--- | ---: | ---: | :--- |");
+    for (const g of data.supply_demand_gap) {
+      const statusLabel =
+        g.status === "kurang_lowongan"
+          ? "Perlu ditambah"
+          : g.status === "surplus"
+            ? "Stok tersedia"
+            : "Seimbang";
+      lines.push(
+        `| ${g.domain} | ${formatIdInt(g.student_demand)} | ${formatIdInt(g.active_opportunities)} | ${statusLabel} |`,
+      );
+    }
+    lines.push("");
+  }
+
+  return `${lines.join("\n")}\n`;
 }

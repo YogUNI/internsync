@@ -12,6 +12,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   ShieldCheck,
+  TrendingUp,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -49,6 +50,7 @@ const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
     heading: "Pemantauan",
     items: [
       { href: "/admin", label: "Ikhtisar", Icon: Activity, exact: true },
+      { href: "/admin/pertumbuhan", label: "Pertumbuhan", Icon: TrendingUp },
       { href: "/admin/ai", label: "Telemetri AI", Icon: Cpu },
     ],
   },

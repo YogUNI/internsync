@@ -1,6 +1,6 @@
 # Rencana Pengembangan: Pertumbuhan Pengguna, Laporan Bulanan & Monitor Pengunjung Live (`/admin/pertumbuhan`)
 
-**Status:** Sedang Dikerjakan — Step 2 Selesai (2/4 Step · 4/8 Substep)
+**Status:** Sedang Dikerjakan — Step 3 Selesai (3/4 Step · 6/8 Substep)
 **Tanggal:** 2027-01-01
 **Dokumen Terkait:**
 - [docs/21-admin-internal-tim.md](./21-admin-internal-tim.md) (Fondasi Panel Admin v1)
@@ -188,8 +188,8 @@ Mengikuti 100% bahasa visual Studio Operate Mode (commit `b82e4bf`) & `design/to
 - **Verifikasi Step 2:** Tulis unit test lengkap di `apps/api/tests/test_admin_api.py` (guard non-admin 403, normalisasi `route_group`, eksklusi admin dari heartbeat, deduplikasi multi-tab, validasi `months`, 0 PII leak pada payload `growth` & `presence`), jalankan `uv run ruff check .`, `uv run mypy app`, `uv run pytest tests/test_admin_api.py -v` → commit & push.
 
 ### Step 3 — Frontend Presence Beacon, API Client & Grafik Progres Bulanan (`apps/web`)
-- [ ] **Substep 3A:** Implementasikan `PresenceBeacon` (`apps/web/components/layout/presence-beacon.tsx`) dan pasang di `apps/web/app/providers.tsx` (skip `/admin/*`, pause saat tab hidden, `sendBeacon` saat `pagehide`). Tambahkan tipe, fetcher (`fetchAdminGrowth`, `fetchAdminPresence`), serta helper ekspor (`buildSafeMonthlyReportCsv`, `buildMonthlyGrowthReportMd`) di `apps/web/lib/api/admin.ts`.
-- [ ] **Substep 3B:** Tambahkan komponen `LivePresenceStrip` dan `MonthlyGrowthSvgChart` (grafik SVG bulanan interaktif dengan hover tooltip gelap + delta MoM%) di `apps/web/app/admin/_components/admin-charts.tsx`, lalu daftarkan menu `Pertumbuhan` di `apps/web/app/admin/_components/admin-shell.tsx`.
+- [x] **Substep 3A:** Implementasikan `PresenceBeacon` (`apps/web/components/layout/presence-beacon.tsx`) dan pasang di `apps/web/app/providers.tsx` (skip `/admin/*`, pause saat tab hidden, `sendBeacon` saat `pagehide`). Tambahkan tipe, fetcher (`fetchAdminGrowth`, `fetchAdminPresence`), serta helper ekspor (`buildSafeMonthlyReportCsv`, `buildMonthlyGrowthReportMd`) di `apps/web/lib/api/admin.ts`.
+- [x] **Substep 3B:** Tambahkan komponen `LivePresenceStrip` dan `MonthlyGrowthSvgChart` (grafik SVG bulanan interaktif dengan hover tooltip gelap + delta MoM%) di `apps/web/app/admin/_components/admin-charts.tsx`, lalu daftarkan menu `Pertumbuhan` di `apps/web/app/admin/_components/admin-shell.tsx`.
 - **Verifikasi Step 3:** Tambah unit test untuk helper CSV/Markdown/presence di `apps/web/lib/api/admin.test.ts` dan `admin-shell.test.tsx`; jalankan `check:tokens`, `lint`, `typecheck`, `vitest` → commit & push.
 
 ### Step 4 — Halaman `/admin/pertumbuhan`, Upgrade `/admin` & Live Chrome QA Final
@@ -204,6 +204,6 @@ Mengikuti 100% bahasa visual Studio Operate Mode (commit `b82e4bf`) & `design/to
 | Step | Substep | Status | Ringkasan & Bukti Verifikasi | Commit |
 | :--- | :--- | :--- | :--- | :--- |
 | Step 1 | 1A, 1B | `[x]` | Migrasi `20270101180000_admin_growth_and_presence.sql` diterapkan langsung ke Supabase live (`active_presence` RLS=true, 0 policy publik); uji live dedup multi-tab (`3 tab -> 1 login + 1 tamu = 2 online`) + pembersihan `0`; verifikasi `admin_growth_metrics(6)` (6 akun mahasiswa non-admin, MAU=5, WAU=5, DAU=1, returning=3, onboarding=33,3%, 6 bulan WIB lengkap, pipeline 8 lamaran, 34 loker aktif lintas domain, 0 PII) & `admin_overview_metrics()` backward-compatible; ADR 0019 diamandemen | `9b8d9ab` |
-| Step 2 | 2A, 2B | `[x]` | Router `presence.py` (`POST /v1/presence/heartbeat` & `/leave` mendukung `sendBeacon` `text/plain`, whitelist `route_group`, daily rotating fingerprint, eksklusi `admin` & `/admin/*`), `AdminService.live_presence()`, `AdminService.growth_metrics(months)` + `_pretty_term` + `_build_supply_demand_gap`, pengayaan `overview()`, endpoint `GET /v1/admin/presence` & `/v1/admin/growth`; `ruff=0`, `mypy` (48 file)=0, `test_admin_api` 16/16, `pytest` 219 passed, 0 PII | Pending push |
-| Step 3 | 3A, 3B | `[ ]` | Menunggu Step 2 | — |
+| Step 2 | 2A, 2B | `[x]` | Router `presence.py` (`POST /v1/presence/heartbeat` & `/leave` mendukung `sendBeacon` `text/plain`, whitelist `route_group`, daily rotating fingerprint, eksklusi `admin` & `/admin/*`), `AdminService.live_presence()`, `AdminService.growth_metrics(months)` + `_pretty_term` + `_build_supply_demand_gap`, pengayaan `overview()`, endpoint `GET /v1/admin/presence` & `/v1/admin/growth`; `ruff=0`, `mypy` (48 file)=0, `test_admin_api` 16/16, `pytest` 219 passed, 0 PII | `52459f0` |
+| Step 3 | 3A, 3B | `[x]` | `PresenceBeacon` terpasang di `providers.tsx` (skip `/admin/*` & test, pause saat tab hidden, `sendBeacon` leave pada `pagehide`), `fetchAdminPresence`/`fetchAdminGrowth`/`formatIdMonth`/`buildSafeMonthlyReportCsv`/`buildMonthlyGrowthReportMd` di `lib/api/admin.ts`, komponen `LivePresenceStrip` & `MonthlyGrowthSvgChart` (floating dark-navy hover tooltip + delta MoM% + trend polyline) di `admin-charts.tsx`, menu `Pertumbuhan` di `admin-shell.tsx`; `check:tokens=OK`, `eslint=0`, `tsc=0`, `vitest` 14/14 lulus | Pending push |
 | Step 4 | 4A, 4B | `[ ]` | Menunggu Step 3 | — |

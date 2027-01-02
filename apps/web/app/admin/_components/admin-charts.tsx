@@ -2,19 +2,27 @@
 
 import {
   AlertTriangle,
+  ArrowUpRight,
   BookmarkCheck,
   CheckCircle2,
   FileSearch,
   Globe,
   Mic,
+  Radio,
   Send,
   ShieldAlert,
+  UserCheck,
+  Users,
 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
 import {
+  type AdminLivePresence,
+  type AdminMonthlyPoint,
   formatIdDate,
   formatIdInt,
+  formatIdMonth,
   formatIdPercent,
   formatUsd,
 } from "@/lib/api/admin";
@@ -869,6 +877,459 @@ export function DailyUsageSvgChart({
               </g>
             );
           })}
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Live online visitor & logged-in student presence strip (docs/24, 0 PII).
+ */
+export function LivePresenceStrip({
+  presence,
+  isRefreshing = false,
+  detailHref,
+}: {
+  presence: AdminLivePresence | null | undefined;
+  isRefreshing?: boolean;
+  detailHref?: string;
+}) {
+  const onlineTotal = presence?.online_total ?? 0;
+  const onlineLoggedIn = presence?.online_logged_in ?? 0;
+  const onlineGuests = presence?.online_guests ?? 0;
+  const activePages = presence?.active_pages ?? [];
+  const windowSec = presence?.window_seconds ?? 90;
+
+  return (
+    <section
+      aria-label="Monitor pengunjung aktif real-time"
+      data-testid="live-presence-strip"
+      className="rounded-2xl border border-line-strong/80 bg-white p-4 shadow-1"
+    >
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="relative flex size-9 shrink-0 items-center justify-center rounded-xl bg-ok-bg text-ok ring-1 ring-ok/25">
+              <Radio className="size-4" aria-hidden="true" />
+              <span
+                className={cn(
+                  "absolute -top-0.5 -right-0.5 size-2.5 rounded-pill bg-ok",
+                  onlineTotal > 0 ? "motion-safe:animate-ping opacity-70" : "opacity-40",
+                )}
+                aria-hidden="true"
+              />
+              <span
+                className="absolute -top-0.5 -right-0.5 size-2.5 rounded-pill bg-ok"
+                aria-hidden="true"
+              />
+            </span>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="font-head text-sm font-bold text-navy">
+                  Sedang Online Sekarang
+                </h2>
+                <span className="rounded-pill bg-ok-bg px-2 py-0.5 font-mono text-[10px] font-semibold text-ok">
+                  {isRefreshing ? "Menyegarkan..." : "Live · 15 dtk"}
+                </span>
+              </div>
+              <p className="font-body text-xs text-ink-muted">
+                Jendela aktif {windowSec} detik terakhir (tanpa akun admin, 0 PII)
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          <div className="flex items-center gap-2 rounded-xl border border-navy/15 bg-navy px-3.5 py-2 text-white">
+            <Users className="size-4 text-sky" aria-hidden="true" />
+            <span
+              data-testid="live-online-total"
+              className="font-mono text-base font-bold tabular-nums"
+            >
+              {formatIdInt(onlineTotal)}
+            </span>
+            <span className="font-body text-xs text-cloud/80">Total online</span>
+          </div>
+
+          <div className="flex items-center gap-2 rounded-xl border border-ok/30 bg-ok-bg/70 px-3 py-2 text-ok">
+            <UserCheck className="size-4 shrink-0" aria-hidden="true" />
+            <span
+              data-testid="live-online-logged-in"
+              className="font-mono text-sm font-bold tabular-nums"
+            >
+              {formatIdInt(onlineLoggedIn)}
+            </span>
+            <span className="font-body text-xs font-medium">Akun login</span>
+          </div>
+
+          <div className="flex items-center gap-2 rounded-xl border border-line-strong bg-cloud/60 px-3 py-2 text-navy">
+            <Globe className="size-4 shrink-0 text-action" aria-hidden="true" />
+            <span
+              data-testid="live-online-guests"
+              className="font-mono text-sm font-bold tabular-nums"
+            >
+              {formatIdInt(onlineGuests)}
+            </span>
+            <span className="font-body text-xs font-medium text-ink-muted">Tamu</span>
+          </div>
+
+          {detailHref ? (
+            <Link
+              href={detailHref}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-line-strong bg-white px-3.5 font-body text-xs font-semibold text-navy transition-colors hover:border-action hover:text-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              Lihat laporan bulanan
+              <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Active pages strip */}
+      <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line pt-3">
+        <span className="mr-1 font-mono text-[11px] font-semibold tracking-wider text-ink-muted uppercase">
+          Halaman aktif:
+        </span>
+        {activePages.length === 0 ? (
+          <span className="font-body text-xs text-ink-muted">
+            Belum ada pengunjung mahasiswa aktif dalam {windowSec} detik terakhir.
+          </span>
+        ) : (
+          activePages.map((page) => (
+            <span
+              key={page.route_group}
+              className="inline-flex items-center gap-1.5 rounded-pill border border-line bg-cloud/45 px-2.5 py-1 font-body text-xs text-navy"
+            >
+              <span className="size-1.5 rounded-pill bg-ok" aria-hidden="true" />
+              <span>{page.label}</span>
+              <strong className="font-mono text-[11px] text-action tabular-nums">
+                {formatIdInt(page.count)}
+              </strong>
+            </span>
+          ))
+        )}
+      </div>
+    </section>
+  );
+}
+
+export type MonthlyMetricKey =
+  | "new_users"
+  | "extractions"
+  | "applications_applied"
+  | "practice_sessions"
+  | "portfolios_published"
+  | "llm_cost_usd";
+
+const MONTHLY_METRIC_META: Record<
+  MonthlyMetricKey,
+  { label: string; unit: string; isUsd?: boolean }
+> = {
+  new_users: { label: "Pendaftar Baru", unit: "akun" },
+  extractions: { label: "Bedah Lowongan", unit: "bedah" },
+  applications_applied: { label: "Lamaran Dikirim", unit: "lamaran" },
+  practice_sessions: { label: "Sesi Ruang Latihan", unit: "sesi" },
+  portfolios_published: { label: "Portofolio Terbit", unit: "portofolio" },
+  llm_cost_usd: { label: "Biaya AI", unit: "USD", isUsd: true },
+};
+
+function readMonthlyMetric(point: AdminMonthlyPoint, metric: MonthlyMetricKey): number {
+  return point[metric];
+}
+
+function formatMonthlyValue(val: number, metric: MonthlyMetricKey): string {
+  const meta = MONTHLY_METRIC_META[metric];
+  if (meta.isUsd) return formatUsd(val);
+  return `${formatIdInt(val)} ${meta.unit}`;
+}
+
+/**
+ * Interactive Monthly Growth SVG Bar + Trend Line Chart with Floating Dark Navy Hover Tooltip.
+ */
+export function MonthlyGrowthSvgChart({
+  data,
+  metric,
+}: {
+  data: AdminMonthlyPoint[];
+  metric: MonthlyMetricKey;
+}) {
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [pinnedIndex, setPinnedIndex] = useState<number | null>(null);
+
+  if (data.length === 0) {
+    return (
+      <p className="rounded-xl border border-dashed border-line bg-cloud/35 px-4 py-8 text-center font-body text-sm text-ink-muted">
+        Belum ada data deret bulanan pada rentang ini.
+      </p>
+    );
+  }
+
+  const meta = MONTHLY_METRIC_META[metric];
+  const values = data.map((d) => readMonthlyMetric(d, metric));
+  const maxVal = Math.max(meta.isUsd ? 0.01 : 1, ...values);
+
+  const activeIdx =
+    hoveredIndex !== null && hoveredIndex < data.length
+      ? hoveredIndex
+      : pinnedIndex !== null && pinnedIndex < data.length
+        ? pinnedIndex
+        : data.length - 1;
+  const activePoint = data[activeIdx];
+  const prevPoint = activeIdx > 0 ? data[activeIdx - 1] : null;
+  const activeVal = readMonthlyMetric(activePoint, metric);
+  const prevVal = prevPoint ? readMonthlyMetric(prevPoint, metric) : null;
+  const showFloatingTooltip = hoveredIndex !== null || pinnedIndex !== null;
+
+  let deltaText = "Bulan pertama pada rentang";
+  if (prevVal !== null) {
+    const diff = activeVal - prevVal;
+    if (prevVal === 0 && activeVal === 0) {
+      deltaText = "Tetap 0 dibanding bulan lalu";
+    } else if (prevVal === 0) {
+      deltaText = meta.isUsd
+        ? `+${formatUsd(activeVal)} dari bulan lalu`
+        : `+${formatIdInt(activeVal)} dari bulan lalu`;
+    } else {
+      const pct = (diff / prevVal) * 100;
+      const sign = pct > 0 ? "+" : "";
+      deltaText = `${sign}${formatIdPercent(pct)} vs bulan lalu`;
+    }
+  }
+
+  const chartWidth = 680;
+  const chartHeight = 236;
+  const padTop = 28;
+  const padBottom = 32;
+  const padLeft = 58;
+  const padRight = 18;
+  const usableWidth = chartWidth - padLeft - padRight;
+  const usableHeight = chartHeight - padTop - padBottom;
+  const slotWidth = usableWidth / data.length;
+  const barWidth = Math.max(16, Math.min(44, slotWidth * 0.54));
+
+  const formatYTick = (val: number) => {
+    if (meta.isUsd) {
+      return val === 0 ? "$0" : `$${val < 0.01 ? val.toFixed(4) : val.toFixed(2)}`;
+    }
+    return formatIdInt(Math.round(val));
+  };
+
+  const barCoords = data.map((point, idx) => {
+    const val = readMonthlyMetric(point, metric);
+    const rawH = (val / maxVal) * usableHeight;
+    const barH = val > 0 ? Math.max(8, rawH) : 3;
+    const cx = padLeft + idx * slotWidth + slotWidth / 2;
+    const x = cx - barWidth / 2;
+    const y = padTop + usableHeight - barH;
+    return { point, val, barH, cx, x, y };
+  });
+
+  const activeCoord = barCoords[activeIdx];
+  const tooltipLeftPct = Math.max(
+    16,
+    Math.min(84, (activeCoord.cx / chartWidth) * 100),
+  );
+  const tooltipTopPct = Math.max(
+    4,
+    ((activeCoord.y - 10) / chartHeight) * 100,
+  );
+
+  const polylinePoints = barCoords
+    .map((c) => `${c.cx.toFixed(1)},${c.y.toFixed(1)}`)
+    .join(" ");
+
+  return (
+    <div className="space-y-3">
+      {/* Persistent Summary Strip (also mobile touch friendly) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-cloud/45 px-3.5 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2 font-body">
+          <span className="size-2 rounded-pill bg-navy" aria-hidden="true" />
+          <span className="font-semibold text-navy">
+            {formatIdMonth(activePoint.month)}
+          </span>
+          <span className="font-mono font-bold text-action tabular-nums">
+            {formatMonthlyValue(activeVal, metric)}
+          </span>
+          <span className="text-ink-muted">({deltaText})</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-ink-muted tabular-nums">
+          <span>Total akun: {formatIdInt(activePoint.cumulative_users)}</span>
+          <span>MAU: {formatIdInt(activePoint.active_users)}</span>
+        </div>
+      </div>
+
+      {/* SVG Canvas + Floating Dark Navy Tooltip */}
+      <div
+        className="relative w-full"
+        onMouseLeave={() => setHoveredIndex(null)}
+      >
+        {showFloatingTooltip ? (
+          <div
+            role="tooltip"
+            data-testid="monthly-growth-floating-tooltip"
+            style={{
+              left: `${tooltipLeftPct}%`,
+              top: `${tooltipTopPct}%`,
+            }}
+            className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full rounded-xl bg-navy px-3.5 py-2 text-white shadow-float"
+          >
+            <p className="font-mono text-[10px] font-medium text-sky">
+              {formatIdMonth(activePoint.month)} · {meta.label}
+            </p>
+            <p className="mt-0.5 font-mono text-xs font-bold whitespace-nowrap tabular-nums">
+              {formatMonthlyValue(activeVal, metric)}
+            </p>
+            <p className="font-mono text-[10px] text-cloud/80 whitespace-nowrap tabular-nums">
+              {deltaText} · Total akun {formatIdInt(activePoint.cumulative_users)}
+            </p>
+          </div>
+        ) : null}
+
+        <svg
+          viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+          className="h-auto w-full overflow-visible"
+          role="img"
+          aria-label={`Grafik progres bulanan ${meta.label}`}
+        >
+          {/* Horizontal hairline gridlines + Y-axis labels */}
+          {[0, 0.5, 1].map((ratio) => {
+            const y = padTop + usableHeight * (1 - ratio);
+            const tickVal = maxVal * ratio;
+            return (
+              <g key={ratio}>
+                <line
+                  x1={padLeft}
+                  x2={chartWidth - padRight}
+                  y1={y}
+                  y2={y}
+                  stroke="var(--line)"
+                  strokeWidth="1"
+                  strokeDasharray={ratio === 0 ? undefined : "3 3"}
+                />
+                <text
+                  x={padLeft - 8}
+                  y={y + 3}
+                  textAnchor="end"
+                  fontSize="10"
+                  fill="var(--ink-muted)"
+                  fontFamily="var(--font-mono)"
+                >
+                  {formatYTick(tickVal)}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Vertical dashed crosshair on hovered/focused month */}
+          {showFloatingTooltip ? (
+            <line
+              x1={activeCoord.cx}
+              x2={activeCoord.cx}
+              y1={padTop}
+              y2={padTop + usableHeight}
+              stroke="var(--navy)"
+              strokeOpacity="0.25"
+              strokeWidth="1"
+              strokeDasharray="3 3"
+            />
+          ) : null}
+
+          {/* Bars */}
+          {barCoords.map(({ point, val, barH, cx, x, y }, idx) => {
+            const isSelected = idx === activeIdx;
+            const label = formatIdMonth(point.month);
+            const shortMonth = label.split(" ")[0] ?? point.month;
+            return (
+              <g
+                key={point.month}
+                tabIndex={0}
+                role="button"
+                aria-label={`${label}: ${formatMonthlyValue(val, metric)}, total akun ${formatIdInt(point.cumulative_users)}`}
+                onMouseEnter={() => setHoveredIndex(idx)}
+                onFocus={() => setHoveredIndex(idx)}
+                onBlur={() => setHoveredIndex(null)}
+                onClick={() => setPinnedIndex(idx)}
+                className="cursor-pointer outline-none"
+              >
+                <rect
+                  x={padLeft + idx * slotWidth}
+                  y={padTop}
+                  width={slotWidth}
+                  height={usableHeight}
+                  fill={
+                    isSelected && showFloatingTooltip
+                      ? "var(--cloud)"
+                      : "transparent"
+                  }
+                  opacity={isSelected && showFloatingTooltip ? 0.45 : 1}
+                  rx="6"
+                />
+                <rect
+                  x={x}
+                  y={padTop}
+                  width={barWidth}
+                  height={usableHeight}
+                  rx="6"
+                  fill="var(--cloud)"
+                  opacity="0.4"
+                />
+                <rect
+                  x={x}
+                  y={y}
+                  width={barWidth}
+                  height={barH}
+                  rx="6"
+                  fill={
+                    val === 0
+                      ? "var(--line-strong)"
+                      : isSelected
+                        ? "var(--navy)"
+                        : "var(--action)"
+                  }
+                />
+                {!showFloatingTooltip && val > 0 && data.length <= 8 ? (
+                  <text
+                    x={cx}
+                    y={Math.max(12, y - 6)}
+                    textAnchor="middle"
+                    fontSize="10"
+                    fontWeight="600"
+                    fill={isSelected ? "var(--navy)" : "var(--ink-muted)"}
+                    fontFamily="var(--font-mono)"
+                  >
+                    {meta.isUsd
+                      ? `$${val < 0.01 ? val.toFixed(4) : val.toFixed(2)}`
+                      : formatIdInt(val)}
+                  </text>
+                ) : null}
+                <text
+                  x={cx}
+                  y={chartHeight - 10}
+                  textAnchor="middle"
+                  fontSize="10"
+                  fontWeight={isSelected ? "700" : "400"}
+                  fill={isSelected ? "var(--navy)" : "var(--ink-muted)"}
+                  fontFamily="var(--font-mono)"
+                >
+                  {data.length <= 6 ? label : shortMonth}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Subtle trend polyline connecting bar tops */}
+          {barCoords.length >= 2 ? (
+            <polyline
+              fill="none"
+              stroke="var(--navy)"
+              strokeOpacity="0.35"
+              strokeWidth="1.5"
+              strokeDasharray="4 3"
+              points={polylinePoints}
+              className="pointer-events-none"
+            />
+          ) : null}
         </svg>
       </div>
     </div>

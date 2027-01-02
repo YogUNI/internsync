@@ -5,8 +5,10 @@ import { isAdminUser } from "@/lib/auth/admin";
 import {
   archiveExpiredAdminOpportunities,
   buildExecutiveWeeklyReportMd,
+  buildMonthlyGrowthReportMd,
   buildOpportunityCsvTemplate,
   buildSafeFeedbackCsv,
+  buildSafeMonthlyReportCsv,
   bulkImportAdminOpportunities,
   checkAdminOpportunityLinks,
   createAdminAnnouncement,
@@ -18,11 +20,14 @@ import {
   fetchAdminAiTelemetry,
   fetchAdminAnnouncements,
   fetchAdminFeedback,
+  fetchAdminGrowth,
   fetchAdminOpportunities,
   fetchAdminOperations,
   fetchAdminOverview,
+  fetchAdminPresence,
   fetchAdminTeam,
   formatIdInt,
+  formatIdMonth,
   formatIdPercent,
   formatUsd,
   parseOpportunityImportFile,
@@ -170,8 +175,10 @@ describe("Admin API client wrappers", () => {
     await deleteAdminAnnouncement("tok-admin", "ann-1");
     await fetchAdminTeam("tok-admin");
     await revokeAdminTeamMember("tok-admin", "admin-2");
+    await fetchAdminPresence("tok-admin");
+    await fetchAdminGrowth("tok-admin", 12);
 
-    expect(spy).toHaveBeenCalledTimes(20);
+    expect(spy).toHaveBeenCalledTimes(22);
     for (const call of spy.mock.calls) {
       const init = (call as unknown as [string, RequestInit])[1];
       const headers = new Headers(init.headers);
@@ -193,6 +200,8 @@ describe("Admin API client wrappers", () => {
     expect(urls[16]).toMatch(/\/v1\/admin\/announcements\/ann-1$/);
     expect(urls[18]).toMatch(/\/v1\/admin\/team$/);
     expect(urls[19]).toMatch(/\/v1\/admin\/team\/revoke$/);
+    expect(urls[20]).toMatch(/\/v1\/admin\/presence$/);
+    expect(urls[21]).toMatch(/\/v1\/admin\/growth\?months=12$/);
   });
 });
 
@@ -294,5 +303,106 @@ describe("Bulk import CSV/JSON template and parser", () => {
     );
     expect(jsonRows).toHaveLength(1);
     expect(jsonRows[0].title).toBe("QA Intern");
+  });
+});
+
+describe("Monthly growth formatters, CSV and Markdown builders", () => {
+  it("formats YYYY-MM strings cleanly in Indonesian", () => {
+    expect(formatIdMonth("2026-12")).toBe("Des 2026");
+    expect(formatIdMonth("2027-01")).toBe("Jan 2027");
+    expect(formatIdMonth("invalid")).toBe("invalid");
+  });
+
+  it("exports UTF-8 BOM monthly CSV and Zero-PII Markdown report without em-dash", () => {
+    const series = [
+      {
+        month: "2026-12",
+        new_users: 6,
+        cumulative_users: 6,
+        active_users: 5,
+        extractions: 13,
+        eligibility_runs: 25,
+        applications_applied: 2,
+        practice_sessions: 8,
+        portfolios_published: 1,
+        llm_cost_usd: 0.1171,
+      },
+      {
+        month: "2027-01",
+        new_users: 4,
+        cumulative_users: 10,
+        active_users: 7,
+        extractions: 18,
+        eligibility_runs: 30,
+        applications_applied: 5,
+        practice_sessions: 10,
+        portfolios_published: 3,
+        llm_cost_usd: 0.185,
+      },
+    ];
+
+    const csv = buildSafeMonthlyReportCsv(series);
+    expect(csv.startsWith("\uFEFFbulan,pendaftar_baru,total_akun,pengguna_aktif_mau,")).toBe(true);
+    expect(csv).toContain("Des 2026,6,6,5,13,25,2,8,1,0.1171");
+    expect(csv).toContain("Jan 2027,4,10,7,18,30,5,10,3,0.1850");
+
+    const md = buildMonthlyGrowthReportMd({
+      generated_at: "2027-01-01T17:00:00Z",
+      months: 6,
+      kpis: {
+        total_users: 10,
+        new_users_this_month: 4,
+        new_users_prev_month: 6,
+        mom_growth_pct: -33.3,
+        new_users_7d: 4,
+        new_users_30d: 10,
+        dau: 2,
+        wau: 6,
+        mau: 7,
+        returning_users_30d: 5,
+        onboarding_completed: 6,
+        onboarding_rate_pct: 60.0,
+      },
+      monthly_series: series,
+      application_pipeline: {
+        total: 10,
+        saved: 2,
+        preparing: 3,
+        ready: 1,
+        applied: 2,
+        interview: 1,
+        result: 1,
+        withdrawn: 0,
+      },
+      demographics: {
+        profiles_with_program: 8,
+        top_programs: [{ program: "Teknik Informatika", count: 8, pct: 100 }],
+        semester_buckets: [{ bucket: "Semester 5-6", count: 8 }],
+        top_skills: [{ skill: "Python", count: 6 }],
+      },
+      supply_demand_gap: [
+        {
+          domain: "desain",
+          student_demand: 5,
+          active_opportunities: 1,
+          status: "kurang_lowongan",
+        },
+      ],
+      live_presence: {
+        online_total: 3,
+        online_logged_in: 2,
+        online_guests: 1,
+        active_tabs: 4,
+        window_seconds: 90,
+        active_pages: [{ route_group: "/beranda", label: "Beranda", count: 2 }],
+        measured_at: "2027-01-01T17:00:00Z",
+      },
+    });
+
+    expect(md).toContain("# Laporan Pertumbuhan & Rapor Bulanan INTERNSYNC (Mode Zero-PII)");
+    expect(md).toContain("| Total mahasiswa terdaftar | 10 |");
+    expect(md).toContain("| Des 2026 | 6 | 6 | 5 |");
+    expect(md).toContain("| desain | 5 | 1 | Perlu ditambah |");
+    expect(md).not.toContain("—");
   });
 });

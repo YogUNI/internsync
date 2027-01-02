@@ -6,6 +6,7 @@ import { Suspense, useState, type ReactNode } from "react";
 import { AssistantProvider } from "@/components/assistant/assistant-context";
 import { AssistantShell } from "@/components/assistant/assistant-shell";
 import { OfflineBanner } from "@/components/layout/offline-banner";
+import { PresenceBeacon } from "@/components/layout/presence-beacon";
 import { RouteTransitionLoader } from "@/components/layout/route-transition-loader";
 import { ToastProvider } from "@/components/ui/toast";
 
@@ -27,6 +28,7 @@ export function Providers({ children }: { children: ReactNode }) {
           <OfflineBanner />
           <Suspense fallback={null}>
             <RouteTransitionLoader />
+            <PresenceBeacon />
           </Suspense>
           {children}
           <Suspense fallback={null}>
